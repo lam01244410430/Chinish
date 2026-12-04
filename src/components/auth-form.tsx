@@ -6,8 +6,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { api, ClientApiError } from "@/lib/api";
 
-/** Only same-site paths are allowed as a post-login target. */
-const safeNext = (next: string | undefined) => (next && next.startsWith("/") && !next.startsWith("//") ? next : "/learn");
+/** Only same-site paths are allowed as a post-login target. Browsers read "\\" as "/", so it is refused too. */
+const safeNext = (next: string | undefined) => (next && /^\/(?![/\\])[^\\\s]*$/.test(next) ? next : "/learn");
 
 export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: string }) {
   const t = useTranslations("auth");
