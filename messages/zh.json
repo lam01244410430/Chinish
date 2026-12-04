@@ -146,6 +146,7 @@
     "retry": "重试",
     "notFound": "页面不存在",
     "home": "返回首页",
-    "footer": "数据：HSK 3.0 (ivankra/hsk30)、CC-CEDICT 与 CVDICT (CC BY-SA 4.0)，笔顺：Make Me a Hanzi。"
+    "footer": "数据：HSK 3.0 (ivankra/hsk30)、CC-CEDICT 与 CVDICT (CC BY-SA 4.0)，笔顺：Make Me a Hanzi。",
+    "more": "查看详情"
   }
 }

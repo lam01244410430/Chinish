@@ -1,6 +1,6 @@
 # Chinish MVP specification (Phase 0)
 
-Status: **awaiting owner approval**. Open decisions are in [blockers.md](blockers.md).
+Status: **approved by owner**. Open decisions are in [blockers.md](blockers.md).
 
 Chinish is a web app for Vietnamese speakers learning Chinese: a dictionary (HSK 3.0 levels 1–9)
 plus a step-by-step learning path (HSK 1 and HSK 2 playable in the MVP).
@@ -123,3 +123,10 @@ Errors: `{ error: { code, message } }` with 400 / 401 / 403 (locked lesson) / 40
 5. The import log prints HSK term counts per level and they equal section 1; 20 random rows spot-checked against the sources; zero invented example sentences.
 6. No Rust, no `rea`, no scraped Hanzii / Duolingo data (CI grep check).
 7. Every page renders in light mode with no console errors in the Playwright smoke run (search → word → lesson → review).
+
+## Additions after Phase 0 (owner request)
+
+- **Vietnamese meanings**: imported from CVDICT (CC BY-SA 4.0). See `docs/import-log.md`.
+- **Stroke order**: every word page shows a stroke-order animation and tracing practice per character. Data: `hanzi-writer-data` (Make Me a Hanzi, Arphic Public License), served by `GET /api/strokes/[char]`.
+- **Lesson game**: study cards, retry round for missed questions, interleaved review words, combo, stars, daily goal of 100 XP. Rules and the research behind them: `docs/learning-methods.md`.
+- **HSK mock exam**: planned; see `docs/hsk-exam-sources.md` once added.

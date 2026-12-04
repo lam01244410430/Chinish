@@ -39,6 +39,11 @@ export function HanziStroke({ char, size = 160, autoAnimate = false }: { char: s
         radicalColor: "#d9363e",
         strokeAnimationSpeed: 1.2,
         delayBetweenStrokes: 180,
+        charDataLoader: (c, onLoad, onError) => {
+          fetch(`/api/strokes/${encodeURIComponent(c)}`)
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+            .then(onLoad, onError);
+        },
         onLoadCharDataSuccess: () => {
           if (cancelled) return;
           setState("ready");

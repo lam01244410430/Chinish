@@ -16,7 +16,7 @@ export async function SearchBox({ defaultValue = "", large = false, autoFocus = 
           maxLength={100}
           placeholder={t("placeholder")}
           aria-label={t("placeholder")}
-          className={`input pl-11 ${large ? "py-4 text-lg shadow-sm" : ""}`}
+          className={`input !pl-11 ${large ? "py-4 text-lg shadow-sm" : ""}`}
         />
       </div>
       <button type="submit" className={`btn btn-primary ${large ? "px-6 text-base" : ""}`}>{t("button")}</button>
