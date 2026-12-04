@@ -43,6 +43,8 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
       setLeft(e.secondsLeft);
       setAt(0);
     }
+    // A dialog opened for the previous section must not act on this one.
+    setConfirm(null);
   }, []);
 
   const refresh = useCallback(
