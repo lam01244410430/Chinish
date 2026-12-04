@@ -1,0 +1,135 @@
+/** Integration tests against the seeded database (`pnpm db:setup`). */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createUser } from "@/server/users";
+import { db } from "@/server/db";
+import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
+import { getPath } from "@/server/path";
+import { getProgress } from "@/server/progress";
+import { getQueue, rateCard, saveWord } from "@/server/review";
+import { searchWords } from "@/server/search";
+import type { Exercise, ExerciseKey } from "@/server/types";
+import { getWord } from "@/server/words";
+
+const email = `test-${Date.now()}@example.com`;
+let userId = "";
+
+beforeAll(async () => {
+  userId = (await createUser({ email, password: "password123" })).id;
+});
+afterAll(async () => {
+  await db.user.deleteMany({ where: { email } });
+  await db.$disconnect();
+});
+
+describe("import", () => {
+  it("has the source row count for every HSK level", async () => {
+    const rows = await db.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
+    expect(Object.fromEntries(rows.map((r) => [r.levelLabel, r._count]))).toEqual({
+      "1": 500, "2": 772, "3": 973, "4": 1000, "5": 1071, "6": 1140, "7-9": 5636,
+    });
+  });
+  it("stores no example sentences (no approved source has any)", async () => {
+    expect(await db.example.count()).toBe(0);
+  });
+});
+
+describe("search", () => {
+  const top = async (q: string) => (await searchWords(q)).items.slice(0, 5).map((w) => w.simplified);
+  it.each(["你好", "nihao", "ni3 hao3", "nǐ hǎo", "hello", "xin chào", "xin chao"])("finds 你好 for %s", async (q) => {
+    expect(await top(q)).toContain("你好");
+  });
+  it("returns an empty result for an unknown word", async () => {
+    expect(await searchWords("zzzzqqqqxxxx")).toMatchObject({ items: [], total: 0 });
+    expect(await searchWords("  ")).toMatchObject({ items: [], total: 0 });
+  });
+  it("ranks HSK words first and paginates", async () => {
+    const r = await searchWords("好");
+    expect(r.items[0]!.simplified).toBe("好");
+    expect(r.total).toBeGreaterThan(20);
+    expect((await searchWords("好", 2)).items[0]!.id).not.toBe(r.items[0]!.id);
+  });
+  it("is safe with LIKE wildcards", async () => {
+    expect((await searchWords("%")).total).toBe(0);
+  });
+});
+
+describe("word detail", () => {
+  it("returns meanings, HSK level and related words", async () => {
+    const id = (await searchWords("学习")).items[0]!.id;
+    const d = await getWord(id, userId);
+    expect(d.word.simplified).toBe("学习");
+    expect(d.word.pinyin).toBe("xué xí");
+    expect(d.word.hskLevel).toBe(1);
+    expect(d.word.meaningEn.length).toBeGreaterThan(0);
+    expect(d.word.meaningVi.length).toBeGreaterThan(0);
+    expect(d.related.length).toBeGreaterThan(0);
+    expect(d.saved).toBe(false);
+  });
+});
+
+describe("path and lessons", () => {
+  const first = "hsk1-u1-l1";
+  const second = "hsk1-u1-l2";
+  const statusOf = async (id: string) =>
+    (await getPath(userId)).levels.flatMap((l) => l.units.flatMap((u) => u.lessons)).find((l) => l.id === id)!.status;
+
+  async function play(lessonId: string, wrong: number) {
+    const { attemptId, exercises } = await startLesson(userId, lessonId, 42);
+    const stored = await db.lessonAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+    const keys = (stored.exercises as unknown as { keys: ExerciseKey[] }).keys;
+    for (const e of exercises as Exercise[]) {
+      const key = keys[e.index]!;
+      const right = key.type === "matching" ? key.pairs : key.correct;
+      const res = await answerExercise(userId, lessonId, attemptId, e.index, e.index < wrong ? "wrong" : right);
+      expect(res.correct).toBe(e.index >= wrong);
+    }
+    return { attemptId, result: await submitLesson(userId, lessonId, attemptId), total: exercises.length };
+  }
+
+  it("shows a fresh user only lesson 1 unlocked", async () => {
+    const path = await getPath(userId);
+    const lessons = path.levels.flatMap((l) => l.units.flatMap((u) => u.lessons));
+    expect(lessons.length).toBe(127);
+    expect(lessons.filter((l) => l.status === "unlocked").map((l) => l.id)).toEqual([first]);
+    expect(lessons.filter((l) => l.status === "completed")).toEqual([]);
+    expect(path.levels.map((l) => l.playable)).toEqual([true, true, false, false, false, false, false]);
+  });
+  it("rejects starting a locked lesson", async () => {
+    await expect(startLesson(userId, second)).rejects.toMatchObject({ status: 403 });
+  });
+  it("keeps the next lesson locked below 80%", async () => {
+    const { result, total } = await play(first, 3);
+    expect(total).toBe(10);
+    expect(result).toMatchObject({ score: 0.7, passed: false, xpEarned: 70, nextLessonUnlocked: false });
+    expect(await statusOf(second)).toBe("locked");
+    expect((await getQueue(userId)).dueCount).toBeGreaterThanOrEqual(3);
+  });
+  it("unlocks the next lesson at 80% and awards 10 XP per correct answer once", async () => {
+    const { attemptId, result } = await play(first, 2);
+    expect(result).toMatchObject({ score: 0.8, passed: true, xpEarned: 80, nextLessonId: second, nextLessonUnlocked: true });
+    expect(await statusOf(first)).toBe("completed");
+    expect(await statusOf(second)).toBe("unlocked");
+    await submitLesson(userId, first, attemptId);
+    const p = await getProgress(userId);
+    expect(p.xp).toBe(150);
+    expect(p.streak).toBe(1);
+    expect(p.levels[0]).toMatchObject({ level: 1, progressPct: 2, lessonsDone: 1, lessonsTotal: 50 });
+  });
+});
+
+describe("review", () => {
+  it("saves a word once and schedules it with FSRS", async () => {
+    const wordId = (await searchWords("你好")).items[0]!.id;
+    const a = await saveWord(userId, wordId);
+    const b = await saveWord(userId, wordId);
+    expect(a.cardId).toBe(b.cardId);
+    const now = new Date();
+    const before = await getQueue(userId, now);
+    expect(before.cards.some((c) => c.id === a.cardId)).toBe(true);
+    const rated = await rateCard(userId, a.cardId, 4, now);
+    expect(rated.due.getTime()).toBeGreaterThan(now.getTime() + 86_400_000);
+    const after = await getQueue(userId, now);
+    expect(after.dueCount).toBe(before.dueCount - 1);
+    expect((await getProgress(userId, now)).reviewsToday).toBe(1);
+  });
+});
