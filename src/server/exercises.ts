@@ -49,9 +49,9 @@ function distinctBy(words: LessonWordData[], key: (w: LessonWordData) => string)
 
 type Clash = (a: LessonWordData, b: LessonWordData) => boolean;
 
-/** Two words whose meaning reads the same in either language cannot be told apart as options. */
+/** Same meaning in either language, or another sense of the same Hanzi, would make two options valid. */
 const meaningClash: Clash = (a, b) =>
-  Boolean((a.meaningEn && a.meaningEn === b.meaningEn) || (a.meaningVi && a.meaningVi === b.meaningVi));
+  a.simplified === b.simplified || Boolean((a.meaningEn && a.meaningEn === b.meaningEn) || (a.meaningVi && a.meaningVi === b.meaningVi));
 /** Same pinyin or same Hanzi (a polyphone such as 还 hái / huán) would make two options valid. */
 const formClash: Clash = (a, b) => a.pinyin === b.pinyin || a.simplified === b.simplified;
 
@@ -80,7 +80,7 @@ export function generateExercises(
   const words = shuffle(lessonWords, rng);
   const fullPool = distinctBy([...lessonWords, ...pool], (w) => w.id);
 
-  const matchWords = pickDistinct(words.filter(hasMeaning), [], (x, y) => meaningClash(x, y) || x.simplified === y.simplified, MATCH_SIZE);
+  const matchWords = pickDistinct(words.filter(hasMeaning), [], meaningClash, MATCH_SIZE);
   const useMatching = matchWords.length === MATCH_SIZE;
   const choiceCount = useMatching ? words.length - 1 : words.length;
 
