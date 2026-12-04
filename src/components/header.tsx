@@ -1,4 +1,4 @@
-import { BookOpen, Flame, GraduationCap, Repeat, Zap } from "lucide-react";
+import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Zap } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { currentUserId } from "@/server/auth";
@@ -13,6 +13,7 @@ export async function Header() {
     { href: "/dictionary", label: t("nav.dictionary"), icon: BookOpen },
     { href: "/learn", label: t("nav.learn"), icon: GraduationCap },
     { href: "/review", label: t("nav.review"), icon: Repeat, badge: progress?.reviewsDue },
+    { href: "/exam", label: t("nav.exam"), icon: ClipboardList },
   ];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">

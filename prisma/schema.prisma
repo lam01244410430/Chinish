@@ -99,6 +99,7 @@ model User {
   lessonProgress LessonProgress[]
   reviewCards    ReviewCard[]
   reviewLogs     ReviewLog[]
+  examAttempts   ExamAttempt[]
 
   @@map("user")
 }
@@ -260,4 +261,26 @@ model ReviewLog {
 
   @@index([userId, reviewedAt])
   @@map("review_log")
+}
+
+/// One sitting of a mock HSK paper. `paper` holds the questions, `keys` the answers (never sent before submit).
+model ExamAttempt {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  standard     String
+  level        Int       @db.SmallInt
+  /// "generated" (built from the word list) or "official" (a published paper)
+  origin       String    @default("generated")
+  paper        Json
+  keys         Json
+  answers      Json      @default("{}")
+  sectionIndex Int       @default(0) @map("section_index")
+  sectionStart DateTime  @default(now()) @map("section_start")
+  startedAt    DateTime  @default(now()) @map("started_at")
+  submittedAt  DateTime? @map("submitted_at")
+  result       Json?
+
+  @@index([userId, startedAt])
+  @@map("exam_attempt")
 }
