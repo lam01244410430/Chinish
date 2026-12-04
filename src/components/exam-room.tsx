@@ -33,6 +33,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const [saveFailed, setSaveFailed] = useState(false);
   const deadline = useRef(0);
   const playCount = useRef<Record<number, number>>({});
+  const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
 
   const apply = useCallback((e: ExamView) => {
     setExam(e);
@@ -46,6 +47,13 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
     // A dialog opened for the previous section must not act on this one.
     setConfirm(null);
   }, []);
+
+  /** Sends every answer of the open section, including text still being typed. */
+  const flush = useCallback(async () => {
+    const { answers: a, items } = live.current;
+    const mine = Object.fromEntries(items.filter((q) => a[q.number] !== undefined).map((q) => [q.number, a[q.number]!]));
+    if (Object.keys(mine).length) await api(`/api/exams/${attemptId}/answer`, { body: { answers: mine } });
+  }, [attemptId]);
 
   const refresh = useCallback(
     () => api<ExamView>(`/api/exams/${attemptId}`).then((e) => apply(e), () => setError(true)),
@@ -68,14 +76,16 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
       setLeft(s);
       if (s === 0) {
         clearInterval(id);
-        void refresh();
+        // The server accepts answers for a few seconds past the deadline, so text in a focused field is kept.
+        void flush().catch(() => undefined).then(refresh);
       }
     }, 500);
     return () => clearInterval(id);
-  }, [sectionIndex, refresh]);
+  }, [sectionIndex, refresh, flush]);
 
   const section = running ? running.paper.sections[running.sectionIndex]! : null;
   const question = section?.items[Math.min(at, section.items.length - 1)] ?? null;
+  live.current = { answers, items: section?.items ?? [] };
 
   const play = useCallback((q: ExamQuestion) => {
     if (!q.audioText) return;
@@ -115,8 +125,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
     const last = running.sectionIndex === running.paper.sections.length - 1;
     try {
       // Push every answer of this section once more, so a save that failed earlier is not lost.
-      const mine = Object.fromEntries(section!.items.filter((q) => answers[q.number] !== undefined).map((q) => [q.number, answers[q.number]!]));
-      if (Object.keys(mine).length) await api(`/api/exams/${attemptId}/answer`, { body: { answers: mine } });
+      await flush();
       apply(await api<ExamView>(last ? `/api/exams/${attemptId}/submit` : `/api/exams/${attemptId}/section`, last ? { method: "POST" } : { body: { from: running.sectionIndex } }));
     } catch {
       setSaveFailed(true);
