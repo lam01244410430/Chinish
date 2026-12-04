@@ -50,10 +50,15 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   }, []);
 
   /** Sends every answer of the open section, including text still being typed. */
-  const flush = useCallback(async () => {
-    const { answers: a, items } = live.current;
-    const mine = Object.fromEntries(items.filter((q) => a[q.number] !== undefined).map((q) => [q.number, a[q.number]!]));
-    if (Object.keys(mine).length) await api(`/api/exams/${attemptId}/answer`, { body: { answers: mine } });
+  // Saves go out one at a time, each with the answers as they are when it is sent, so an older save never lands last.
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const flush = useCallback(() => {
+    const send = async () => {
+      const { answers: a, items } = live.current;
+      const mine = Object.fromEntries(items.filter((q) => a[q.number] !== undefined).map((q) => [q.number, a[q.number]!]));
+      if (Object.keys(mine).length) await api(`/api/exams/${attemptId}/answer`, { body: { answers: mine } });
+    };
+    return (sending.current = sending.current.catch(() => undefined).then(send));
   }, [attemptId]);
 
   const refresh = useCallback(
