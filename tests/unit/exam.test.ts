@@ -104,3 +104,14 @@ describe("exam attempt", () => {
     await expect(getExam("someone-else", attemptId)).rejects.toThrow("not found");
   });
 });
+
+describe("generateExam distractors", () => {
+  it("never offers a word that shares a secondary sense with the answer", () => {
+    const eat = { id: "a", simplified: "吃", pinyin: "chī", meaningEn: "to eat", meaningVi: "ăn", glosses: ["en:to eat", "vi:ăn"] };
+    const meal = { id: "b", simplified: "吃饭", pinyin: "chī fàn", meaningEn: "to have a meal", meaningVi: "ăn cơm", glosses: ["en:to have a meal", "en:to eat", "vi:ăn cơm"] };
+    for (let seed = 0; seed < 20; seed++) {
+      const { paper } = generateExam([{ kind: "reading", questions: 6, minutes: 1 }], [eat], [eat, meal, ...words], seededRng(seed), 4, false);
+      for (const q of paper.sections[0]!.items) expect(JSON.stringify(q)).not.toContain("吃饭");
+    }
+  });
+});

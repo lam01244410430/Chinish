@@ -25,10 +25,13 @@ export const FALSE = "F";
 const LETTERS = ["A", "B", "C", "D"];
 
 const meaning = (w: LessonWordData): Label => ({ en: w.meaningEn, vi: w.meaningVi });
-const sameMeaning = (a: LessonWordData, b: LessonWordData) =>
-  Boolean((a.meaningEn && a.meaningEn === b.meaningEn) || (a.meaningVi && a.meaningVi === b.meaningVi));
+/** A word with every gloss of every sense, so that a shared secondary sense (吃 / 吃饭: "to eat") counts as the same meaning. */
+export type ExamWord = LessonWordData & { glosses?: string[] };
+const sameMeaning = (a: ExamWord, b: ExamWord) =>
+  Boolean((a.meaningEn && a.meaningEn === b.meaningEn) || (a.meaningVi && a.meaningVi === b.meaningVi)) ||
+  Boolean(a.glosses && b.glosses?.some((g) => a.glosses!.includes(g)));
 /** Two words that could both be a right answer for the same prompt. */
-const clash = (a: LessonWordData, b: LessonWordData) => a.simplified === b.simplified || a.pinyin === b.pinyin || sameMeaning(a, b);
+const clash = (a: ExamWord, b: ExamWord) => a.simplified === b.simplified || a.pinyin === b.pinyin || sameMeaning(a, b);
 
 const LISTENING: ExamQuestionType[] = ["l_tf", "l_hanzi", "l_meaning"];
 const READING: ExamQuestionType[] = ["r_tf", "r_meaning", "r_hanzi"];
@@ -39,15 +42,15 @@ const ESSAY_WORDS = 5;
  * Each section is split into equal parts, one question type per part, like the parts of a real paper.
  * `targets` are the words being tested (the paper's level); `pool` supplies distractors.
  */
-export function generateExam(spec: SectionSpec[], targets: LessonWordData[], pool: LessonWordData[], rng: Rng, optionCount: number, freeWriting: boolean): { paper: ExamPaper; keys: ExamKeys } {
+export function generateExam(spec: SectionSpec[], targets: ExamWord[], pool: ExamWord[], rng: Rng, optionCount: number, freeWriting: boolean): { paper: ExamPaper; keys: ExamKeys } {
   const usable = shuffle(targets.filter((w) => w.meaningEn || w.meaningVi), rng);
   const others = pool.filter((w) => w.meaningEn || w.meaningVi);
   const keys: ExamKeys = {};
   let cursor = 0;
   let number = 0;
   const nextWord = () => usable[cursor++ % usable.length]!;
-  const distractors = (w: LessonWordData, count: number) => {
-    const picked: LessonWordData[] = [];
+  const distractors = (w: ExamWord, count: number) => {
+    const picked: ExamWord[] = [];
     for (const c of shuffle(others, rng)) {
       if (picked.length === count) break;
       if (c.id !== w.id && ![w, ...picked].some((o) => clash(o, c))) picked.push(c);
@@ -55,12 +58,12 @@ export function generateExam(spec: SectionSpec[], targets: LessonWordData[], poo
     return picked;
   };
 
-  const choice = (w: LessonWordData, label: (x: LessonWordData) => Label) => {
+  const choice = (w: ExamWord, label: (x: ExamWord) => Label) => {
     const all = shuffle([w, ...distractors(w, optionCount - 1)], rng);
     keys[number] = LETTERS[all.indexOf(w)]!;
     return all.map((x, i) => ({ id: LETTERS[i]!, label: label(x) }));
   };
-  const trueFalse = (w: LessonWordData) => {
+  const trueFalse = (w: ExamWord) => {
     const truth = rng() < 0.5;
     const shown = truth ? w : (distractors(w, 1)[0] ?? w);
     keys[number] = shown === w ? TRUE : FALSE;

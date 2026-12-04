@@ -1,18 +1,21 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { badRequest, notFound } from "./errors";
-import { gradeExam, generateExam, type ExamKeys, type ExamPaper, type SectionResult } from "./exam-gen";
+import { gradeExam, generateExam, type ExamKeys, type ExamPaper, type ExamWord, type SectionResult } from "./exam-gen";
 import { examClock, examSpec, GRACE_SECONDS } from "./exam-spec";
-import { seededRng, type LessonWordData } from "./exercises";
+import { seededRng } from "./exercises";
 
 const shortMeaning = (senses: string[]) => senses[0]?.split(";")[0]?.trim() || null;
 const wordSelect = { id: true, simplified: true, pinyinMarks: true, meaningEn: true, meaningVi: true } as const;
-const toData = (w: { id: string; simplified: string; pinyinMarks: string; meaningEn: string[]; meaningVi: string[] }): LessonWordData => ({
+const toData = (w: { id: string; simplified: string; pinyinMarks: string; meaningEn: string[]; meaningVi: string[] }): ExamWord => ({
   id: w.id,
   simplified: w.simplified,
   pinyin: w.pinyinMarks,
   meaningEn: shortMeaning(w.meaningEn),
   meaningVi: shortMeaning(w.meaningVi),
+  glosses: [...w.meaningEn.map((m) => `en:${m}`), ...w.meaningVi.map((m) => `vi:${m}`)].flatMap((m) =>
+    m.slice(3).split(";").map((g) => m.slice(0, 3) + g.trim().toLowerCase()).filter((g) => g.length > 3),
+  ),
 });
 
 type Attempt = Prisma.ExamAttemptGetPayload<object>;
