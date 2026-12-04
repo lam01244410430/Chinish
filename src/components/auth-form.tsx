@@ -41,7 +41,7 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: stri
   return (
     <div className="mx-auto max-w-sm py-6">
       <h1 className="mb-5 text-2xl font-extrabold">{t(mode)}</h1>
-      <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
+      <form onSubmit={onSubmit} method="post" className="card flex flex-col gap-4 p-5">
         <label className="text-sm font-semibold">
           {t("email")}
           <input className="input mt-1" name="email" type="email" required autoComplete="email" />
