@@ -1,0 +1,277 @@
+/**
+ * Imports the dictionary: CC-CEDICT (English), CVDICT (Vietnamese) and the HSK 3.0 list.
+ * Idempotent: rows are upserted by a deterministic id; re-running gives the same result.
+ * Writes docs/import-log.md with row counts per HSK level and every discrepancy.
+ */
+import "dotenv/config";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import path from "node:path";
+import { parse } from "csv-parse/sync";
+import { PrismaClient } from "@prisma/client";
+import { foldText, numberedToMarks, pinyinPlain, toGlosses } from "../src/lib/pinyin";
+
+const SRC = path.join(__dirname, "..", "data", "sources");
+const HSK_COMMIT = "4ff9e3915ce87baaecd7ebe263085573a4ea3192";
+const CVDICT_COMMIT = "c379d909e308343a247e51619f7839a2060a271c";
+const EXPECTED: Record<string, number> = { "1": 500, "2": 772, "3": 973, "4": 1000, "5": 1071, "6": 1140, "7-9": 5636 };
+
+type Entry = { trad: string; simp: string; pinyin: string; senses: string[] };
+type HskRow = Record<
+  "ID" | "Simplified" | "Traditional" | "Pinyin" | "POS" | "Level" | "WebNo" | "Variants" | "CEDICT",
+  string
+>;
+type WordRow = {
+  id: string;
+  simplified: string;
+  traditional: string;
+  pinyin_numbered: string;
+  pinyin_marks: string;
+  pinyin_plain: string;
+  pos: string[];
+  meaning_en: string[];
+  meaning_vi: string[];
+  gloss_en: string[];
+  gloss_vi: string[];
+  search_en: string;
+  search_vi: string;
+  hsk_level: number | null;
+  source: string;
+};
+
+const keyOf = (e: { trad: string; simp: string; pinyin: string }) => `${e.trad}|${e.simp}[${e.pinyin}]`;
+const idOf = (key: string) => createHash("sha1").update(key).digest("hex").slice(0, 16);
+
+function parseDict(text: string): { entries: Map<string, Entry>; date: string } {
+  const entries = new Map<string, Entry>();
+  let date = "";
+  for (const line of text.split("\n")) {
+    if (line.startsWith("#")) {
+      const m = /^#! date=(.+)$/.exec(line.trim());
+      if (m) date = m[1]!;
+      continue;
+    }
+    const m = /^(\S+) (\S+) \[([^\]]*)\] \/(.*)\/\s*$/.exec(line);
+    if (!m) continue;
+    const e: Entry = { trad: m[1]!, simp: m[2]!, pinyin: m[3]!, senses: m[4]!.split("/").filter(Boolean) };
+    const key = keyOf(e);
+    const prev = entries.get(key);
+    if (prev) prev.senses.push(...e.senses);
+    else entries.set(key, e);
+  }
+  return { entries, date };
+}
+
+async function main() {
+  const startedAt = new Date();
+  const prisma = new PrismaClient();
+  const cedict = parseDict(gunzipSync(readFileSync(path.join(SRC, "cedict.txt.gz"))).toString("utf8"));
+  const cvdict = parseDict(gunzipSync(readFileSync(path.join(SRC, "cvdict.u8.gz"))).toString("utf8"));
+  const hsk: HskRow[] = parse(readFileSync(path.join(SRC, "hsk30.csv"), "utf8"), { columns: true, bom: true });
+
+  const words = new Map<string, WordRow>();
+  for (const [key, e] of cedict.entries) {
+    const vi = cvdict.entries.get(key)?.senses ?? [];
+    words.set(key, {
+      id: idOf(key),
+      simplified: e.simp,
+      traditional: e.trad,
+      pinyin_numbered: e.pinyin,
+      pinyin_marks: numberedToMarks(e.pinyin),
+      pinyin_plain: pinyinPlain(e.pinyin),
+      pos: [],
+      meaning_en: e.senses,
+      meaning_vi: vi,
+      gloss_en: toGlosses(e.senses),
+      gloss_vi: toGlosses(vi),
+      search_en: foldText(e.senses.join(" | ")),
+      search_vi: foldText(vi.join(" | ")),
+      hsk_level: null,
+      source: "cedict",
+    });
+  }
+
+  // Fallback index for HSK keys whose pinyin capitalisation or tone differs from today's CC-CEDICT.
+  const bySimp = new Map<string, string[]>();
+  for (const [key, w] of words) {
+    const list = bySimp.get(w.simplified);
+    if (list) list.push(key);
+    else bySimp.set(w.simplified, [key]);
+  }
+
+  const discrepancies: string[] = [];
+  const perLevel: Record<string, number> = {};
+  const noMeaning: string[] = [];
+  const terms: Record<string, unknown>[] = [];
+
+  for (const row of hsk) {
+    const level = row.Level === "7-9" ? 7 : Number(row.Level);
+    perLevel[row.Level] = (perLevel[row.Level] ?? 0) + 1;
+    const variants = row.Variants ? (JSON.parse(row.Variants) as Record<string, string>[]) : null;
+    const main = variants?.find((v) => !v.Example) ?? null;
+    const simp = main?.Simplified ?? row.Simplified;
+    const pinyin = main?.Pinyin ?? row.Pinyin;
+    const keys = row.CEDICT ? row.CEDICT.split("/").filter(Boolean) : [];
+
+    const resolved: string[] = [];
+    for (const k of keys) {
+      if (words.has(k)) {
+        resolved.push(k);
+        continue;
+      }
+      const want = /\[(.*)\]$/.exec(k)?.[1] ?? "";
+      const kSimp = /\|([^[]+)\[/.exec(k)?.[1] ?? simp;
+      const cands = bySimp.get(kSimp) ?? [];
+      const hit =
+        cands.find((c) => words.get(c)!.pinyin_numbered.toLowerCase() === want.toLowerCase()) ??
+        cands.find((c) => words.get(c)!.pinyin_plain === pinyinPlain(want));
+      if (hit) {
+        resolved.push(hit);
+        discrepancies.push(`${row.ID} ${row.Simplified}: CEDICT key \`${k}\` not in current CC-CEDICT, matched \`${hit}\``);
+      } else {
+        discrepancies.push(`${row.ID} ${row.Simplified}: CEDICT key \`${k}\` not in current CC-CEDICT, no match`);
+      }
+    }
+
+    let wordKey = resolved[0];
+    if (!wordKey) {
+      // HSK term without a dictionary entry: keep it, without meanings.
+      const trad = (main?.Traditional ?? row.Traditional).split("|")[0]!;
+      wordKey = `hsk:${row.ID}`;
+      words.set(wordKey, {
+        id: idOf(wordKey),
+        simplified: simp,
+        traditional: trad,
+        pinyin_numbered: pinyin,
+        pinyin_marks: pinyin,
+        pinyin_plain: pinyinPlain(pinyin),
+        pos: [],
+        meaning_en: [],
+        meaning_vi: [],
+        gloss_en: [],
+        gloss_vi: [],
+        search_en: "",
+        search_vi: "",
+        hsk_level: null,
+        source: "hsk",
+      });
+      noMeaning.push(`${row.ID} ${row.Simplified} (${row.Pinyin})`);
+    }
+    for (const k of resolved.length ? resolved : [wordKey]) {
+      const w = words.get(k)!;
+      if (w.hsk_level === null || level < w.hsk_level) w.hsk_level = level;
+    }
+    const w = words.get(wordKey)!;
+    for (const p of row.POS.split("/").filter(Boolean)) if (!w.pos.includes(p)) w.pos.push(p);
+
+    terms.push({
+      id: row.ID,
+      word_id: w.id,
+      level,
+      level_label: row.Level,
+      simplified_raw: row.Simplified,
+      traditional_raw: row.Traditional,
+      pinyin_raw: row.Pinyin,
+      pos: row.POS,
+      web_no: row.WebNo ? Number(row.WebNo) : null,
+      variants,
+      cedict_keys: keys,
+    });
+  }
+
+  const allWords = [...words.values()];
+  const BATCH = 2000;
+  for (let i = 0; i < allWords.length; i += BATCH) {
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO word (id, simplified, traditional, pinyin_numbered, pinyin_marks, pinyin_plain, pos, meaning_en, meaning_vi, gloss_en, gloss_vi, search_en, search_vi, hsk_level, source)
+       SELECT id, simplified, traditional, pinyin_numbered, pinyin_marks, pinyin_plain, pos, meaning_en, meaning_vi, gloss_en, gloss_vi, search_en, search_vi, hsk_level, source
+       FROM jsonb_to_recordset($1::jsonb) AS x(id text, simplified text, traditional text, pinyin_numbered text, pinyin_marks text, pinyin_plain text, pos text[], meaning_en text[], meaning_vi text[], gloss_en text[], gloss_vi text[], search_en text, search_vi text, hsk_level smallint, source text)
+       ON CONFLICT (id) DO UPDATE SET simplified = EXCLUDED.simplified, traditional = EXCLUDED.traditional, pinyin_numbered = EXCLUDED.pinyin_numbered, pinyin_marks = EXCLUDED.pinyin_marks, pinyin_plain = EXCLUDED.pinyin_plain, pos = EXCLUDED.pos, meaning_en = EXCLUDED.meaning_en, meaning_vi = EXCLUDED.meaning_vi, gloss_en = EXCLUDED.gloss_en, gloss_vi = EXCLUDED.gloss_vi, search_en = EXCLUDED.search_en, search_vi = EXCLUDED.search_vi, hsk_level = EXCLUDED.hsk_level, source = EXCLUDED.source`,
+      JSON.stringify(allWords.slice(i, i + BATCH)),
+    );
+  }
+  for (let i = 0; i < terms.length; i += BATCH) {
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO hsk_term (id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys)
+       SELECT id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys
+       FROM jsonb_to_recordset($1::jsonb) AS x(id text, word_id text, level smallint, level_label text, simplified_raw text, traditional_raw text, pinyin_raw text, pos text, web_no int, variants jsonb, cedict_keys text[])
+       ON CONFLICT (id) DO UPDATE SET word_id = EXCLUDED.word_id, level = EXCLUDED.level, level_label = EXCLUDED.level_label, simplified_raw = EXCLUDED.simplified_raw, traditional_raw = EXCLUDED.traditional_raw, pinyin_raw = EXCLUDED.pinyin_raw, pos = EXCLUDED.pos, web_no = EXCLUDED.web_no, variants = EXCLUDED.variants, cedict_keys = EXCLUDED.cedict_keys`,
+      JSON.stringify(terms.slice(i, i + BATCH)),
+    );
+  }
+
+  const dbLevels = await prisma.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
+  const dbCount = Object.fromEntries(dbLevels.map((l) => [l.levelLabel, l._count]));
+  const wordCount = await prisma.word.count();
+  const viCount = await prisma.word.count({ where: { NOT: { meaningVi: { isEmpty: true } } } });
+  const hskWordsNoVi = await prisma.hskTerm.count({ where: { word: { meaningVi: { isEmpty: true } } } });
+  const exampleCount = await prisma.example.count();
+
+  let ok = true;
+  const levelLines = Object.keys(EXPECTED).map((label) => {
+    const match = perLevel[label] === EXPECTED[label] && dbCount[label] === EXPECTED[label];
+    if (!match) ok = false;
+    return `| ${label} | ${EXPECTED[label]} | ${perLevel[label] ?? 0} | ${dbCount[label] ?? 0} | ${match ? "ok" : "MISMATCH"} |`;
+  });
+  const total = Object.values(dbCount).reduce((a, b) => a + b, 0);
+
+  const log = `# Import log
+
+Generated by \`scripts/import-hsk.ts\`. Do not edit by hand.
+
+## Sources
+
+| Source | Version | Licence |
+|---|---|---|
+| HSK 3.0 list, \`ivankra/hsk30\` \`hsk30.csv\` | commit \`${HSK_COMMIT}\` | MIT (data from the PRC Ministry of Education list) |
+| CC-CEDICT (MDBG export) | ${cedict.date} | CC BY-SA 4.0 |
+| CVDICT, \`ph0ngp/CVDICT\` | commit \`${CVDICT_COMMIT}\` | CC BY-SA 4.0 |
+
+## HSK terms per level
+
+| Level | Expected (source) | In file | In database | Check |
+|---|---|---|---|---|
+${levelLines.join("\n")}
+| Total | 11092 | ${hsk.length} | ${total} | ${total === 11092 && hsk.length === 11092 ? "ok" : "MISMATCH"} |
+
+## Dictionary
+
+- Dictionary entries: ${wordCount} (CC-CEDICT ${cedict.entries.size}, HSK-only ${noMeaning.length})
+- Entries with a Vietnamese meaning (CVDICT): ${viCount}
+- HSK terms whose entry has no Vietnamese meaning: ${hskWordsNoVi}
+- Example sentences: ${exampleCount} (no approved source provides any; none are generated)
+
+## HSK terms without a CC-CEDICT entry (${noMeaning.length})
+
+Imported without meanings.
+
+${noMeaning.map((l) => `- ${l}`).join("\n")}
+
+## CEDICT key discrepancies (${discrepancies.length})
+
+${discrepancies.map((l) => `- ${l}`).join("\n")}
+`;
+  writeFileSync(path.join(__dirname, "..", "docs", "import-log.md"), log);
+  await prisma.importRun.create({
+    data: {
+      startedAt,
+      finishedAt: new Date(),
+      hskCommit: HSK_COMMIT,
+      cedictDate: cedict.date,
+      counts: { hskPerLevel: dbCount, words: wordCount, wordsWithVi: viCount },
+      discrepancies,
+    },
+  });
+  console.log(`HSK terms per level: ${JSON.stringify(dbCount)} total ${total}; words ${wordCount}; with vi ${viCount}`);
+  await prisma.$disconnect();
+  if (!ok || total !== 11092) {
+    console.error("Row counts do not match the source.");
+    process.exit(1);
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

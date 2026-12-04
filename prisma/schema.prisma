@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Word {
+  id             String       @id
+  simplified     String
+  traditional    String
+  pinyinNumbered String       @map("pinyin_numbered")
+  pinyinMarks    String       @map("pinyin_marks")
+  pinyinPlain    String       @map("pinyin_plain")
+  pos            String[]
+  meaningEn      String[]     @map("meaning_en")
+  meaningVi      String[]     @map("meaning_vi")
+  glossEn        String[]     @map("gloss_en")
+  glossVi        String[]     @map("gloss_vi")
+  searchEn       String       @default("") @map("search_en")
+  searchVi       String       @default("") @map("search_vi")
+  hskLevel       Int?         @map("hsk_level") @db.SmallInt
+  source         String
+  hskTerms       HskTerm[]
+  examples       Example[]
+  reviewCards    ReviewCard[]
+
+  @@unique([simplified, traditional, pinyinNumbered])
+  @@index([simplified])
+  @@index([traditional])
+  @@index([pinyinPlain])
+  @@index([hskLevel])
+  @@map("word")
+}
+
+model HskTerm {
+  id             String       @id
+  wordId         String       @map("word_id")
+  word           Word         @relation(fields: [wordId], references: [id])
+  level          Int          @db.SmallInt
+  levelLabel     String       @map("level_label")
+  simplifiedRaw  String       @map("simplified_raw")
+  traditionalRaw String       @map("traditional_raw")
+  pinyinRaw      String       @map("pinyin_raw")
+  pos            String
+  webNo          Int?         @map("web_no")
+  variants       Json?
+  cedictKeys     String[]     @map("cedict_keys")
+  isAffixExample Boolean      @default(false) @map("is_affix_example")
+  lessonWords    LessonWord[]
+
+  @@index([level, id])
+  @@index([wordId])
+  @@map("hsk_term")
+}
+
+model Example {
+  id            String  @id @default(cuid())
+  wordId        String  @map("word_id")
+  word          Word    @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  textZh        String  @map("text_zh")
+  pinyin        String?
+  translationEn String? @map("translation_en")
+  translationVi String? @map("translation_vi")
+  source        String
+  sourceRef     String? @map("source_ref")
+
+  @@index([wordId])
+  @@map("example")
+}
+
+model ImportRun {
+  id            String   @id @default(cuid())
+  startedAt     DateTime @map("started_at")
+  finishedAt    DateTime @map("finished_at")
+  hskCommit     String   @map("hsk_commit")
+  cedictDate    String   @map("cedict_date")
+  counts        Json
+  discrepancies Json
+
+  @@map("import_run")
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  emailVerified  DateTime?        @map("email_verified")
+  name           String?
+  image          String?
+  locale         String           @default("vi")
+  passwordHash   String?          @map("password_hash")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  accounts       Account[]
+  sessions       Session[]
+  progress       UserProgress?
+  attempts       LessonAttempt[]
+  lessonProgress LessonProgress[]
+  reviewCards    ReviewCard[]
+  reviewLogs     ReviewLog[]
+
+  @@map("user")
+}
+
+model Account {
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("account")
+}
+
+model Session {
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_token")
+}
+
+model Unit {
+  id      String   @id
+  level   Int      @db.SmallInt
+  index   Int
+  lessons Lesson[]
+
+  @@unique([level, index])
+  @@map("unit")
+}
+
+model Lesson {
+  id        String           @id
+  unitId    String           @map("unit_id")
+  unit      Unit             @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  index     Int
+  pathOrder Int              @unique @map("path_order")
+  words     LessonWord[]
+  attempts  LessonAttempt[]
+  progress  LessonProgress[]
+
+  @@unique([unitId, index])
+  @@map("lesson")
+}
+
+model LessonWord {
+  lessonId  String  @map("lesson_id")
+  hskTermId String  @map("hsk_term_id")
+  position  Int
+  lesson    Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  hskTerm   HskTerm @relation(fields: [hskTermId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, hskTermId])
+  @@map("lesson_word")
+}
+
+model LessonAttempt {
+  id          String    @id @default(cuid())
+  userId      String    @map("user_id")
+  lessonId    String    @map("lesson_id")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  exercises   Json
+  answers     Json      @default("{}")
+  total       Int
+  correct     Int       @default(0)
+  score       Decimal   @default(0) @db.Decimal(4, 3)
+  passed      Boolean   @default(false)
+  xpEarned    Int       @default(0) @map("xp_earned")
+  startedAt   DateTime  @default(now()) @map("started_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@index([userId, lessonId, completedAt])
+  @@map("lesson_attempt")
+}
+
+model LessonProgress {
+  userId      String    @map("user_id")
+  lessonId    String    @map("lesson_id")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  status      String
+  bestScore   Decimal   @default(0) @map("best_score") @db.Decimal(4, 3)
+  attempts    Int       @default(0)
+  completedAt DateTime? @map("completed_at")
+
+  @@id([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+model UserProgress {
+  userId            String    @id @map("user_id")
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  xp                Int       @default(0)
+  streakCurrent     Int       @default(0) @map("streak_current")
+  streakLongest     Int       @default(0) @map("streak_longest")
+  lastActiveUtcDate DateTime? @map("last_active_utc_date") @db.Date
+
+  @@map("user_progress")
+}
+
+model ReviewCard {
+  id            String      @id @default(cuid())
+  userId        String      @map("user_id")
+  wordId        String      @map("word_id")
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word          Word        @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  due           DateTime
+  stability     Float       @default(0)
+  difficulty    Float       @default(0)
+  elapsedDays   Int         @default(0) @map("elapsed_days")
+  scheduledDays Int         @default(0) @map("scheduled_days")
+  learningSteps Int         @default(0) @map("learning_steps")
+  reps          Int         @default(0)
+  lapses        Int         @default(0)
+  state         Int         @default(0) @db.SmallInt
+  lastReview    DateTime?   @map("last_review")
+  origin        String
+  logs          ReviewLog[]
+
+  @@unique([userId, wordId])
+  @@index([userId, due])
+  @@map("review_card")
+}
+
+model ReviewLog {
+  id            String     @id @default(cuid())
+  cardId        String     @map("card_id")
+  userId        String     @map("user_id")
+  card          ReviewCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating        Int        @db.SmallInt
+  state         Int        @db.SmallInt
+  due           DateTime
+  stability     Float
+  difficulty    Float
+  elapsedDays   Int        @map("elapsed_days")
+  scheduledDays Int        @map("scheduled_days")
+  reviewedAt    DateTime   @map("reviewed_at")
+
+  @@index([userId, reviewedAt])
+  @@map("review_log")
+}
