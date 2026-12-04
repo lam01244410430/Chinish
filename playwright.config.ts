@@ -1,6 +1,20 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 const PORT = 3100;
+
+// The official papers are not in the repository. Where they have not been fetched, the e2e run gets
+// placeholder files for one paper so the exam room can be exercised.
+let officialDir = path.resolve("data/official");
+if (!existsSync(path.join(officialDir, "hsk3-1", "audio.mp3"))) {
+  officialDir = path.resolve("test-results/official");
+  const dir = path.join(officialDir, "hsk3-1");
+  mkdirSync(dir, { recursive: true });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  for (const name of ["page-01.png", "after-01.png"]) writeFileSync(path.join(dir, name), png);
+  writeFileSync(path.join(dir, "audio.mp3"), Buffer.alloc(417));
+}
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -11,6 +25,6 @@ export default defineConfig({
     command: `pnpm start --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    env: { AUTH_URL: `http://localhost:${PORT}` },
+    env: { AUTH_URL: `http://localhost:${PORT}`, OFFICIAL_PAPERS_DIR: officialDir },
   },
 });

@@ -1,0 +1,5518 @@
+[
+ {
+  "id": "hsk2-1",
+  "standard": "2.0",
+  "level": 1,
+  "title": "新汉语水平考试 HSK（一级）H10901",
+  "source": {
+   "page": "https://www.chinesetest.cn/godownload.do",
+   "pdf": "https://www.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf",
+   "audio": "https://www.chinesetest.cn/userfiles/file/HSK/level1/H10901.rar"
+  },
+  "pages": 10,
+  "afterPages": 4,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 18,
+    "items": [
+     {
+      "n": 1,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 2,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 3,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 4,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 5,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 17,
+    "items": [
+     {
+      "n": 21,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 22,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 23,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 24,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 25,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk2-2",
+  "standard": "2.0",
+  "level": 2,
+  "title": "新汉语水平考试 HSK（二级）H20901",
+  "source": {
+   "page": "https://www.chinesetest.cn/godownload.do",
+   "pdf": "https://www.chinesetest.cn/userfiles/file/HSK/level2/H20901.pdf",
+   "audio": "https://www.chinesetest.cn/userfiles/file/HSK/level2/H20901.rar"
+  },
+  "pages": 13,
+  "afterPages": 5,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 29,
+    "items": [
+     {
+      "n": 1,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 2,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 3,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 4,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 5,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 6,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 7,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 8,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 9,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 10,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 22,
+    "items": [
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 46,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 47,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 48,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 49,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 50,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk2-3",
+  "standard": "2.0",
+  "level": 3,
+  "title": "新汉语水平考试 HSK（三级）H31001",
+  "source": {
+   "page": "https://www.chinesetest.cn/godownload.do",
+   "pdf": "https://www.chinesetest.cn/userfiles/file/HSK/level3/H31001.pdf",
+   "audio": "https://www.chinesetest.cn/userfiles/file/HSK/level3/H31001.rar"
+  },
+  "pages": 14,
+  "afterPages": 8,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 42,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 11,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 12,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 13,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 14,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 15,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 16,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 17,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 18,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 19,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 20,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 30,
+    "items": [
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 61,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 62,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 63,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 64,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 65,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 66,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 67,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 68,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 69,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 70,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 15,
+    "items": [
+     {
+      "n": 71,
+      "t": "text",
+      "ref": "弟弟高兴地笑了。"
+     },
+     {
+      "n": 72,
+      "t": "text",
+      "ref": "上午的考试比较简单。"
+     },
+     {
+      "n": 73,
+      "t": "text",
+      "ref": "这个城市的环境变得越来越好了。"
+     },
+     {
+      "n": 74,
+      "t": "text",
+      "ref": "那位医生送给他一个礼物。"
+     },
+     {
+      "n": 75,
+      "t": "text",
+      "ref": "其他班的成绩也有很大提高。"
+     },
+     {
+      "n": 76,
+      "t": "char",
+      "key": "出"
+     },
+     {
+      "n": 77,
+      "t": "char",
+      "key": "元"
+     },
+     {
+      "n": 78,
+      "t": "char",
+      "key": "叫"
+     },
+     {
+      "n": 79,
+      "t": "char",
+      "key": "中"
+     },
+     {
+      "n": 80,
+      "t": "char",
+      "key": "米"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk2-4",
+  "standard": "2.0",
+  "level": 4,
+  "title": "新汉语水平考试 HSK（四级）H41001",
+  "source": {
+   "page": "https://www.chinesetest.cn/godownload.do",
+   "pdf": "https://www.chinesetest.cn/userfiles/file/HSK/level4/H41001.pdf",
+   "audio": "https://www.chinesetest.cn/userfiles/file/HSK/level4/H41001.rar"
+  },
+  "pages": 16,
+  "afterPages": 8,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 36,
+    "items": [
+     {
+      "n": 1,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 2,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 3,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 4,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 5,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 6,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 7,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 8,
+      "t": "tf",
+      "key": "T"
+     },
+     {
+      "n": 9,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 10,
+      "t": "tf",
+      "key": "F"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 40,
+    "items": [
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 56,
+      "t": "order",
+      "key": "BCA"
+     },
+     {
+      "n": 57,
+      "t": "order",
+      "key": "ACB"
+     },
+     {
+      "n": 58,
+      "t": "order",
+      "key": "CBA"
+     },
+     {
+      "n": 59,
+      "t": "order",
+      "key": "CAB"
+     },
+     {
+      "n": 60,
+      "t": "order",
+      "key": "CBA"
+     },
+     {
+      "n": 61,
+      "t": "order",
+      "key": "CAB"
+     },
+     {
+      "n": 62,
+      "t": "order",
+      "key": "ACB"
+     },
+     {
+      "n": 63,
+      "t": "order",
+      "key": "BAC"
+     },
+     {
+      "n": 64,
+      "t": "order",
+      "key": "BCA"
+     },
+     {
+      "n": 65,
+      "t": "order",
+      "key": "ACB"
+     },
+     {
+      "n": 66,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 67,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 68,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 69,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 70,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 71,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 72,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 73,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 74,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 75,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 76,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 77,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 78,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 79,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 80,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 81,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 82,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 83,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 84,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 85,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 25,
+    "items": [
+     {
+      "n": 86,
+      "t": "text",
+      "ref": "她很羡慕会弹钢琴的人。/ 会弹钢琴的人很羡慕她。"
+     },
+     {
+      "n": 87,
+      "t": "text",
+      "ref": "亚洲经济的增长速度正在逐渐提高。"
+     },
+     {
+      "n": 88,
+      "t": "text",
+      "ref": "这椅子是专为老年人提供的。"
+     },
+     {
+      "n": 89,
+      "t": "text",
+      "ref": "他的中文说得很流利。"
+     },
+     {
+      "n": 90,
+      "t": "text",
+      "ref": "报名人数已经超过了900。"
+     },
+     {
+      "n": 91,
+      "t": "text",
+      "ref": "请按从小到大的顺序排列这些数字。/ 这些数字请按从小到大的顺序排列。"
+     },
+     {
+      "n": 92,
+      "t": "text",
+      "ref": "那本小说的作者很有名"
+     },
+     {
+      "n": 93,
+      "t": "text",
+      "ref": "一个合格的警察最需要的是责任感。"
+     },
+     {
+      "n": 94,
+      "t": "text",
+      "ref": "代表们决定结束会议。"
+     },
+     {
+      "n": 95,
+      "t": "text",
+      "ref": "我对这个城市很熟悉。/ 对这个城市我很熟悉。"
+     },
+     {
+      "n": 96,
+      "t": "text",
+      "ref": "她每天都坚持写日记。"
+     },
+     {
+      "n": 97,
+      "t": "text",
+      "ref": "你尝一尝？味道很好。"
+     },
+     {
+      "n": 98,
+      "t": "text",
+      "ref": "鸡蛋被打破了。"
+     },
+     {
+      "n": 99,
+      "t": "text",
+      "ref": "走在海边，感觉很凉快。"
+     },
+     {
+      "n": 100,
+      "t": "text",
+      "ref": "这个小女孩儿很活泼。"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk2-5",
+  "standard": "2.0",
+  "level": 5,
+  "title": "新汉语水平考试 HSK（五级）H51001",
+  "source": {
+   "page": "https://www.chinesetest.cn/godownload.do",
+   "pdf": "https://www.chinesetest.cn/userfiles/file/HSK/level5/H51001.pdf",
+   "audio": "https://www.chinesetest.cn/userfiles/file/HSK/level5/H51001.rar"
+  },
+  "pages": 17,
+  "afterPages": 8,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 36,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 45,
+    "items": [
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 61,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 62,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 63,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 64,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 65,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 66,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 67,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 68,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 69,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 70,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 71,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 72,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 73,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 74,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 75,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 76,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 77,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 78,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 79,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 80,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 81,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 82,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 83,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 84,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 85,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 86,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 87,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 88,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 89,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 90,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 40,
+    "items": [
+     {
+      "n": 91,
+      "t": "text",
+      "ref": "他偶尔会去健身房锻炼。/ 他会偶尔去健身房锻炼。 / 偶尔他会去健身房锻炼。"
+     },
+     {
+      "n": 92,
+      "t": "text",
+      "ref": "道歉的时候一定要态度诚恳。"
+     },
+     {
+      "n": 93,
+      "t": "text",
+      "ref": "春节是一个传统的节日。"
+     },
+     {
+      "n": 94,
+      "t": "text",
+      "ref": "北京给他留下了深刻的印象。"
+     },
+     {
+      "n": 95,
+      "t": "text",
+      "ref": "雨后常常能看到彩虹。"
+     },
+     {
+      "n": 96,
+      "t": "text",
+      "ref": "他已经把日程安排好了。/ 他把日程已经安排好了。"
+     },
+     {
+      "n": 97,
+      "t": "text",
+      "ref": "您总共消费198 块钱。/ 您消费总共198 块钱。"
+     },
+     {
+      "n": 98,
+      "t": "text",
+      "ref": "他的这段经历有很特殊的意义。"
+     },
+     {
+      "n": 99,
+      "t": "text"
+     },
+     {
+      "n": 100,
+      "t": "text"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk2-6",
+  "standard": "2.0",
+  "level": 6,
+  "title": "新汉语水平考试 HSK（六级）H61001",
+  "source": {
+   "page": "https://www.chinesetest.cn/godownload.do",
+   "pdf": "https://www.chinesetest.cn/userfiles/file/HSK/level6/H61001.pdf",
+   "audio": "https://www.chinesetest.cn/userfiles/file/HSK/level6/H61001.rar"
+  },
+  "pages": 20,
+  "afterPages": 10,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 42,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 50,
+    "items": [
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 61,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 62,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 63,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 64,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 65,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 66,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 67,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 68,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 69,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 70,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 71,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "D"
+     },
+     {
+      "n": 72,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "C"
+     },
+     {
+      "n": 73,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "E"
+     },
+     {
+      "n": 74,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "A"
+     },
+     {
+      "n": 75,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "B"
+     },
+     {
+      "n": 76,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "A"
+     },
+     {
+      "n": 77,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "D"
+     },
+     {
+      "n": 78,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "B"
+     },
+     {
+      "n": 79,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "C"
+     },
+     {
+      "n": 80,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "E"
+     },
+     {
+      "n": 81,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 82,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 83,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 84,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 85,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 86,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 87,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 88,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 89,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 90,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 91,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 92,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 93,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 94,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 95,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 96,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 97,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 98,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 99,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 100,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 45,
+    "items": [
+     {
+      "n": 101,
+      "t": "text"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk3-1",
+  "standard": "3.0",
+  "level": 1,
+  "title": "中文水平考试 HSK（一级）样卷",
+  "source": {
+   "page": "https://www.chinesetest.cn/news/51336724?lang=cn",
+   "zip": "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip",
+   "pdf": "HSK/HSK（一级）样卷.pdf",
+   "key": "HSK/HSK（一级）样卷答案.pdf",
+   "audio": "HSK/音频/HSK（一级）样卷.mp3"
+  },
+  "pages": 13,
+  "afterPages": 1,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 17,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 20,
+    "items": [
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk3-2",
+  "standard": "3.0",
+  "level": 2,
+  "title": "中文水平考试 HSK（二级）样卷",
+  "source": {
+   "page": "https://www.chinesetest.cn/news/51336724?lang=cn",
+   "zip": "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip",
+   "pdf": "HSK/HSK（二级）样卷.pdf",
+   "key": "HSK/HSK（二级）样卷答案.pdf",
+   "audio": "HSK/音频/HSK（二级）样卷.mp3"
+  },
+  "pages": 19,
+  "afterPages": 2,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 21,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 25,
+    "items": [
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 10,
+    "items": [
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 56,
+      "t": "char",
+      "key": "的"
+     },
+     {
+      "n": 57,
+      "t": "char",
+      "key": "可"
+     },
+     {
+      "n": 58,
+      "t": "char",
+      "key": "好"
+     },
+     {
+      "n": 59,
+      "t": "char",
+      "key": "学"
+     },
+     {
+      "n": 60,
+      "t": "char",
+      "key": "洗"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk3-3",
+  "standard": "3.0",
+  "level": 3,
+  "title": "中文水平考试 HSK（三级）样卷",
+  "source": {
+   "page": "https://www.chinesetest.cn/news/51336724?lang=cn",
+   "zip": "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip",
+   "pdf": "HSK/HSK（三级）样卷.pdf",
+   "key": "HSK/HSK（三级）样卷答案.pdf",
+   "audio": "HSK/音频/HSK（三级）样卷.mp3"
+  },
+  "pages": 17,
+  "afterPages": 2,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 30,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 30,
+    "items": [
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "C"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "B"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABC",
+      "key": "A"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 20,
+    "items": [
+     {
+      "n": 61,
+      "t": "char",
+      "key": "方"
+     },
+     {
+      "n": 62,
+      "t": "char",
+      "key": "该"
+     },
+     {
+      "n": 63,
+      "t": "char",
+      "key": "毛"
+     },
+     {
+      "n": 64,
+      "t": "char",
+      "key": "成"
+     },
+     {
+      "n": 65,
+      "t": "char",
+      "key": "法"
+     },
+     {
+      "n": 66,
+      "t": "text",
+      "ref": "姐姐羽毛球打得很好。"
+     },
+     {
+      "n": 67,
+      "t": "text",
+      "ref": "我已经饱了，不吃了。"
+     },
+     {
+      "n": 68,
+      "t": "text",
+      "ref": "我周末常常去爬山。"
+     },
+     {
+      "n": 69,
+      "t": "text",
+      "ref": "他们两个今天结婚了。"
+     },
+     {
+      "n": 70,
+      "t": "text",
+      "ref": "根据地图，我们应该向那边走。"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk3-4",
+  "standard": "3.0",
+  "level": 4,
+  "title": "中文水平考试 HSK（四级）样卷",
+  "source": {
+   "page": "https://www.chinesetest.cn/news/51336724?lang=cn",
+   "zip": "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip",
+   "pdf": "HSK/HSK（四级）样卷.pdf",
+   "key": "HSK/HSK（四级）样卷答案.pdf",
+   "audio": "HSK/音频/HSK（四级）样卷.mp3"
+  },
+  "pages": 15,
+  "afterPages": 1,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 27,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 30,
+    "items": [
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 61,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 62,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 63,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 64,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 25,
+    "items": [
+     {
+      "n": 65,
+      "t": "text",
+      "ref": "您好，请问能用信用卡结账吗？"
+     },
+     {
+      "n": 66,
+      "t": "text",
+      "ref": "他画了一幅美丽的风景画。"
+     },
+     {
+      "n": 67,
+      "t": "text",
+      "ref": "小张，去把这些文件复印一下。"
+     },
+     {
+      "n": 68,
+      "t": "text",
+      "ref": "我的妹妹是一个活泼可爱的小姑娘。"
+     },
+     {
+      "n": 69,
+      "t": "text",
+      "ref": "她今天要拍工作照，所以穿得很正式。"
+     },
+     {
+      "n": 70,
+      "t": "text"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk3-5",
+  "standard": "3.0",
+  "level": 5,
+  "title": "中文水平考试 HSK（五级）样卷",
+  "source": {
+   "page": "https://www.chinesetest.cn/news/51336724?lang=cn",
+   "zip": "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip",
+   "pdf": "HSK/HSK（五级）样卷.pdf",
+   "key": "HSK/HSK（五级）样卷答案.pdf",
+   "audio": "HSK/音频/HSK（五级）样卷.mp3"
+  },
+  "pages": 18,
+  "afterPages": 1,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 32,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 35,
+    "items": [
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "C"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "B"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "E"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "D"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "A"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "C"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "A"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "E"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "D"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCDE",
+      "key": "B"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 61,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 62,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 63,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 64,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 65,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 66,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 67,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 68,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 69,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 70,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 40,
+    "items": [
+     {
+      "n": 71,
+      "t": "text"
+     },
+     {
+      "n": 72,
+      "t": "text"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hsk3-6",
+  "standard": "3.0",
+  "level": 6,
+  "title": "中文水平考试 HSK（六级）样卷",
+  "source": {
+   "page": "https://www.chinesetest.cn/news/51336724?lang=cn",
+   "zip": "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip",
+   "pdf": "HSK/HSK（六级）样卷.pdf",
+   "key": "HSK/HSK（六级）样卷答案.pdf",
+   "audio": "HSK/音频/HSK（六级）样卷.mp3"
+  },
+  "pages": 18,
+  "afterPages": 1,
+  "sections": [
+   {
+    "kind": "listening",
+    "minutes": 37,
+    "items": [
+     {
+      "n": 1,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 2,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 3,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 4,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 5,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 6,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 7,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 8,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 9,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 10,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 11,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 12,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 13,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 14,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 15,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 16,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 17,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 18,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 19,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 20,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 21,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 22,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 23,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 24,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 25,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 26,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 27,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 28,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 29,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 30,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 31,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 32,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 33,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 34,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 35,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 36,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 37,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 38,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 39,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 40,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     }
+    ]
+   },
+   {
+    "kind": "reading",
+    "minutes": 40,
+    "items": [
+     {
+      "n": 41,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 42,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 43,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 44,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 45,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 46,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 47,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 48,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 49,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 50,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 51,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 52,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 53,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 54,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "C"
+     },
+     {
+      "n": 55,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 56,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "F"
+     },
+     {
+      "n": 57,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "A"
+     },
+     {
+      "n": 58,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "D"
+     },
+     {
+      "n": 59,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "B"
+     },
+     {
+      "n": 60,
+      "t": "choice",
+      "letters": "ABCDEF",
+      "key": "E"
+     },
+     {
+      "n": 61,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 62,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 63,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 64,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 65,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 66,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 67,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 68,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 69,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 70,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 71,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 72,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 73,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 74,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "B"
+     },
+     {
+      "n": 75,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 76,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 77,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "C"
+     },
+     {
+      "n": 78,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "D"
+     },
+     {
+      "n": 79,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     },
+     {
+      "n": 80,
+      "t": "choice",
+      "letters": "ABCD",
+      "key": "A"
+     }
+    ]
+   },
+   {
+    "kind": "writing",
+    "minutes": 45,
+    "items": [
+     {
+      "n": 81,
+      "t": "text"
+     },
+     {
+      "n": 82,
+      "t": "text"
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -3,6 +3,8 @@ import type { SectionSpec } from "./exam-spec";
 import type { Label } from "./types";
 
 export type ExamQuestionType = "l_tf" | "l_hanzi" | "l_meaning" | "r_tf" | "r_meaning" | "r_hanzi" | "w_hanzi" | "w_essay";
+/** Answer-sheet fields of an official paper: true/false, one letter, three letters in order, one character, free text. */
+export type SheetType = "tf" | "choice" | "order" | "char" | "text";
 
 export type ExamQuestion = {
   number: number;
@@ -15,8 +17,12 @@ export type ExamQuestion = {
   /** Words to use in a free-writing task. */
   words?: string[];
   options?: { id: string; label: Label }[];
+  /** Official papers only: the question itself is on the paper, this is its field on the answer sheet. */
+  sheet?: SheetType;
+  letters?: string;
 };
-export type ExamPaper = { sections: (Omit<SectionSpec, "questions"> & { items: ExamQuestion[] })[] };
+export type OfficialInfo = { id: string; title: string; pages: number; afterPages: number; sourcePage: string };
+export type ExamPaper = { sections: (Omit<SectionSpec, "questions"> & { items: ExamQuestion[] })[]; official?: OfficialInfo };
 /** Question number -> correct option id or Hanzi. Free-writing tasks have no key. */
 export type ExamKeys = Record<string, string>;
 

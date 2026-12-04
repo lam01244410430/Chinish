@@ -200,6 +200,19 @@
       "r_hanzi": "Choose the word with this meaning",
       "w_hanzi": "Write the Chinese characters",
       "w_essay": "Write a short text using these words"
-    }
+    },
+    "officialTitle": "Official papers",
+    "free": "Free",
+    "officialIntro": "Real HSK 2.0 papers and the HSK 3.0 sample papers, shown as published with the original recording, unmodified. You fill in the answer sheet beside the paper; it is marked against the publisher's answer key. This section is free. The clock starts when you press Start.",
+    "officialSource": "Source: Chinese Testing International,",
+    "notInstalled": "Paper files are not installed on this server",
+    "generatedTitle": "Generated practice papers",
+    "officialBadge": "official paper",
+    "generatedBadge": "generated",
+    "officialNote": "The number of correct answers is a raw score for self-assessment, not an official HSK score (official scores are scaled per test session). Writing answers are not marked automatically.",
+    "selfCheck": "{n} writing answers to check yourself",
+    "refAnswer": "Reference answer:",
+    "transcriptKey": "Listening transcript and answer key (original)",
+    "recording": "Original recording"
   }
 }

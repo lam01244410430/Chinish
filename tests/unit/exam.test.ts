@@ -1,8 +1,12 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { generateExam, gradeExam } from "@/server/exam-gen";
 import { EXAM_SPECS, examClock } from "@/server/exam-spec";
-import { getExam, nextSection, saveAnswers, startExam, submitExam } from "@/server/exams";
+import { getExam, nextSection, saveAnswers, startExam, startOfficialExam, submitExam } from "@/server/exams";
+import { listOfficialPapers, officialExam, officialFile } from "@/server/official";
 import { seededRng, type LessonWordData } from "@/server/exercises";
 import { createUser } from "@/server/users";
 
@@ -122,5 +126,71 @@ describe("generateExam listening", () => {
     const grow = { id: "p2", simplified: "长", pinyin: "zhǎng", meaningEn: "to grow", meaningVi: "lớn lên" };
     const { paper } = generateExam([{ kind: "listening", questions: 30, minutes: 1 }], [long, ...words.slice(0, 5)], [grow, ...words], seededRng(3), 4, false);
     expect(paper.sections[0]!.items.map((q) => q.audioText)).not.toContain("长");
+  });
+});
+
+describe("official papers", () => {
+  let userId: string;
+  beforeAll(async () => {
+    // The papers themselves are not in the repository; an audio file marks a paper as installed.
+    const dir = mkdtempSync(path.join(tmpdir(), "official-"));
+    for (const id of ["hsk2-4", "hsk3-2"]) {
+      mkdirSync(path.join(dir, id));
+      writeFileSync(path.join(dir, id, "audio.mp3"), "");
+    }
+    process.env.OFFICIAL_PAPERS_DIR = dir;
+    userId = (await createUser({ email: `official-${Date.now()}@example.com`, password: "password123" })).id;
+  });
+  afterAll(async () => {
+    delete process.env.OFFICIAL_PAPERS_DIR;
+    await db.user.delete({ where: { id: userId } });
+  });
+
+  it("lists every level of both standards with the published section sizes", () => {
+    const papers = listOfficialPapers();
+    expect(papers.map((p) => p.id)).toEqual([1, 2, 3, 4, 5, 6].flatMap((l) => [`hsk2-${l}`]).concat([1, 2, 3, 4, 5, 6].map((l) => `hsk3-${l}`)));
+    for (const p of papers) {
+      expect(p.sections.map((s) => [s.kind, s.questions])).toEqual(EXAM_SPECS[p.standard][p.level]!.map((s) => [s.kind, s.questions]));
+      expect(p.available).toBe(p.id === "hsk2-4" || p.id === "hsk3-2");
+    }
+  });
+
+  it("numbers questions without gaps and keys every objective question", () => {
+    const { paper, keys } = officialExam("hsk2-4")!;
+    const items = paper.sections.flatMap((s) => s.items);
+    expect(items.map((q) => q.number)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
+    expect(items.filter((q) => q.sheet !== "text").every((q) => keys[q.number])).toBe(true);
+    expect(items.filter((q) => q.sheet === "text").some((q) => keys[q.number])).toBe(false);
+    expect(items.find((q) => q.number === 1)!.sheet).toBe("tf");
+    expect(keys[56]).toMatch(/^[ABC]{3}$/);
+  });
+
+  it("does not start a paper whose files are missing", async () => {
+    await expect(startOfficialExam(userId, "hsk3-1")).rejects.toThrow("Unknown exam");
+  });
+
+  it("keeps the key and the reference answers back until the paper is handed in", async () => {
+    const { attemptId } = await startOfficialExam(userId, "hsk3-2", at(0));
+    const running = await getExam(userId, attemptId, at(1));
+    expect(running.paper.official?.id).toBe("hsk3-2");
+    expect(running).not.toHaveProperty("keys");
+    expect(JSON.stringify(running.paper)).not.toContain("key");
+
+    const { keys } = officialExam("hsk3-2")!;
+    await saveAnswers(userId, attemptId, { 1: keys[1]!, 2: "?" }, at(1));
+    await nextSection(userId, attemptId, 0, at(2));
+    await nextSection(userId, attemptId, 1, at(3));
+    await saveAnswers(userId, attemptId, { 60: keys[60]! }, at(4));
+    const done = await submitExam(userId, attemptId, at(5));
+    expect(done.status).toBe("submitted");
+    if (done.status !== "submitted") return;
+    expect(done.result.map((r) => [r.kind, r.correct, r.total])).toEqual([["listening", 1, 25], ["reading", 0, 25], ["writing", 1, 10]]);
+  });
+
+  it("serves only page images and the recording", () => {
+    expect(officialFile("hsk3-2", "page-01.png")).toMatchObject({ type: "image/png", afterExam: false });
+    expect(officialFile("hsk3-2", "after-01.png")?.afterExam).toBe(true);
+    expect(officialFile("hsk3-2", "../hsk2-4/audio.mp3")).toBeNull();
+    expect(officialFile("nope", "audio.mp3")).toBeNull();
   });
 });

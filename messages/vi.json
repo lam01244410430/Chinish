@@ -200,6 +200,19 @@
       "r_hanzi": "Chọn từ có nghĩa này",
       "w_hanzi": "Viết chữ Hán",
       "w_essay": "Viết một đoạn văn dùng các từ này"
-    }
+    },
+    "officialTitle": "Đề chính thức",
+    "free": "Miễn phí",
+    "officialIntro": "Đề thi thật HSK 2.0 và đề mẫu HSK 3.0, hiện nguyên trang đề và audio gốc, không chỉnh sửa. Bạn điền phiếu trả lời bên cạnh; bài được chấm theo đáp án do đơn vị ra đề công bố. Mục này miễn phí. Đồng hồ chạy ngay khi bấm Bắt đầu.",
+    "officialSource": "Nguồn: Chinese Testing International,",
+    "notInstalled": "Chưa cài file đề trên máy chủ",
+    "generatedTitle": "Đề luyện tập tự sinh",
+    "officialBadge": "đề chính thức",
+    "generatedBadge": "đề tự sinh",
+    "officialNote": "Số câu đúng là điểm thô để tự đánh giá, không phải điểm HSK chính thức (điểm chính thức được quy đổi theo từng kỳ thi). Câu viết không chấm tự động.",
+    "selfCheck": "{n} câu viết tự đối chiếu",
+    "refAnswer": "Đáp án tham khảo:",
+    "transcriptKey": "Lời thoại phần nghe và đáp án (bản gốc)",
+    "recording": "Audio gốc"
   }
 }

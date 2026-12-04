@@ -4,6 +4,7 @@ import { badRequest, notFound } from "./errors";
 import { gradeExam, generateExam, type ExamKeys, type ExamPaper, type ExamWord, type SectionResult } from "./exam-gen";
 import { examClock, examSpec, GRACE_SECONDS } from "./exam-spec";
 import { seededRng } from "./exercises";
+import { officialExam, referenceAnswers } from "./official";
 
 const shortMeaning = (senses: string[]) => senses[0]?.split(";")[0]?.trim() || null;
 const wordSelect = { id: true, simplified: true, pinyinMarks: true, meaningEn: true, meaningVi: true } as const;
@@ -33,6 +34,16 @@ export async function startExam(userId: string, standard: string, level: number,
   const { paper, keys } = generateExam(spec, targets.map(toData), pool.map(toData), seededRng(seed), level <= 2 ? 3 : 4, level >= 4);
   const attempt = await db.examAttempt.create({
     data: { userId, standard, level, paper, keys, sectionStart: now, startedAt: now },
+  });
+  return { attemptId: attempt.id };
+}
+
+/** Starts an attempt at an official paper: the paper is shown as published, only the answer sheet is ours. */
+export async function startOfficialExam(userId: string, paperId: string, now = new Date()) {
+  const exam = officialExam(paperId);
+  if (!exam) throw badRequest("Unknown exam");
+  const attempt = await db.examAttempt.create({
+    data: { userId, standard: exam.standard, level: exam.level, origin: "official", paper: exam.paper, keys: exam.keys, sectionStart: now, startedAt: now },
   });
   return { attemptId: attempt.id };
 }
@@ -67,7 +78,8 @@ function view(a: Attempt, now: Date) {
   const paper = paperOf(a);
   const base = { attemptId: a.id, standard: a.standard, level: a.level, origin: a.origin, paper, answers: answersOf(a), startedAt: a.startedAt };
   if (a.submittedAt) {
-    return { ...base, status: "submitted" as const, submittedAt: a.submittedAt, result: a.result as unknown as SectionResult[], keys: a.keys as ExamKeys };
+    const refs = paper.official ? referenceAnswers(paper.official.id) : {};
+    return { ...base, status: "submitted" as const, submittedAt: a.submittedAt, result: a.result as unknown as SectionResult[], keys: a.keys as ExamKeys, refs };
   }
   const clock = examClock(paper.sections, a.sectionIndex, a.sectionStart, now);
   return { ...base, status: "running" as const, sectionIndex: a.sectionIndex, secondsLeft: clock.secondsLeft };
@@ -121,6 +133,7 @@ export async function listExamAttempts(userId: string, now = new Date()) {
     attemptId: a.id,
     standard: a.standard,
     level: a.level,
+    origin: a.origin,
     startedAt: a.startedAt,
     submitted: Boolean(a.submittedAt),
     result: (a.result as unknown as SectionResult[] | null) ?? null,
