@@ -48,7 +48,17 @@ export function generateExam(spec: SectionSpec[], targets: ExamWord[], pool: Exa
   const keys: ExamKeys = {};
   let cursor = 0;
   let number = 0;
-  const nextWord = () => usable[cursor++ % usable.length]!;
+  // The browser voice picks one reading of a polyphone (长 cháng / zhǎng), so such words are not used for listening.
+  const readings = new Map<string, Set<string>>();
+  for (const w of [...targets, ...pool]) readings.set(w.simplified, (readings.get(w.simplified) ?? new Set()).add(w.pinyin));
+  const oneReading = (w: ExamWord) => readings.get(w.simplified)!.size === 1;
+  const nextWord = (ok: (w: ExamWord) => boolean = () => true) => {
+    for (let tries = 0; tries < usable.length; tries++) {
+      const w = usable[cursor++ % usable.length]!;
+      if (ok(w)) return w;
+    }
+    return usable[cursor++ % usable.length]!;
+  };
   const distractors = (w: ExamWord, count: number) => {
     const picked: ExamWord[] = [];
     for (const c of shuffle(others, rng)) {
@@ -75,7 +85,7 @@ export function generateExam(spec: SectionSpec[], targets: ExamWord[], pool: Exa
     if (type === "w_essay") {
       return { number, type, words: Array.from({ length: ESSAY_WORDS }, () => nextWord().simplified) };
     }
-    const w = nextWord();
+    const w = nextWord(type.startsWith("l_") ? oneReading : undefined);
     switch (type) {
       case "l_tf":
         return { number, type, audioText: w.simplified, pinyin: w.pinyin, meaning: meaning(trueFalse(w)) };

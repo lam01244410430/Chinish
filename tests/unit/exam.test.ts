@@ -115,3 +115,12 @@ describe("generateExam distractors", () => {
     }
   });
 });
+
+describe("generateExam listening", () => {
+  it("does not read out a word with two readings", () => {
+    const long = { id: "p1", simplified: "长", pinyin: "cháng", meaningEn: "long", meaningVi: "dài" };
+    const grow = { id: "p2", simplified: "长", pinyin: "zhǎng", meaningEn: "to grow", meaningVi: "lớn lên" };
+    const { paper } = generateExam([{ kind: "listening", questions: 30, minutes: 1 }], [long, ...words.slice(0, 5)], [grow, ...words], seededRng(3), 4, false);
+    expect(paper.sections[0]!.items.map((q) => q.audioText)).not.toContain("长");
+  });
+});
