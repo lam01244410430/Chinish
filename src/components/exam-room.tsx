@@ -33,6 +33,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const [saveFailed, setSaveFailed] = useState(false);
   const deadline = useRef(0);
   const playCount = useRef<Record<number, number>>({});
+  const draft = useRef(false);
   const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
 
   const apply = useCallback((e: ExamView) => {
@@ -86,6 +87,16 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const section = running ? running.paper.sections[running.sectionIndex]! : null;
   const question = section?.items[Math.min(at, section.items.length - 1)] ?? null;
   live.current = { answers, items: section?.items ?? [] };
+
+  // Text being typed is saved after a pause, so a reload keeps the draft.
+  useEffect(() => {
+    if (!draft.current) return;
+    const id = setTimeout(() => {
+      draft.current = false;
+      void flush().catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [answers, flush]);
 
   const play = useCallback((q: ExamQuestion) => {
     if (!q.audioText) return;
@@ -260,12 +271,12 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
           )}
           {q.type === "w_hanzi" && (
             <input className="input hanzi max-w-xs text-2xl" lang="zh" autoComplete="off" value={value} aria-label={t("task.w_hanzi")} data-testid="exam-input"
-              onChange={(e) => setAnswers((a) => ({ ...a, [q.number]: e.target.value }))} onBlur={(e) => save(q.number, e.target.value)} />
+              onChange={(e) => { draft.current = true; setAnswers((a) => ({ ...a, [q.number]: e.target.value })); }} onBlur={(e) => save(q.number, e.target.value)} />
           )}
           {q.type === "w_essay" && (
             <>
               <textarea className="input hanzi min-h-48 text-lg" lang="zh" maxLength={2000} value={value} aria-label={t("task.w_essay")}
-                onChange={(e) => setAnswers((a) => ({ ...a, [q.number]: e.target.value }))} onBlur={(e) => save(q.number, e.target.value)} />
+                onChange={(e) => { draft.current = true; setAnswers((a) => ({ ...a, [q.number]: e.target.value })); }} onBlur={(e) => save(q.number, e.target.value)} />
               <div className="text-sm text-muted">{t("chars", { n: [...value.replace(/\s/g, "")].length })}</div>
             </>
           )}

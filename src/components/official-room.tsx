@@ -21,6 +21,7 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   const [confirm, setConfirm] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const deadline = useRef(0);
+  const draft = useRef(false);
   const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
 
   const apply = useCallback((e: ExamView) => {
@@ -66,6 +67,16 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
 
   const section = running ? running.paper.sections[running.sectionIndex]! : null;
   live.current = { answers, items: section?.items ?? [] };
+
+  // Text being typed is saved after a pause, so a reload keeps the draft.
+  useEffect(() => {
+    if (!draft.current) return;
+    const id = setTimeout(() => {
+      draft.current = false;
+      void flush().catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [answers, flush]);
 
   const save = (number: number, value: string) => {
     api(`/api/exams/${attemptId}/answer`, { body: { answers: { [number]: value } } }).then(
@@ -176,7 +187,10 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
     autoComplete: "off",
     "aria-label": String(q.number),
     "data-testid": `sheet-${q.number}`,
-    onChange: (e: { target: { value: string } }) => setAnswers((a) => ({ ...a, [q.number]: clean(e.target.value) })),
+    onChange: (e: { target: { value: string } }) => {
+      draft.current = true;
+      setAnswers((a) => ({ ...a, [q.number]: clean(e.target.value) }));
+    },
     onBlur: (e: { target: { value: string } }) => save(q.number, clean(e.target.value)),
   });
 
