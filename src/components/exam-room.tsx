@@ -236,7 +236,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
 
       {saveFailed && <p role="alert" className="bg-brand px-4 py-1 text-center text-sm text-white">{t("saveFailed")}</p>}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 md:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 md:flex-row landscape:flex-row">
         <main className={`card flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 ${FONT_SIZES[font]}`}>
           <div className="flex items-center gap-3">
             <span className="rounded bg-[#1f3a5f] px-2.5 py-1 text-sm font-bold text-white" data-testid="exam-number">{q.number}</span>
@@ -297,9 +297,9 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
           </div>
         </main>
 
-        <aside className="card flex shrink-0 flex-col gap-3 p-3 md:w-64">
+        <aside className="card flex shrink-0 flex-col gap-3 overflow-y-auto p-3 md:w-64 landscape:w-64">
           <div className="text-sm font-bold">{t("sheet")} · {answered}/{sec.items.length}</div>
-          <div className="grid max-h-40 grid-cols-8 gap-1 overflow-y-auto md:max-h-none md:grid-cols-5">
+          <div className="grid max-h-40 grid-cols-8 gap-1 overflow-y-auto md:max-h-none md:grid-cols-5 landscape:max-h-none landscape:shrink-0 landscape:grid-cols-5">
             {sec.items.map((i, idx) => {
               const done = Boolean((answers[i.number] ?? "").trim());
               return (
