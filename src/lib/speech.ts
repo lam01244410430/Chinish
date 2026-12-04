@@ -17,14 +17,15 @@ export function zhVoice(): SpeechSynthesisVoice | null {
   return voices.find((v) => lang(v) === "zh-cn") ?? voices.find(mandarin) ?? null;
 }
 
-/** Speaks Chinese text with the browser voice. Returns false when no Chinese voice exists. */
-export function speak(text: string, rate = 0.85): boolean {
+/** Speaks Chinese text with the browser voice. Returns false when no Chinese voice exists. `onStart` runs once sound begins. */
+export function speak(text: string, rate = 0.85, onStart?: () => void): boolean {
   const voice = zhVoice();
   if (!voice) return false;
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;
   u.rate = rate;
+  if (onStart) u.onstart = onStart;
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(u);
   return true;

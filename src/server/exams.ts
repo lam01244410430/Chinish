@@ -15,7 +15,7 @@ const toData = (w: { id: string; simplified: string; pinyinMarks: string; meanin
   meaningEn: shortMeaning(w.meaningEn),
   meaningVi: shortMeaning(w.meaningVi),
   glosses: [...w.meaningEn.map((m) => `en:${m}`), ...w.meaningVi.map((m) => `vi:${m}`)].flatMap((m) =>
-    m.slice(3).split(";").map((g) => m.slice(0, 3) + g.trim().toLowerCase()).filter((g) => g.length > 3),
+    m.slice(3).split(";").map((g) => m.slice(0, 3) + (g.replace(/\([^)]*\)/g, "").trim() || g.trim()).toLowerCase()).filter((g) => g.length > 3),
   ),
 });
 

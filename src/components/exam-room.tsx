@@ -33,6 +33,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const [saveFailed, setSaveFailed] = useState(false);
   const deadline = useRef(0);
   const playCount = useRef<Record<number, number>>({});
+  const draft = useRef(false);
   const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
 
   const apply = useCallback((e: ExamView) => {
@@ -49,16 +50,30 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   }, []);
 
   /** Sends every answer of the open section, including text still being typed. */
-  const flush = useCallback(async () => {
-    const { answers: a, items } = live.current;
-    const mine = Object.fromEntries(items.filter((q) => a[q.number] !== undefined).map((q) => [q.number, a[q.number]!]));
-    if (Object.keys(mine).length) await api(`/api/exams/${attemptId}/answer`, { body: { answers: mine } });
+  // Saves go out one at a time, each with the answers as they are when it is sent, so an older save never lands last.
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const flush = useCallback(() => {
+    const send = async () => {
+      const { answers: a, items } = live.current;
+      const mine = Object.fromEntries(items.filter((q) => a[q.number] !== undefined).map((q) => [q.number, a[q.number]!]));
+      if (Object.keys(mine).length) await api(`/api/exams/${attemptId}/answer`, { body: { answers: mine } });
+    };
+    return (sending.current = sending.current.catch(() => undefined).then(send));
   }, [attemptId]);
 
   const refresh = useCallback(
     () => api<ExamView>(`/api/exams/${attemptId}`).then((e) => apply(e), () => setError(true)),
     [attemptId, apply],
   );
+
+  // Plays already used survive a reload of the room.
+  const playsKey = `exam-plays-${attemptId}`;
+  useEffect(() => {
+    try {
+      playCount.current = JSON.parse(sessionStorage.getItem(playsKey) ?? "{}");
+      setPlays({ ...playCount.current });
+    } catch {}
+  }, [playsKey]);
 
   useEffect(() => {
     void refresh();
@@ -87,14 +102,28 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const question = section?.items[Math.min(at, section.items.length - 1)] ?? null;
   live.current = { answers, items: section?.items ?? [] };
 
+  // Text being typed is saved after a pause, so a reload keeps the draft.
+  useEffect(() => {
+    if (!draft.current) return;
+    const id = setTimeout(() => {
+      draft.current = false;
+      void flush().catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [answers, flush]);
+
   const play = useCallback((q: ExamQuestion) => {
     if (!q.audioText) return;
     const used = playCount.current[q.number] ?? 0;
     if (used >= MAX_PLAYS) return;
-    if (!speak(q.audioText)) return setVoice(false);
-    playCount.current[q.number] = used + 1;
-    setPlays({ ...playCount.current });
-  }, []);
+    // A play counts once it is heard: browsers can block speech that no tap started.
+    const heard = () => {
+      playCount.current[q.number] = used + 1;
+      setPlays({ ...playCount.current });
+      sessionStorage.setItem(playsKey, JSON.stringify(playCount.current));
+    };
+    if (!speak(q.audioText, undefined, heard)) setVoice(false);
+  }, [playsKey]);
 
   // Audio starts by itself when a listening question opens, as in the test room.
   const questionNumber = question?.number;
@@ -215,7 +244,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
 
       {saveFailed && <p role="alert" className="bg-brand px-4 py-1 text-center text-sm text-white">{t("saveFailed")}</p>}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 md:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 md:flex-row landscape:flex-row">
         <main className={`card flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 ${FONT_SIZES[font]}`}>
           <div className="flex items-center gap-3">
             <span className="rounded bg-[#1f3a5f] px-2.5 py-1 text-sm font-bold text-white" data-testid="exam-number">{q.number}</span>
@@ -260,12 +289,12 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
           )}
           {q.type === "w_hanzi" && (
             <input className="input hanzi max-w-xs text-2xl" lang="zh" autoComplete="off" value={value} aria-label={t("task.w_hanzi")} data-testid="exam-input"
-              onChange={(e) => setAnswers((a) => ({ ...a, [q.number]: e.target.value }))} onBlur={(e) => save(q.number, e.target.value)} />
+              onChange={(e) => { draft.current = true; setAnswers((a) => ({ ...a, [q.number]: e.target.value })); }} onBlur={(e) => save(q.number, e.target.value)} />
           )}
           {q.type === "w_essay" && (
             <>
               <textarea className="input hanzi min-h-48 text-lg" lang="zh" maxLength={2000} value={value} aria-label={t("task.w_essay")}
-                onChange={(e) => setAnswers((a) => ({ ...a, [q.number]: e.target.value }))} onBlur={(e) => save(q.number, e.target.value)} />
+                onChange={(e) => { draft.current = true; setAnswers((a) => ({ ...a, [q.number]: e.target.value })); }} onBlur={(e) => save(q.number, e.target.value)} />
               <div className="text-sm text-muted">{t("chars", { n: [...value.replace(/\s/g, "")].length })}</div>
             </>
           )}
@@ -276,9 +305,9 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
           </div>
         </main>
 
-        <aside className="card flex shrink-0 flex-col gap-3 p-3 md:w-64">
+        <aside className="card flex shrink-0 flex-col gap-3 overflow-y-auto p-3 md:w-64 landscape:w-64">
           <div className="text-sm font-bold">{t("sheet")} · {answered}/{sec.items.length}</div>
-          <div className="grid max-h-40 grid-cols-8 gap-1 overflow-y-auto md:max-h-none md:grid-cols-5">
+          <div className="grid max-h-40 grid-cols-8 gap-1 overflow-y-auto md:max-h-none md:grid-cols-5 landscape:max-h-none landscape:shrink-0 landscape:grid-cols-5">
             {sec.items.map((i, idx) => {
               const done = Boolean((answers[i.number] ?? "").trim());
               return (

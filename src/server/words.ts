@@ -21,11 +21,19 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   // One dictionary entry per character of a multi-character word.
   const charRows = chars.length > 1
     ? await db.$queryRaw<(RelatedRow & { ord: number })[]>`
-        SELECT DISTINCT ON (simplified) id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+        SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
         FROM word WHERE simplified = ANY (${chars})
-        ORDER BY simplified, hsk_level NULLS LAST, id`
+        ORDER BY hsk_level NULLS LAST, id`
     : [];
-  const characters = chars.flatMap((c) => charRows.filter((r) => r.simplified === c).map(toSummary));
+  // Prefer the entry read the way the character is read in this word (觉 in 觉得 is jué, not jiào).
+  const syllables = w.pinyinMarks.toLowerCase().split(/\s+/);
+  const hanzi = [...w.simplified];
+  const sound = (c: string) => (syllables.length === hanzi.length ? syllables[hanzi.indexOf(c)] : undefined);
+  const characters = chars.flatMap((c) => {
+    const rows = charRows.filter((r) => r.simplified === c);
+    const row = rows.find((r) => r.pinyin_marks.toLowerCase() === sound(c)) ?? rows[0];
+    return row ? [toSummary(row)] : [];
+  });
   const saved = userId ? (await db.reviewCard.count({ where: { userId, wordId: id } })) > 0 : false;
 
   return {

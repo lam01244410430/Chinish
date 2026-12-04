@@ -11,7 +11,11 @@ export const QUEUE_SIZE = 20;
 /** Adds a word to the user's review queue. Does nothing if the card already exists. */
 export async function addCard(tx: Tx, userId: string, wordId: string, origin: "saved" | "lesson_fail", now = new Date()) {
   const existing = await tx.reviewCard.findUnique({ where: { userId_wordId: { userId, wordId } } });
-  if (existing) return existing;
+  if (existing) {
+    // A word missed in a lesson comes back into the due queue now.
+    if (origin === "lesson_fail" && existing.due > now) return tx.reviewCard.update({ where: { id: existing.id }, data: { due: now } });
+    return existing;
+  }
   return tx.reviewCard.create({ data: { userId, wordId, origin, ...newCard(now) } });
 }
 
