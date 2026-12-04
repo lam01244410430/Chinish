@@ -200,6 +200,19 @@
       "r_hanzi": "选择对应的词",
       "w_hanzi": "写汉字",
       "w_essay": "用所给词语写一段话"
-    }
+    },
+    "officialTitle": "官方试卷",
+    "free": "免费",
+    "officialIntro": "HSK 2.0 真题和 HSK 3.0 样卷，按原样显示试卷和原始录音，未作修改。请在右侧答题卡上作答，系统按官方答案评分。本栏目免费。点击“开始”后立即计时。",
+    "officialSource": "来源：汉考国际，",
+    "notInstalled": "服务器上尚未安装试卷文件",
+    "generatedTitle": "自动生成的练习卷",
+    "officialBadge": "官方试卷",
+    "generatedBadge": "自动生成",
+    "officialNote": "答对题数为原始分，仅供自测，不是 HSK 正式成绩（正式成绩按考次换算）。书写题不自动评分。",
+    "selfCheck": "{n} 道书写题请自行对照",
+    "refAnswer": "参考答案：",
+    "transcriptKey": "听力材料及答案（原件）",
+    "recording": "原始录音"
   }
 }
