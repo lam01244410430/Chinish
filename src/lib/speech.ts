@@ -3,7 +3,10 @@
 export function zhVoice(): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
   const voices = window.speechSynthesis.getVoices();
-  return voices.find((v) => v.lang.replace("_", "-").toLowerCase() === "zh-cn") ?? voices.find((v) => v.lang.toLowerCase().startsWith("zh")) ?? null;
+  const lang = (v: SpeechSynthesisVoice) => v.lang.replace("_", "-").toLowerCase();
+  // Mandarin only: zh-HK / yue voices speak Cantonese.
+  const mandarin = (v: SpeechSynthesisVoice) => /^(zh(-hans)?(-(cn|sg|tw))?|zh-hant-tw|cmn(-.*)?)$/.test(lang(v));
+  return voices.find((v) => lang(v) === "zh-cn") ?? voices.find(mandarin) ?? null;
 }
 
 /** Speaks Chinese text with the browser voice. Returns false when no Chinese voice exists. */
