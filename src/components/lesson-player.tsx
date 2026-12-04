@@ -317,6 +317,14 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
               <div>
                 <p className={`font-extrabold ${feedback.correct ? "text-jade-dark" : "text-brand-dark"}`}>{feedback.correct ? (combo >= 3 ? t("combo", { n: combo }) : t("correct")) : t("wrong")}</p>
                 {!feedback.correct && correctLabel && <p className="text-sm">{t("answerIs")} <span className="font-semibold">{labelText(correctLabel.label)}</span></p>}
+                {!feedback.correct && current.type === "matching" && typeof feedback.correctAnswer === "object" && (
+                  <ul className="text-sm" data-testid="correct-pairs">
+                    {current.left.map((l) => {
+                      const right = current.right.find((r) => r.id === (feedback.correctAnswer as Record<string, string>)[l.id]);
+                      return <li key={l.id}><span className="hanzi font-semibold">{labelText(l.label)}</span> = {right ? labelText(right.label) : ""}</li>;
+                    })}
+                  </ul>
+                )}
                 {retrying && <p className="text-xs text-muted">{t("retryNote")}</p>}
               </div>
             </div>
