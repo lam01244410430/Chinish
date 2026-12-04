@@ -61,6 +61,15 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
     [attemptId, apply],
   );
 
+  // Plays already used survive a reload of the room.
+  const playsKey = `exam-plays-${attemptId}`;
+  useEffect(() => {
+    try {
+      playCount.current = JSON.parse(sessionStorage.getItem(playsKey) ?? "{}");
+      setPlays({ ...playCount.current });
+    } catch {}
+  }, [playsKey]);
+
   useEffect(() => {
     void refresh();
     void voicesReady().then(setVoice);
@@ -105,7 +114,8 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
     if (!speak(q.audioText)) return setVoice(false);
     playCount.current[q.number] = used + 1;
     setPlays({ ...playCount.current });
-  }, []);
+    sessionStorage.setItem(playsKey, JSON.stringify(playCount.current));
+  }, [playsKey]);
 
   // Audio starts by itself when a listening question opens, as in the test room.
   const questionNumber = question?.number;
