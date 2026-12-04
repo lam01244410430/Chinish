@@ -57,7 +57,7 @@ Related words on the detail page: other words sharing at least one character, HS
 
 - Content is generated, not authored: each HSK level's terms are taken in source `ID` order and
   cut into lessons of 10 words; lessons are grouped into units of 5.
-  HSK 1: 500 terms → 50 lessons → 10 units. HSK 2: 772 terms → 78 lessons (last has 2 words, merged into lesson 77) → 77 lessons → 16 units (last unit 2 lessons).
+  HSK 1: 500 terms → 50 lessons → 10 units. HSK 2: 772 terms → 77 lessons (the 2 leftover words join lesson 77) → 16 units (the last has 2 lessons).
 - Affix example terms (`Variants[].Example`) are excluded from exercises.
 - Unlock rule: a fresh user has only HSK 1 / Unit 1 / Lesson 1 unlocked. A lesson unlocks when the
   previous lesson in path order has a best score ≥ 80%. HSK 2 Lesson 1 follows the last HSK 1 lesson.
