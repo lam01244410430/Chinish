@@ -44,10 +44,14 @@ async function sync(attempt: Attempt, now: Date): Promise<Attempt> {
 }
 
 async function finish(attempt: Attempt, at: Date): Promise<Attempt> {
-  const result = gradeExam(paperOf(attempt), attempt.keys as ExamKeys, answersOf(attempt));
-  // The guard on submittedAt keeps a second, concurrent finish from overwriting the first.
-  await db.examAttempt.updateMany({ where: { id: attempt.id, submittedAt: null }, data: { submittedAt: at, result } });
-  return db.examAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+  return db.$transaction(async (tx) => {
+    // Lock the row so an answer being saved right now is either graded or refused, never stored ungraded.
+    await tx.$queryRaw`SELECT id FROM exam_attempt WHERE id = ${attempt.id} FOR UPDATE`;
+    const fresh = await tx.examAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    if (fresh.submittedAt) return fresh;
+    const result = gradeExam(paperOf(fresh), fresh.keys as ExamKeys, answersOf(fresh));
+    return tx.examAttempt.update({ where: { id: fresh.id }, data: { submittedAt: at, result } });
+  });
 }
 
 async function load(userId: string, attemptId: string, now: Date): Promise<Attempt> {
