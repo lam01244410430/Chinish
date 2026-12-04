@@ -84,9 +84,10 @@ export function generateExercises(
 
   const matchWords = pickDistinct(words.filter(hasMeaning), [], meaningClash, MATCH_SIZE);
   const useMatching = matchWords.length === MATCH_SIZE;
-  const choiceCount = useMatching ? words.length - 1 : words.length;
+  // Matching takes the place of one choice question, for a word the matching exercise already covers.
+  const asked = useMatching ? words.filter((w) => w !== matchWords[0]) : words;
 
-  const choiceWords = reviewWords.length ? shuffle([...words.slice(0, choiceCount), ...reviewWords], rng) : words.slice(0, choiceCount);
+  const choiceWords = reviewWords.length ? shuffle([...asked, ...reviewWords], rng) : asked;
   const reviewIds = new Set(reviewWords.map((w) => w.id));
 
   for (let i = 0; i < choiceWords.length; i++) {
