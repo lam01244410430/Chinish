@@ -69,11 +69,13 @@ function pickDistinct(candidates: LessonWordData[], taken: LessonWordData[], cla
 /**
  * One exercise per lesson word with mixed choice types; the last slot is a matching
  * exercise over four of the lesson's words. A 10-word lesson gives 10 exercises.
+ * `reviewWords` (from earlier lessons) are interleaved as extra choice exercises.
  */
 export function generateExercises(
   lessonWords: LessonWordData[],
   pool: LessonWordData[],
   rng: Rng,
+  reviewWords: LessonWordData[] = [],
 ): { exercises: Exercise[]; keys: ExerciseKey[] } {
   const exercises: Exercise[] = [];
   const keys: ExerciseKey[] = [];
@@ -84,8 +86,11 @@ export function generateExercises(
   const useMatching = matchWords.length === MATCH_SIZE;
   const choiceCount = useMatching ? words.length - 1 : words.length;
 
-  for (let i = 0; i < choiceCount; i++) {
-    const w = words[i]!;
+  const choiceWords = reviewWords.length ? shuffle([...words.slice(0, choiceCount), ...reviewWords], rng) : words.slice(0, choiceCount);
+  const reviewIds = new Set(reviewWords.map((w) => w.id));
+
+  for (let i = 0; i < choiceWords.length; i++) {
+    const w = choiceWords[i]!;
     let type = CHOICE_CYCLE[i % CHOICE_CYCLE.length]!;
     if (type === "mc_meaning" && !hasMeaning(w)) type = "hanzi_to_pinyin";
     const index = exercises.length;
@@ -104,7 +109,7 @@ export function generateExercises(
       options = shuffle([w, ...ds], rng).map((x) => ({ id: x.id, label: { zh: x.simplified } }));
       prompt = type === "listening" ? { audioText: w.simplified, pinyin: w.pinyin } : { pinyin: w.pinyin };
     }
-    exercises.push({ index, type, prompt, options });
+    exercises.push({ index, type, prompt, options, ...(reviewIds.has(w.id) ? { review: true } : {}) });
     keys.push({ type, wordIds: [w.id], correct: w.id });
   }
 

@@ -1,0 +1,132 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** Smoke flow: search -> word -> sign up -> lesson -> review. Needs a seeded database. */
+test("search, word detail, lesson and review", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  // Dictionary: each query form finds 你好.
+  for (const q of ["你好", "nihao", "hello", "xin chào"]) {
+    await page.goto(`/dictionary?q=${encodeURIComponent(q)}`);
+    await expect(page.getByTestId("search-results").getByText("你好", { exact: true }).first()).toBeVisible();
+  }
+  await page.goto("/dictionary?q=zzzzqqqqxxxx");
+  await expect(page.getByTestId("search-empty")).toBeVisible();
+
+  // Search from the landing page, open the word.
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("你好");
+  await page.getByRole("searchbox").press("Enter");
+  // A click that lands before hydration finishes can be dropped, so wait for the page to settle.
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("search-results").getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
+  await expect(page.getByTestId("pinyin")).toHaveText("nǐ hǎo");
+  await expect(page.getByText("xin chào").first()).toBeVisible();
+  await expect(page.locator("svg.hw")).toHaveCount(2);
+
+  // Saving needs an account.
+  await page.getByRole("button", { name: "Lưu để ôn" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByRole("link", { name: "Tạo tài khoản" }).click();
+  await expect(page).toHaveURL(/\/signup/);
+  await page.getByLabel("Email").fill(`e2e-${Date.now()}@example.com`);
+  await page.getByLabel("Mật khẩu").fill("password123");
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
+  await page.getByRole("button", { name: "Lưu để ôn" }).click();
+  await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
+
+  // Path: only the first lesson is unlocked.
+  await page.goto("/learn");
+  const nodes = page.getByTestId("lesson-node");
+  await expect(nodes).toHaveCount(50);
+  await expect(page.locator('[data-testid="lesson-node"][data-status="unlocked"]')).toHaveCount(1);
+  await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
+
+  // Fail the lesson: next stays locked.
+  await nodes.first().getByRole("link").click();
+  await playLesson(page, 4);
+  await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "false");
+  await page.getByRole("link", { name: "Về lộ trình" }).click();
+  await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
+
+  // Pass it: next unlocks.
+  await nodes.first().getByRole("link").click();
+  await playLesson(page, 0);
+  await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "true");
+  await page.getByRole("link", { name: "Về lộ trình" }).click();
+  await expect(nodes.first()).toHaveAttribute("data-status", "completed");
+  await expect(nodes.nth(1)).toHaveAttribute("data-status", "unlocked");
+
+  // Review: saved word + missed words are due; rate until done.
+  await page.goto("/review");
+  await expect(page.getByTestId("review-card")).toBeVisible();
+  for (let i = 0; i < 30 && !(await page.getByTestId("review-done").isVisible()); i++) {
+    await page.getByTestId("review-show").click();
+    await expect(page.getByTestId("review-answer")).toBeVisible();
+    const card = await page.getByTestId("review-card").locator("p").first().textContent();
+    await page.locator('[data-rating="3"]').click();
+    await expect(page.getByTestId("review-card").locator("p").first()).not.toHaveText(card ?? "", { timeout: 5000 }).catch(() => undefined);
+  }
+  await expect(page.getByTestId("review-done")).toBeVisible();
+
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("stat-streak")).toContainText("1");
+  await expect(page.getByTestId("stat-due")).toContainText("0");
+
+  expect(errors).toEqual([]);
+});
+
+/** Answers every question; the first `wrongCount` first-pass questions get a wrong answer. */
+async function playLesson(page: Page, wrongCount: number) {
+  await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+  const seen = new Set<string>();
+  let wrong = 0;
+  for (let step = 0; step < 60; step++) {
+    const quiz = page.getByTestId("lesson-quiz");
+    const result = page.getByTestId("lesson-result");
+    await expect(quiz.or(result)).toBeVisible();
+    if (await result.isVisible()) return;
+    const index = (await quiz.getAttribute("data-index"))!;
+    const type = await quiz.getAttribute("data-type");
+    const firstPass = !seen.has(index);
+    seen.add(index);
+    const answerWrong = firstPass && wrong < wrongCount;
+    if (answerWrong) wrong++;
+    const key = await correctAnswer(page, index);
+    if (type === "matching") {
+      const pairs = key as Record<string, string>;
+      const lefts = Object.keys(pairs);
+      const rights = answerWrong ? [...lefts.slice(1).map((l) => pairs[l]!), pairs[lefts[0]!]!] : lefts.map((l) => pairs[l]!);
+      for (let i = 0; i < lefts.length; i++) {
+        await page.locator(`[data-left="${lefts[i]}"]`).click();
+        await page.locator(`[data-right="${rights[i]}"]`).click();
+      }
+    } else {
+      const options = await quiz.locator("[data-option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-option")!));
+      const pick = answerWrong ? options.find((o) => o !== key)! : (key as string);
+      await page.locator(`[data-option="${pick}"]`).click();
+    }
+    await page.getByTestId("check").click();
+    await expect(page.getByTestId("feedback")).toHaveAttribute("data-correct", String(!answerWrong));
+    await page.getByTestId("continue").click();
+  }
+  throw new Error("lesson did not finish");
+}
+
+/** The answer key never reaches the browser, so the test reads it from the database. */
+async function correctAnswer(page: Page, index: string): Promise<string | Record<string, string>> {
+  const { PrismaClient } = await import("@prisma/client");
+  const db = new PrismaClient();
+  try {
+    const url = new URL(page.url());
+    const lessonId = url.pathname.split("/").pop()!;
+    const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { lessonId }, orderBy: { startedAt: "desc" } });
+    const key = (attempt.exercises as { keys: ({ correct?: string; pairs?: Record<string, string> })[] }).keys[Number(index)]!;
+    return key.correct ?? key.pairs!;
+  } finally {
+    await db.$disconnect();
+  }
+}

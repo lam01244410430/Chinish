@@ -1,0 +1,49 @@
+import { BookOpen, Flame, GraduationCap, Repeat, Zap } from "lucide-react";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { currentUserId } from "@/server/auth";
+import { getProgress } from "@/server/progress";
+import { LocaleSwitch } from "./locale-switch";
+
+export async function Header() {
+  const t = await getTranslations();
+  const userId = await currentUserId();
+  const progress = userId ? await getProgress(userId) : null;
+  const links = [
+    { href: "/dictionary", label: t("nav.dictionary"), icon: BookOpen },
+    { href: "/learn", label: t("nav.learn"), icon: GraduationCap },
+    { href: "/review", label: t("nav.review"), icon: Repeat, badge: progress?.reviewsDue },
+  ];
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-4 sm:gap-3">
+        <Link href="/" className="mr-1 flex items-center gap-2 text-lg font-extrabold text-brand">
+          <span className="hanzi flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-base text-white">汉</span>
+          <span className="hidden sm:inline">Chinish</span>
+        </Link>
+        <nav className="flex flex-1 items-center gap-0.5 sm:gap-1" aria-label="Main">
+          {links.map(({ href, label, icon: Icon, badge }) => (
+            <Link key={href} href={href} className="relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-ink hover:bg-paper">
+              <Icon size={18} aria-hidden />
+              <span className="hidden sm:inline">{label}</span>
+              <span className="sr-only sm:hidden">{label}</span>
+              {badge ? <span className="rounded-full bg-brand px-1.5 text-[11px] leading-4 font-bold text-white">{badge}</span> : null}
+            </Link>
+          ))}
+        </nav>
+        {progress ? (
+          <Link href="/dashboard" className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm font-bold hover:bg-paper" aria-label={t("nav.dashboard")}>
+            <span className="flex items-center gap-1 text-orange-500"><Flame size={18} aria-hidden />{progress.streak}</span>
+            <span className="flex items-center gap-1 text-gold"><Zap size={18} aria-hidden />{progress.xp}</span>
+          </Link>
+        ) : null}
+        <LocaleSwitch label={t("profile.language")} />
+        {userId ? (
+          <Link href="/profile" className="btn btn-ghost px-3 py-1.5">{t("nav.profile")}</Link>
+        ) : (
+          <Link href="/login" className="btn btn-primary px-3 py-1.5">{t("nav.login")}</Link>
+        )}
+      </div>
+    </header>
+  );
+}

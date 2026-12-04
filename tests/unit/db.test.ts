@@ -63,6 +63,7 @@ describe("word detail", () => {
     expect(d.word.meaningEn.length).toBeGreaterThan(0);
     expect(d.word.meaningVi.length).toBeGreaterThan(0);
     expect(d.related.length).toBeGreaterThan(0);
+    expect(d.characters.map((c) => c.simplified)).toEqual(["学", "习"]);
     expect(d.saved).toBe(false);
   });
 });
@@ -94,6 +95,15 @@ describe("path and lessons", () => {
     expect(lessons.filter((l) => l.status === "completed")).toEqual([]);
     expect(path.levels.map((l) => l.playable)).toEqual([true, true, false, false, false, false, false]);
   });
+  it("interleaves words from earlier lessons into later lessons", async () => {
+    await db.lessonProgress.create({ data: { userId, lessonId: first, status: "completed", bestScore: 1, attempts: 1 } });
+    const { exercises, words } = await startLesson(userId, second, 1);
+    expect(words.length).toBe(10);
+    expect(exercises.length).toBe(12);
+    expect(exercises.filter((e) => e.type !== "matching" && e.review).length).toBe(2);
+    await db.lessonAttempt.deleteMany({ where: { userId } });
+    await db.lessonProgress.deleteMany({ where: { userId } });
+  });
   it("rejects starting a locked lesson", async () => {
     await expect(startLesson(userId, second)).rejects.toMatchObject({ status: 403 });
   });
@@ -113,6 +123,7 @@ describe("path and lessons", () => {
     const p = await getProgress(userId);
     expect(p.xp).toBe(150);
     expect(p.streak).toBe(1);
+    expect(p.xpToday).toBe(150);
     expect(p.levels[0]).toMatchObject({ level: 1, progressPct: 2, lessonsDone: 1, lessonsTotal: 50 });
   });
 });

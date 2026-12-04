@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #d9363e;
+  --color-brand-dark: #b3252c;
+  --color-brand-soft: #fdecec;
+  --color-jade: #12a37f;
+  --color-jade-dark: #0c7d61;
+  --color-jade-soft: #e3f7f1;
+  --color-gold: #f5b301;
+  --color-ink: #1d2433;
+  --color-muted: #667085;
+  --color-line: #e4e7ec;
+  --color-paper: #f7f8fa;
+  --font-hanzi: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Heiti SC", sans-serif;
+  --animate-pop: pop 0.25s ease-out;
+  --animate-shake: shake 0.35s ease-in-out;
+  --animate-rise: rise 0.3s ease-out;
+  --animate-bob: bob 1.6s ease-in-out infinite;
+  --animate-fall: fall 2.2s linear forwards;
+}
+
+@keyframes pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: 0.6; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+body { background: var(--color-paper); color: var(--color-ink); }
+.hanzi { font-family: var(--font-hanzi); }
+
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+.btn-primary { @apply bg-brand text-white shadow-[0_3px_0_var(--color-brand-dark)] hover:brightness-105 active:translate-y-[2px] active:shadow-none; }
+.btn-jade { @apply bg-jade text-white shadow-[0_3px_0_var(--color-jade-dark)] hover:brightness-105 active:translate-y-[2px] active:shadow-none; }
+.btn-ghost { @apply border border-line bg-white text-ink hover:bg-paper; }
+.card { @apply rounded-2xl border border-line bg-white; }
+.input { @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20; }

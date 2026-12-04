@@ -31,6 +31,8 @@ export type ChoiceExercise = {
   type: Exclude<ExerciseType, "matching">;
   prompt: { hanzi?: string; pinyin?: string; audioText?: string };
   options: Option[];
+  /** Word comes from an earlier lesson (interleaved review). */
+  review?: boolean;
 };
 export type MatchingExercise = { index: number; type: "matching"; left: Option[]; right: Option[] };
 export type Exercise = ChoiceExercise | MatchingExercise;

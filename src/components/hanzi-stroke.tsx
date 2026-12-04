@@ -1,0 +1,114 @@
+"use client";
+
+import { Pencil, Play } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import type HanziWriter from "hanzi-writer";
+
+/** Stroke-order animation and tracing practice for one character (data: Make Me a Hanzi). */
+export function HanziStroke({ char, size = 160, autoAnimate = false }: { char: string; size?: number; autoAnimate?: boolean }) {
+  const t = useTranslations("word");
+  const box = useRef<HTMLDivElement>(null);
+  const writer = useRef<HanziWriter | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "missing">("loading");
+  const [mode, setMode] = useState<"idle" | "practice">("idle");
+  const [mistakes, setMistakes] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const el = box.current;
+    setState("loading");
+    setMode("idle");
+    setMistakes(null);
+    void import("hanzi-writer").then(({ default: HW }) => {
+      if (cancelled || !el) return;
+      el.querySelectorAll("svg.hw").forEach((n) => n.remove());
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "hw absolute inset-0");
+      svg.setAttribute("width", String(size));
+      svg.setAttribute("height", String(size));
+      el.appendChild(svg);
+      writer.current = HW.create(svg as unknown as HTMLElement, char, {
+        width: size,
+        height: size,
+        padding: 8,
+        strokeColor: "#1d2433",
+        outlineColor: "#d7dbe3",
+        highlightColor: "#12a37f",
+        drawingColor: "#d9363e",
+        radicalColor: "#d9363e",
+        strokeAnimationSpeed: 1.2,
+        delayBetweenStrokes: 180,
+        charDataLoader: (c, onLoad, onError) => {
+          fetch(`/api/strokes/${encodeURIComponent(c)}`)
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+            .then(onLoad, onError);
+        },
+        onLoadCharDataSuccess: () => {
+          if (cancelled) return;
+          setState("ready");
+          if (autoAnimate) void writer.current?.animateCharacter();
+        },
+        onLoadCharDataError: () => !cancelled && setState("missing"),
+      });
+    });
+    return () => {
+      cancelled = true;
+      el?.querySelectorAll("svg.hw").forEach((n) => n.remove());
+    };
+  }, [char, size, autoAnimate]);
+
+  const animate = () => {
+    setMode("idle");
+    setMistakes(null);
+    writer.current?.cancelQuiz();
+    void writer.current?.showCharacter().then(() => writer.current?.animateCharacter());
+  };
+  const practice = () => {
+    setMode("practice");
+    setMistakes(null);
+    void writer.current?.quiz({
+      showHintAfterMisses: 2,
+      onComplete: (s) => {
+        setMistakes(s.totalMistakes);
+        setMode("idle");
+      },
+    });
+  };
+
+  return (
+    <div className="inline-flex flex-col items-center gap-2">
+      <div
+        ref={box}
+        className="relative touch-none rounded-xl border border-line bg-white"
+        style={{ width: size, height: size }}
+        aria-label={char}
+        role="img"
+      >
+        <svg className="absolute inset-0 text-line" width={size} height={size} aria-hidden>
+          <g stroke="currentColor" strokeDasharray="4 4">
+            <line x1="0" y1="0" x2={size} y2={size} />
+            <line x1={size} y1="0" x2="0" y2={size} />
+            <line x1={size / 2} y1="0" x2={size / 2} y2={size} />
+            <line x1="0" y1={size / 2} x2={size} y2={size / 2} />
+          </g>
+        </svg>
+        {state === "missing" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/90 p-2 text-center">
+            <span className="hanzi text-5xl">{char}</span>
+            <span className="text-xs text-muted">{t("noStroke")}</span>
+          </div>
+        )}
+      </div>
+      {state === "ready" && (
+        <div className="flex gap-2">
+          <button type="button" onClick={animate} className="btn btn-ghost px-2.5 py-1.5 text-xs"><Play size={14} />{t("animate")}</button>
+          <button type="button" onClick={practice} className={`btn px-2.5 py-1.5 text-xs ${mode === "practice" ? "btn-jade" : "btn-ghost"}`}><Pencil size={14} />{t("practice")}</button>
+        </div>
+      )}
+      <p className="min-h-4 text-xs text-muted" role="status">
+        {mode === "practice" ? t("practiceHint") : mistakes != null ? t("practiceDone", { n: mistakes }) : ""}
+      </p>
+    </div>
+  );
+}
