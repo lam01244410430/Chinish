@@ -68,7 +68,8 @@ Related words on the detail page: other words sharing at least one character, HS
 ## 5. Lesson and exercises
 
 A lesson has 10 exercises (allowed range 8–12), generated server-side per attempt from the lesson's
-words. Distractors come from the same HSK level. The answer key never leaves the server before submit.
+words. Lessons after the first add up to 2 review questions on words from earlier lessons, so an
+attempt has at most 14 scored questions. Distractors come from the same HSK level. The answer key never leaves the server before submit.
 
 | Type | Prompt | Answer |
 |---|---|---|
