@@ -116,10 +116,13 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
     if (!q.audioText) return;
     const used = playCount.current[q.number] ?? 0;
     if (used >= MAX_PLAYS) return;
-    if (!speak(q.audioText)) return setVoice(false);
-    playCount.current[q.number] = used + 1;
-    setPlays({ ...playCount.current });
-    sessionStorage.setItem(playsKey, JSON.stringify(playCount.current));
+    // A play counts once it is heard: browsers can block speech that no tap started.
+    const heard = () => {
+      playCount.current[q.number] = used + 1;
+      setPlays({ ...playCount.current });
+      sessionStorage.setItem(playsKey, JSON.stringify(playCount.current));
+    };
+    if (!speak(q.audioText, undefined, heard)) setVoice(false);
   }, [playsKey]);
 
   // Audio starts by itself when a listening question opens, as in the test room.
