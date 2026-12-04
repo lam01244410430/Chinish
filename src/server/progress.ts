@@ -3,6 +3,8 @@ import { db } from "./db";
 import { PASS_SCORE } from "./path-plan";
 import { nextStreak, utcDay, visibleStreak } from "./streak";
 
+export const DAILY_GOAL_XP = 100;
+
 type Tx = Prisma.TransactionClient;
 
 /** Adds XP and counts today's activity towards the streak. */
@@ -21,12 +23,13 @@ export async function recordActivity(tx: Tx, userId: string, xp: number, now: Da
 }
 
 export async function getProgress(userId: string, now = new Date()) {
-  const [p, lessons, passed, reviewsDue, reviewsToday] = await Promise.all([
+  const [p, lessons, passed, reviewsDue, reviewsToday, today] = await Promise.all([
     db.userProgress.findUnique({ where: { userId } }),
     db.lesson.findMany({ select: { id: true, unit: { select: { level: true } } } }),
     db.lessonProgress.findMany({ where: { userId, bestScore: { gte: PASS_SCORE } }, select: { lessonId: true } }),
     db.reviewCard.count({ where: { userId, due: { lte: now } } }),
     db.reviewLog.count({ where: { userId, reviewedAt: { gte: utcDay(now) } } }),
+    db.lessonAttempt.aggregate({ where: { userId, completedAt: { gte: utcDay(now) } }, _sum: { xpEarned: true } }),
   ]);
   const passedIds = new Set(passed.map((x) => x.lessonId));
   const byLevel = new Map<number, { total: number; done: number }>();
@@ -38,6 +41,8 @@ export async function getProgress(userId: string, now = new Date()) {
   }
   return {
     xp: p?.xp ?? 0,
+    xpToday: today._sum.xpEarned ?? 0,
+    dailyGoal: DAILY_GOAL_XP,
     streak: visibleStreak(p?.streakCurrent ?? 0, p?.lastActiveUtcDate ?? null, now),
     longestStreak: p?.streakLongest ?? 0,
     levels: [...byLevel.entries()]

@@ -1,11 +1,13 @@
 import { db } from "./db";
 import { badRequest, forbidden, notFound } from "./errors";
-import { generateExercises, isCorrect, seededRng, type LessonWordData } from "./exercises";
+import { generateExercises, isCorrect, seededRng, shuffle, type LessonWordData } from "./exercises";
 import { getLessonStatuses } from "./path";
 import { PASS_SCORE, XP_PER_CORRECT } from "./path-plan";
 import { recordActivity } from "./progress";
 import { addCard } from "./review";
 import type { Answer, Exercise, ExerciseKey } from "./types";
+
+const REVIEW_PER_LESSON = 2;
 
 type Stored = { exercises: Exercise[]; keys: ExerciseKey[] };
 type StoredAnswers = Record<string, { answer: Answer; correct: boolean }>;
@@ -35,15 +37,20 @@ export async function startLesson(userId: string, lessonId: string, seed = Math.
     where: { hskTerms: { some: { level: lesson.unit.level } } },
     select: wordSelect,
   });
-  const { exercises, keys } = generateExercises(
-    lesson.words.map((w) => toData(w.hskTerm.word)),
-    pool.map(toData),
-    seededRng(seed),
-  );
+  const rng = seededRng(seed);
+  const words = lesson.words.map((w) => toData(w.hskTerm.word));
+  // Interleave a few words from lessons already passed, so old words keep being recalled.
+  const earlier = await db.lessonWord.findMany({
+    where: { lesson: { pathOrder: { lt: lesson.pathOrder } } },
+    select: { hskTerm: { select: { word: { select: wordSelect } } } },
+  });
+  const lessonIds = new Set(words.map((w) => w.id));
+  const reviewWords = shuffle(earlier.map((e) => toData(e.hskTerm.word)).filter((w) => !lessonIds.has(w.id)), rng).slice(0, REVIEW_PER_LESSON);
+  const { exercises, keys } = generateExercises(words, pool.map(toData), rng, reviewWords);
   const attempt = await db.lessonAttempt.create({
     data: { userId, lessonId, exercises: { exercises, keys } satisfies Stored, total: exercises.length },
   });
-  return { attemptId: attempt.id, lessonId, level: lesson.unit.level, exercises };
+  return { attemptId: attempt.id, lessonId, level: lesson.unit.level, words, exercises };
 }
 
 async function loadAttempt(userId: string, lessonId: string, attemptId: string) {

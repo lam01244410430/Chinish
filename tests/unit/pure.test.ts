@@ -73,6 +73,23 @@ describe("exercises", () => {
       }
     });
   });
+  it("never offers two options that read the same", () => {
+    const w = (id: string, simplified: string, pinyin: string, en: string, vi: string): LessonWordData => ({ id, simplified, pinyin, meaningEn: en, meaningVi: vi });
+    const target = [w("a", "还", "hái", "still", "vẫn")];
+    const clashing = [w("b", "还", "huán", "to return", "trả"), w("c", "仍", "réng", "yet", "vẫn"), w("d", "孩", "hái", "child", "trẻ")];
+    const fine = Array.from({ length: 5 }, (_, i) => word(i));
+    for (let seed = 0; seed < 40; seed++) {
+      for (const lessonWords of [target, [...target, ...target.map((t) => ({ ...t, id: "x", simplified: "x", pinyin: "x" }))]]) {
+        const { exercises } = generateExercises(lessonWords, [...clashing, ...fine], seededRng(seed));
+        for (const e of exercises) {
+          if (e.type === "matching") continue;
+          const labels = e.options.flatMap((o) => [o.label.zh, o.label.vi, o.label.en].filter(Boolean));
+          expect(new Set(labels).size).toBe(labels.length);
+          if (e.prompt.hanzi === "还") expect(e.options.map((o) => o.id)).not.toContain("b");
+        }
+      }
+    }
+  });
   it("is deterministic for a seed", () => {
     expect(generateExercises(lesson, pool, seededRng(3))).toEqual(generateExercises(lesson, pool, seededRng(3)));
   });

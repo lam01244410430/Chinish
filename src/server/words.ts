@@ -5,7 +5,7 @@ import type { WordDetail, WordSummary } from "./types";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
-export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; related: WordSummary[]; saved: boolean }> {
+export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; saved: boolean }> {
   const w = await db.word.findUnique({ where: { id }, include: { examples: true } });
   if (!w) throw notFound("Word");
 
@@ -18,6 +18,14 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         ORDER BY hsk_level NULLS LAST, char_length(simplified), id
         LIMIT 12`
     : [];
+  // One dictionary entry per character of a multi-character word.
+  const charRows = chars.length > 1
+    ? await db.$queryRaw<(RelatedRow & { ord: number })[]>`
+        SELECT DISTINCT ON (simplified) id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+        FROM word WHERE simplified = ANY (${chars})
+        ORDER BY simplified, hsk_level NULLS LAST, id`
+    : [];
+  const characters = chars.flatMap((c) => charRows.filter((r) => r.simplified === c).map(toSummary));
   const saved = userId ? (await db.reviewCard.count({ where: { userId, wordId: id } })) > 0 : false;
 
   return {
@@ -40,6 +48,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         source: e.source,
       })),
     },
+    characters,
     related: related.map(toSummary),
     saved,
   };
