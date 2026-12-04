@@ -26,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ paper: s
   const headers: Record<string, string> = {
     "content-type": found.type,
     "accept-ranges": "bytes",
-    "cache-control": found.afterExam ? "private, max-age=3600" : "public, max-age=86400",
+    "cache-control": found.afterExam ? "private, no-store" : "public, max-age=86400",
   };
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (range && (range[1] || range[2])) {

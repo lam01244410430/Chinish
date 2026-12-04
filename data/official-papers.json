@@ -1668,7 +1668,7 @@
      {
       "n": 91,
       "t": "text",
-      "ref": "请按从小到大的顺序排列这些数字。/ 这些数字请按从小到大的顺序"
+      "ref": "请按从小到大的顺序排列这些数字。/ 这些数字请按从小到大的顺序排列。"
      },
      {
       "n": 92,
@@ -2291,7 +2291,7 @@
      {
       "n": 91,
       "t": "text",
-      "ref": "他偶尔会去健身房锻炼。/ 他会偶尔去健身房锻炼。 / 偶尔他会去健"
+      "ref": "他偶尔会去健身房锻炼。/ 他会偶尔去健身房锻炼。 / 偶尔他会去健身房锻炼。"
      },
      {
       "n": 92,
@@ -5320,61 +5320,61 @@
      {
       "n": 51,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "B"
      },
      {
       "n": 52,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "F"
      },
      {
       "n": 53,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "E"
      },
      {
       "n": 54,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "C"
      },
      {
       "n": 55,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "D"
      },
      {
       "n": 56,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "F"
      },
      {
       "n": 57,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "A"
      },
      {
       "n": 58,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "D"
      },
      {
       "n": 59,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "B"
      },
      {
       "n": 60,
       "t": "choice",
-      "letters": "ABCDE",
+      "letters": "ABCDEF",
       "key": "E"
      },
      {

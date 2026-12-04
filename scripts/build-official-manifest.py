@@ -42,6 +42,9 @@ def parse_key(body):
             continue
         if kind is None:
             continue
+        if rows and not re.match(r"\d|（", line) and line and rows[-1][0] == kind and not re.search(r"[。？！）A-G√×]$", rows[-1][3]):
+            rows[-1] = (*rows[-1][:3], rows[-1][3] + line)  # a long reference answer wraps onto the next line
+            continue
         for m in re.finditer(r"(?<![\d\w])(\d{1,3})[．.]\s*(.+?)(?=\s+\d{1,3}[．.]|$)", line):
             rows.append((kind, max(part, 1), int(m.group(1)), m.group(2).strip()))
     return rows
@@ -75,8 +78,10 @@ def build(pid, standard, level, title, pdf, key_text, question_pages, after_page
             if n in mine:
                 p, v = mine[n]
                 base = "C" if level <= 3 else "D"
-                # Parts with a shared option list: A-E at levels 5-6 (fill in a sentence), A-F below.
-                letters = "ABCD"[: "ABCD".index(base) + 1] if parts.get(p, base) <= base else ("ABCDE" if level >= 5 else "ABCDEF")
+                # Parts with a shared option list offer at least A-E at levels 5-6 and A-F below.
+                top = parts.get(p, base)
+                shared = max(top, "E" if level >= 5 else "F")
+                letters = "ABCDEFG"[: "ABCDEFG".index(shared if top > base else base) + 1]
                 items.append({"n": n, **question(v, letters)})
             else:
                 items.append({"n": n, "t": "text"})  # no reference answer published

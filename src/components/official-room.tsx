@@ -9,7 +9,7 @@ import type { ExamView } from "@/server/exams";
 const SECTION_ZH = { listening: "听力", reading: "阅读", writing: "书写" } as const;
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 const pageNames = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}.png`);
-const shown = (v: string) => (v === "T" ? "✓" : v === "F" ? "✗" : v);
+const shown = (q: ExamQuestion, v: string) => (q.sheet !== "tf" ? v : v === "T" ? "✓" : "✗");
 
 /** Exam room for an official paper: the published pages and recording on the left, our answer sheet on the right. */
 export function OfficialRoom({ attemptId, candidate }: { attemptId: string; candidate: string }) {
@@ -140,8 +140,8 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
                   </>
                 ) : (
                   <>
-                    <span className={`hanzi font-semibold ${mine === key ? "text-jade" : "text-brand"}`}>{mine ? shown(mine) : t("blank")}</span>
-                    {mine !== key && <span className="hanzi text-jade">{t("correctIs")} {shown(key)}</span>}
+                    <span className={`hanzi font-semibold ${mine === key ? "text-jade" : "text-brand"}`}>{mine ? shown(q, mine) : t("blank")}</span>
+                    {mine !== key && <span className="hanzi text-jade">{t("correctIs")} {shown(q, key)}</span>}
                   </>
                 )}
               </li>

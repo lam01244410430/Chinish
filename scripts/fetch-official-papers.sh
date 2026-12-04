@@ -2,15 +2,17 @@
 # Downloads the official HSK papers listed in data/official-papers.json from chinesetest.cn and lays them out
 # under data/official/<paper id>/ as page-NN.png (question pages), after-NN.png (transcript and key) and audio.mp3.
 # The files are copyrighted by CTI (Source: www.chinesetest.cn) and are not committed to this repository.
+# audio.mp3 is written last: the app treats a paper as installed once it is there.
 # Needs: curl, unzip, unar, pdftoppm (poppler-utils).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=${OFFICIAL_PAPERS_DIR:-data/official}
-TMP=${OFFICIAL_PAPERS_TMP:-.official-download}
-mkdir -p "$OUT" "$TMP"
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/official-papers.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$OUT"
 
 pages() { # pdf, first page, last page, output prefix
-  [ "$2" -le "$3" ] && pdftoppm -r 110 -png -f "$2" -l "$3" "$1" "$TMP/render" || true
+  pdftoppm -r 110 -png -f "$2" -l "$3" "$1" "$TMP/render"
   local i=1
   for f in $(ls "$TMP"/render-*.png 2>/dev/null | sort -V); do mv "$f" "$4-$(printf %02d $i).png"; i=$((i + 1)); done
 }
@@ -35,7 +37,7 @@ for level in 1 2 3 4 5 6; do
 done
 
 if [ ! -f "$OUT/hsk3-6/audio.mp3" ]; then
-  [ -f "$TMP/HSK3.0.zip" ] || curl -fsSL -o "$TMP/HSK3.0.zip" "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip"
+  curl -fsSL -o "$TMP/HSK3.0.zip" "https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip"
   unzip -qo -O UTF-8 "$TMP/HSK3.0.zip" 'HSK/*' -d "$TMP/hsk3"
   for level in 1 2 3 4 5 6; do
     name="HSK（${zh[$((level - 1))]}级）样卷"
@@ -45,5 +47,4 @@ if [ ! -f "$OUT/hsk3-6/audio.mp3" ]; then
     cp "$TMP/hsk3/HSK/音频/$name.mp3" "$dir/audio.mp3"
   done
 fi
-rm -rf "$TMP"
 du -sh "$OUT"

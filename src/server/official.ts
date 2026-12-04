@@ -26,6 +26,7 @@ const PAPERS = manifest as OfficialPaper[];
 const officialDir = () => path.resolve(process.env.OFFICIAL_PAPERS_DIR ?? path.join(process.cwd(), "data", "official"));
 
 const find = (id: string) => PAPERS.find((p) => p.id === id);
+// The installer writes the recording last, after the page images.
 const installed = (id: string) => existsSync(path.join(officialDir(), id, "audio.mp3"));
 
 export function listOfficialPapers() {
