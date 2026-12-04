@@ -47,19 +47,23 @@ function distinctBy(words: LessonWordData[], key: (w: LessonWordData) => string)
   });
 }
 
-function pickDistractors(
-  target: LessonWordData,
-  pool: LessonWordData[],
-  key: (w: LessonWordData) => string,
-  count: number,
-  rng: Rng,
-  filter: (w: LessonWordData) => boolean = () => true,
-): LessonWordData[] {
-  const candidates = distinctBy(
-    shuffle(pool, rng).filter((w) => w.id !== target.id && key(w) !== key(target) && filter(w)),
-    key,
-  );
-  return candidates.slice(0, count);
+type Clash = (a: LessonWordData, b: LessonWordData) => boolean;
+
+/** Two words whose meaning reads the same in either language cannot be told apart as options. */
+const meaningClash: Clash = (a, b) =>
+  Boolean((a.meaningEn && a.meaningEn === b.meaningEn) || (a.meaningVi && a.meaningVi === b.meaningVi));
+/** Same pinyin or same Hanzi (a polyphone such as 还 hái / huán) would make two options valid. */
+const formClash: Clash = (a, b) => a.pinyin === b.pinyin || a.simplified === b.simplified;
+
+/** Picks words that clash neither with each other nor with any word in `taken`. */
+function pickDistinct(candidates: LessonWordData[], taken: LessonWordData[], clash: Clash, count: number): LessonWordData[] {
+  const picked: LessonWordData[] = [];
+  for (const w of candidates) {
+    if (picked.length === count) break;
+    if ([...taken, ...picked].some((o) => o.id === w.id || clash(o, w))) continue;
+    picked.push(w);
+  }
+  return picked;
 }
 
 /**
@@ -76,9 +80,7 @@ export function generateExercises(
   const words = shuffle(lessonWords, rng);
   const fullPool = distinctBy([...lessonWords, ...pool], (w) => w.id);
 
-  const matchWords = distinctBy(words.filter(hasMeaning), (w) => w.simplified)
-    .filter((w, _i, all) => all.filter((o) => (o.meaningEn ?? o.meaningVi) === (w.meaningEn ?? w.meaningVi)).length === 1)
-    .slice(0, MATCH_SIZE);
+  const matchWords = pickDistinct(words.filter(hasMeaning), [], (x, y) => meaningClash(x, y) || x.simplified === y.simplified, MATCH_SIZE);
   const useMatching = matchWords.length === MATCH_SIZE;
   const choiceCount = useMatching ? words.length - 1 : words.length;
 
@@ -90,16 +92,15 @@ export function generateExercises(
     let options: Option[];
     let prompt: { hanzi?: string; pinyin?: string; audioText?: string };
     if (type === "mc_meaning") {
-      const key = (x: LessonWordData) => x.meaningEn ?? x.meaningVi ?? "";
-      const ds = pickDistractors(w, fullPool, key, 3, rng, hasMeaning);
+      const ds = pickDistinct(shuffle(fullPool, rng).filter(hasMeaning), [w], meaningClash, 3);
       options = shuffle([w, ...ds], rng).map((x) => ({ id: x.id, label: meaningLabel(x) }));
       prompt = { hanzi: w.simplified, pinyin: w.pinyin };
     } else if (type === "hanzi_to_pinyin") {
-      const ds = pickDistractors(w, fullPool, (x) => x.pinyin, 3, rng);
+      const ds = pickDistinct(shuffle(fullPool, rng), [w], formClash, 3);
       options = shuffle([w, ...ds], rng).map((x) => ({ id: x.id, label: { zh: x.pinyin } }));
       prompt = { hanzi: w.simplified };
     } else {
-      const ds = pickDistractors(w, fullPool, (x) => x.simplified, 3, rng, (x) => x.pinyin !== w.pinyin);
+      const ds = pickDistinct(shuffle(fullPool, rng), [w], formClash, 3);
       options = shuffle([w, ...ds], rng).map((x) => ({ id: x.id, label: { zh: x.simplified } }));
       prompt = type === "listening" ? { audioText: w.simplified, pinyin: w.pinyin } : { pinyin: w.pinyin };
     }
