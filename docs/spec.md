@@ -130,4 +130,4 @@ Errors: `{ error: { code, message } }` with 400 / 401 / 403 (locked lesson) / 40
 - **Vietnamese meanings**: imported from CVDICT (CC BY-SA 4.0). See `docs/import-log.md`.
 - **Stroke order**: every word page shows a stroke-order animation and tracing practice per character. Data: `hanzi-writer-data` (Make Me a Hanzi, Arphic Public License), served by `GET /api/strokes/[char]`.
 - **Lesson game**: study cards, retry round for missed questions, interleaved review words, combo, stars, daily goal of 100 XP. Rules and the research behind them: `docs/learning-methods.md`.
-- **HSK mock exam**: planned; see `docs/hsk-exam-sources.md` once added.
+- **HSK mock exam**: `/exam`, generated practice papers for HSK 2.0 and 3.0 levels 1–6 on a test-room screen. Sources, structure and limits: `docs/hsk-exam-sources.md`.
