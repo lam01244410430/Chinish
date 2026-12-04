@@ -4,8 +4,16 @@ export function zhVoice(): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
   const voices = window.speechSynthesis.getVoices();
   const lang = (v: SpeechSynthesisVoice) => v.lang.replace("_", "-").toLowerCase();
-  // Mandarin only: zh-HK, zh-yue and other topolect voices are skipped.
-  const mandarin = (v: SpeechSynthesisVoice) => /^(zh|cmn)(-|$)/.test(lang(v)) && !/(^|-)(hk|mo|yue|wuu|nan|hak|gan|hsn)(-|$)/.test(lang(v));
+  const mandarin = (v: SpeechSynthesisVoice) => {
+    const [primary, ...rest] = lang(v).split("-");
+    if (primary === "cmn") return true;
+    if (primary !== "zh") return false;
+    // A 3-letter subtag after "zh" names a language (yue, wuu, cdo, ...): only cmn is Mandarin.
+    const extlang = rest.find((t) => /^[a-z]{3}$/.test(t));
+    if (extlang) return extlang === "cmn";
+    // Plain zh-HK / zh-MO voices are Cantonese.
+    return !rest.some((t) => t === "hk" || t === "mo");
+  };
   return voices.find((v) => lang(v) === "zh-cn") ?? voices.find(mandarin) ?? null;
 }
 
