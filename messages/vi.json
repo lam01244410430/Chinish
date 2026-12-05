@@ -122,7 +122,10 @@
     "explain_listening": "Từ vừa nghe là {hanzi} ({pinyin}): {meaning}.",
     "explain_matching": "{hanzi} ({pinyin}) ghép với nghĩa: {meaning}.",
     "explainRight": "Đáp án bạn chọn khớp với đáp án đúng ở trên.",
-    "explainWrong": "Đáp án bạn chọn không khớp với đáp án đúng ở trên. Hãy đối chiếu chữ, pinyin và nghĩa."
+    "explainWrong": "Đáp án bạn chọn không khớp với đáp án đúng ở trên. Hãy đối chiếu chữ, pinyin và nghĩa.",
+    "saving": "Đang lưu bài làm…",
+    "saveFailed": "Chưa lưu được bài làm. Câu trả lời vẫn được giữ. Hãy thử lại.",
+    "finishing": "Đang nhận kết quả chấm từ máy chủ…"
   },
   "review": {
     "title": "Ôn tập",

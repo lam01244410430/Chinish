@@ -122,7 +122,10 @@
     "explain_listening": "You heard {hanzi} ({pinyin}): {meaning}.",
     "explain_matching": "{hanzi} ({pinyin}) pairs with: {meaning}.",
     "explainRight": "Your answer matches the correct answer above.",
-    "explainWrong": "Your answer does not match the correct answer above. Compare the characters, pinyin and meanings."
+    "explainWrong": "Your answer does not match the correct answer above. Compare the characters, pinyin and meanings.",
+    "saving": "Saving your answers…",
+    "saveFailed": "Your answers could not be saved. They are kept here. Please retry.",
+    "finishing": "Receiving your result from the server…"
   },
   "review": {
     "title": "Review",

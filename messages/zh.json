@@ -122,7 +122,10 @@
     "explain_listening": "刚才听到的是{hanzi}（{pinyin}）：{meaning}。",
     "explain_matching": "{hanzi}（{pinyin}）对应：{meaning}。",
     "explainRight": "你的答案与上方正确答案一致。",
-    "explainWrong": "你的答案与上方正确答案不一致。请对照汉字、拼音和释义。"
+    "explainWrong": "你的答案与上方正确答案不一致。请对照汉字、拼音和释义。",
+    "saving": "正在保存答题记录…",
+    "saveFailed": "未能保存答题记录。答案仍保留，请重试。",
+    "finishing": "正在获取服务器评分结果…"
   },
   "review": {
     "title": "复习",
