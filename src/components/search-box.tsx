@@ -50,7 +50,9 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false 
             if (e.key === "Escape") { setOpen(false); setActive(-1); }
             if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
               e.preventDefault();
-              setActive((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
+              setActive((a) => a === -1
+                ? (e.key === "ArrowDown" ? 0 : items.length - 1)
+                : (a + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
             }
           }} className={`input !pl-11 ${large ? "py-4 text-lg shadow-sm" : ""}`} />
         {open && items.length > 0 && <ul id={id} aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white shadow-lg">

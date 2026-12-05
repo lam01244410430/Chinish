@@ -44,7 +44,25 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await expect(characterPanel.getByRole("link")).toHaveText(["学", "习"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("searchbox").fill("nihao");
-  await expect(page.getByRole("list", { name: "Gợi ý" }).getByRole("link").first()).toContainText("你好");
+  const suggestions = page.getByRole("list", { name: "Gợi ý" });
+  const search = page.getByRole("searchbox");
+  await expect(suggestions.getByRole("link").first()).toContainText("你好");
+  await search.fill("学");
+  await expect(suggestions.locator("li")).toHaveCount(6);
+  const suggestionIds = await suggestions.locator("li").evaluateAll((items) => items.map((item) => item.id));
+  expect(suggestionIds.length).toBeGreaterThan(1);
+  await search.press("ArrowUp");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds.at(-1)!);
+  await search.press("ArrowUp");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds.at(-2)!);
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds.at(-1)!);
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds[0]!);
+  await search.fill("hao");
+  await expect(suggestions.getByRole("link").first()).toContainText("好");
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", await suggestions.locator("li").first().getAttribute("id") ?? "");
   await page.goto(`/dictionary?q=${encodeURIComponent("学习你好")}`);
   await expect(page.getByRole("heading", { name: "Tách từng từ" })).toBeVisible();
 
