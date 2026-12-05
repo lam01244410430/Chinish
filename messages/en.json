@@ -7,7 +7,8 @@
     "login": "Log in",
     "signup": "Sign up",
     "profile": "Account",
-    "exam": "Mock exam"
+    "exam": "Mock exam",
+    "leaderboard": "Leaderboard"
   },
   "home": {
     "title": "Learn Chinese step by step, look up any word in a second",
@@ -154,7 +155,8 @@
     "dailyGoal": "Today's goal",
     "goalDone": "Goal reached today!",
     "startReview": "Review now",
-    "continueLearn": "Continue learning"
+    "continueLearn": "Continue learning",
+    "leaderboard": "Leaderboard"
   },
   "auth": {
     "email": "Email",
@@ -172,7 +174,11 @@
   "profile": {
     "title": "Account",
     "language": "Interface language",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "showOnLeaderboard": "Show my name on the leaderboard",
+    "leaderboardPrivacy": "Turn off to hide your name from others. You can still see your own rank.",
+    "savingPrivacy": "Saving…",
+    "privacyError": "Could not save your choice. Please try again."
   },
   "common": {
     "loading": "Loading…",
@@ -251,5 +257,27 @@
   "audio": {
     "speed": "Speech speed",
     "slow": "0.5x Slow"
+  },
+  "leaderboard": {
+    "title": "Leaderboard",
+    "description": "Top 50 learners. Scores refresh at most every 5 minutes.",
+    "tabs": "Choose leaderboard",
+    "total": "Total XP",
+    "today": "Today’s XP",
+    "streak": "Streak",
+    "days": "Days",
+    "xp": "XP",
+    "rank": "Rank",
+    "name": "Learner",
+    "passed": "Passed lessons",
+    "yourRank": "Your rank: #{rank}",
+    "passedCount": "{n} lessons passed",
+    "hidden": "Your name is hidden from others. Only you can see this rank.",
+    "top50": "Top 50 — {metric}",
+    "medal": "Rank {rank} medal",
+    "you": "(you)",
+    "empty": "No public learners on this board yet.",
+    "rankingNote": "Days use UTC. Streaks show the current active streak. Ranks compare public learners; when hidden, you see where you would place. Ties use account ID order.",
+    "privacySettings": "Privacy settings"
   }
 }

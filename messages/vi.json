@@ -7,7 +7,8 @@
     "login": "Đăng nhập",
     "signup": "Đăng ký",
     "profile": "Tài khoản",
-    "exam": "Thi thử"
+    "exam": "Thi thử",
+    "leaderboard": "Xếp hạng"
   },
   "home": {
     "title": "Học tiếng Trung từng bước, tra từ trong một giây",
@@ -154,7 +155,8 @@
     "dailyGoal": "Mục tiêu hôm nay",
     "goalDone": "Đã đạt mục tiêu hôm nay!",
     "startReview": "Ôn ngay",
-    "continueLearn": "Học tiếp"
+    "continueLearn": "Học tiếp",
+    "leaderboard": "Xếp hạng"
   },
   "auth": {
     "email": "Email",
@@ -172,7 +174,11 @@
   "profile": {
     "title": "Tài khoản",
     "language": "Ngôn ngữ giao diện",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "showOnLeaderboard": "Hiện tên tôi trên bảng xếp hạng",
+    "leaderboardPrivacy": "Tắt để ẩn tên với người khác. Bạn vẫn xem được hạng của mình.",
+    "savingPrivacy": "Đang lưu…",
+    "privacyError": "Chưa lưu được lựa chọn. Hãy thử lại."
   },
   "common": {
     "loading": "Đang tải…",
@@ -251,5 +257,27 @@
   "audio": {
     "speed": "Tốc độ đọc",
     "slow": "0.5x Chậm"
+  },
+  "leaderboard": {
+    "title": "Xếp hạng",
+    "description": "Top 50 người học. Điểm được cập nhật tối đa mỗi 5 phút.",
+    "tabs": "Chọn bảng xếp hạng",
+    "total": "XP tổng",
+    "today": "XP hôm nay",
+    "streak": "Chuỗi ngày",
+    "days": "Ngày",
+    "xp": "XP",
+    "rank": "Hạng",
+    "name": "Người học",
+    "passed": "Bài đã qua",
+    "yourRank": "Hạng của bạn: #{rank}",
+    "passedCount": "{n} bài đã qua",
+    "hidden": "Bạn đang ẩn tên với người khác. Chỉ bạn thấy hạng này.",
+    "top50": "Top 50 — {metric}",
+    "medal": "Huy hiệu hạng {rank}",
+    "you": "(bạn)",
+    "empty": "Chưa có người học công khai trên bảng này.",
+    "rankingNote": "Ngày tính theo UTC. Chuỗi ngày là chuỗi hiện tại còn hiệu lực. Hạng tính giữa người công khai; khi ẩn, bạn thấy vị trí của mình nếu tham gia. Bằng điểm xếp theo mã tài khoản.",
+    "privacySettings": "Cài đặt quyền riêng tư"
   }
 }
