@@ -29,7 +29,14 @@
     "results": "{count} kết quả",
     "prev": "Trước",
     "next": "Sau",
-    "start": "Nhập một từ để bắt đầu tra."
+    "start": "Nhập một từ để bắt đầu tra.",
+    "suggestions": "Gợi ý",
+    "wordByWord": "Tách từng từ",
+    "group_exact": "Đúng từ",
+    "group_contains": "Từ bắt đầu / chứa từ",
+    "group_pinyin": "Khớp pinyin",
+    "group_meaning": "Khớp nghĩa",
+    "pagination": "Trang kết quả"
   },
   "word": {
     "meaningVi": "Nghĩa tiếng Việt",
@@ -49,7 +56,19 @@
     "noVoice": "Trình duyệt này không có giọng đọc tiếng Trung.",
     "traditional": "Phồn thể",
     "notHsk": "Ngoài HSK",
-    "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi."
+    "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi.",
+    "details": "Thông tin từ",
+    "tab_word": "Từ",
+    "tab_character": "Chữ",
+    "tab_sentence": "Câu ví dụ",
+    "tab_grammar": "Ngữ pháp",
+    "copy": "Copy",
+    "copied": "Đã copy",
+    "copyError": "Không copy được. Hãy chọn chữ để copy.",
+    "simplified": "Giản thể",
+    "noExamples": "Chưa có ví dụ",
+    "strokeCount": "{n} nét",
+    "radicalHighlight": "Nét bộ thủ được tô đỏ"
   },
   "learn": {
     "title": "Lộ trình học",
@@ -214,5 +233,9 @@
     "refAnswer": "Đáp án tham khảo:",
     "transcriptKey": "Lời thoại phần nghe và đáp án (bản gốc)",
     "recording": "Audio gốc"
+  },
+  "audio": {
+    "speed": "Tốc độ đọc",
+    "slow": "0.5x Chậm"
   }
 }

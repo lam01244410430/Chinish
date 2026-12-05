@@ -29,7 +29,14 @@
     "results": "{count} results",
     "prev": "Previous",
     "next": "Next",
-    "start": "Type a word to start."
+    "start": "Type a word to start.",
+    "suggestions": "Suggestions",
+    "wordByWord": "Word by word",
+    "group_exact": "Exact word",
+    "group_contains": "Starts with / contains",
+    "group_pinyin": "Pinyin matches",
+    "group_meaning": "Meaning matches",
+    "pagination": "Result pages"
   },
   "word": {
     "meaningVi": "Vietnamese",
@@ -49,7 +56,19 @@
     "noVoice": "This browser has no Chinese voice.",
     "traditional": "Traditional",
     "notHsk": "Not in HSK",
-    "source": "Sources: CC-CEDICT, CVDICT (CC BY-SA 4.0). Vietnamese meanings are translated from CC-CEDICT and may contain errors."
+    "source": "Sources: CC-CEDICT, CVDICT (CC BY-SA 4.0). Vietnamese meanings are translated from CC-CEDICT and may contain errors.",
+    "details": "Word details",
+    "tab_word": "Word",
+    "tab_character": "Character",
+    "tab_sentence": "Sentence",
+    "tab_grammar": "Grammar",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyError": "Could not copy. Select the text to copy it.",
+    "simplified": "Simplified",
+    "noExamples": "No examples yet",
+    "strokeCount": "{n} strokes",
+    "radicalHighlight": "Radical strokes are highlighted in red"
   },
   "learn": {
     "title": "Learning path",
@@ -214,5 +233,9 @@
     "refAnswer": "Reference answer:",
     "transcriptKey": "Listening transcript and answer key (original)",
     "recording": "Original recording"
+  },
+  "audio": {
+    "speed": "Speech speed",
+    "slow": "0.5x Slow"
   }
 }

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { foldText, hasHan, pinyinPlain } from "@/lib/pinyin";
 import { db } from "./db";
+import { segmentKnownWords } from "@/lib/dictionary";
 import type { WordSummary } from "./types";
 
 export const PAGE_SIZE = 20;
@@ -81,9 +82,10 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
       array_position(gloss_en, ${folded}),
       array_position(gloss_vi, ${folded}))`;
     rank = Prisma.sql`CASE
-      WHEN ${pinyinExact} OR gloss_en @> ARRAY[${folded}] OR gloss_vi @> ARRAY[${folded}] THEN 0
+      WHEN ${pinyinExact} THEN 0
       WHEN ${pinyinPrefix} THEN 1
-      WHEN ${textContains} THEN 2 END`;
+      WHEN gloss_en @> ARRAY[${folded}] OR gloss_vi @> ARRAY[${folded}] THEN 2
+      WHEN ${textContains} THEN 3 END`;
   }
 
   const rows = await db.$queryRaw<Row[]>`
@@ -94,4 +96,22 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
     LIMIT ${PAGE_SIZE} OFFSET ${offset}`;
 
   return { items: rows.map(toSummary), page: safePage, pageSize: PAGE_SIZE, total: Number(rows[0]?.total ?? 0) };
+}
+
+/** One bounded lookup for all candidate substrings, using only existing dictionary entries. */
+export async function segmentSentence(rawQuery: string) {
+  const chars = [...rawQuery.trim().slice(0, 100)];
+  if (!hasHan(chars.join("")) || chars.length < 3) return [];
+  const candidates = new Set<string>();
+  for (let at = 0; at < chars.length; at++) {
+    for (let length = 1; length <= Math.min(12, chars.length - at); length++) {
+      const text = chars.slice(at, at + length).join("");
+      if (/^[\p{Script=Han}]+$/u.test(text)) candidates.add(text);
+    }
+  }
+  const rows = await db.$queryRaw<Row[]>`
+    SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+    FROM word WHERE simplified = ANY (${[...candidates]}) OR traditional = ANY (${[...candidates]})
+    ORDER BY hsk_level NULLS LAST, id`;
+  return segmentKnownWords(chars.join(""), rows.map(toSummary));
 }
