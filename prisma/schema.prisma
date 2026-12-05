@@ -29,6 +29,7 @@ model Word {
   senses         WordSense[]
   outgoingRelations WordRelation[] @relation("OutgoingWordRelations")
   incomingRelations WordRelation[] @relation("IncomingWordRelations")
+  contributions  WordContribution[]
 
   @@unique([simplified, traditional, pinyinNumbered])
   @@index([simplified])
@@ -74,6 +75,51 @@ model WordRelation {
   @@id([wordId, kind, relatedWordId])
   @@index([relatedWordId], map: "word_relation_related_word_id_idx")
   @@map("word_relation")
+}
+
+enum ContributionKind {
+  COMMENT
+  MEANING
+  EXAMPLE
+
+  @@map("contribution_kind")
+}
+
+enum ContributionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  HIDDEN
+
+  @@map("contribution_status")
+}
+
+model WordContribution {
+  id            String             @id @default(cuid())
+  wordId        String             @map("word_id")
+  word          Word               @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  authorId      String             @map("author_id")
+  author        User               @relation("ContributionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reviewerId    String?            @map("reviewer_id")
+  reviewer      User?              @relation("ContributionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  requestId     String             @map("request_id") @db.Uuid
+  kind          ContributionKind
+  status        ContributionStatus @default(PENDING)
+  body          String
+  language      String?
+  pinyin        String?
+  translationVi String?            @map("translation_vi")
+  translationEn String?            @map("translation_en")
+  sourceNote    String?            @map("source_note")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  reviewedAt    DateTime?          @map("reviewed_at")
+
+  @@unique([authorId, requestId], map: "word_contribution_author_id_request_id_key")
+  @@index([wordId, status, createdAt, id], map: "word_contribution_public_idx")
+  @@index([status, createdAt, id], map: "word_contribution_queue_idx")
+  @@index([authorId, createdAt], map: "word_contribution_author_created_idx")
+  @@index([reviewerId], map: "word_contribution_reviewer_id_idx")
+  @@map("word_contribution")
 }
 
 model HskTerm {
@@ -145,6 +191,8 @@ model User {
   reviewCards    ReviewCard[]
   reviewLogs     ReviewLog[]
   examAttempts   ExamAttempt[]
+  contributions  WordContribution[] @relation("ContributionAuthor")
+  reviewedContributions WordContribution[] @relation("ContributionReviewer")
 
   @@map("user")
 }

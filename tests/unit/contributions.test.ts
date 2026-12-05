@@ -1,0 +1,196 @@
+/** Integration tests for community contributions against the seeded database (`pnpm db:setup`). */
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createUser } from "@/server/users";
+import { db } from "@/server/db";
+import {
+  isModerator,
+  listApprovedContributions,
+  listModerationQueue,
+  listOwnContributionStatuses,
+  moderateContribution,
+  submitContribution,
+} from "@/server/contributions";
+
+const stamp = Date.now().toString(36);
+const authorEmail = `contrib-author-${stamp}@example.com`;
+const reviewerEmail = `contrib-reviewer-${stamp}@example.com`;
+let authorId = "";
+let reviewerId = "";
+let wordId = "";
+const extraAuthorIds: string[] = [];
+
+/** A fresh author per moderation test, so the 5-per-24h quota of the
+ *  submit tests cannot leak into the moderation tests. */
+async function freshAuthor(): Promise<string> {
+  const user = await createUser({ email: `contrib-mod-${randomUUID()}@example.com`, password: "password123" });
+  extraAuthorIds.push(user.id);
+  return user.id;
+}
+
+beforeAll(async () => {
+  authorId = (await createUser({ email: authorEmail, password: "password123" })).id;
+  reviewerId = (await createUser({ email: reviewerEmail, password: "password123" })).id;
+  wordId = (await db.word.findFirstOrThrow({ where: { simplified: "学习" } })).id;
+});
+afterAll(async () => {
+  await db.wordContribution.deleteMany({ where: { authorId: { in: [authorId, reviewerId, ...extraAuthorIds] } } });
+  await db.user.deleteMany({ where: { email: { in: [authorEmail, reviewerEmail] } } });
+  await db.user.deleteMany({ where: { id: { in: extraAuthorIds } } });
+  await db.$disconnect();
+});
+
+const comment = (requestId = randomUUID()) => ({ requestId, kind: "COMMENT" as const, body: "Rất hữu ích." });
+
+describe("submitContribution", () => {
+  it("forces PENDING and hides it from the public list", async () => {
+    const { id, status, replay } = await submitContribution(wordId, authorId, comment());
+    expect(status).toBe("PENDING");
+    expect(replay).toBe(false);
+    const listed = await listApprovedContributions(wordId);
+    expect(listed.items.map((i) => i.id)).not.toContain(id);
+    const own = await listOwnContributionStatuses(wordId, authorId);
+    expect(own.find((s) => s.id === id)?.status).toBe("PENDING");
+  });
+
+  it("replays the same request id with the same payload, conflicts on a different one", async () => {
+    const requestId = randomUUID();
+    const first = await submitContribution(wordId, authorId, comment(requestId));
+    const replay = await submitContribution(wordId, authorId, comment(requestId));
+    expect(replay).toEqual({ id: first.id, status: "PENDING", replay: true });
+    await expect(submitContribution(wordId, authorId, { requestId, kind: "COMMENT", body: "Nội dung khác." }))
+      .rejects.toThrowError(/already used/);
+  });
+
+  it("rejects malformed and overlong input", async () => {
+    await expect(submitContribution(wordId, authorId, { requestId: randomUUID(), kind: "COMMENT", body: "   " }))
+      .rejects.toThrow();
+    await expect(submitContribution(wordId, authorId, { requestId: randomUUID(), kind: "COMMENT", body: "x".repeat(1001) }))
+      .rejects.toThrow();
+    await expect(submitContribution(wordId, authorId, { requestId: "not-a-uuid", kind: "COMMENT", body: "ok" }))
+      .rejects.toThrow();
+    await expect(submitContribution(wordId, authorId, { requestId: randomUUID(), kind: "COMMENT", body: "ok", extra: true }))
+      .rejects.toThrow();
+    // Meaning without a source note, and with a wrong language.
+    await expect(submitContribution(wordId, authorId, { requestId: randomUUID(), kind: "MEANING", body: "học", language: "vi" }))
+      .rejects.toThrow();
+    await expect(submitContribution(wordId, authorId, { requestId: randomUUID(), kind: "MEANING", body: "học", language: "fr", sourceNote: "x" }))
+      .rejects.toThrow();
+    // Example without any Han character.
+    await expect(submitContribution(wordId, authorId, { requestId: randomUUID(), kind: "EXAMPLE", body: "no han here", sourceNote: "original" }))
+      .rejects.toThrow();
+    // Unknown word.
+    await expect(submitContribution("no-such-word", authorId, comment())).rejects.toThrowError(/not found/);
+  });
+
+  it("accepts a meaning and an example with optional fields, trimming and nulling blanks", async () => {
+    const meaning = await submitContribution(wordId, authorId, {
+      requestId: randomUUID(), kind: "MEANING", body: "  học tập  ", language: "vi", sourceNote: "  từ điển  ",
+    });
+    expect(meaning.status).toBe("PENDING");
+    const example = await submitContribution(wordId, authorId, {
+      requestId: randomUUID(), kind: "EXAMPLE", body: "我在学习。", sourceNote: "original work",
+      pinyin: "  ", translationVi: "Tôi đang học.", translationEn: "",
+    });
+    expect(example.status).toBe("PENDING");
+    const row = await db.wordContribution.findUniqueOrThrow({ where: { id: example.id } });
+    expect(row.pinyin).toBeNull();
+    expect(row.translationEn).toBeNull();
+    expect(row.translationVi).toBe("Tôi đang học.");
+    const meaningRow = await db.wordContribution.findUniqueOrThrow({ where: { id: meaning.id } });
+    expect(meaningRow.body).toBe("học tập");
+    expect(meaningRow.sourceNote).toBe("từ điển");
+  });
+
+  it("enforces the 5-per-24h quota under concurrent submissions", async () => {
+    const quotaUser = await createUser({ email: `contrib-quota-${stamp}@example.com`, password: "password123" });
+    try {
+      const results = await Promise.allSettled(
+        Array.from({ length: 6 }, () => submitContribution(wordId, quotaUser.id, comment())),
+      );
+      const ok = results.filter((r) => r.status === "fulfilled");
+      const failed = results.filter((r) => r.status === "rejected");
+      expect(ok).toHaveLength(5);
+      expect(failed).toHaveLength(1);
+      expect((failed[0] as PromiseRejectedResult).reason).toMatchObject({ status: 429 });
+    } finally {
+      await db.wordContribution.deleteMany({ where: { authorId: quotaUser.id } });
+      await db.user.delete({ where: { id: quotaUser.id } });
+    }
+  });
+
+  it("rejects a request id reused on a different word", async () => {
+    const otherAuthorId = await freshAuthor();
+    const requestId = randomUUID();
+    const otherWord = await db.word.findFirstOrThrow({ where: { simplified: "你好" } });
+    await submitContribution(wordId, otherAuthorId, comment(requestId));
+    await expect(submitContribution(otherWord.id, otherAuthorId, comment(requestId))).rejects.toThrowError(/already used/);
+  });
+});
+
+describe("moderation", () => {
+  it("approves pending items, hides approved ones, and conflicts on a second decision", async () => {
+    const modAuthorId = await freshAuthor();
+    const { id } = await submitContribution(wordId, modAuthorId, comment());
+    // Only the allowlist can decide; the test author is not on it.
+    const original = process.env.CHINISH_MODERATOR_USER_IDS;
+    process.env.CHINISH_MODERATOR_USER_IDS = reviewerId;
+    try {
+      expect(isModerator(reviewerId)).toBe(true);
+      expect(isModerator(modAuthorId)).toBe(false);
+      const approved = await moderateContribution(reviewerId, id, "APPROVED");
+      expect(approved.status).toBe("APPROVED");
+      const listed = await listApprovedContributions(wordId);
+      expect(listed.items.map((i) => i.id)).toContain(id);
+      // A second decision on the same item conflicts.
+      await expect(moderateContribution(reviewerId, id, "REJECTED")).rejects.toThrowError(/already reviewed/);
+      const hidden = await moderateContribution(reviewerId, id, "HIDDEN");
+      expect(hidden.status).toBe("HIDDEN");
+      const listedAgain = await listApprovedContributions(wordId);
+      expect(listedAgain.items.map((i) => i.id)).not.toContain(id);
+      await expect(moderateContribution(reviewerId, id, "HIDDEN")).rejects.toThrowError(/already reviewed/);
+    } finally {
+      if (original === undefined) delete process.env.CHINISH_MODERATOR_USER_IDS;
+      else process.env.CHINISH_MODERATOR_USER_IDS = original;
+    }
+  });
+
+  it("rejects a pending item and never shows it publicly", async () => {
+    const modAuthorId = await freshAuthor();
+    const { id } = await submitContribution(wordId, modAuthorId, comment());
+    const original = process.env.CHINISH_MODERATOR_USER_IDS;
+    process.env.CHINISH_MODERATOR_USER_IDS = reviewerId;
+    try {
+      await moderateContribution(reviewerId, id, "REJECTED");
+      const listed = await listApprovedContributions(wordId);
+      expect(listed.items.map((i) => i.id)).not.toContain(id);
+      const own = await listOwnContributionStatuses(wordId, modAuthorId);
+      expect(own.find((s) => s.id === id)?.status).toBe("REJECTED");
+    } finally {
+      if (original === undefined) delete process.env.CHINISH_MODERATOR_USER_IDS;
+      else process.env.CHINISH_MODERATOR_USER_IDS = original;
+    }
+  });
+
+  it("refuses decisions from users outside the allowlist", async () => {
+    const modAuthorId = await freshAuthor();
+    const { id } = await submitContribution(wordId, modAuthorId, comment());
+    const original = process.env.CHINISH_MODERATOR_USER_IDS;
+    process.env.CHINISH_MODERATOR_USER_IDS = reviewerId;
+    try {
+      await expect(moderateContribution(modAuthorId, id, "APPROVED")).rejects.toMatchObject({ status: 403 });
+    } finally {
+      if (original === undefined) delete process.env.CHINISH_MODERATOR_USER_IDS;
+      else process.env.CHINISH_MODERATOR_USER_IDS = original;
+    }
+  });
+
+  it("lists the queue oldest first", async () => {
+    const modAuthorId = await freshAuthor();
+    const first = await submitContribution(wordId, modAuthorId, comment());
+    const second = await submitContribution(wordId, modAuthorId, comment());
+    const queue = await listModerationQueue("PENDING");
+    const ids = queue.items.map((i) => i.id);
+    expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(second.id));
+  });
+});

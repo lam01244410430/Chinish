@@ -60,9 +60,9 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
     for (const link of await links.all()) await expect(link).toHaveAttribute("href", `/dictionary/${mother.id}`);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole("combobox").fill("nihao");
+  await page.getByRole("combobox", { name: "Nhập chữ Hán" }).fill("nihao");
   const suggestions = page.getByRole("listbox", { name: "Gợi ý" });
-  const search = page.getByRole("combobox");
+  const search = page.getByRole("combobox", { name: "Nhập chữ Hán" });
   await expect(suggestions.getByRole("option")).toHaveCount(1);
   await expect(suggestions.getByRole("option")).toContainText("你好");
   await search.fill("学");

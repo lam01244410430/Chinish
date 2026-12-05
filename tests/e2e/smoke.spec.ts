@@ -22,8 +22,8 @@ test("search, word detail, lesson and review", async ({ page }) => {
 
   // Search from the landing page, open the word.
   await page.goto("/");
-  await page.getByRole("combobox").fill("你好");
-  await page.getByRole("combobox").press("Enter");
+  await page.getByRole("combobox", { name: "Nhập chữ Hán" }).fill("你好");
+  await page.getByRole("combobox", { name: "Nhập chữ Hán" }).press("Enter");
   // A click that lands before hydration finishes can be dropped, so wait for the page to settle.
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
