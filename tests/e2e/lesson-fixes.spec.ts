@@ -42,6 +42,16 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await expect(characterPanel.locator("svg.hw")).toHaveCount(2);
   await page.getByRole("button", { name: "Giản thể", exact: true }).click();
   await expect(characterPanel.getByRole("link")).toHaveText(["学", "习"]);
+  const repeatedPhrase = await db.word.findFirstOrThrow({ where: { traditional: "板上釘釘", pinyinMarks: "bǎn shàng dìng dīng" } });
+  await page.goto(`/dictionary/${repeatedPhrase.id}`);
+  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
+  await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
+  const nailLinks = characterPanel.getByRole("link", { name: "釘", exact: true });
+  await expect(nailLinks).toHaveCount(2);
+  for (const [i, pinyinMarks] of ["dìng", "dīng"].entries()) {
+    const entry = await db.word.findFirstOrThrow({ where: { traditional: "釘", pinyinMarks } });
+    await expect(nailLinks.nth(i)).toHaveAttribute("href", `/dictionary/${entry.id}`);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("searchbox").fill("nihao");
   const suggestions = page.getByRole("list", { name: "Gợi ý" });

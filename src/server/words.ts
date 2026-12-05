@@ -2,6 +2,7 @@ import { db } from "./db";
 import { notFound } from "./errors";
 import { toSummary } from "./search";
 import type { WordDetail, WordSummary } from "./types";
+import { hasHan } from "@/lib/pinyin";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
@@ -27,13 +28,13 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         ORDER BY hsk_level NULLS LAST, id`
     : [];
   // Prefer the entry read the way the character is read in this word (觉 in 觉得 is jué, not jiào).
-  const syllables = w.pinyinMarks.toLowerCase().split(/\s+/);
+  const syllables = w.pinyinMarks.trim().toLowerCase().split(/\s+/);
   const selected = (["simplified", "traditional"] as const).flatMap((script) => {
-    const hanzi = [...w[script]];
-    const sound = (c: string) => (syllables.length === hanzi.length ? syllables[hanzi.indexOf(c)] : undefined);
-    return [...new Set(hanzi)].flatMap((c) => {
+    const hanzi = [...w[script]].filter(hasHan);
+    return hanzi.flatMap((c, i) => {
+      const sound = syllables.length === hanzi.length ? syllables[i] : undefined;
       const rows = charRows.filter((r) => r[script] === c);
-      const row = rows.find((r) => r.pinyin_marks.toLowerCase() === sound(c)) ?? rows[0];
+      const row = rows.find((r) => r.pinyin_marks.toLowerCase() === sound) ?? rows[0];
       return row ? [toSummary(row)] : [];
     });
   });

@@ -9,6 +9,7 @@ import { getQueue, rateCard, saveWord } from "@/server/review";
 import { searchWords, segmentSentence } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
+import { wordCharacters } from "@/lib/dictionary";
 
 const email = `test-${Date.now()}@example.com`;
 let userId = "";
@@ -61,6 +62,17 @@ describe("search", () => {
 });
 
 describe("word detail", () => {
+  it.each([false, true])("links repeated glyphs to their positional readings (traditional=%s)", async (traditional) => {
+    const phrase = await db.word.findFirstOrThrow({ where: { traditional: "板上釘釘", pinyinMarks: "bǎn shàng dìng dīng" } });
+    const detail = await getWord(phrase.id, null);
+    const characters = wordCharacters(detail.word, detail.characters, traditional);
+    const readings = await Promise.all(["dìng", "dīng"].map((pinyinMarks) =>
+      db.word.findFirstOrThrow({ where: { simplified: "钉", traditional: "釘", pinyinMarks } })));
+    expect(characters.slice(2).map(({ char, entry, pinyin }) => ({ char, id: entry?.id, pinyin }))).toEqual(
+      readings.map((entry) => ({ char: traditional ? "釘" : "钉", id: entry.id, pinyin: entry.pinyinMarks })),
+    );
+    expect(new Set(detail.characters.map((entry) => entry.id)).size).toBe(detail.characters.length);
+  });
   it("returns meanings, HSK level and related words", async () => {
     const id = (await searchWords("学习")).items[0]!.id;
     const d = await getWord(id, userId);
