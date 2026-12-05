@@ -13,6 +13,7 @@ import type { Answer, Exercise, Label, MatchingExercise } from "@/server/types";
 import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
 import { LessonFeedback } from "./lesson-feedback";
+import { SpeechSpeed, useSpeechRate } from "./speech-speed";
 
 type LessonWord = { id: string; simplified: string; pinyin: string; meaningEn: string | null; meaningVi: string | null };
 type Started = { attemptId: string; words: LessonWord[]; exercises: Exercise[] };
@@ -44,6 +45,8 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
   const [missed, setMissed] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const [hasVoice, setHasVoice] = useState(true);
+  const [speechRate, selectSpeechRate] = useSpeechRate();
+  const firstHeard = useRef(new Set<string>());
   const keys = useRef(new Map<number, Feedback["correctAnswer"]>());
   const wrongOnce = useRef<number[]>([]);
 
@@ -53,6 +56,7 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
     api<Started>(`/api/lessons/${lessonId}/start`, { method: "POST" })
       .then((d) => {
         keys.current = new Map();
+        firstHeard.current = new Set();
         wrongOnce.current = [];
         setData(d);
         setQueue(d.exercises.map((e) => e.index));
@@ -77,10 +81,28 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
   const introWord = data?.words[introAt];
 
   useEffect(() => {
-    if (phase === "intro" && introWord) speak(introWord.simplified);
+    if (phase !== "intro" || !introWord) return;
+    const key = `intro:${introWord.id}`;
+    if (firstHeard.current.has(key)) return;
+    let cancelled = false;
+    void voicesReady().then((ready) => {
+      if (cancelled || firstHeard.current.has(key)) return;
+      firstHeard.current.add(key);
+      setHasVoice(ready && speak(introWord.simplified, 0.6));
+    });
+    return () => { cancelled = true; };
   }, [phase, introWord]);
   useEffect(() => {
-    if (phase === "quiz" && current?.type === "listening" && current.prompt.audioText) speak(current.prompt.audioText);
+    if (phase !== "quiz" || current?.type !== "listening" || !current.prompt.audioText) return;
+    const key = `question:${current.index}`;
+    if (firstHeard.current.has(key)) return;
+    let cancelled = false;
+    void voicesReady().then((ready) => {
+      if (cancelled || firstHeard.current.has(key)) return;
+      firstHeard.current.add(key);
+      setHasVoice(ready && speak(current.prompt.audioText!, 0.6));
+    });
+    return () => { cancelled = true; };
   }, [phase, current]);
 
   async function finish(attemptId: string) {
@@ -232,10 +254,12 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
         </div>
         <div key={introWord.id} className="card animate-rise flex flex-col items-center gap-3 p-6 text-center">
           <p className="hanzi text-6xl font-medium" lang="zh-Hans">{introWord.simplified}</p>
-          <p className="flex items-center gap-2 text-xl font-semibold text-brand">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-semibold text-brand">
             {introWord.pinyin}
-            <button type="button" aria-label={t("play")} onClick={() => speak(introWord.simplified)} className="rounded-full bg-brand-soft p-2 text-brand hover:bg-brand hover:text-white"><Volume2 size={18} /></button>
-          </p>
+            <button type="button" aria-label={t("play")} onClick={() => setHasVoice(speak(introWord.simplified, speechRate))} className="rounded-full bg-brand-soft p-2 text-brand hover:bg-brand hover:text-white"><Volume2 size={18} /></button>
+            <SpeechSpeed rate={speechRate} onChange={selectSpeechRate} />
+          </div>
+          {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} {introWord.pinyin}</p>}
           <p className="text-lg">{pickMeaning(locale, introWord.meaningEn, introWord.meaningVi)}</p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
             {chars.map((c, i) => <HanziStroke key={`${c}${i}`} char={c} size={120} autoAnimate={i === 0} />)}
@@ -282,7 +306,10 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
           <div className="card mb-5 flex min-h-36 flex-col items-center justify-center gap-2 p-6 text-center">
             {current.prompt.audioText ? (
               <>
-                <button type="button" aria-label={t("play")} onClick={() => speak(current.prompt.audioText!)} className="flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] active:translate-y-1 active:shadow-none"><Volume2 size={36} /></button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button type="button" aria-label={t("play")} onClick={() => setHasVoice(speak(current.prompt.audioText!, speechRate))} className="flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] active:translate-y-1 active:shadow-none"><Volume2 size={36} /></button>
+                  <SpeechSpeed rate={speechRate} onChange={selectSpeechRate} />
+                </div>
                 {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand">{current.prompt.pinyin}</span></p>}
               </>
             ) : (
