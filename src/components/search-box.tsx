@@ -1,70 +1,128 @@
 "use client";
 
-import { Search } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
-import { pickMeaning } from "@/i18n/locales";
-import type { WordSummary } from "@/server/types";
-import { TonePinyin } from "./tone-pinyin";
+import { Search} from "lucide-react";
+import { useRouter} from "next/navigation";
+import { useLocale, useTranslations} from "next-intl";
+import { useEffect, useId, useRef, useState} from "react";
+import { pickMeaning} from "@/i18n/locales";
+import type { WordSummary} from "@/server/types";
+import { HskBadge} from "./hsk-badge";
+import { TonePinyin} from "./tone-pinyin";
 
-export function SearchBox({ defaultValue = "", large = false, autoFocus = false }: { defaultValue?: string; large?: boolean; autoFocus?: boolean }) {
-  const t = useTranslations("search");
-  const locale = useLocale();
-  const router = useRouter();
-  const id = useId();
-  const [query, setQuery] = useState(defaultValue);
-  const [items, setItems] = useState<WordSummary[]>([]);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-  useEffect(() => setQuery(defaultValue), [defaultValue]);
-  useEffect(() => {
-    setItems([]);
-    setActive(-1);
-    if (!open || !query.trim()) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
-        .then((r) => r.ok ? r.json() : Promise.reject())
-        .then((data) => { if (!controller.signal.aborted) setItems(data.items.slice(0, 6)); })
-        .catch(() => undefined);
-    }, 200);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, open]);
-  return (
-    <form action="/dictionary" role="search" className="flex w-full gap-2" onSubmit={(e) => {
-      if (open && active >= 0 && items[active]) {
-        e.preventDefault();
-        router.push(`/dictionary/${items[active]!.id}`);
-      }
-      setOpen(false);
-    }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-      <div className="relative min-w-0 flex-1">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" size={large ? 22 : 18} />
-        <input name="q" type="search" value={query} autoFocus={autoFocus} autoComplete="off" maxLength={100}
-          placeholder={t("placeholder")} aria-label={t("placeholder")} aria-controls={id}
-          aria-activedescendant={active >= 0 && items[active] ? `${id}-${active}` : undefined}
-          onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") { setOpen(false); setActive(-1); }
-            if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
-              e.preventDefault();
-              setActive((a) => a === -1
-                ? (e.key === "ArrowDown" ? 0 : items.length - 1)
-                : (a + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
-            }
-          }} className={`input !pl-11 ${large ? "py-4 text-lg shadow-sm" : ""}`} />
-        {open && items.length > 0 && <ul id={id} aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white shadow-lg">
-          {items.map((w, i) => <li key={w.id} id={`${id}-${i}`} className={active === i ? "bg-brand-soft" : ""}>
-            <Link href={`/dictionary/${w.id}`} onClick={() => setOpen(false)} className="block px-4 py-3 hover:bg-paper">
-              <span className="hanzi mr-3 text-xl font-semibold">{w.simplified}</span><TonePinyin text={w.pinyin} />
-              <span className="block truncate text-sm text-muted">{pickMeaning(locale, w.meaningEn, w.meaningVi)}</span>
-            </Link>
-          </li>)}
-        </ul>}
-      </div>
-      <button type="submit" className={`btn btn-primary ${large ? "px-6 text-base" : ""}`}>{t("button")}</button>
-    </form>
-  );
+const CLIENT_CACHE_MAX = 32;
+const CLIENT_CACHE_POSITIVE_TTL = 60_000;
+const CLIENT_CACHE_NEGATIVE_TTL = 15_000;
+type CacheEntry = { at: number; item: WordSummary | null};
+
+/**
+* Exact-match suggestion box: at most one suggestion, shown only when the
+* query has an exact dictionary entry. No suggestion for a miss — Enter then
+* goes through the server resolver to the sentence view. Plain form
+* submission always works, including before a suggestion fetch resolves
+* and while an IME composition is in progress.
+*/
+export function SearchBox({ defaultValue = "", large = false, autoFocus = false}: { defaultValue?: string; large?: boolean; autoFocus?: boolean}) {
+const t = useTranslations("search");
+const locale = useLocale();
+const router = useRouter();
+const id = useId();
+const [query, setQuery] = useState(defaultValue);
+const [item, setItem] = useState<WordSummary | null>(null);
+const [itemQuery, setItemQuery] = useState("");
+const [open, setOpen] = useState(false);
+const [active, setActive] = useState(-1);
+const [composing, setComposing] = useState(false);
+const cacheRef = useRef(new Map<string, CacheEntry>());
+const prefetchedRef = useRef(new Set<string>());
+useEffect(() => setQuery(defaultValue), [defaultValue]);
+
+useEffect(() => {
+setItem(null);
+setItemQuery("");
+setActive(-1);
+if (!open || composing ||!query.trim()) return;
+const cache = cacheRef.current;
+const cached = cache.get(query);
+if (cached && Date.now() - cached.at < (cached.item? CLIENT_CACHE_POSITIVE_TTL: CLIENT_CACHE_NEGATIVE_TTL)) {
+setItem(cached.item);
+setItemQuery(query);
+return;
+}
+if (cached) cache.delete(query);
+const controller = new AbortController();
+const requested = query;
+const timer = setTimeout(() => {
+fetch(`/api/search?mode=suggest&q=${encodeURIComponent(requested)}`, { signal: controller.signal})
+.then((r) => r.ok? r.json(): Promise.reject())
+.then((data) => {
+if (controller.signal.aborted) return;
+const found = (data.items?.[0]?? null) as WordSummary | null;
+if (cache.size >= CLIENT_CACHE_MAX) {
+const oldest = cache.keys().next().value;
+if (oldest!== undefined) cache.delete(oldest);
+}
+cache.set(requested, { at: Date.now(), item: found});
+// Only show the suggestion while it still matches the current query.
+setItem((current) => (requested === query? found: current));
+setItemQuery((current) => (requested === query? requested: current));
+})
+.catch(() => undefined);
+}, 200);
+return () => { clearTimeout(timer); controller.abort();};
+}, [query, open, composing]);
+
+const suggestion = item && itemQuery === query? item: null;
+
+function goTo(word: WordSummary) {
+setOpen(false);
+router.push(`/dictionary/${word.id}`);
+}
+
+function prefetch(word: WordSummary) {
+if (prefetchedRef.current.has(word.id)) return;
+prefetchedRef.current.add(word.id);
+router.prefetch(`/dictionary/${word.id}`);
+}
+
+return (
+<form action="/dictionary" role="search" className="flex w-full gap-2" onSubmit={(e) => {
+if (open && active === 0 && suggestion) {
+e.preventDefault();
+goTo(suggestion);
+}
+setOpen(false);
+}} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}>
+<div className="relative min-w-0 flex-1">
+<Search className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" size={large? 22: 18} />
+<input name="q" type="search" role="combobox" value={query} autoFocus={autoFocus} autoComplete="off" maxLength={100}
+placeholder={t("placeholder")} aria-label={t("placeholder")} aria-controls={id} aria-expanded={open && suggestion!= null}
+aria-activedescendant={active === 0 && suggestion? `${id}-0`: undefined}
+onChange={(e) => { setQuery(e.target.value); setOpen(true);}} onFocus={() => setOpen(true)}
+onCompositionStart={() => setComposing(true)}
+onCompositionEnd={(e) => { setComposing(false); setQuery(e.currentTarget.value); setOpen(true);}}
+onKeyDown={(e) => {
+if (e.key === "Escape") { setOpen(false); setActive(-1);}
+if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestion) {
+e.preventDefault();
+setActive(0);
+}
+}} className={`input!pl-11 ${large? "py-4 text-lg shadow-sm": ""}`} />
+{open && suggestion && <ul id={id} role="listbox" aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg">
+<li key={suggestion.id} id={`${id}-0`} role="option" aria-selected={active === 0} className={active === 0? "bg-brand-soft": ""}>
+<button type="button" onClick={() => goTo(suggestion)} onMouseEnter={() => prefetch(suggestion)} onFocus={() => prefetch(suggestion)}
+className="block w-full px-4 py-3 text-left hover:bg-paper">
+<span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+<span className="hanzi text-xl font-semibold">{suggestion.simplified}</span>
+{suggestion.traditional!== suggestion.simplified && <span className="hanzi text-lg text-muted"></span>}
+<TonePinyin text={suggestion.pinyin} />
+<span className="ml-auto shrink-0"><HskBadge level={suggestion.hskLevel} /></span>
+</span>
+<span className="block truncate text-sm text-muted">{pickMeaning(locale, suggestion.meaningEn, suggestion.meaningVi)}</span>
+</button>
+</li>
+</ul>}
+</div>
+<button type="submit" className={`btn btn-primary ${large? "px-6 text-base": ""}`}>{t("button")}</button>
+</form>
+);
 }

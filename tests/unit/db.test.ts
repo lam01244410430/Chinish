@@ -6,7 +6,7 @@ import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords, segmentSentence } from "@/server/search";
+import { searchWords, segmentSentence, findExactWord } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
@@ -39,8 +39,28 @@ describe("search", () => {
     const parts = await segmentSentence("书呢");
     expect(parts.map((part) => part.text)).toEqual(["书", "呢"]);
     expect(parts.map((part) => part.word?.simplified)).toEqual(["书", "呢"]);
-    expect(await segmentSentence("书")).toEqual([]);
-    expect(await segmentSentence("ab")).toEqual([]);
+    const single = await segmentSentence("书");
+    expect(single).toHaveLength(1);
+    expect(single[0]!.word?.simplified).toBe("书");
+    expect(await segmentSentence("ab")).toEqual([{ text: "ab" }]);
+    expect(await segmentSentence("")).toEqual([]);
+  });
+  it("resolves exact words for Han, pinyin and glosses", async () => {
+    expect((await findExactWord("你好"))?.simplified).toBe("你好");
+    expect((await findExactWord("學習"))?.traditional).toBe("學習");
+    expect((await findExactWord("nihao"))?.simplified).toBe("你好");
+    expect((await findExactWord("ni3 hao3"))?.simplified).toBe("你好");
+    expect((await findExactWord("nǐ hǎo"))?.simplified).toBe("你好");
+    expect(await findExactWord("hello")).not.toBeNull();
+    expect((await findExactWord("xin chào"))?.simplified).toBe("你好");
+    expect(await findExactWord("ni3 hao2")).toBeNull();
+    expect(await findExactWord("学习你好")).toBeNull();
+    expect(await findExactWord("  ")).toBeNull();
+  });
+  it("keeps the total on out-of-range pages", async () => {
+    const out = await searchWords("好", 9999);
+    expect(out.total).toBeGreaterThan(20);
+    expect(out.items).toEqual([]);
   });
   const top = async (q: string) => (await searchWords(q)).items.slice(0, 5).map((w) => w.simplified);
   it.each(["你好", "nihao", "ni3 hao3", "nǐ hǎo", "hello", "xin chào", "xin chao"])("finds 你好 for %s", async (q) => {

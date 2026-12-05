@@ -6,21 +6,27 @@ test("search, word detail, lesson and review", async ({ page }) => {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
 
-  // Dictionary: each query form finds 你好.
+  // Dictionary: each query form finds 你好 in browse mode; the default
+  // resolver redirects exact matches straight to the detail page.
   for (const q of ["你好", "nihao", "hello", "xin chào"]) {
-    await page.goto(`/dictionary?q=${encodeURIComponent(q)}`);
+    await page.goto(`/dictionary?q=${encodeURIComponent(q)}&mode=results`);
     await expect(page.getByTestId("search-results").getByText("你好", { exact: true }).first()).toBeVisible();
   }
-  await page.goto("/dictionary?q=zzzzqqqqxxxx");
+  await page.goto(`/dictionary?q=${encodeURIComponent("你好")}`);
+  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
+  await page.goto("/dictionary?q=zzzzqqqqxxxx&mode=results");
   await expect(page.getByTestId("search-empty")).toBeVisible();
+  await page.goto("/dictionary?q=zzzzqqqqxxxx");
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
 
   // Search from the landing page, open the word.
   await page.goto("/");
-  await page.getByRole("searchbox").fill("你好");
-  await page.getByRole("searchbox").press("Enter");
+  await page.getByRole("combobox").fill("你好");
+  await page.getByRole("combobox").press("Enter");
   // A click that lands before hydration finishes can be dropped, so wait for the page to settle.
   await page.waitForLoadState("networkidle");
-  await page.getByTestId("search-results").getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await expect(page.getByTestId("pinyin")).toHaveText("nǐ hǎo");
   await expect(page.getByText("xin chào").first()).toBeVisible();

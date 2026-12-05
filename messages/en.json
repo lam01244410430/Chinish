@@ -37,7 +37,9 @@
     "group_contains": "Starts with / contains",
     "group_pinyin": "Pinyin matches",
     "group_meaning": "Meaning matches",
-    "pagination": "Result pages"
+    "pagination": "Result pages",
+    "pageOutOfRange": "This page is past the last page ({page}).",
+    "backToLastPage": "Back to last page"
   },
   "word": {
     "meaningVi": "Vietnamese",
@@ -257,8 +259,8 @@
     "recording": "Original recording"
   },
   "audio": {
-    "speed": "Speech speed",
-    "slow": "0.5x Slow"
+    "listenNormal": "Listen at normal speed",
+    "listenSlow": "Listen slowly (0.5x)"
   },
   "leaderboard": {
     "title": "Leaderboard",
@@ -281,5 +283,17 @@
     "empty": "No public learners on this board yet.",
     "rankingNote": "Days use UTC. Streaks show the current active streak. Ranks compare public learners; when hidden, you see where you would place. Ties use account ID order.",
     "privacySettings": "Privacy settings"
+  },
+  "sentence": {
+    "source": "Original sentence",
+    "target": "Translation",
+    "wordByWord": "Word-by-word meaning",
+    "partial": "Partial",
+    "unavailable": "No translation available for this sentence",
+    "pinyinIncomplete": "Pinyin incomplete",
+    "wordsInPhrase": "Words in the phrase",
+    "browseRelated": "Browse related results",
+    "googleTitle": "Google Translate",
+    "googleNote": "Machine translation, not verified."
   }
 }

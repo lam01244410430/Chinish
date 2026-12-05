@@ -37,7 +37,9 @@
     "group_contains": "开头或包含",
     "group_pinyin": "拼音匹配",
     "group_meaning": "释义匹配",
-    "pagination": "结果分页"
+    "pagination": "结果分页",
+    "pageOutOfRange": "该页已超过最后一页（{page}）。",
+    "backToLastPage": "回到最后一页"
   },
   "word": {
     "meaningVi": "越南语释义",
@@ -255,8 +257,8 @@
     "recording": "原始录音"
   },
   "audio": {
-    "speed": "朗读速度",
-    "slow": "0.5x 慢速"
+    "listenNormal": "正常速度听",
+    "listenSlow": "慢速听 (0.5x)"
   },
   "leaderboard": {
     "title": "排行榜",
@@ -279,5 +281,17 @@
     "empty": "此榜暂无公开的学习者。",
     "rankingNote": "按UTC计算日期，连续天数为当前有效的连续学习天数。仅对公开用户排名；隐藏时显示你参加后的名次。同分按账号ID排序。",
     "privacySettings": "隐私设置"
+  },
+  "sentence": {
+    "source": "原句",
+    "target": "翻译",
+    "wordByWord": "逐词释义",
+    "partial": "部分",
+    "unavailable": "暂无此句翻译",
+    "pinyinIncomplete": "拼音不完整",
+    "wordsInPhrase": "短语中的词",
+    "browseRelated": "查看相关结果",
+    "googleTitle": "谷歌翻译",
+    "googleNote": "机器翻译，未经核对。"
   }
 }

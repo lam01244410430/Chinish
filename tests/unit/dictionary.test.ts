@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { toneOf } from "@/lib/pinyin";
-import { segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { buildSentenceView, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
-const word = (id: string, simplified: string, pinyin: string): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn: null, meaningVi: null, hskLevel: null });
+const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn, meaningVi, hskLevel: null });
 
 describe("dictionary presentation", () => {
   it("recognizes all five tones including uppercase and umlauts", () => {
@@ -22,6 +22,41 @@ describe("dictionary presentation", () => {
     expect(searchGroup(word("a", "学习", "xué xí"), "学")).toBe("contains");
     expect(searchGroup(word("a", "学习", "xué xí"), "xuexi")).toBe("pinyin");
     expect(searchGroup(word("a", "学习", "xué xí"), "study")).toBe("meaning");
+  });
+  it("normalizes queries: trims, NFC, caps at 100 units without splitting a surrogate pair", () => {
+    expect(normalizeDictionaryQuery("  你好 ")).toBe("你好");
+    expect(normalizeDictionaryQuery("é")).toBe("é");
+    const long = "学".repeat(60) + "𠀀" + "学".repeat(60);
+    const capped = normalizeDictionaryQuery(long);
+    expect([...capped].length).toBeLessThanOrEqual(100);
+    expect(capped).not.toMatch(/\uD800$/);
+    expect(capped.length).toBeLessThanOrEqual(100);
+  });
+  it("builds a word-by-word gloss only from stored meanings", () => {
+    const hello = word("a", "你好", "nǐ hǎo", "xin chào", "hello");
+    const study = word("b", "学习", "xué xí", "học tập", "to study");
+    const view = buildSentenceView("你好，学习", [
+      { text: "你好", word: hello }, { text: "，" }, { text: "学习", word: study },
+    ], "vi");
+    expect(view.gloss).toBe("xin chào · học tập");
+    expect(view.pinyinLine).toBe("nǐ hǎo xué xí");
+    expect(view.partial).toBe(false);
+    expect(view.hasKnownWords).toBe(true);
+  });
+  it("marks unknown Han and missing target glosses as untranslated", () => {
+    const noVi = word("a", "你好", "nǐ hǎo", null, "hello");
+    const view = buildSentenceView("你好未知", [
+      { text: "你好", word: noVi }, { text: "未知" },
+    ], "vi");
+    expect(view.gloss).toBeNull();
+    expect(view.partial).toBe(false);
+    expect(view.pinyinIncomplete).toBe(true);
+    const partial = buildSentenceView("你好学习", [
+      { text: "你好", word: noVi },
+      { text: "学习", word: word("b", "学习", "xué xí", "học tập", "to study") },
+    ], "vi");
+    expect(partial.gloss).toBe("học tập");
+    expect(partial.partial).toBe(true);
   });
 });
 

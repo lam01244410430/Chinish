@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { foldText, hasHan, pinyinPlain } from "@/lib/pinyin";
 import { db } from "./db";
-import { segmentKnownWords } from "@/lib/dictionary";
+import { normalizeDictionaryQuery, segmentKnownWords } from "@/lib/dictionary";
 import type { WordSummary } from "./types";
 
 export const PAGE_SIZE = 20;
@@ -11,10 +11,13 @@ type Row = {
   simplified: string;
   traditional: string;
   pinyin_marks: string;
+  pinyin_numbered: string;
+  gloss_en: string[];
+  gloss_vi: string[];
   meaning_en: string[];
   meaning_vi: string[];
   hsk_level: number | null;
-  total: bigint;
+  total?: bigint;
 };
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -45,23 +48,150 @@ function numberedForm(q: string): string | null {
   return q.toLowerCase().replace(/\s+/g, "");
 }
 
+/** True when the query carries tone marks (marked pinyin such as `nǐ hǎo`). */
+function hasToneMarks(q: string): boolean {
+  return /[\u0300-\u036f]/.test(q.normalize("NFD"));
+}
+
+function normalizePinyinMarks(pinyin: string): string {
+  return pinyin.trim().toLowerCase().normalize("NFC").replace(/\s+/g, " ");
+}
+
+/** Complete semicolon-delimited pieces of a stored meaning list. */
+function meaningPieces(meanings: string[]): string[] {
+  return meanings.flatMap((m) => m.split(/[;；]/)).map((p) => p.trim().normalize("NFC").toLowerCase()).filter(Boolean);
+}
+
+const EXACT_CACHE_MAX = 512;
+const EXACT_CACHE_POSITIVE_TTL = 60_000;
+const EXACT_CACHE_NEGATIVE_TTL = 15_000;
+type ExactCacheEntry = { at: number; value: WordSummary | null };
+const exactCache = new Map<string, ExactCacheEntry>();
+const exactInflight = new Map<string, Promise<WordSummary | null>>();
+
+function exactCacheGet(key: string): WordSummary | null | undefined {
+  const entry = exactCache.get(key);
+  if (!entry) return undefined;
+  const ttl = entry.value ? EXACT_CACHE_POSITIVE_TTL : EXACT_CACHE_NEGATIVE_TTL;
+  if (Date.now() - entry.at > ttl) {
+    exactCache.delete(key);
+    return undefined;
+  }
+  // Refresh LRU position.
+  exactCache.delete(key);
+  exactCache.set(key, entry);
+  return entry.value;
+}
+
+function exactCacheSet(key: string, value: WordSummary | null) {
+  if (exactCache.size >= EXACT_CACHE_MAX) {
+    const oldest = exactCache.keys().next().value;
+    if (oldest !== undefined) exactCache.delete(oldest);
+  }
+  exactCache.set(key, { at: Date.now(), value });
+}
+
+/**
+ * The single exact-match resolver shared by suggestions and Enter.
+ * Han queries match full simplified/traditional equality. Latin queries match
+ * full normalized pinyin or an exact folded gloss item. Prefixes, substrings
+ * and fuzzy matches belong to the broad search only.
+ */
+export async function findExactWord(raw: string): Promise<WordSummary | null> {
+  const q = normalizeDictionaryQuery(raw);
+  if (!q) return null;
+  const cached = exactCacheGet(q);
+  if (cached !== undefined) return cached;
+  const inflight = exactInflight.get(q);
+  if (inflight) return inflight;
+  const promise = resolveExactWord(q)
+    .then((value) => {
+      exactCacheSet(q, value);
+      return value;
+    })
+    .finally(() => {
+      if (exactInflight.get(q) === promise) exactInflight.delete(q);
+    });
+  if (exactInflight.size < EXACT_CACHE_MAX) exactInflight.set(q, promise);
+  return promise;
+}
+
+async function resolveExactWord(q: string): Promise<WordSummary | null> {
+  if (hasHan(q)) {
+    const rows = await db.$queryRaw<Row[]>`
+      SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
+      FROM word WHERE simplified = ${q} OR traditional = ${q}
+      ORDER BY hsk_level NULLS LAST, char_length(simplified), id LIMIT 1`;
+    return rows[0] ? toSummary(rows[0]) : null;
+  }
+
+  const plain = pinyinPlain(q);
+  const folded = foldText(q);
+  const numbered = numberedForm(q);
+  const toneMarked = hasToneMarks(q);
+  const rows = await db.$queryRaw<Row[]>`
+    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, gloss_en, gloss_vi, meaning_en, meaning_vi, hsk_level
+    FROM word
+    WHERE (${plain ? Prisma.sql`pinyin_plain = ${plain}` : Prisma.sql`FALSE`}
+      OR gloss_en @> ARRAY[${folded}] OR gloss_vi @> ARRAY[${folded}])`;
+  if (!rows.length) return null;
+
+  const rankOf = (w: Row): number | null => {
+    const plainMatch = plain !== "" && pinyinPlain(w.pinyin_marks) === plain;
+    const numberedMatch = numbered != null && w.pinyin_numbered.replace(/\s+/g, "") === numbered;
+    const toneMatch = toneMarked && normalizePinyinMarks(w.pinyin_marks) === normalizePinyinMarks(q);
+    if (numberedMatch || toneMatch) return 0;
+    const literalGloss = meaningPieces(w.meaning_en).includes(q.toLowerCase()) || meaningPieces(w.meaning_vi).includes(q.toLowerCase());
+    if (literalGloss) return 1;
+    // Explicit tone digits narrow the pinyin match: a pinyin hit only counts
+    // when its numbered reading matches.
+    if (plainMatch && numbered == null) return 2;
+    if (w.gloss_en.includes(folded) || w.gloss_vi.includes(folded)) return 3;
+    return null;
+  };
+  // First matching sense position: pinyin position is 1; gloss position is its array index + 1.
+  const senseOf = (w: Row): number => {
+    const plainMatch = plain !== "" && pinyinPlain(w.pinyin_marks) === plain;
+    if (plainMatch) return 1;
+    const en = w.gloss_en.findIndex((g) => g === folded);
+    const vi = w.gloss_vi.findIndex((g) => g === folded);
+    const best = [en, vi].filter((i) => i >= 0);
+    return best.length ? Math.min(...best) + 1 : 0;
+  };
+  const ranked = rows
+    .map((w) => ({ w, rank: rankOf(w), sense: senseOf(w) }))
+    .filter((entry): entry is { w: Row; rank: number; sense: number } => entry.rank != null)
+    .sort((a, b) =>
+      a.rank - b.rank
+      || a.sense - b.sense
+      || (a.w.hsk_level ?? Infinity) - (b.w.hsk_level ?? Infinity)
+      || a.w.simplified.length - b.w.simplified.length
+      || (a.w.id < b.w.id ? -1 : 1));
+  return ranked[0] ? toSummary(ranked[0].w) : null;
+}
+
 export async function searchWords(rawQuery: string, page = 1): Promise<{ items: WordSummary[]; page: number; pageSize: number; total: number }> {
-  const q = rawQuery.trim().slice(0, 100);
+  const q = normalizeDictionaryQuery(rawQuery);
   const safePage = Math.max(1, Math.floor(page) || 1);
   const empty = { items: [], page: safePage, pageSize: PAGE_SIZE, total: 0 };
   if (!q) return empty;
   const offset = (safePage - 1) * PAGE_SIZE;
 
   let rank: Prisma.Sql;
+  let filter: Prisma.Sql;
   // Position of the matching sense: a word whose first sense is the query outranks one that lists it last.
   let sense: Prisma.Sql = Prisma.sql`0`;
   if (hasHan(q)) {
     const like = `%${escapeLike(q)}%`;
     const prefix = `${escapeLike(q)}%`;
+    const exact = Prisma.sql`simplified = ${q} OR traditional = ${q}`;
+    const prefixPred = Prisma.sql`simplified LIKE ${prefix} OR traditional LIKE ${prefix}`;
+    const containsPred = Prisma.sql`simplified LIKE ${like} OR traditional LIKE ${like}`;
+    filter = Prisma.sql`${exact} OR ${prefixPred} OR ${containsPred}`;
     rank = Prisma.sql`CASE
-      WHEN simplified = ${q} OR traditional = ${q} THEN 0
-      WHEN simplified LIKE ${prefix} OR traditional LIKE ${prefix} THEN 1
-      WHEN simplified LIKE ${like} OR traditional LIKE ${like} THEN 2 END`;
+      WHEN ${exact} THEN 0
+      WHEN ${prefixPred} THEN 1
+      WHEN ${containsPred} THEN 2 END`;
   } else {
     const plain = pinyinPlain(q);
     const folded = foldText(q);
@@ -74,9 +204,11 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
       : Prisma.sql`FALSE`;
     const pinyinPrefix =
       plain.length >= 2 && !numbered ? Prisma.sql`pinyin_plain LIKE ${`${escapeLike(plain)}%`}` : Prisma.sql`FALSE`;
+    const glossExact = Prisma.sql`gloss_en @> ARRAY[${folded}] OR gloss_vi @> ARRAY[${folded}]`;
     const textContains = contains
       ? Prisma.sql`(search_en LIKE ${contains} OR search_vi LIKE ${contains})`
       : Prisma.sql`FALSE`;
+    filter = Prisma.sql`${pinyinExact} OR ${pinyinPrefix} OR ${glossExact} OR ${textContains}`;
     sense = Prisma.sql`LEAST(
       CASE WHEN ${pinyinExact} THEN 1 END,
       array_position(gloss_en, ${folded}),
@@ -84,34 +216,54 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
     rank = Prisma.sql`CASE
       WHEN ${pinyinExact} THEN 0
       WHEN ${pinyinPrefix} THEN 1
-      WHEN gloss_en @> ARRAY[${folded}] OR gloss_vi @> ARRAY[${folded}] THEN 2
+      WHEN ${glossExact} THEN 2
       WHEN ${textContains} THEN 3 END`;
   }
 
+  // Narrow candidate CTE (ids + rank only), counted and paged before joining word rows.
+  // The total row is returned even for an empty/out-of-range page.
   const rows = await db.$queryRaw<Row[]>`
-    SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level, count(*) OVER () AS total
-    FROM (SELECT *, ${rank} AS rank, ${sense} AS sense FROM word) ranked
-    WHERE rank IS NOT NULL
-    ORDER BY rank, sense NULLS LAST, hsk_level NULLS LAST, char_length(simplified), id
-    LIMIT ${PAGE_SIZE} OFFSET ${offset}`;
+    WITH candidates AS (
+      SELECT id, ${rank} AS rank, ${sense} AS sense, hsk_level, char_length(simplified) AS len
+      FROM word WHERE ${filter}
+    ), total AS (
+      SELECT count(*)::bigint AS total FROM candidates
+    ), page_ids AS (
+      SELECT id, row_number() OVER (ORDER BY rank, sense NULLS LAST, hsk_level NULLS LAST, len, id) AS rn
+      FROM candidates ORDER BY rank, sense NULLS LAST, hsk_level NULLS LAST, len, id
+      LIMIT ${PAGE_SIZE} OFFSET ${offset}
+    )
+    SELECT w.id, w.simplified, w.traditional, w.pinyin_marks, w.pinyin_numbered, w.meaning_en, w.meaning_vi, w.hsk_level, t.total
+    FROM total t
+    LEFT JOIN page_ids p ON TRUE
+    LEFT JOIN word w ON w.id = p.id
+    ORDER BY p.rn NULLS LAST`;
 
-  return { items: rows.map(toSummary), page: safePage, pageSize: PAGE_SIZE, total: Number(rows[0]?.total ?? 0) };
+  const total = Number(rows[0]?.total ?? 0);
+  const items = rows.filter((r) => r.id != null).map(toSummary);
+  return { items, page: safePage, pageSize: PAGE_SIZE, total };
 }
 
-/** One bounded lookup for all candidate substrings, using only existing dictionary entries. */
+/**
+ * One bounded lookup for all candidate substrings, using only existing dictionary entries.
+ * Non-Han input returns a raw span without a DB query; a single unknown Han
+ * character returns its own verbatim token.
+ */
 export async function segmentSentence(rawQuery: string) {
-  const chars = [...rawQuery.trim().slice(0, 100)];
-  if (!hasHan(chars.join("")) || chars.length < 2) return [];
+  const text = normalizeDictionaryQuery(rawQuery);
+  if (!text) return [];
+  const chars = [...text];
+  if (!hasHan(text)) return [{ text }];
   const candidates = new Set<string>();
   for (let at = 0; at < chars.length; at++) {
     for (let length = 1; length <= Math.min(12, chars.length - at); length++) {
-      const text = chars.slice(at, at + length).join("");
-      if (/^[\p{Script=Han}]+$/u.test(text)) candidates.add(text);
+      const part = chars.slice(at, at + length).join("");
+      if (/^[\p{Script=Han}]+$/u.test(part)) candidates.add(part);
     }
   }
   const rows = await db.$queryRaw<Row[]>`
-    SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
     FROM word WHERE simplified = ANY (${[...candidates]}) OR traditional = ANY (${[...candidates]})
     ORDER BY hsk_level NULLS LAST, id`;
-  return segmentKnownWords(chars.join(""), rows.map(toSummary));
+  return segmentKnownWords(text, rows.map(toSummary));
 }

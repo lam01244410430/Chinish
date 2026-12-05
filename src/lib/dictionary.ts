@@ -1,6 +1,71 @@
 import { hasHan, pinyinPlain } from "./pinyin";
 import type { WordSummary } from "@/server/types";
 
+/** Shared query normalization: trim, NFC, cap at 100 UTF-16 units without splitting a surrogate pair. */
+export function normalizeDictionaryQuery(raw: string): string {
+  let q = raw.trim().normalize("NFC");
+  if (q.length > 100) {
+    q = q.slice(0, 100);
+    const last = q.charCodeAt(q.length - 1);
+    if (last >= 0xd800 && last <= 0xdbff) q = q.slice(0, -1);
+  }
+  return q;
+}
+
+export type SentenceToken = { text: string; word?: WordSummary };
+
+export type SentenceView = {
+  source: string;
+  /** Pinyin of known segments in source order; unknown Han slots stay empty. */
+  pinyinLine: string;
+  pinyinIncomplete: boolean;
+  /** Word-by-word glosses joined with " · ", or null when no target gloss exists. */
+  gloss: string | null;
+  partial: boolean;
+  hasKnownWords: boolean;
+  hasKnownReadings: boolean;
+  tokens: SentenceToken[];
+};
+
+/**
+ * Builds the dictionary-backed word-by-word gloss view for a sentence.
+ * Uses only stored glosses; nothing is guessed. Unknown Han and known words
+ * without a target-language gloss stay untranslated in the output.
+ */
+export function buildSentenceView(text: string, tokens: SentenceToken[], target: "vi" | "en"): SentenceView {
+  const glossParts: (string | null)[] = [];
+  const pinyinParts: string[] = [];
+  let pinyinIncomplete = false;
+  let hasKnownWords = false;
+  let hasKnownReadings = false;
+  for (const token of tokens) {
+    if (!token.word) {
+      // Separator-only spans (punctuation/whitespace) are not missing readings.
+      if (/[\p{Script=Han}]/u.test(token.text)) {
+        pinyinParts.push("");
+        pinyinIncomplete = true;
+      }
+      continue;
+    }
+    hasKnownWords = true;
+    hasKnownReadings = true;
+    pinyinParts.push(token.word.pinyin);
+    const gloss = target === "vi" ? token.word.meaningVi : token.word.meaningEn;
+    glossParts.push(gloss ?? null);
+  }
+  const glossSegments = glossParts.filter((g): g is string => g != null);
+  return {
+    source: text,
+    pinyinLine: pinyinParts.join(" ").replace(/\s+/g, " ").trim(),
+    pinyinIncomplete,
+    gloss: glossSegments.length ? glossSegments.join(" · ") : null,
+    partial: glossSegments.length > 0 && glossSegments.length < glossParts.length,
+    hasKnownWords,
+    hasKnownReadings,
+    tokens,
+  };
+}
+
 export function searchGroup(word: WordSummary, query: string) {
   if (word.simplified === query || word.traditional === query) return "exact";
   if (hasHan(query) && (word.simplified.includes(query) || word.traditional.includes(query))) return "contains";

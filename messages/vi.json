@@ -37,7 +37,9 @@
     "group_contains": "Từ bắt đầu / chứa từ",
     "group_pinyin": "Khớp pinyin",
     "group_meaning": "Khớp nghĩa",
-    "pagination": "Trang kết quả"
+    "pagination": "Trang kết quả",
+    "pageOutOfRange": "Trang này vượt quá trang cuối ({page}).",
+    "backToLastPage": "Về trang cuối"
   },
   "word": {
     "meaningVi": "Nghĩa tiếng Việt",
@@ -257,8 +259,8 @@
     "recording": "Audio gốc"
   },
   "audio": {
-    "speed": "Tốc độ đọc",
-    "slow": "0.5x Chậm"
+    "listenNormal": "Nghe bình thường",
+    "listenSlow": "Nghe chậm 0.5x"
   },
   "leaderboard": {
     "title": "Xếp hạng",
@@ -281,5 +283,17 @@
     "empty": "Chưa có người học công khai trên bảng này.",
     "rankingNote": "Ngày tính theo UTC. Chuỗi ngày là chuỗi hiện tại còn hiệu lực. Hạng tính giữa người công khai; khi ẩn, bạn thấy vị trí của mình nếu tham gia. Bằng điểm xếp theo mã tài khoản.",
     "privacySettings": "Cài đặt quyền riêng tư"
+  },
+  "sentence": {
+    "source": "Câu gốc",
+    "target": "Bản dịch",
+    "wordByWord": "Nghĩa từng từ",
+    "partial": "Một phần",
+    "unavailable": "Chưa có bản dịch cho câu này",
+    "pinyinIncomplete": "Chưa đủ pinyin",
+    "wordsInPhrase": "Từ trong cụm",
+    "browseRelated": "Xem kết quả liên quan",
+    "googleTitle": "Bản dịch Google Translate",
+    "googleNote": "Bản dịch máy, chưa qua kiểm chứng."
   }
 }

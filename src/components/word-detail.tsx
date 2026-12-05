@@ -38,7 +38,7 @@ export function WordDetail({ word, characters, related, saved, signedIn }: {
         </h1>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="text-2xl font-semibold" data-testid="pinyin"><TonePinyin text={word.pinyin} /></div>
-          <SpeakButton text={text} speedControl />
+          <SpeakButton text={text} />
           <div className="flex flex-wrap gap-2">
             {word.hskLevel != null ? <HskBadge level={word.hskLevel} /> : <span className="text-sm text-muted">{t("notHsk")}</span>}
             {word.pos.map((pos, i) => <span key={pos} className={`rounded-full px-2 py-1 text-xs font-semibold ${POS_COLORS[i % POS_COLORS.length]}`}>{pos}</span>)}
@@ -93,7 +93,7 @@ export function WordDetail({ word, characters, related, saved, signedIn }: {
         </div>}
         {name === "sentence" && (word.examples.length ? <ul className="space-y-4">
           {word.examples.map((example) => <li key={example.id} className="rounded-xl bg-jade-soft p-5">
-            <div className="flex items-start justify-between gap-3"><p className="hanzi text-xl" lang="zh-Hans">{example.textZh}</p><SpeakButton text={example.textZh} speedControl /></div>
+            <div className="flex items-start justify-between gap-3"><p className="hanzi text-xl" lang="zh-Hans">{example.textZh}</p><SpeakButton text={example.textZh} /></div>
             {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
             {example.translationVi && <p className="mt-3 font-semibold" lang="vi">{example.translationVi}</p>}
             {example.translationEn && <p className="mt-1 text-muted" lang="en">{example.translationEn}</p>}
