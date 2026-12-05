@@ -5,6 +5,7 @@ import { useRouter} from "next/navigation";
 import { useLocale, useTranslations} from "next-intl";
 import { useEffect, useId, useRef, useState} from "react";
 import { pickMeaning} from "@/i18n/locales";
+import { normalizeDictionaryQuery } from "@/lib/dictionary";
 import type { WordSummary} from "@/server/types";
 import { HskBadge} from "./hsk-badge";
 import { TonePinyin} from "./tone-pinyin";
@@ -43,13 +44,19 @@ setItemQuery("");
 setActive(-1);
 if (!open || composing ||!query.trim()) return;
 const cache = cacheRef.current;
-const cached = cache.get(query);
+// Keyed on the normalized query (trim + NFC), like the server: "你好" and
+// "你好 " share one entry and one fetch.
+const key = normalizeDictionaryQuery(query);
+const cached = cache.get(key);
 if (cached && Date.now() - cached.at < (cached.item? CLIENT_CACHE_POSITIVE_TTL: CLIENT_CACHE_NEGATIVE_TTL)) {
+// Refresh LRU position on hit: a hot entry survives later eviction.
+cache.delete(key);
+cache.set(key, cached);
 setItem(cached.item);
 setItemQuery(query);
 return;
 }
-if (cached) cache.delete(query);
+if (cached) cache.delete(key);
 const controller = new AbortController();
 const requested = query;
 // Generation counter: the effect re-runs per query, so a response only
@@ -66,7 +73,7 @@ if (cache.size >= CLIENT_CACHE_MAX) {
 const oldest = cache.keys().next().value;
 if (oldest!== undefined) cache.delete(oldest);
 }
-cache.set(requested, { at: Date.now(), item: found});
+cache.set(key, { at: Date.now(), item: found});
 setItem(found);
 setItemQuery(requested);
 })

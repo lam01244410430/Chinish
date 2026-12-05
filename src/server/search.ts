@@ -134,15 +134,18 @@ export async function findExactWord(raw: string): Promise<WordSummary | null> {
   if (cached !== undefined) return cached;
   const inflight = exactInflight.get(q);
   if (inflight) return inflight;
+  // Only cache when the promise is tracked: at the in-flight cap the extra
+  // key bypasses caching entirely (plan §7.3).
+  const tracked = exactInflight.size < EXACT_CACHE_MAX;
   const promise = resolveExactWord(q)
     .then((value) => {
-      exactCacheSet(q, value);
+      if (tracked) exactCacheSet(q, value);
       return value;
     })
     .finally(() => {
       if (exactInflight.get(q) === promise) exactInflight.delete(q);
     });
-  if (exactInflight.size < EXACT_CACHE_MAX) exactInflight.set(q, promise);
+  if (tracked) exactInflight.set(q, promise);
   return promise;
 }
 

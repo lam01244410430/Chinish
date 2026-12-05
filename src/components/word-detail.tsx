@@ -106,7 +106,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="card flex flex-wrap items-center gap-5 p-5 sm:p-6">
+      <section className="card flex flex-wrap items-center gap-5 p-4 sm:p-6">
         <h1 className="hanzi flex flex-wrap gap-1 text-5xl font-medium sm:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
           {[...text].map((char, i) => <span key={i} className="practice-square flex h-20 w-20 items-center justify-center border border-line">{char}</span>)}
         </h1>
@@ -133,7 +133,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
         {sections.map((s) => <a key={s.id} href={`#${s.id}`} className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-brand hover:border-brand">{s.label}</a>)}
       </nav>
 
-      <section id="meanings" tabIndex={-1} className="card space-y-5 p-5 sm:p-6" aria-label={t("meanings")}>
+      <section id="meanings" tabIndex={-1} className="card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
         <h2 className="font-bold">{t("meanings")}</h2>
         {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
         {word.meaningVi.length === 0 && locale === "vi" && word.senses.length === 0 && <p className="text-sm text-muted">{t("noVi")}</p>}
@@ -178,7 +178,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
       </section>
 
       {showExamplesCard && (
-        <section id="examples" tabIndex={-1} className="card space-y-4 p-5 sm:p-6" aria-label={t("examples")}>
+        <section id="examples" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("examples")}>
           <h2 className="font-bold">{t("examples")}</h2>
           {word.examples.length === 0
             ? <p className="py-6 text-center text-muted">{t("noExamples")}</p>
@@ -187,7 +187,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
       )}
 
       {word.synonyms.length > 0 && (
-        <section id="synonyms" tabIndex={-1} className="card space-y-3 p-5 sm:p-6" aria-label={t("synonyms")}>
+        <section id="synonyms" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("synonyms")}>
           <h2 className="font-bold">{t("synonyms")}</h2>
           <ul className="divide-y divide-line">
             {word.synonyms.map((rel) => (
@@ -211,7 +211,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
       )}
 
       {word.antonyms.length > 0 && (
-        <section id="antonyms" tabIndex={-1} className="card space-y-3 p-5 sm:p-6" aria-label={t("antonyms")}>
+        <section id="antonyms" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("antonyms")}>
           <h2 className="font-bold">{t("antonyms")}</h2>
           <ul className="divide-y divide-line">
             {word.antonyms.map((rel) => (
@@ -234,7 +234,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
         </section>
       )}
 
-      <section id="characters" tabIndex={-1} className="card space-y-4 p-5 sm:p-6" aria-label={t("characters")}>
+      <section id="characters" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
         <h2 className="font-bold">{t("characters")}</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           {chars.map(({ char, entry, pinyin }, i) => (
@@ -248,7 +248,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
       </section>
 
       {grammar.length > 0 && (
-        <section id="usage" tabIndex={-1} className="card p-5 sm:p-6" aria-label={t("usageNotes")}>
+        <section id="usage" tabIndex={-1} className="card p-4 sm:p-6" aria-label={t("usageNotes")}>
           <h2 className="mb-3 font-bold">{t("usageNotes")}</h2>
           <ul className="list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="break-words">{note}</li>)}</ul>
         </section>

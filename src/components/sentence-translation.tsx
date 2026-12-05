@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { hasHan } from "@/lib/pinyin";
 import type { SentenceView } from "@/lib/dictionary";
 import type { SentenceTranslation as GoogleSentenceTranslation } from "@/server/translate";
 import { HskBadge } from "./hsk-badge";
@@ -23,7 +22,9 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
   browseHref: string;
 }) {
   const t = useTranslations("sentence");
-  const han = hasHan(view.source);
+  // Script property, not the BMP-only shared hasHan: a supplementary-plane
+  // Han query is routed as Han by the search entry points and gets audio too.
+  const han = /\p{Script=Han}/u.test(view.source);
   return (
     <div className="space-y-5">
       <div className="grid gap-5 md:grid-cols-2">
