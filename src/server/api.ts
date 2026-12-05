@@ -11,7 +11,8 @@ export async function requireUser(): Promise<string> {
 
 export async function respond<T>(fn: () => Promise<T>): Promise<NextResponse> {
   try {
-    return NextResponse.json(await fn());
+    const result = await fn();
+    return result instanceof NextResponse ? result : NextResponse.json(result);
   } catch (e) {
     if (e instanceof ApiError) return NextResponse.json({ error: { code: e.code, message: e.message } }, { status: e.status });
     if (e instanceof ZodError || e instanceof SyntaxError) {

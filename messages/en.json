@@ -7,7 +7,8 @@
     "login": "Log in",
     "signup": "Sign up",
     "profile": "Account",
-    "exam": "Mock exam"
+    "exam": "Mock exam",
+    "leaderboard": "Leaderboard"
   },
   "home": {
     "title": "Learn Chinese step by step, look up any word in a second",
@@ -29,7 +30,14 @@
     "results": "{count} results",
     "prev": "Previous",
     "next": "Next",
-    "start": "Type a word to start."
+    "start": "Type a word to start.",
+    "suggestions": "Suggestions",
+    "wordByWord": "Word by word",
+    "group_exact": "Exact word",
+    "group_contains": "Starts with / contains",
+    "group_pinyin": "Pinyin matches",
+    "group_meaning": "Meaning matches",
+    "pagination": "Result pages"
   },
   "word": {
     "meaningVi": "Vietnamese",
@@ -49,7 +57,19 @@
     "noVoice": "This browser has no Chinese voice.",
     "traditional": "Traditional",
     "notHsk": "Not in HSK",
-    "source": "Sources: CC-CEDICT, CVDICT (CC BY-SA 4.0). Vietnamese meanings are translated from CC-CEDICT and may contain errors."
+    "source": "Sources: CC-CEDICT, CVDICT (CC BY-SA 4.0). Vietnamese meanings are translated from CC-CEDICT and may contain errors.",
+    "details": "Word details",
+    "tab_word": "Word",
+    "tab_character": "Character",
+    "tab_sentence": "Sentence",
+    "tab_grammar": "Grammar",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyError": "Could not copy. Select the text to copy it.",
+    "simplified": "Simplified",
+    "noExamples": "No examples yet",
+    "strokeCount": "{n} strokes",
+    "radicalHighlight": "Radical strokes are highlighted in red"
   },
   "learn": {
     "title": "Learning path",
@@ -92,7 +112,21 @@
     "quit": "Quit",
     "reviewTag": "Review",
     "loadError": "Could not open the lesson.",
-    "listenFallback": "No voice available; read the pinyin:"
+    "listenFallback": "No voice available; read the pinyin:",
+    "correctWord": "Correct word",
+    "replayCorrect": "Hear the correct word again",
+    "correctPairs": "Correct pairs",
+    "yourAnswer": "Your answer",
+    "explain_mc_meaning": "{hanzi} ({pinyin}) means: {meaning}.",
+    "explain_hanzi_to_pinyin": "{hanzi} is pronounced {pinyin}.",
+    "explain_pinyin_to_hanzi": "{pinyin} is the pronunciation of {hanzi}.",
+    "explain_listening": "You heard {hanzi} ({pinyin}): {meaning}.",
+    "explain_matching": "{hanzi} ({pinyin}) pairs with: {meaning}.",
+    "explainRight": "Your answer matches the correct answer above.",
+    "explainWrong": "Your answer does not match the correct answer above. Compare the characters, pinyin and meanings.",
+    "saving": "Saving your answers…",
+    "saveFailed": "Your answers could not be saved. They are kept here. Please retry.",
+    "finishing": "Receiving your result from the server…"
   },
   "review": {
     "title": "Review",
@@ -121,7 +155,8 @@
     "dailyGoal": "Today's goal",
     "goalDone": "Goal reached today!",
     "startReview": "Review now",
-    "continueLearn": "Continue learning"
+    "continueLearn": "Continue learning",
+    "leaderboard": "Leaderboard"
   },
   "auth": {
     "email": "Email",
@@ -139,7 +174,11 @@
   "profile": {
     "title": "Account",
     "language": "Interface language",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "showOnLeaderboard": "Show my name on the leaderboard",
+    "leaderboardPrivacy": "Turn off to hide your name from others. You can still see your own rank.",
+    "savingPrivacy": "Saving…",
+    "privacyError": "Could not save your choice. Please try again."
   },
   "common": {
     "loading": "Loading…",
@@ -214,5 +253,31 @@
     "refAnswer": "Reference answer:",
     "transcriptKey": "Listening transcript and answer key (original)",
     "recording": "Original recording"
+  },
+  "audio": {
+    "speed": "Speech speed",
+    "slow": "0.5x Slow"
+  },
+  "leaderboard": {
+    "title": "Leaderboard",
+    "description": "Top 50 learners. Scores refresh at most every 5 minutes.",
+    "tabs": "Choose leaderboard",
+    "total": "Total XP",
+    "today": "Today’s XP",
+    "streak": "Streak",
+    "days": "Days",
+    "xp": "XP",
+    "rank": "Rank",
+    "name": "Learner",
+    "passed": "Passed lessons",
+    "yourRank": "Your rank: #{rank}",
+    "passedCount": "{n} lessons passed",
+    "hidden": "Your name is hidden from others. Only you can see this rank.",
+    "top50": "Top 50 — {metric}",
+    "medal": "Rank {rank} medal",
+    "you": "(you)",
+    "empty": "No public learners on this board yet.",
+    "rankingNote": "Days use UTC. Streaks show the current active streak. Ranks compare public learners; when hidden, you see where you would place. Ties use account ID order.",
+    "privacySettings": "Privacy settings"
   }
 }

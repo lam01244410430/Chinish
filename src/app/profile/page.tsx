@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { LocaleSwitch } from "@/components/locale-switch";
+import { LeaderboardVisibility } from "@/components/leaderboard-visibility";
 import { requireUserPage } from "@/lib/session";
 import { signOut } from "@/server/auth";
 import { db } from "@/server/db";
@@ -7,7 +8,7 @@ import { db } from "@/server/db";
 export default async function ProfilePage() {
   const userId = await requireUserPage("/profile");
   const t = await getTranslations();
-  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, name: true } });
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, name: true, showOnLeaderboard: true } });
   return (
     <div className="mx-auto flex max-w-md flex-col gap-5">
       <h1 className="text-2xl font-extrabold">{t("profile.title")}</h1>
@@ -21,6 +22,7 @@ export default async function ProfilePage() {
           <p className="mb-1 text-xs font-bold text-muted uppercase">{t("profile.language")}</p>
           <LocaleSwitch label={t("profile.language")} />
         </div>
+        <LeaderboardVisibility initialVisible={user.showOnLeaderboard} />
         <form
           action={async () => {
             "use server";

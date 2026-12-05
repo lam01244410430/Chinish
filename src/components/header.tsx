@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Zap } from "lucide-react";
+import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, Zap } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { currentUserId } from "@/server/auth";
@@ -14,18 +14,19 @@ export async function Header() {
     { href: "/learn", label: t("nav.learn"), icon: GraduationCap },
     { href: "/review", label: t("nav.review"), icon: Repeat, badge: progress?.reviewsDue },
     { href: "/exam", label: t("nav.exam"), icon: ClipboardList },
+    { href: "/leaderboard", label: t("nav.leaderboard"), icon: Trophy },
   ];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-4 sm:gap-3">
+      <div className="mx-auto flex min-h-14 max-w-5xl flex-wrap items-center gap-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-3 sm:py-0">
         <Link href="/" className="mr-1 flex items-center gap-2 text-lg font-extrabold text-brand">
           <span className="hanzi flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-base text-white">汉</span>
           <span className="hidden sm:inline">Chinish</span>
         </Link>
         <nav className="flex flex-1 items-center gap-0.5 sm:gap-1" aria-label="Main">
           {links.map(({ href, label, icon: Icon, badge }) => (
-            <Link key={href} href={href} className="relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-ink hover:bg-paper">
-              <Icon size={18} aria-hidden />
+            <Link key={href} href={href} className="relative flex items-center gap-1.5 rounded-lg px-1.5 py-2 text-sm font-semibold text-ink hover:bg-paper sm:px-2.5">
+              <Icon size={18} className="shrink-0" aria-hidden />
               <span className="hidden sm:inline">{label}</span>
               <span className="sr-only sm:hidden">{label}</span>
               {badge ? <span className="rounded-full bg-brand px-1.5 text-[11px] leading-4 font-bold text-white">{badge}</span> : null}
@@ -42,7 +43,7 @@ export async function Header() {
         {userId ? (
           <Link href="/profile" className="btn btn-ghost px-3 py-1.5">{t("nav.profile")}</Link>
         ) : (
-          <Link href="/login" className="btn btn-primary px-3 py-1.5">{t("nav.login")}</Link>
+          <Link href="/login" className="btn btn-primary shrink-0 px-2 py-1.5 sm:px-3">{t("nav.login")}</Link>
         )}
       </div>
     </header>

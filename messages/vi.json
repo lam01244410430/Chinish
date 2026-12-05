@@ -7,7 +7,8 @@
     "login": "Đăng nhập",
     "signup": "Đăng ký",
     "profile": "Tài khoản",
-    "exam": "Thi thử"
+    "exam": "Thi thử",
+    "leaderboard": "Xếp hạng"
   },
   "home": {
     "title": "Học tiếng Trung từng bước, tra từ trong một giây",
@@ -29,7 +30,14 @@
     "results": "{count} kết quả",
     "prev": "Trước",
     "next": "Sau",
-    "start": "Nhập một từ để bắt đầu tra."
+    "start": "Nhập một từ để bắt đầu tra.",
+    "suggestions": "Gợi ý",
+    "wordByWord": "Tách từng từ",
+    "group_exact": "Đúng từ",
+    "group_contains": "Từ bắt đầu / chứa từ",
+    "group_pinyin": "Khớp pinyin",
+    "group_meaning": "Khớp nghĩa",
+    "pagination": "Trang kết quả"
   },
   "word": {
     "meaningVi": "Nghĩa tiếng Việt",
@@ -49,7 +57,19 @@
     "noVoice": "Trình duyệt này không có giọng đọc tiếng Trung.",
     "traditional": "Phồn thể",
     "notHsk": "Ngoài HSK",
-    "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi."
+    "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi.",
+    "details": "Thông tin từ",
+    "tab_word": "Từ",
+    "tab_character": "Chữ",
+    "tab_sentence": "Câu ví dụ",
+    "tab_grammar": "Ngữ pháp",
+    "copy": "Copy",
+    "copied": "Đã copy",
+    "copyError": "Không copy được. Hãy chọn chữ để copy.",
+    "simplified": "Giản thể",
+    "noExamples": "Chưa có ví dụ",
+    "strokeCount": "{n} nét",
+    "radicalHighlight": "Nét bộ thủ được tô đỏ"
   },
   "learn": {
     "title": "Lộ trình học",
@@ -92,7 +112,21 @@
     "quit": "Thoát",
     "reviewTag": "Ôn lại",
     "loadError": "Không mở được bài học.",
-    "listenFallback": "Không có giọng đọc, hãy đọc pinyin:"
+    "listenFallback": "Không có giọng đọc, hãy đọc pinyin:",
+    "correctWord": "Từ đúng",
+    "replayCorrect": "Nghe lại từ đúng",
+    "correctPairs": "Các cặp đúng",
+    "yourAnswer": "Đáp án của bạn",
+    "explain_mc_meaning": "{hanzi} ({pinyin}) có nghĩa: {meaning}.",
+    "explain_hanzi_to_pinyin": "{hanzi} được đọc là {pinyin}.",
+    "explain_pinyin_to_hanzi": "{pinyin} là cách đọc của {hanzi}.",
+    "explain_listening": "Từ vừa nghe là {hanzi} ({pinyin}): {meaning}.",
+    "explain_matching": "{hanzi} ({pinyin}) ghép với nghĩa: {meaning}.",
+    "explainRight": "Đáp án bạn chọn khớp với đáp án đúng ở trên.",
+    "explainWrong": "Đáp án bạn chọn không khớp với đáp án đúng ở trên. Hãy đối chiếu chữ, pinyin và nghĩa.",
+    "saving": "Đang lưu bài làm…",
+    "saveFailed": "Chưa lưu được bài làm. Câu trả lời vẫn được giữ. Hãy thử lại.",
+    "finishing": "Đang nhận kết quả chấm từ máy chủ…"
   },
   "review": {
     "title": "Ôn tập",
@@ -121,7 +155,8 @@
     "dailyGoal": "Mục tiêu hôm nay",
     "goalDone": "Đã đạt mục tiêu hôm nay!",
     "startReview": "Ôn ngay",
-    "continueLearn": "Học tiếp"
+    "continueLearn": "Học tiếp",
+    "leaderboard": "Xếp hạng"
   },
   "auth": {
     "email": "Email",
@@ -139,7 +174,11 @@
   "profile": {
     "title": "Tài khoản",
     "language": "Ngôn ngữ giao diện",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "showOnLeaderboard": "Hiện tên tôi trên bảng xếp hạng",
+    "leaderboardPrivacy": "Tắt để ẩn tên với người khác. Bạn vẫn xem được hạng của mình.",
+    "savingPrivacy": "Đang lưu…",
+    "privacyError": "Chưa lưu được lựa chọn. Hãy thử lại."
   },
   "common": {
     "loading": "Đang tải…",
@@ -214,5 +253,31 @@
     "refAnswer": "Đáp án tham khảo:",
     "transcriptKey": "Lời thoại phần nghe và đáp án (bản gốc)",
     "recording": "Audio gốc"
+  },
+  "audio": {
+    "speed": "Tốc độ đọc",
+    "slow": "0.5x Chậm"
+  },
+  "leaderboard": {
+    "title": "Xếp hạng",
+    "description": "Top 50 người học. Điểm được cập nhật tối đa mỗi 5 phút.",
+    "tabs": "Chọn bảng xếp hạng",
+    "total": "XP tổng",
+    "today": "XP hôm nay",
+    "streak": "Chuỗi ngày",
+    "days": "Ngày",
+    "xp": "XP",
+    "rank": "Hạng",
+    "name": "Người học",
+    "passed": "Bài đã qua",
+    "yourRank": "Hạng của bạn: #{rank}",
+    "passedCount": "{n} bài đã qua",
+    "hidden": "Bạn đang ẩn tên với người khác. Chỉ bạn thấy hạng này.",
+    "top50": "Top 50 — {metric}",
+    "medal": "Huy hiệu hạng {rank}",
+    "you": "(bạn)",
+    "empty": "Chưa có người học công khai trên bảng này.",
+    "rankingNote": "Ngày tính theo UTC. Chuỗi ngày là chuỗi hiện tại còn hiệu lực. Hạng tính giữa người công khai; khi ẩn, bạn thấy vị trí của mình nếu tham gia. Bằng điểm xếp theo mã tài khoản.",
+    "privacySettings": "Cài đặt quyền riêng tư"
   }
 }

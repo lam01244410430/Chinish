@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
@@ -171,7 +172,7 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
             <img key={p} src={file(p)} alt="" loading="lazy" className="w-full rounded border border-line bg-white" />
           ))}
         </div>
-        <a href="/exam" className="btn btn-primary self-start">{t("back")}</a>
+        <Link href="/exam" className="btn btn-primary self-start">{t("back")}</Link>
       </div>
     );
   }

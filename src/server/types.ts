@@ -43,3 +43,12 @@ export type ExerciseKey =
   | { type: "matching"; wordIds: string[]; pairs: Record<string, string> };
 
 export type Answer = string | Record<string, string>;
+
+export type ExplanationWord = {
+  id: string; simplified: string; pinyin: string; meaningEn: string[]; meaningVi: string[];
+};
+export type LessonAnswerFeedback = {
+  correct: boolean;
+  correctAnswer: string | Record<string, string>;
+  explanation: { words: ExplanationWord[] };
+};

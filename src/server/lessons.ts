@@ -5,7 +5,7 @@ import { getLessonStatuses } from "./path";
 import { PASS_SCORE, XP_PER_CORRECT } from "./path-plan";
 import { recordActivity } from "./progress";
 import { addCard } from "./review";
-import type { Answer, Exercise, ExerciseKey } from "./types";
+import type { Answer, Exercise, ExerciseKey, LessonAnswerFeedback } from "./types";
 
 const REVIEW_PER_LESSON = 2;
 
@@ -59,21 +59,70 @@ async function loadAttempt(userId: string, lessonId: string, attemptId: string) 
   return attempt;
 }
 
-export async function answerExercise(userId: string, lessonId: string, attemptId: string, exerciseIndex: number, answer: Answer) {
+export async function prepareLessonAnswer(userId: string, lessonId: string, attemptId: string, exerciseIndex: number, answer: Answer) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
   if (attempt.completedAt) throw badRequest("Attempt is already submitted");
-  const { keys } = attempt.exercises as unknown as Stored;
+  const { keys, exercises } = attempt.exercises as unknown as Stored;
   const key = keys[exerciseIndex];
   if (!key) throw badRequest("Unknown exercise");
   const answers = attempt.answers as unknown as StoredAnswers;
   // The first answer counts; a repeated call returns the stored result.
   const existing = answers[exerciseIndex];
   const correct = existing ? existing.correct : isCorrect(key, answer);
-  if (!existing) {
-    answers[exerciseIndex] = { answer, correct };
-    await db.lessonAttempt.update({ where: { id: attempt.id }, data: { answers } });
+  const exercise = exercises[exerciseIndex]!;
+  const ids = exercise.type === "matching" ? [...exercise.left, ...exercise.right].map((o) => o.id) : exercise.options.map((o) => o.id);
+  const words = await db.word.findMany({ where: { id: { in: [...new Set([...key.wordIds, ...ids])] } }, select: wordSelect });
+  const feedback: LessonAnswerFeedback = {
+    correct, correctAnswer: key.type === "matching" ? key.pairs : key.correct,
+    explanation: { words: words.map((w) => ({ id: w.id, simplified: w.simplified, pinyin: w.pinyinMarks, meaningEn: w.meaningEn, meaningVi: w.meaningVi })) },
+  };
+  return { feedback, persist: async () => {
+    if (existing) return feedback;
+    // Update only this JSON field under the row lock. Concurrent answers cannot overwrite each other.
+    const rows = await db.$queryRaw<{ answers: StoredAnswers }[]>`
+      UPDATE lesson_attempt SET answers = CASE
+        WHEN answers ? ${String(exerciseIndex)} THEN answers
+        ELSE jsonb_set(answers, ARRAY[${String(exerciseIndex)}], ${JSON.stringify({ answer, correct })}::jsonb, true) END
+      WHERE id = ${attemptId} AND user_id = ${userId} AND lesson_id = ${lessonId} AND completed_at IS NULL
+      RETURNING answers`;
+    const canonical = rows[0]?.answers ?? (await loadAttempt(userId, lessonId, attemptId)).answers as StoredAnswers;
+    const saved = canonical[exerciseIndex];
+    if (!saved) throw badRequest("Answer was not saved");
+    return { ...feedback, correct: saved.correct };
+  } };
+}
+
+export async function answerExercise(userId: string, lessonId: string, attemptId: string, exerciseIndex: number, answer: Answer) {
+  return (await prepareLessonAnswer(userId, lessonId, attemptId, exerciseIndex, answer)).persist();
+}
+
+/** Re-grade the answer ledger on the server; return before XP, progress and review writes. */
+export async function prepareLessonSubmission(userId: string, lessonId: string, attemptId: string, ledger: Record<string, Answer>, now = new Date()) {
+  const attempt = await loadAttempt(userId, lessonId, attemptId);
+  const { keys } = attempt.exercises as unknown as Stored;
+  const answers = { ...attempt.answers as StoredAnswers };
+  for (const [index, answer] of Object.entries(ledger)) {
+    if (!/^\d+$/.test(index) || !keys[Number(index)]) throw badRequest("Unknown exercise");
+    if (!answers[index]) answers[index] = { answer, correct: isCorrect(keys[Number(index)]!, answer) };
   }
-  return { correct, correctAnswer: key.type === "matching" ? key.pairs : key.correct };
+  const correct = keys.filter((_k, i) => answers[i]?.correct).length;
+  const score = keys.length ? correct / keys.length : 0;
+  const passed = score >= PASS_SCORE;
+  const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
+  const next = await db.lesson.findFirst({ where: { pathOrder: lesson.pathOrder + 1 } });
+  const result = attempt.completedAt
+    ? { score: Number(attempt.score), correct: attempt.correct, total: attempt.total, passed: attempt.passed, xpEarned: attempt.xpEarned, nextLessonId: attempt.passed && next ? next.id : null }
+    : { score, correct, total: keys.length, passed, xpEarned: correct * XP_PER_CORRECT, nextLessonId: passed && next ? next.id : null };
+  return { result, persist: async () => {
+    if (!attempt.completedAt) {
+      // Existing answers win, including any saved concurrently by another request.
+      await db.$executeRaw`
+        UPDATE lesson_attempt SET answers = ${JSON.stringify(answers)}::jsonb || answers
+        WHERE id = ${attemptId} AND user_id = ${userId} AND lesson_id = ${lessonId} AND completed_at IS NULL`;
+    }
+    const saved = await submitLesson(userId, lessonId, attemptId, now);
+    return { ...saved, nextLessonId: saved.passed && next ? next.id : null };
+  } };
 }
 
 export async function submitLesson(userId: string, lessonId: string, attemptId: string, now = new Date()) {

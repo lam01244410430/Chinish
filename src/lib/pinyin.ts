@@ -7,6 +7,16 @@ const MARKS: Record<string, string[]> = {
   ü: ["ǖ", "ǘ", "ǚ", "ǜ"],
 };
 
+/** Mandarin tone encoded by a combining tone mark; an unmarked syllable is neutral. */
+export function toneOf(syllable: string): number {
+  const marks = syllable.normalize("NFD");
+  if (marks.includes("\u0304")) return 1;
+  if (marks.includes("\u0301")) return 2;
+  if (marks.includes("\u030c")) return 3;
+  if (marks.includes("\u0300")) return 4;
+  return 5;
+}
+
 function markSyllable(syllable: string): string {
   const m = /^([A-Za-zü:]+)([1-5])$/.exec(syllable);
   if (!m) return syllable;

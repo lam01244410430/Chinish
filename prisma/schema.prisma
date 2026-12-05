@@ -88,6 +88,7 @@ model User {
   email          String           @unique
   emailVerified  DateTime?        @map("email_verified")
   name           String?
+  showOnLeaderboard Boolean        @default(true) @map("show_on_leaderboard")
   image          String?
   locale         String           @default("vi")
   passwordHash   String?          @map("password_hash")

@@ -3,28 +3,30 @@
 import { Check, Flame, Volume2, X } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickMeaning } from "@/i18n/locales";
 import { api } from "@/lib/api";
 import { sfx } from "@/lib/sfx";
+import { requestLesson } from "@/lib/lesson-stream";
 import { speak, voicesReady } from "@/lib/speech";
-import type { Answer, Exercise, Label, MatchingExercise } from "@/server/types";
+import type { Answer, Exercise, Label, MatchingExercise, LessonAnswerFeedback } from "@/server/types";
 import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
+import { LessonFeedback } from "./lesson-feedback";
+import { SpeechSpeed, useSpeechRate } from "./speech-speed";
+import { LessonExplanation } from "./lesson-explanation";
 
 type LessonWord = { id: string; simplified: string; pinyin: string; meaningEn: string | null; meaningVi: string | null };
 type Started = { attemptId: string; words: LessonWord[]; exercises: Exercise[] };
-type Feedback = { correct: boolean; correctAnswer: string | Record<string, string> };
+type Feedback = LessonAnswerFeedback;
 type Result = { score: number; correct: number; total: number; passed: boolean; xpEarned: number; nextLessonId: string | null };
 
 const PAIR_COLORS = ["bg-sky-100 border-sky-400", "bg-violet-100 border-violet-400", "bg-amber-100 border-amber-400", "bg-teal-100 border-teal-400"];
 
-export function LessonPlayer({ lessonId }: { lessonId: string }) {
+export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: string }) {
   const t = useTranslations("lesson");
   const tc = useTranslations("common");
   const locale = useLocale();
-  const router = useRouter();
   const labelText = useCallback((l: Label) => l.zh ?? pickMeaning(locale, l.en, l.vi), [locale]);
 
   const [data, setData] = useState<Started | null>(null);
@@ -42,16 +44,66 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
   const [bestCombo, setBestCombo] = useState(0);
   const [missed, setMissed] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const [saveError, setSaveError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [resultSaved, setResultSaved] = useState(false);
+  const [requestError, setRequestError] = useState(false);
+  const actionLock = useRef(false);
+  const generation = useRef(0);
+  const feedbackRef = useRef<Feedback | null>(null);
+  const ledger = useRef<Record<string, Answer>>({});
+  const submitted = useRef(false);
+  const jobs = useRef(new Map<string, { run: () => Promise<void>; running: boolean }>());
+  const storageKey = `chinish-lesson:${userId}:${lessonId}`;
   const [hasVoice, setHasVoice] = useState(true);
-  const keys = useRef(new Map<number, Feedback["correctAnswer"]>());
+  const [speechRate, selectSpeechRate] = useSpeechRate();
+  const firstHeard = useRef(new Set<string>());
+  const keys = useRef(new Map<number, Feedback>());
   const wrongOnce = useRef<number[]>([]);
 
-  const load = useCallback(() => {
+  const load = useCallback((resume = false) => {
+    const epoch = ++generation.current;
+    actionLock.current = false;
+    feedbackRef.current = null;
+    ledger.current = {};
+    submitted.current = false;
+    jobs.current.clear();
+    setSaving(false);
+    setSaveError(false);
+    setResultSaved(false);
+    setRequestError(false);
+    setBusy(false);
     setError(false);
+    if (resume) {
+      try {
+        const snapshot = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+        if (snapshot?.data?.attemptId && Array.isArray(snapshot.data.exercises) && snapshot.phase) {
+          ledger.current = snapshot.answers ?? {};
+          keys.current = new Map(snapshot.keys ?? []);
+          wrongOnce.current = snapshot.wrongOnce ?? [];
+          setData(snapshot.data);
+          setQueue(snapshot.queue);
+          setPhase(snapshot.phase);
+          setIntroAt(snapshot.introAt ?? 0);
+          setRetrying(Boolean(snapshot.retrying));
+          setFeedback(snapshot.feedback ?? null);
+          feedbackRef.current = snapshot.feedback ?? null;
+          setResult(snapshot.result ?? null);
+          setMissed(snapshot.missed ?? 0);
+          setBestCombo(snapshot.bestCombo ?? 0);
+          setChoice(snapshot.choice ?? null);
+          setPairs(snapshot.pairs ?? {});
+          setSaveError(snapshot.phase === "result");
+          return;
+        }
+      } catch { /* An unavailable or outdated snapshot must not block a new attempt. */ }
+    }
     setData(null);
     api<Started>(`/api/lessons/${lessonId}/start`, { method: "POST" })
       .then((d) => {
+        if (generation.current !== epoch) return;
         keys.current = new Map();
+        firstHeard.current = new Set();
         wrongOnce.current = [];
         setData(d);
         setQueue(d.exercises.map((e) => e.index));
@@ -66,95 +118,181 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
         setChoice(null);
         setPairs({});
       })
-      .catch(() => setError(true));
-  }, [lessonId]);
+      .catch(() => { if (generation.current === epoch) setError(true); });
+  }, [lessonId, storageKey]);
 
-  useEffect(load, [load]);
+  useEffect(() => load(true), [load]);
+  useEffect(() => {
+    if (!data) return;
+    try {
+      if (resultSaved) { localStorage.removeItem(storageKey); return; }
+      localStorage.setItem(storageKey, JSON.stringify({ data, phase, queue, introAt, retrying, feedback,
+        result, missed, bestCombo, choice, pairs, answers: ledger.current, keys: [...keys.current], wrongOnce: wrongOnce.current }));
+    } catch { /* In-memory retries still work when storage is disabled. */ }
+  }, [data, phase, queue, introAt, retrying, feedback, result, missed, bestCombo, choice, pairs, resultSaved, storageKey]);
   useEffect(() => void voicesReady().then(setHasVoice), []);
 
   const current = data && queue.length ? data.exercises[queue[0]!] : null;
   const introWord = data?.words[introAt];
 
   useEffect(() => {
-    if (phase === "intro" && introWord) speak(introWord.simplified);
+    if (phase !== "intro" || !introWord) return;
+    const key = `intro:${introWord.id}`;
+    if (firstHeard.current.has(key)) return;
+    let cancelled = false;
+    void voicesReady().then((ready) => {
+      if (cancelled || firstHeard.current.has(key)) return;
+      firstHeard.current.add(key);
+      setHasVoice(ready && speak(introWord.simplified, 0.6));
+    });
+    return () => { cancelled = true; };
   }, [phase, introWord]);
   useEffect(() => {
-    if (phase === "quiz" && current?.type === "listening" && current.prompt.audioText) speak(current.prompt.audioText);
+    if (phase !== "quiz" || current?.type !== "listening" || !current.prompt.audioText) return;
+    const key = `question:${current.index}`;
+    if (firstHeard.current.has(key)) return;
+    let cancelled = false;
+    void voicesReady().then((ready) => {
+      if (cancelled || firstHeard.current.has(key)) return;
+      firstHeard.current.add(key);
+      setHasVoice(ready && speak(current.prompt.audioText!, 0.6));
+    });
+    return () => { cancelled = true; };
   }, [phase, current]);
 
-  async function finish(attemptId: string) {
-    setBusy(true);
-    try {
-      const r = await api<Result>(`/api/lessons/${lessonId}/submit`, { body: { attemptId } });
-      setResult(r);
-      setPhase("result");
-      if (r.passed) sfx("win");
-      router.refresh();
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
+  function updateSaveState() {
+    if (submitted.current) return;
+    setSaving([...jobs.current.values()].some((job) => job.running));
+    setSaveError([...jobs.current.values()].some((job) => !job.running));
+  }
+
+  function runJob(id: string, run: () => Promise<void>) {
+    if (jobs.current.get(id)?.running || submitted.current) return;
+    const epoch = generation.current;
+    const job = { run, running: true };
+    jobs.current.set(id, job);
+    updateSaveState();
+    void run().then(() => {
+      if (generation.current === epoch && jobs.current.get(id) === job) jobs.current.delete(id);
+    }).catch(() => { job.running = false; }).finally(() => { if (generation.current === epoch) updateSaveState(); });
+  }
+
+  function finish(attemptId: string) {
+    if (jobs.current.get("submit")?.running || submitted.current) return;
+    const epoch = generation.current;
+    setPhase("result");
+    runJob("submit", () => requestLesson<Result>(`/api/lessons/${lessonId}/submit`, { attemptId, answers: ledger.current },
+      (grade) => {
+        if (generation.current !== epoch) return;
+        setResult(grade);
+        if (grade.passed) sfx("win");
+      }, (saved) => {
+        if (generation.current !== epoch) return;
+        setResult(saved);
+        submitted.current = true;
+        setResultSaved(true);
+        setSaving(false);
+        setSaveError(false);
+        jobs.current.clear();
+        try { localStorage.removeItem(storageKey); } catch { /* Storage may be unavailable. */ }
+      }));
+  }
+
+  function showFeedback(fb: Feedback) {
+    feedbackRef.current = fb;
+    setFeedback(fb);
+    setRequestError(false);
+    actionLock.current = false;
+    setBusy(false);
+    sfx(fb.correct ? "correct" : "wrong");
+    if (fb.correct) {
+      const c = combo + 1;
+      setCombo(c);
+      setBestCombo((b) => Math.max(b, c));
+    } else {
+      setCombo(0);
+      wrongOnce.current.push(current!.index);
     }
   }
 
-  async function check() {
-    if (!data || !current) return;
-    const answer: Answer = current.type === "matching" ? pairs : (choice ?? "");
+  function check() {
+    if (!data || !current || actionLock.current || feedbackRef.current) return;
+    if (current.type === "matching" ? Object.keys(pairs).length !== current.left.length : choice == null) return;
+    actionLock.current = true;
     setBusy(true);
-    try {
-      let fb: Feedback;
-      const known = keys.current.get(current.index);
-      if (known !== undefined) {
-        // Retry round: graded locally; the server keeps the first answer for the score.
-        const correct = typeof known === "string" ? answer === known : Object.entries(known).every(([l, r]) => (answer as Record<string, string>)[l] === r);
-        fb = { correct, correctAnswer: known };
-      } else {
-        fb = await api<Feedback>(`/api/lessons/${lessonId}/answer`, { body: { attemptId: data.attemptId, exerciseIndex: current.index, answer } });
-        keys.current.set(current.index, fb.correctAnswer);
-        if (!fb.correct) setMissed((m) => m + 1);
-      }
-      setFeedback(fb);
-      sfx(fb.correct ? "correct" : "wrong");
-      if (fb.correct) {
-        const c = combo + 1;
-        setCombo(c);
-        setBestCombo((b) => Math.max(b, c));
-      } else {
-        setCombo(0);
-        wrongOnce.current.push(current.index);
-      }
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
+    const answer: Answer = current.type === "matching" ? { ...pairs } : choice!;
+    const known = keys.current.get(current.index);
+    if (known) {
+      // Retry round: graded locally; the server keeps the first answer for the score.
+      const key = known.correctAnswer;
+      const correct = typeof key === "string" ? answer === key : Object.entries(key).every(([l, r]) => (answer as Record<string, string>)[l] === r);
+      showFeedback({ ...known, correct });
+      return;
     }
+    const index = current.index;
+    const epoch = generation.current;
+    ledger.current[index] ??= answer;
+    runJob(`answer:${index}`, async () => {
+      let received = keys.current.has(index);
+      try {
+        await requestLesson<Feedback>(`/api/lessons/${lessonId}/answer`, { attemptId: data.attemptId, exerciseIndex: index, answer: ledger.current[index] },
+          (fb) => {
+            if (generation.current !== epoch || received) return;
+            received = true;
+            keys.current.set(index, fb);
+            if (!fb.correct) setMissed((m) => m + 1);
+            showFeedback(fb);
+          }, (saved) => { if (generation.current === epoch) keys.current.set(index, saved); });
+      } catch (error) {
+        if (generation.current === epoch && !received) {
+          setRequestError(true);
+          actionLock.current = false;
+          setBusy(false);
+        }
+        throw error;
+      }
+    });
+  }
+
+  function retrySave() {
+    if (phase === "result" && data) { finish(data.attemptId); return; }
+    for (const [id, job] of jobs.current) if (!job.running) runJob(id, job.run);
   }
 
   function next() {
-    if (!data) return;
+    if (!data || !feedbackRef.current || actionLock.current) return;
+    // Consume feedback synchronously, so a second click/Enter cannot advance twice.
+    actionLock.current = true;
+    feedbackRef.current = null;
     const rest = queue.slice(1);
     setFeedback(null);
     setChoice(null);
     setPairs({});
     setActiveLeft(null);
-    if (rest.length) return setQueue(rest);
-    if (wrongOnce.current.length) {
+    if (rest.length) setQueue(rest);
+    else if (wrongOnce.current.length) {
       // Missed questions come back until answered correctly (errorful learning + immediate correction).
       setQueue([...new Set(wrongOnce.current)]);
       wrongOnce.current = [];
       setRetrying(true);
-      return;
+    } else {
+      setQueue([]);
+      finish(data.attemptId);
     }
-    setQueue([]);
-    void finish(data.attemptId);
+    actionLock.current = false;
   }
+
+  const saveStatus = (saveError || requestError || (phase === "result" && saving)) && !resultSaved ? <div className="mb-4 rounded-xl border border-line bg-white p-3 text-sm" role="status">
+    <p>{saveError || requestError ? t("saveFailed") : t("saving")}</p>
+    {(saveError || requestError) && <button type="button" onClick={retrySave} disabled={saving} className="btn btn-ghost mt-2">{tc("retry")}</button>}
+  </div> : null;
 
   if (error) {
     return (
       <div className="flex flex-col items-center gap-4 py-24 text-center" role="alert">
         <p className="font-bold">{t("loadError")}</p>
         <div className="flex gap-3">
-          <button type="button" className="btn btn-primary" onClick={load}>{tc("retry")}</button>
+          <button type="button" className="btn btn-primary" onClick={() => load()}>{tc("retry")}</button>
           <Link href="/learn" className="btn btn-ghost">{t("backToPath")}</Link>
         </div>
       </div>
@@ -169,11 +307,14 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
     );
   }
 
+  if (phase === "result" && !result) return <div className="mx-auto max-w-md py-12 text-center" data-testid="lesson-finishing">{saveStatus}<p>{t("finishing")}</p></div>;
+
   if (phase === "result" && result) {
     const pct = Math.round(result.score * 100);
     const starCount = result.score >= 1 ? 3 : result.score >= 0.9 ? 2 : result.score >= 0.8 ? 1 : 0;
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-5 py-8 text-center" data-testid="lesson-result" data-passed={result.passed}>
+        {saveStatus}
         {result.passed && <Confetti />}
         <div className={`animate-pop flex h-28 w-28 items-center justify-center rounded-full text-4xl font-extrabold text-white ${result.passed ? "bg-jade" : "bg-slate-400"}`}>{pct}%</div>
         <p className="text-3xl" aria-label={`${starCount}/3`} role="img">{"★".repeat(starCount).padEnd(3, "☆")}</p>
@@ -193,8 +334,8 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
         </div>
         {missed > 0 && <p className="text-sm text-muted">{t("addedToReview", { n: missed })}</p>}
         <div className="flex w-full flex-col gap-3">
-          {result.passed && result.nextLessonId && <a href={`/learn/lesson/${result.nextLessonId}`} className="btn btn-jade py-3 text-base">{t("nextLesson")}</a>}
-          <button type="button" className={`btn py-3 text-base ${result.passed ? "btn-ghost" : "btn-primary"}`} onClick={load}>{t("retry")}</button>
+          {resultSaved && result.passed && result.nextLessonId && <a href={`/learn/lesson/${result.nextLessonId}`} className="btn btn-jade py-3 text-base">{t("nextLesson")}</a>}
+          <button type="button" className={`btn py-3 text-base ${result.passed ? "btn-ghost" : "btn-primary"}`} onClick={() => load()} disabled={!resultSaved}>{t("retry")}</button>
           <a href="/learn" className="btn btn-ghost py-3 text-base">{t("backToPath")}</a>
         </div>
       </div>
@@ -206,7 +347,7 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
   const progressPct = phase === "intro" ? 0 : Math.round((done / total) * 100);
 
   const top = (
-    <div className="mb-6 flex items-center gap-3">
+    <div className="relative z-[60] mb-6 flex items-center gap-3 rounded-xl bg-paper">
       <Link href="/learn" aria-label={t("quit")} className="text-muted hover:text-ink"><X size={24} /></Link>
       <div className="h-3 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full rounded-full bg-jade transition-all duration-300" style={{ width: `${progressPct}%` }} />
@@ -225,16 +366,19 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
     return (
       <div className="mx-auto max-w-xl" data-testid="lesson-intro">
         {top}
+        {saveStatus}
         <div className="mb-4 flex items-baseline justify-between">
           <h1 className="text-xl font-extrabold">{t("introTitle")} <span className="text-sm font-semibold text-muted">{introAt + 1}/{data.words.length}</span></h1>
           <button type="button" className="text-sm font-semibold text-brand" onClick={() => setPhase("quiz")}>{t("skip")}</button>
         </div>
         <div key={introWord.id} className="card animate-rise flex flex-col items-center gap-3 p-6 text-center">
           <p className="hanzi text-6xl font-medium" lang="zh-Hans">{introWord.simplified}</p>
-          <p className="flex items-center gap-2 text-xl font-semibold text-brand">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-semibold text-brand">
             {introWord.pinyin}
-            <button type="button" aria-label={t("play")} onClick={() => speak(introWord.simplified)} className="rounded-full bg-brand-soft p-2 text-brand hover:bg-brand hover:text-white"><Volume2 size={18} /></button>
-          </p>
+            <button type="button" aria-label={t("play")} onClick={() => setHasVoice(speak(introWord.simplified, speechRate))} className="rounded-full bg-brand-soft p-2 text-brand hover:bg-brand hover:text-white"><Volume2 size={18} /></button>
+            <SpeechSpeed rate={speechRate} onChange={selectSpeechRate} />
+          </div>
+          {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} {introWord.pinyin}</p>}
           <p className="text-lg">{pickMeaning(locale, introWord.meaningEn, introWord.meaningVi)}</p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
             {chars.map((c, i) => <HanziStroke key={`${c}${i}`} char={c} size={120} autoAnimate={i === 0} />)}
@@ -259,6 +403,7 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
   return (
     <div className="mx-auto max-w-xl pb-40" data-testid="lesson-quiz" data-type={current.type} data-index={current.index}>
       {top}
+      {saveStatus}
       <div className="mb-1 flex items-center gap-2">
         {retrying && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{t("retryRound")}</span>}
         {current.type !== "matching" && current.review && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">{t("reviewTag")}</span>}
@@ -266,7 +411,7 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
       <h1 className="mb-5 text-xl font-extrabold">{t(`q_${current.type}`)}</h1>
 
       {current.type === "matching" ? (
-        <Matching ex={current} pairs={pairs} activeLeft={activeLeft} locked={Boolean(feedback)} labelText={labelText}
+        <Matching ex={current} pairs={pairs} activeLeft={activeLeft} locked={Boolean(feedback) || busy || requestError} labelText={labelText}
           onLeft={(id) => { sfx("tap"); setActiveLeft(id); }}
           onRight={(id) => {
             if (!activeLeft) return;
@@ -281,7 +426,10 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
           <div className="card mb-5 flex min-h-36 flex-col items-center justify-center gap-2 p-6 text-center">
             {current.prompt.audioText ? (
               <>
-                <button type="button" aria-label={t("play")} onClick={() => speak(current.prompt.audioText!)} className="flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] active:translate-y-1 active:shadow-none"><Volume2 size={36} /></button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button type="button" aria-label={t("play")} onClick={() => setHasVoice(speak(current.prompt.audioText!, speechRate))} className="flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] active:translate-y-1 active:shadow-none"><Volume2 size={36} /></button>
+                  <SpeechSpeed rate={speechRate} onChange={selectSpeechRate} />
+                </div>
                 {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand">{current.prompt.pinyin}</span></p>}
               </>
             ) : (
@@ -297,7 +445,7 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
               const state = !feedback ? (isChoice ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-brand")
                 : o.id === correctId ? "border-jade bg-jade-soft" : isChoice ? "animate-shake border-brand bg-brand-soft" : "border-line bg-white opacity-60";
               return (
-                <button key={o.id} type="button" role="radio" aria-checked={isChoice} disabled={Boolean(feedback)} data-option={o.id}
+                <button key={o.id} type="button" role="radio" aria-checked={isChoice} disabled={Boolean(feedback) || busy || requestError} data-option={o.id}
                   onClick={() => { sfx("tap"); setChoice(o.id); }}
                   className={`flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-3 text-left font-semibold transition ${state}`}>
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line text-xs text-muted">{i + 1}</span>
@@ -309,33 +457,25 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
         </div>
       )}
 
-      <div className={`fixed inset-x-0 bottom-0 border-t px-4 py-4 ${feedback ? (feedback.correct ? "border-jade bg-jade-soft" : "border-brand bg-brand-soft") : "border-line bg-white"}`}>
-        <div className="mx-auto flex max-w-xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {feedback ? (
-            <div className="animate-rise flex items-center gap-3" role="status" data-testid="feedback" data-correct={feedback.correct}>
+      {feedback ? (
+        <LessonFeedback correct={feedback.correct} busy={busy} onContinue={next}>
+            <div className="animate-rise flex items-center gap-3" role="status">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white ${feedback.correct ? "bg-jade" : "bg-brand"}`}>{feedback.correct ? <Check size={22} strokeWidth={3} /> : <X size={22} strokeWidth={3} />}</span>
               <div>
                 <p className={`font-extrabold ${feedback.correct ? "text-jade-dark" : "text-brand-dark"}`}>{feedback.correct ? (combo >= 3 ? t("combo", { n: combo }) : t("correct")) : t("wrong")}</p>
                 {!feedback.correct && correctLabel && <p className="text-sm">{t("answerIs")} <span className="font-semibold">{labelText(correctLabel.label)}</span></p>}
-                {!feedback.correct && current.type === "matching" && typeof feedback.correctAnswer === "object" && (
-                  <ul className="text-sm" data-testid="correct-pairs">
-                    {current.left.map((l) => {
-                      const right = current.right.find((r) => r.id === (feedback.correctAnswer as Record<string, string>)[l.id]);
-                      return <li key={l.id}><span className="hanzi font-semibold">{labelText(l.label)}</span> = {right ? labelText(right.label) : ""}</li>;
-                    })}
-                  </ul>
-                )}
                 {retrying && <p className="text-xs text-muted">{t("retryNote")}</p>}
               </div>
             </div>
-          ) : <span />}
-          {feedback ? (
-            <button type="button" autoFocus disabled={busy} onClick={next} className={`btn px-8 py-3 text-base ${feedback.correct ? "btn-jade" : "btn-primary"}`} data-testid="continue">{t("continue")}</button>
-          ) : (
-            <button type="button" disabled={!canCheck || busy} onClick={check} className="btn btn-jade px-8 py-3 text-base" data-testid="check">{t("check")}</button>
-          )}
+          <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs : (choice ?? "")} rate={speechRate} />
+        </LessonFeedback>
+      ) : (
+        <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">
+          <div className="mx-auto flex max-w-xl justify-end">
+            <button type="button" disabled={!canCheck || busy || requestError} onClick={check} className="btn btn-jade px-8 py-3 text-base" data-testid="check">{t("check")}</button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

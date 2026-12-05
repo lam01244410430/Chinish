@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import type HanziWriter from "hanzi-writer";
 
 /** Stroke-order animation and tracing practice for one character (data: Make Me a Hanzi). */
-export function HanziStroke({ char, size = 160, autoAnimate = false }: { char: string; size?: number; autoAnimate?: boolean }) {
+export function HanziStroke({ char, size = 160, autoAnimate = false, showMetadata = false }: { char: string; size?: number; autoAnimate?: boolean; showMetadata?: boolean }) {
   const t = useTranslations("word");
   const box = useRef<HTMLDivElement>(null);
   const writer = useRef<HanziWriter | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing">("loading");
   const [mode, setMode] = useState<"idle" | "practice">("idle");
   const [mistakes, setMistakes] = useState<number | null>(null);
+  const [metadata, setMetadata] = useState<{ strokes: number; radicalStrokes: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -20,6 +21,7 @@ export function HanziStroke({ char, size = 160, autoAnimate = false }: { char: s
     setState("loading");
     setMode("idle");
     setMistakes(null);
+    setMetadata(null);
     void import("hanzi-writer").then(({ default: HW }) => {
       if (cancelled || !el) return;
       el.querySelectorAll("svg.hw").forEach((n) => n.remove());
@@ -42,7 +44,10 @@ export function HanziStroke({ char, size = 160, autoAnimate = false }: { char: s
         charDataLoader: (c, onLoad, onError) => {
           fetch(`/api/strokes/${encodeURIComponent(c)}`)
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-            .then(onLoad, onError);
+            .then((data) => {
+              if (!cancelled) setMetadata({ strokes: data.strokes.length, radicalStrokes: data.radStrokes?.length ?? 0 });
+              onLoad(data);
+            }, onError);
         },
         onLoadCharDataSuccess: () => {
           if (cancelled) return;
@@ -78,6 +83,10 @@ export function HanziStroke({ char, size = 160, autoAnimate = false }: { char: s
 
   return (
     <div className="inline-flex flex-col items-center gap-2">
+      {showMetadata && metadata && <div className="text-center text-sm text-muted">
+        <p>{t("strokeCount", { n: metadata.strokes })}</p>
+        {metadata.radicalStrokes > 0 && <p className="text-brand-dark">{t("radicalHighlight")}</p>}
+      </div>}
       <div
         ref={box}
         className="relative touch-none rounded-xl border border-line bg-white"

@@ -7,7 +7,8 @@
     "login": "登录",
     "signup": "注册",
     "profile": "账户",
-    "exam": "模拟考试"
+    "exam": "模拟考试",
+    "leaderboard": "排行榜"
   },
   "home": {
     "title": "一步一步学中文，一秒查词",
@@ -29,7 +30,14 @@
     "results": "{count} 条结果",
     "prev": "上一页",
     "next": "下一页",
-    "start": "输入一个词开始查询。"
+    "start": "输入一个词开始查询。",
+    "suggestions": "搜索建议",
+    "wordByWord": "逐词查阅",
+    "group_exact": "完全匹配",
+    "group_contains": "开头或包含",
+    "group_pinyin": "拼音匹配",
+    "group_meaning": "释义匹配",
+    "pagination": "结果分页"
   },
   "word": {
     "meaningVi": "越南语释义",
@@ -49,7 +57,19 @@
     "noVoice": "此浏览器没有中文语音。",
     "traditional": "繁体",
     "notHsk": "非HSK",
-    "source": "来源：CC-CEDICT、CVDICT（CC BY-SA 4.0）。越南语释义译自 CC-CEDICT，可能有误。"
+    "source": "来源：CC-CEDICT、CVDICT（CC BY-SA 4.0）。越南语释义译自 CC-CEDICT，可能有误。",
+    "details": "词语详情",
+    "tab_word": "词语",
+    "tab_character": "汉字",
+    "tab_sentence": "例句",
+    "tab_grammar": "语法",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyError": "无法复制，请选择文字后复制。",
+    "simplified": "简体",
+    "noExamples": "暂无例句",
+    "strokeCount": "{n} 画",
+    "radicalHighlight": "部首笔画以红色显示"
   },
   "learn": {
     "title": "学习路径",
@@ -92,7 +112,21 @@
     "quit": "退出",
     "reviewTag": "复习",
     "loadError": "无法打开课程。",
-    "listenFallback": "没有语音，请看拼音："
+    "listenFallback": "没有语音，请看拼音：",
+    "correctWord": "正确词语",
+    "replayCorrect": "重听正确词语",
+    "correctPairs": "正确配对",
+    "yourAnswer": "你的答案",
+    "explain_mc_meaning": "{hanzi}（{pinyin}）的意思是：{meaning}。",
+    "explain_hanzi_to_pinyin": "{hanzi}的读音是{pinyin}。",
+    "explain_pinyin_to_hanzi": "{pinyin}是{hanzi}的读音。",
+    "explain_listening": "刚才听到的是{hanzi}（{pinyin}）：{meaning}。",
+    "explain_matching": "{hanzi}（{pinyin}）对应：{meaning}。",
+    "explainRight": "你的答案与上方正确答案一致。",
+    "explainWrong": "你的答案与上方正确答案不一致。请对照汉字、拼音和释义。",
+    "saving": "正在保存答题记录…",
+    "saveFailed": "未能保存答题记录。答案仍保留，请重试。",
+    "finishing": "正在获取服务器评分结果…"
   },
   "review": {
     "title": "复习",
@@ -121,7 +155,8 @@
     "dailyGoal": "今日目标",
     "goalDone": "今日目标已达成！",
     "startReview": "立即复习",
-    "continueLearn": "继续学习"
+    "continueLearn": "继续学习",
+    "leaderboard": "排行榜"
   },
   "auth": {
     "email": "邮箱",
@@ -139,7 +174,11 @@
   "profile": {
     "title": "账户",
     "language": "界面语言",
-    "signOut": "退出登录"
+    "signOut": "退出登录",
+    "showOnLeaderboard": "在排行榜上显示我的名字",
+    "leaderboardPrivacy": "关闭后对他人隐藏名字，你仍可查看自己的名次。",
+    "savingPrivacy": "正在保存…",
+    "privacyError": "无法保存设置，请重试。"
   },
   "common": {
     "loading": "加载中…",
@@ -214,5 +253,31 @@
     "refAnswer": "参考答案：",
     "transcriptKey": "听力材料及答案（原件）",
     "recording": "原始录音"
+  },
+  "audio": {
+    "speed": "朗读速度",
+    "slow": "0.5x 慢速"
+  },
+  "leaderboard": {
+    "title": "排行榜",
+    "description": "前50名学习者。分数最多每5分钟更新一次。",
+    "tabs": "选择排行榜",
+    "total": "总经验值",
+    "today": "今日经验值",
+    "streak": "连续天数",
+    "days": "天数",
+    "xp": "经验值",
+    "rank": "名次",
+    "name": "学习者",
+    "passed": "通过课程",
+    "yourRank": "你的名次：第{rank}名",
+    "passedCount": "已通过{n}课",
+    "hidden": "你的名字已对他人隐藏。只有你能看到此名次。",
+    "top50": "前50名 — {metric}",
+    "medal": "第{rank}名奖牌",
+    "you": "（你）",
+    "empty": "此榜暂无公开的学习者。",
+    "rankingNote": "按UTC计算日期，连续天数为当前有效的连续学习天数。仅对公开用户排名；隐藏时显示你参加后的名次。同分按账号ID排序。",
+    "privacySettings": "隐私设置"
   }
 }

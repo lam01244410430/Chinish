@@ -1,0 +1,122 @@
+import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+import { expect, test } from "@playwright/test";
+import type { ExerciseKey } from "../../src/server/types";
+
+const db = new PrismaClient();
+test.afterAll(() => db.$disconnect());
+
+test("dictionary and complete local demo lesson: audio, modal, explanations, timing and XP", async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const played: { text: string; rate: number }[] = [];
+    Object.assign(window, { __played: played });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class {
+      text: string;
+      rate = 1;
+      constructor(text: string) { this.text = text; }
+    } });
+    Object.defineProperty(window, "speechSynthesis", { value: {
+      getVoices: () => [{ lang: "zh-CN", name: "Mandarin test voice" }],
+      speak: (utterance: SpeechSynthesisUtterance) => { played.push({ text: utterance.text, rate: utterance.rate }); },
+      cancel: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined,
+    } });
+  });
+
+  await page.goto("/dictionary?q=学习");
+  await page.getByTestId("search-results").getByRole("link").first().click();
+  await expect(page.getByTestId("pinyin")).toHaveText("xué xí");
+  await expect(page.getByRole("tab", { name: "Từ", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Câu ví dụ" }).click();
+  await expect(page.getByText("Chưa có ví dụ", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
+  await expect(page.locator("svg.hw")).toHaveCount(2);
+  await expect(page.getByRole("tabpanel", { name: "Chữ", exact: true }).getByRole("link")).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("searchbox").fill("nihao");
+  await expect(page.getByRole("list", { name: "Gợi ý" }).getByRole("link").first()).toContainText("你好");
+  await page.goto(`/dictionary?q=${encodeURIComponent("学习你好")}`);
+  await expect(page.getByRole("heading", { name: "Tách từng từ" })).toBeVisible();
+
+  // Only the local, isolated database gets this demo account. No real account password is used.
+  const email = `demo-fix-${randomUUID()}@example.com`;
+  const password = randomUUID();
+  await page.goto("/signup");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await page.waitForURL(/\/learn/);
+  await page.goto("/learn/lesson/hsk1-u1-l1");
+  await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played[0]?.rate)).toBe(0.6);
+  await page.getByLabel("Tốc độ đọc").selectOption("0.5");
+  await page.getByRole("button", { name: "Nghe lại", exact: true }).click();
+  expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.at(-1)?.rate)).toBe(0.5);
+  await page.reload();
+  await expect(page.getByLabel("Tốc độ đọc")).toHaveValue("0.5");
+  await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+  const user = await db.user.findUniqueOrThrow({ where: { email } });
+  const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+  const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
+  const times: { feedback: number[]; next: number[]; finish: number[] } = { feedback: [], next: [], finish: [] };
+  let answerRequests = 0;
+  page.on("request", (req) => { if (req.url().endsWith("/answer")) answerRequests++; });
+  const seen = new Set<number>();
+  for (let step = 0; step < 20; step++) {
+    const quiz = page.getByTestId("lesson-quiz");
+    if (await page.getByTestId("lesson-result").isVisible()) break;
+    await expect(quiz).toBeVisible();
+    const index = Number(await quiz.getAttribute("data-index"));
+    const key = keys[index]!;
+    const wrong = index === 0 && !seen.has(index);
+    seen.add(index);
+    if (key.type === "matching") {
+      const left = Object.keys(key.pairs);
+      for (let i = 0; i < left.length; i++) {
+        await page.locator(`[data-left="${left[i]}"]`).click();
+        await page.locator(`[data-right="${key.pairs[left[(i + (wrong ? 1 : 0)) % left.length]!]}"]`).click();
+      }
+    } else {
+      const options = await quiz.locator("[data-option]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-option")!));
+      await page.locator(`[data-option="${wrong ? options.find((id) => id !== key.correct)! : key.correct}"]`).click();
+    }
+    const before = await page.evaluate(() => performance.now());
+    await page.getByTestId("check").evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+    await expect(page.getByTestId("feedback")).toBeVisible();
+    times.feedback.push(await page.evaluate(() => performance.now()) - before);
+    await expect(page.getByTestId("feedback")).toHaveAttribute("data-correct", String(!wrong));
+    await expect(page.getByTestId("continue")).toBeFocused();
+    await expect(page.getByTestId("lesson-explanation")).toContainText("Đáp án của bạn");
+    if (key.type === "matching") await expect(page.getByTestId("correct-pairs").locator("li")).toHaveCount(4);
+    const progress = await page.getByRole("progressbar").boundingBox();
+    const popup = await page.getByTestId("feedback").boundingBox();
+    expect(progress!.y + progress!.height).toBeLessThan(popup!.y);
+    if (step === 0 || step === 10) await page.screenshot({ path: testInfo.outputPath(`lesson-${step === 0 ? "wrong" : "right"}.png`) });
+    const advance = await page.evaluate(() => performance.now());
+    if (step === 0) await page.getByTestId("continue").press("Enter");
+    else if (step === 1) await page.getByTestId("feedback").locator("..").click({ position: { x: 2, y: 2 } });
+    else await page.getByTestId("continue").evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+    await expect(page.getByTestId("feedback")).toHaveCount(0);
+    if (step < 10) {
+      await expect(quiz).toHaveAttribute("data-index", String(step === 9 ? 0 : index + 1));
+      times.next.push(await page.evaluate(() => performance.now()) - advance);
+    } else {
+      await expect(page.getByTestId("lesson-result")).toBeVisible();
+      times.finish.push(await page.evaluate(() => performance.now()) - advance);
+    }
+  }
+  await expect(page.getByTestId("lesson-result")).toContainText("90%");
+  await expect(page.getByTestId("lesson-result").getByRole("img", { name: "2/3" })).toBeVisible();
+  await expect(page.getByTestId("lesson-result")).toContainText("+90");
+  await expect(page.getByRole("link", { name: "Bài tiếp theo" })).toBeVisible();
+  expect(answerRequests).toBe(10);
+  expect((await db.userProgress.findUniqueOrThrow({ where: { userId: user.id } })).xp).toBe(90);
+  console.log("LESSON_TIMING_MS", JSON.stringify(times));
+  await testInfo.attach("timing.json", { body: JSON.stringify(times, null, 2), contentType: "application/json" });
+  expect(Math.max(...times.feedback)).toBeLessThanOrEqual(300);
+  expect(Math.max(...times.finish)).toBeLessThanOrEqual(1000);
+  expect(errors).toEqual([]);
+});
