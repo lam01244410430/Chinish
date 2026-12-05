@@ -26,6 +26,9 @@ model Word {
   hskTerms       HskTerm[]
   examples       Example[]
   reviewCards    ReviewCard[]
+  senses         WordSense[]
+  outgoingRelations WordRelation[] @relation("OutgoingWordRelations")
+  incomingRelations WordRelation[] @relation("IncomingWordRelations")
 
   @@unique([simplified, traditional, pinyinNumbered])
   @@index([simplified])
@@ -33,6 +36,44 @@ model Word {
   @@index([pinyinPlain])
   @@index([hskLevel])
   @@map("word")
+}
+
+enum WordRelationKind {
+  SYNONYM
+  ANTONYM
+
+  @@map("word_relation_kind")
+}
+
+model WordSense {
+  id        String    @id @default(cuid())
+  wordId    String    @map("word_id")
+  word      Word      @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  ordinal   Int
+  pos       String?
+  meaningVi String?   @map("meaning_vi")
+  meaningEn String?   @map("meaning_en")
+  source    String
+  sourceRef String    @map("source_ref")
+  examples  Example[]
+
+  @@unique([wordId, ordinal], map: "word_sense_word_id_ordinal_key")
+  @@unique([wordId, id], map: "word_sense_word_id_id_key")
+  @@map("word_sense")
+}
+
+model WordRelation {
+  wordId        String           @map("word_id")
+  relatedWordId String           @map("related_word_id")
+  kind          WordRelationKind
+  word          Word             @relation("OutgoingWordRelations", fields: [wordId], references: [id], onDelete: Cascade)
+  relatedWord   Word             @relation("IncomingWordRelations", fields: [relatedWordId], references: [id], onDelete: Cascade)
+  source        String
+  sourceRef     String           @map("source_ref")
+
+  @@id([wordId, kind, relatedWordId])
+  @@index([relatedWordId], map: "word_relation_related_word_id_idx")
+  @@map("word_relation")
 }
 
 model HskTerm {
@@ -66,8 +107,11 @@ model Example {
   translationVi String? @map("translation_vi")
   source        String
   sourceRef     String? @map("source_ref")
+  senseId       String? @map("sense_id")
+  sense         WordSense? @relation(fields: [wordId, senseId], references: [wordId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([wordId])
+  @@index([wordId, senseId], map: "example_word_id_sense_id_idx")
   @@map("example")
 }
 

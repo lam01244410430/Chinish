@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { Copy, Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
-import type { WordDetail as Detail, WordSummary } from "@/server/types";
-import { wordCharacters } from "@/lib/dictionary";
+import { useState, type ReactNode } from "react";
+import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
+import { highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
 import { SpeakButton } from "./speak-button";
@@ -15,12 +15,54 @@ import { WordRow } from "./word-row";
 
 const POS_COLORS = ["bg-jade-soft text-jade-dark", "bg-brand-soft text-brand-dark", "bg-blue-50 text-blue-800", "bg-amber-50 text-amber-800"];
 
-export function WordDetail({ word, characters, related, saved, signedIn }: {
+const POS_LABELS: Record<string, { vi: string; en: string; zh: string }> = {
+  verb: { vi: "Động từ", en: "Verb", zh: "动词" },
+  noun: { vi: "Danh từ", en: "Noun", zh: "名词" },
+  adjective: { vi: "Tính từ", en: "Adjective", zh: "形容词" },
+  adverb: { vi: "Trạng từ", en: "Adverb", zh: "副词" },
+  pronoun: { vi: "Đại từ", en: "Pronoun", zh: "代词" },
+  preposition: { vi: "Giới từ", en: "Preposition", zh: "介词" },
+  conjunction: { vi: "Liên từ", en: "Conjunction", zh: "连词" },
+  interjection: { vi: "Thán từ", en: "Interjection", zh: "感叹词" },
+  "measure word": { vi: "Lượng từ", en: "Measure word", zh: "量词" },
+  classifier: { vi: "Lượng từ", en: "Classifier", zh: "量词" },
+  numeral: { vi: "Số từ", en: "Numeral", zh: "数词" },
+};
+
+function posLabel(pos: string, locale: string): string {
+  const known = POS_LABELS[pos.toLowerCase()];
+  if (!known) return pos;
+  return locale === "vi" ? known.vi : locale === "zh" ? known.zh : known.en;
+}
+
+type ExampleDTO = Detail["examples"][number];
+
+function ExampleBlock({ example, word }: { example: ExampleDTO; word: Detail }) {
+  const parts = highlightWordInExample(example.textZh, word.simplified, word.traditional);
+  return (
+    <div className="rounded-xl border border-line bg-jade-soft p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="hanzi text-xl break-words" lang="zh-Hans">
+          {parts.map((part, i) => part.highlighted
+            ? <mark key={i} className="rounded bg-brand-soft font-bold text-brand-dark">{part.text}</mark>
+            : <span key={i}>{part.text}</span>)}
+        </p>
+        <SpeakButton text={example.textZh} />
+      </div>
+      {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
+      {example.translationVi && <p className="mt-3 font-semibold break-words" lang="vi">{example.translationVi}</p>}
+      {example.translationEn && <p className="mt-1 break-words text-muted" lang="en">{example.translationEn}</p>}
+      <p className="mt-3 text-xs break-words text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
+    </div>
+  );
+}
+
+export function WordDetail({ word, characters, related, saved, signedIn, contributions }: {
   word: Detail; characters: WordSummary[]; related: WordSummary[]; saved: boolean; signedIn: boolean;
+  contributions?: ReactNode;
 }) {
   const t = useTranslations("word");
   const locale = useLocale();
-  const [tab, setTab] = useState("word");
   const [traditional, setTraditional] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -28,10 +70,45 @@ export function WordDetail({ word, characters, related, saved, signedIn }: {
   const chars = wordCharacters(word, characters, traditional);
   // These are existing dictionary usage notes, displayed verbatim rather than inferred grammar.
   const grammar = [...word.meaningVi, ...word.meaningEn].filter((s) => /\bCL:|\bclassifier\b|\bused (?:as|with|to)\b|\busage\b/i.test(s));
-  const tabs = ["word", "character", "sentence", ...(grammar.length ? ["grammar"] : [])];
+
+  // Curated senses grouped by POS, ordered by first sense ordinal; senses
+  // without a POS go last with the legacy meanings.
+  const senseGroups: { pos: string | null; senses: WordSenseDetail[] }[] = [];
+  for (const sense of word.senses) {
+    const group = senseGroups.find((g) => g.pos === sense.pos);
+    if (group) group.senses.push(sense);
+    else senseGroups.push({ pos: sense.pos, senses: [sense] });
+  }
+  senseGroups.sort((a, b) => {
+    if (a.pos == null) return 1;
+    if (b.pos == null) return -1;
+    return a.senses[0]!.ordinal - b.senses[0]!.ordinal;
+  });
+  const shownVi = new Set(word.senses.map((s) => s.meaningVi).filter((m): m is string => m != null));
+  const shownEn = new Set(word.senses.map((s) => s.meaningEn).filter((m): m is string => m != null));
+  const legacyVi = word.meaningVi.filter((m) => !shownVi.has(m));
+  const legacyEn = word.meaningEn.filter((m) => !shownEn.has(m));
+  const hasMeanings = word.senses.length > 0 || legacyVi.length > 0 || legacyEn.length > 0;
+
+  const wordLevelExamples = word.examples.filter((e) => e.senseId == null);
+  const examplesForSense = (senseId: string) => word.examples.filter((e) => e.senseId === senseId);
+  const showExamplesCard = word.examples.length === 0 || wordLevelExamples.length > 0;
+
+  const sections: { id: string; label: string }[] = [
+    { id: "meanings", label: t("meanings") },
+    ...(showExamplesCard ? [{ id: "examples", label: t("examples") }] : []),
+    ...(word.synonyms.length ? [{ id: "synonyms", label: t("synonyms") }] : []),
+    ...(word.antonyms.length ? [{ id: "antonyms", label: t("antonyms") }] : []),
+    { id: "characters", label: t("characters") },
+    ...(grammar.length ? [{ id: "usage", label: t("usageNotes") }] : []),
+    ...(related.length ? [{ id: "related", label: t("related") }] : []),
+    ...(contributions ? [{ id: "contributions", label: t("contributions") }] : []),
+  ];
+
+  const langOrder = locale === "vi" ? (["vi", "en"] as const) : (["en", "vi"] as const);
 
   return (
-    <>
+    <div className="flex flex-col gap-5">
       <section className="card flex flex-wrap items-center gap-5 p-5 sm:p-6">
         <h1 className="hanzi flex flex-wrap gap-1 text-5xl font-medium sm:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
           {[...text].map((char, i) => <span key={i} className="practice-square flex h-20 w-20 items-center justify-center border border-line">{char}</span>)}
@@ -55,54 +132,131 @@ export function WordDetail({ word, characters, related, saved, signedIn }: {
         </div>
       </section>
 
-      <div role="tablist" aria-label={t("details")} className="flex gap-1 overflow-x-auto border-b border-line">
-        {tabs.map((name) => <button key={name} type="button" role="tab" id={`tab-${name}`} aria-selected={tab === name} aria-controls={`panel-${name}`} tabIndex={tab === name ? 0 : -1}
-          onClick={() => setTab(name)} onKeyDown={(e) => {
-            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-            e.preventDefault();
-            const next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (tabs.indexOf(name) + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-            setTab(tabs[next]!);
-            document.getElementById(`tab-${tabs[next]}`)?.focus();
-          }} className={`shrink-0 border-b-2 px-4 py-3 font-semibold ${tab === name ? "border-brand text-brand-dark" : "border-transparent text-muted hover:text-ink"}`}>{t(`tab_${name}`)}</button>)}
-      </div>
+      <nav className="flex flex-wrap gap-2" aria-label={t("jumpTo")}>
+        {sections.map((s) => <a key={s.id} href={`#${s.id}`} className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-brand hover:border-brand">{s.label}</a>)}
+      </nav>
 
-      {tabs.map((name) => <section key={name} role="tabpanel" id={`panel-${name}`} aria-labelledby={`tab-${name}`} hidden={tab !== name} tabIndex={0} className="space-y-5">
-        {name === "word" && <>
-          {word.meaningVi.length === 0 && locale === "vi" && <p className="text-sm text-muted">{t("noVi")}</p>}
-          {(locale === "vi" ? ["vi", "en"] : ["en", "vi"]).map((lang) => {
-            const meanings = lang === "vi" ? word.meaningVi : word.meaningEn;
-            return meanings.length > 0 && <div key={lang} className="card p-5">
-              <h2 className="mb-3 font-bold">{t(lang === "vi" ? "meaningVi" : "meaningEn")}</h2>
-              <ol className="space-y-3" lang={lang}>{meanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
-                <span className="font-bold text-brand-dark">{i + 1}.</span>
-                <div><span className={i === 0 ? "font-semibold" : "text-muted"}>{sense}</span>
-                  {word.pos.length > 0 && <span className="ml-2 text-xs text-jade-dark">{word.pos.join(" · ")}</span>}</div>
-              </li>)}</ol>
-            </div>;
-          })}
-          {related.length > 0 && <div><h2 className="mb-2 font-bold">{t("related")}</h2><ul className="card divide-y divide-line">{related.map((w) => <li key={w.id}><WordRow word={w} locale={locale} /></li>)}</ul></div>}
-        </>}
-        {name === "character" && <div className="grid gap-5 sm:grid-cols-2">
-          {chars.map(({ char, entry, pinyin }, i) => {
-            return <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-5">
+      <section id="meanings" tabIndex={-1} className="card space-y-5 p-5 sm:p-6" aria-label={t("meanings")}>
+        <h2 className="font-bold">{t("meanings")}</h2>
+        {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
+        {word.meaningVi.length === 0 && locale === "vi" && word.senses.length === 0 && <p className="text-sm text-muted">{t("noVi")}</p>}
+        {senseGroups.map((group) => (
+          <div key={group.pos ?? "unassigned"}>
+            <h3 className="mb-3 font-bold text-brand-dark">{group.pos == null ? t("unassigned") : posLabel(group.pos, locale)}</h3>
+            <ol className="space-y-4">
+              {group.senses.map((sense, i) => (
+                <li key={sense.id} className="flex items-baseline gap-3">
+                  <span className="font-bold text-brand-dark">{i + 1}.</span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {langOrder.map((lang) => {
+                      const value = lang === "vi" ? sense.meaningVi : sense.meaningEn;
+                      return value ? <p key={lang} lang={lang} className={`break-words ${lang === (locale === "vi" ? "vi" : "en") ? "font-semibold" : "text-muted"}`}>{value}</p> : null;
+                    })}
+                    <p className="text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
+                    {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} />)}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+        {(legacyVi.length > 0 || legacyEn.length > 0) && (
+          <div>
+            <h3 className="mb-3 font-bold text-brand-dark">{word.senses.length > 0 ? t("legacyMeanings") : t("unassigned")}</h3>
+            {langOrder.map((lang) => {
+              const meanings = lang === "vi" ? legacyVi : legacyEn;
+              return meanings.length > 0 && (
+                <div key={lang} className="mb-3 last:mb-0">
+                  <p className="mb-2 text-sm font-semibold text-muted">{t(lang === "vi" ? "meaningVi" : "meaningEn")}</p>
+                  <ol className="space-y-3" lang={lang}>{meanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
+                    <span className="font-bold text-brand-dark">{i + 1}.</span>
+                    <span className={i === 0 ? "font-semibold break-words" : "break-words text-muted"}>{sense}</span>
+                  </li>)}</ol>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {showExamplesCard && (
+        <section id="examples" tabIndex={-1} className="card space-y-4 p-5 sm:p-6" aria-label={t("examples")}>
+          <h2 className="font-bold">{t("examples")}</h2>
+          {word.examples.length === 0
+            ? <p className="py-6 text-center text-muted">{t("noExamples")}</p>
+            : <ul className="space-y-4">{wordLevelExamples.map((example) => <li key={example.id}><ExampleBlock example={example} word={word} /></li>)}</ul>}
+        </section>
+      )}
+
+      {word.synonyms.length > 0 && (
+        <section id="synonyms" tabIndex={-1} className="card space-y-3 p-5 sm:p-6" aria-label={t("synonyms")}>
+          <h2 className="font-bold">{t("synonyms")}</h2>
+          <ul className="divide-y divide-line">
+            {word.synonyms.map((rel) => (
+              <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
+                  <span className="block truncate text-sm text-muted">{locale === "vi" ? (rel.word.meaningVi ?? rel.word.meaningEn ?? "") : (rel.word.meaningEn ?? rel.word.meaningVi ?? "")}</span>
+                  <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
+                </span>
+                <HskBadge level={rel.word.hskLevel} />
+                <SpeakButton text={rel.word.simplified} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {word.antonyms.length > 0 && (
+        <section id="antonyms" tabIndex={-1} className="card space-y-3 p-5 sm:p-6" aria-label={t("antonyms")}>
+          <h2 className="font-bold">{t("antonyms")}</h2>
+          <ul className="divide-y divide-line">
+            {word.antonyms.map((rel) => (
+              <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
+                  <span className="block truncate text-sm text-muted">{locale === "vi" ? (rel.word.meaningVi ?? rel.word.meaningEn ?? "") : (rel.word.meaningEn ?? rel.word.meaningVi ?? "")}</span>
+                  <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
+                </span>
+                <HskBadge level={rel.word.hskLevel} />
+                <SpeakButton text={rel.word.simplified} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section id="characters" tabIndex={-1} className="card space-y-4 p-5 sm:p-6" aria-label={t("characters")}>
+        <h2 className="font-bold">{t("characters")}</h2>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {chars.map(({ char, entry, pinyin }, i) => (
+            <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-5">
               {entry ? <Link href={`/dictionary/${entry.id}`} className="hanzi text-3xl text-brand-dark underline underline-offset-4">{char}</Link> : <span className="hanzi text-3xl">{char}</span>}
               {pinyin && <TonePinyin text={pinyin} />}
               <HanziStroke char={char} showMetadata />
-            </div>;
-          })}
-        </div>}
-        {name === "sentence" && (word.examples.length ? <ul className="space-y-4">
-          {word.examples.map((example) => <li key={example.id} className="rounded-xl bg-jade-soft p-5">
-            <div className="flex items-start justify-between gap-3"><p className="hanzi text-xl" lang="zh-Hans">{example.textZh}</p><SpeakButton text={example.textZh} /></div>
-            {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
-            {example.translationVi && <p className="mt-3 font-semibold" lang="vi">{example.translationVi}</p>}
-            {example.translationEn && <p className="mt-1 text-muted" lang="en">{example.translationEn}</p>}
-            <p className="mt-3 text-xs text-muted">{example.source}</p>
-          </li>)}
-        </ul> : <p className="py-10 text-center text-muted">{t("noExamples")}</p>)}
-        {name === "grammar" && <ul className="card list-inside list-disc space-y-3 p-5">{grammar.map((note, i) => <li key={i}>{note}</li>)}</ul>}
-      </section>)}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {grammar.length > 0 && (
+        <section id="usage" tabIndex={-1} className="card p-5 sm:p-6" aria-label={t("usageNotes")}>
+          <h2 className="mb-3 font-bold">{t("usageNotes")}</h2>
+          <ul className="list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="break-words">{note}</li>)}</ul>
+        </section>
+      )}
+
+      {related.length > 0 && (
+        <section id="related" tabIndex={-1} className="space-y-2" aria-label={t("related")}>
+          <h2 className="font-bold">{t("related")}</h2>
+          <ul className="card divide-y divide-line">{related.map((w) => <li key={w.id}><WordRow word={w} locale={locale} /></li>)}</ul>
+        </section>
+      )}
+
+      {contributions}
       <p className="text-xs text-muted">{t("source")}</p>
-    </>
+    </div>
   );
 }

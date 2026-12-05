@@ -125,6 +125,77 @@ describe("word detail", () => {
   });
 });
 
+describe("word detail senses and relations", () => {
+  const stamp = `t${Date.now().toString(36)}`;
+  let mainId = "";
+  let nounSenseId = "";
+  let synId = "";
+  let antId = "";
+  beforeAll(async () => {
+    const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
+      db.word.create({
+        data: {
+          id: `sense-${stamp}-${suffix}`, simplified, traditional: simplified,
+          pinyinNumbered, pinyinMarks, pinyinPlain: pinyinNumbered.replace(/[0-9 ]/g, ""),
+          pos: [], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [],
+          searchEn: "", searchVi: "", source: "test",
+        },
+      });
+    const main = await mk("main", "测甲", "ce4 jia3", "cè jiǎ");
+    const syn = await mk("syn", "测乙", "ce4 yi3", "cè yǐ");
+    const ant = await mk("ant", "测丙", "ce4 bing3", "cè bǐng");
+    mainId = main.id;
+    synId = syn.id;
+    antId = ant.id;
+    const noun = await db.wordSense.create({ data: { id: `sense-${stamp}-noun`, wordId: main.id, ordinal: 1, pos: "noun", meaningVi: "sự kiểm tra", meaningEn: "test", source: "test", sourceRef: "noun-1" } });
+    await db.wordSense.create({ data: { id: `sense-${stamp}-verb`, wordId: main.id, ordinal: 2, pos: "verb", meaningVi: "kiểm tra", meaningEn: "to test", source: "test", sourceRef: "verb-1" } });
+    await db.wordSense.create({ data: { id: `sense-${stamp}-bare`, wordId: main.id, ordinal: 3, pos: null, meaningVi: "thử", meaningEn: null, source: "test", sourceRef: "bare-1" } });
+    nounSenseId = noun.id;
+    await db.example.create({ data: { id: `sense-${stamp}-ex-attached`, wordId: main.id, senseId: noun.id, textZh: "这是一个测甲。", pinyin: "zhè shì yí gè cè jiǎ。", translationVi: "Đây là một bài kiểm tra.", translationEn: "This is a test.", source: "test", sourceRef: null } });
+    await db.example.create({ data: { id: `sense-${stamp}-ex-word`, wordId: main.id, senseId: null, textZh: "测甲很难。", pinyin: "cè jiǎ hěn nán。", translationVi: "Bài kiểm tra rất khó.", translationEn: "The test is hard.", source: "test", sourceRef: null } });
+    await db.wordRelation.createMany({
+      data: [
+        { wordId: main.id, relatedWordId: syn.id, kind: "SYNONYM", source: "test", sourceRef: "syn-1" },
+        { wordId: main.id, relatedWordId: ant.id, kind: "ANTONYM", source: "test", sourceRef: "ant-1" },
+      ],
+    });
+  });
+  afterAll(async () => {
+    await db.word.deleteMany({ where: { id: { startsWith: `sense-${stamp}-` } } });
+  });
+
+  it("returns senses in ordinal order with POS and both languages", async () => {
+    const d = await getWord(mainId, null);
+    expect(d.word.senses.map((s) => s.ordinal)).toEqual([1, 2, 3]);
+    expect(d.word.senses[0]).toMatchObject({ pos: "noun", meaningVi: "sự kiểm tra", meaningEn: "test", source: "test", sourceRef: "noun-1" });
+    expect(d.word.senses[1]).toMatchObject({ pos: "verb", meaningVi: "kiểm tra", meaningEn: "to test" });
+    expect(d.word.senses[2]).toMatchObject({ pos: null, meaningVi: "thử", meaningEn: null });
+  });
+  it("attaches examples to their sense and keeps word-level examples", async () => {
+    const d = await getWord(mainId, null);
+    expect(d.word.examples).toHaveLength(2);
+    expect(d.word.examples.find((e) => e.textZh === "这是一个测甲。")?.senseId).toBe(nounSenseId);
+    expect(d.word.examples.find((e) => e.textZh === "测甲很难。")?.senseId).toBeNull();
+  });
+  it("returns synonyms and antonyms with their target words", async () => {
+    const d = await getWord(mainId, null);
+    expect(d.word.synonyms.map((r) => r.word.id)).toEqual([synId]);
+    expect(d.word.synonyms[0]).toMatchObject({ source: "test", sourceRef: "syn-1" });
+    expect(d.word.antonyms.map((r) => r.word.id)).toEqual([antId]);
+    expect(d.word.antonyms[0]).toMatchObject({ source: "test", sourceRef: "ant-1" });
+  });
+  it("rejects an example linked to a sense of another word", async () => {
+    const foreign = await db.wordSense.create({ data: { id: `sense-${stamp}-foreign`, wordId: synId, ordinal: 1, pos: "noun", meaningVi: "khác", meaningEn: "other", source: "test", sourceRef: "foreign-1" } });
+    try {
+      await expect(db.example.create({
+        data: { id: `sense-${stamp}-ex-bad`, wordId: mainId, senseId: foreign.id, textZh: "错。", source: "test" },
+      })).rejects.toThrow();
+    } finally {
+      await db.wordSense.delete({ where: { id: foreign.id } });
+    }
+  });
+});
+
 describe("path and lessons", () => {
   const first = "hsk1-u1-l1";
   const second = "hsk1-u1-l2";

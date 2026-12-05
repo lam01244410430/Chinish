@@ -26,27 +26,25 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   });
 
   await page.goto("/dictionary?q=学习");
-  await page.getByTestId("search-results").getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
   await expect(page.getByTestId("pinyin")).toHaveText("xué xí");
-  await expect(page.getByRole("tab", { name: "Từ", exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Câu ví dụ" }).click();
+  await expect(page.getByRole("heading", { name: "Nghĩa", exact: true })).toBeVisible();
   await expect(page.getByText("Chưa có ví dụ", { exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
+  const characterCard = page.locator("#characters");
+  await expect(characterCard.getByRole("heading", { name: "Chữ Hán", exact: true })).toBeVisible();
   await expect(page.locator("svg.hw")).toHaveCount(2);
-  await expect(page.getByRole("tabpanel", { name: "Chữ", exact: true }).getByRole("link")).toHaveCount(2);
+  await expect(characterCard.getByRole("link")).toHaveCount(2);
   await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
-  const characterPanel = page.getByRole("tabpanel", { name: "Chữ", exact: true });
-  await expect(characterPanel.getByRole("link")).toHaveText(["學", "習"]);
-  await expect(characterPanel.getByRole("img", { name: "學", exact: true })).toBeVisible();
-  await expect(characterPanel.getByRole("img", { name: "習", exact: true })).toBeVisible();
-  await expect(characterPanel.locator("svg.hw")).toHaveCount(2);
+  await expect(characterCard.getByRole("link")).toHaveText(["學", "習"]);
+  await expect(characterCard.getByRole("img", { name: "學", exact: true })).toBeVisible();
+  await expect(characterCard.getByRole("img", { name: "習", exact: true })).toBeVisible();
+  await expect(characterCard.locator("svg.hw")).toHaveCount(2);
   await page.getByRole("button", { name: "Giản thể", exact: true }).click();
-  await expect(characterPanel.getByRole("link")).toHaveText(["学", "习"]);
+  await expect(characterCard.getByRole("link")).toHaveText(["学", "习"]);
   const repeatedPhrase = await db.word.findFirstOrThrow({ where: { traditional: "板上釘釘", pinyinMarks: "bǎn shàng dìng dīng" } });
   await page.goto(`/dictionary/${repeatedPhrase.id}`);
-  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
   await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
-  const nailLinks = characterPanel.getByRole("link", { name: "釘", exact: true });
+  const nailLinks = characterCard.getByRole("link", { name: "釘", exact: true });
   await expect(nailLinks).toHaveCount(2);
   for (const [i, pinyinMarks] of ["dìng", "dīng"].entries()) {
     const entry = await db.word.findFirstOrThrow({ where: { traditional: "釘", pinyinMarks } });
@@ -55,10 +53,9 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   const mama = await db.word.findFirstOrThrow({ where: { traditional: "媽媽", pinyinMarks: "mā ma" } });
   const mother = await db.word.findFirstOrThrow({ where: { traditional: "媽", pinyinMarks: "mā" } });
   await page.goto(`/dictionary/${mama.id}`);
-  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
   for (const traditional of [false, true]) {
     if (traditional) await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
-    const links = characterPanel.getByRole("link", { name: traditional ? "媽" : "妈", exact: true });
+    const links = characterCard.getByRole("link", { name: traditional ? "媽" : "妈", exact: true });
     await expect(links).toHaveCount(2);
     for (const link of await links.all()) await expect(link).toHaveAttribute("href", `/dictionary/${mother.id}`);
   }

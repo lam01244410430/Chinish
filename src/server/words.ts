@@ -6,8 +6,38 @@ import { hasHan } from "@/lib/pinyin";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
+/** Same shape as toSummary, for a full Prisma Word model instead of a raw row. */
+function toSummaryFromWord(w: {
+  id: string; simplified: string; traditional: string; pinyinMarks: string;
+  meaningEn: string[]; meaningVi: string[]; hskLevel: number | null;
+}): WordSummary {
+  return {
+    id: w.id,
+    simplified: w.simplified,
+    traditional: w.traditional,
+    pinyin: w.pinyinMarks,
+    meaningEn: w.meaningEn[0] ?? null,
+    meaningVi: w.meaningVi[0] ?? null,
+    hskLevel: w.hskLevel,
+  };
+}
+
 export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; saved: boolean }> {
-  const w = await db.word.findUnique({ where: { id }, include: { examples: true } });
+  const w = await db.word.findUnique({
+    where: { id },
+    include: {
+      examples: { orderBy: { id: "asc" } },
+      senses: { orderBy: [{ ordinal: "asc" }, { id: "asc" }] },
+      outgoingRelations: {
+        include: { relatedWord: true },
+        orderBy: [
+          { relatedWord: { hskLevel: { sort: "asc", nulls: "last" } } },
+          { relatedWord: { simplified: "asc" } },
+          { relatedWordId: "asc" },
+        ],
+      },
+    },
+  });
   if (!w) throw notFound("Word");
 
   const simplifiedPositions = [...w.simplified].filter(hasHan);
@@ -42,6 +72,11 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   });
   const characters = [...new Map(selected.map((entry) => [entry.id, entry])).values()];
   const saved = userId ? (await db.reviewCard.count({ where: { userId, wordId: id } })) > 0 : false;
+  const toRelation = (r: (typeof w.outgoingRelations)[number]) => ({
+    word: toSummaryFromWord(r.relatedWord),
+    source: r.source,
+    sourceRef: r.sourceRef,
+  });
 
   return {
     word: {
@@ -54,6 +89,17 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       meaningEn: w.meaningEn,
       meaningVi: w.meaningVi,
       hskLevel: w.hskLevel,
+      senses: w.senses.map((s) => ({
+        id: s.id,
+        ordinal: s.ordinal,
+        pos: s.pos,
+        meaningVi: s.meaningVi,
+        meaningEn: s.meaningEn,
+        source: s.source,
+        sourceRef: s.sourceRef,
+      })),
+      synonyms: w.outgoingRelations.filter((r) => r.kind === "SYNONYM").map(toRelation),
+      antonyms: w.outgoingRelations.filter((r) => r.kind === "ANTONYM").map(toRelation),
       examples: w.examples.map((e) => ({
         id: e.id,
         textZh: e.textZh,
@@ -61,6 +107,8 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         translationEn: e.translationEn,
         translationVi: e.translationVi,
         source: e.source,
+        senseId: e.senseId,
+        sourceRef: e.sourceRef,
       })),
     },
     characters,

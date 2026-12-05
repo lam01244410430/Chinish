@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toneOf } from "@/lib/pinyin";
-import { buildSentenceView, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { buildSentenceView, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
 const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn, meaningVi, hskLevel: null });
@@ -57,6 +57,30 @@ describe("dictionary presentation", () => {
     ], "vi");
     expect(partial.gloss).toBe("học tập");
     expect(partial.partial).toBe(true);
+  });
+  it("highlights literal occurrences of either spelling, longer first", () => {
+    expect(highlightWordInExample("我在学习中文", "学习", "學習")).toEqual([
+      { text: "我在", highlighted: false },
+      { text: "学习", highlighted: true },
+      { text: "中文", highlighted: false },
+    ]);
+    expect(highlightWordInExample("我在學習中文", "学习", "學習")).toEqual([
+      { text: "我在", highlighted: false },
+      { text: "學習", highlighted: true },
+      { text: "中文", highlighted: false },
+    ]);
+    expect(highlightWordInExample("学习学习", "学习", "學習")).toEqual([
+      { text: "学习", highlighted: true },
+      { text: "学习", highlighted: true },
+    ]);
+    // Longer spelling wins when one is a prefix of the other.
+    expect(highlightWordInExample("xABCy", "AB", "ABC")).toEqual([
+      { text: "x", highlighted: false },
+      { text: "ABC", highlighted: true },
+      { text: "y", highlighted: false },
+    ]);
+    expect(highlightWordInExample("你好", "学习", "學習")).toEqual([{ text: "你好", highlighted: false }]);
+    expect(highlightWordInExample("", "学习", "學習")).toEqual([]);
   });
 });
 

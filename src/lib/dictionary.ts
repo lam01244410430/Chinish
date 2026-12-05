@@ -102,6 +102,29 @@ export function segmentKnownWords(text: string, words: WordSummary[]) {
   return tokens;
 }
 
+/** Splits stored example text into literal matches of either spelling of the word. Longer spelling first; every character preserved. */
+export function highlightWordInExample(text: string, simplified: string, traditional: string): { text: string; highlighted: boolean }[] {
+  const candidates = [simplified, traditional].filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!candidates.length) return [{ text, highlighted: false }];
+  const parts: { text: string; highlighted: boolean }[] = [];
+  let rest = text;
+  while (rest) {
+    let found: { at: number; len: number } | null = null;
+    for (const c of candidates) {
+      const at = rest.indexOf(c);
+      if (at >= 0 && (!found || at < found.at)) found = { at, len: c.length };
+    }
+    if (!found) {
+      parts.push({ text: rest, highlighted: false });
+      break;
+    }
+    if (found.at > 0) parts.push({ text: rest.slice(0, found.at), highlighted: false });
+    parts.push({ text: rest.slice(found.at, found.at + found.len), highlighted: true });
+    rest = rest.slice(found.at + found.len);
+  }
+  return parts;
+}
+
 /** Character links and readings follow the selected script and existing dictionary data. */
 export function wordCharacters(word: Pick<WordSummary, "id" | "simplified" | "traditional" | "pinyin">, characters: WordSummary[], traditional: boolean) {
   const script = traditional ? "traditional" : "simplified";
