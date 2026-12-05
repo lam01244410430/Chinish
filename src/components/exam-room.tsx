@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Flag, Volume2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -210,7 +211,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
             );
           })}
         </ol>
-        <a href="/exam" className="btn btn-primary self-start">{t("back")}</a>
+        <Link href="/exam" className="btn btn-primary self-start">{t("back")}</Link>
       </div>
     );
   }
