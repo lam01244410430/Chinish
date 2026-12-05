@@ -83,6 +83,23 @@ describe("submitContribution", () => {
     await expect(submitContribution("no-such-word", authorId, comment())).rejects.toThrowError(/not found/);
   });
 
+  it("accepts an example whose only Han character is supplementary-plane", async () => {
+    const modAuthorId = await freshAuthor();
+    const { status } = await submitContribution(wordId, modAuthorId, {
+      requestId: randomUUID(), kind: "EXAMPLE", body: "𠀀 test", sourceNote: "supplementary",
+    });
+    expect(status).toBe("PENDING");
+  });
+
+  it("rejects malformed cursors with 400 on the public list and the queue", async () => {
+    for (const bad of ["garbage", "2026-01-01|", "not-a-date|id", "a|b|c", "|id"]) {
+      await expect(listApprovedContributions(wordId, bad)).rejects.toMatchObject({ status: 400 });
+      await expect(listModerationQueue("PENDING", bad)).rejects.toMatchObject({ status: 400 });
+    }
+    const ok = await listApprovedContributions(wordId);
+    expect(ok.nextCursor).toBeNull();
+  });
+
   it("accepts a meaning and an example with optional fields, trimming and nulling blanks", async () => {
     const meaning = await submitContribution(wordId, authorId, {
       requestId: randomUUID(), kind: "MEANING", body: "  học tập  ", language: "vi", sourceNote: "  từ điển  ",
@@ -192,5 +209,39 @@ describe("moderation", () => {
     const queue = await listModerationQueue("PENDING");
     const ids = queue.items.map((i) => i.id);
     expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(second.id));
+  });
+
+  it("lets only one of two simultaneous decisions win", async () => {
+    const modAuthorId = await freshAuthor();
+    const { id } = await submitContribution(wordId, modAuthorId, comment());
+    const original = process.env.CHINISH_MODERATOR_USER_IDS;
+    process.env.CHINISH_MODERATOR_USER_IDS = reviewerId;
+    try {
+      const results = await Promise.allSettled([
+        moderateContribution(reviewerId, id, "APPROVED"),
+        moderateContribution(reviewerId, id, "APPROVED"),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const failed = results.filter((r) => r.status === "rejected");
+      expect(failed).toHaveLength(1);
+      expect((failed[0] as PromiseRejectedResult).reason).toMatchObject({ status: 409 });
+      const row = await db.wordContribution.findUniqueOrThrow({ where: { id } });
+      expect(row.status).toBe("APPROVED");
+    } finally {
+      if (original === undefined) delete process.env.CHINISH_MODERATOR_USER_IDS;
+      else process.env.CHINISH_MODERATOR_USER_IDS = original;
+    }
+  });
+
+  it("caps the author's own status list at 20", async () => {
+    const modAuthorId = await freshAuthor();
+    await db.wordContribution.createMany({
+      data: Array.from({ length: 21 }, (_, i) => ({
+        authorId: modAuthorId, wordId, requestId: randomUUID(),
+        kind: "COMMENT" as const, status: "PENDING" as const, body: `status ${i}`,
+      })),
+    });
+    const own = await listOwnContributionStatuses(wordId, modAuthorId);
+    expect(own).toHaveLength(20);
   });
 });

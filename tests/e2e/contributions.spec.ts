@@ -34,11 +34,17 @@ async function submitContribution(page: Page, kind: "Bình luận" | "Nghĩa" | 
 }
 
 test.beforeAll(async () => {
+  // A crashed run can leave decided contributions behind; the moderation queue is global,
+  // so stale rows would pollute this file's queue views. Start from an empty queue.
+  await db.wordContribution.deleteMany();
   authorId = (await createUser({ email: authorEmail, password: PASSWORD })).id;
   await createUser({ email: observerEmail, password: PASSWORD });
   await createUser({ email: mobileEmail, password: PASSWORD });
-  await db.user.create({
-    data: {
+  // Upsert: a crashed run can leave this fixed ID behind; the next run must not throw on duplicate ID.
+  await db.user.upsert({
+    where: { id: "e2e-moderator" },
+    update: { email: moderatorEmail },
+    create: {
       id: "e2e-moderator", email: moderatorEmail,
       passwordHash: await bcrypt.hash(PASSWORD, 10),
       progress: { create: {} },
@@ -182,4 +188,135 @@ test("contributions: pagination and the mobile form", async ({ browser }) => {
   await page.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
   await expect(page.locator("#contributions").getByRole("status")).toHaveText("Đã gửi để duyệt.");
   await ctx.close();
+});
+
+test("contributions HTTP details and English meanings", async ({ browser }) => {
+  const quotaEmail = `contrib-http-${stamp}@example.com`;
+  const quotaId = (await createUser({ email: quotaEmail, password: PASSWORD })).id;
+  const ctx = await browser.newContext({ locale: "vi-VN" });
+  const page = await ctx.newPage();
+  await signIn(page, quotaEmail);
+
+  // 201 on first POST, 200 on idempotent replay, Cache-Control private no-store on GET.
+  const requestId = crypto.randomUUID();
+  const first = await page.request.post(`/api/words/${wordId}/contributions`, {
+    data: { requestId, kind: "COMMENT", body: "HTTP check." },
+  });
+  expect(first.status()).toBe(201);
+  const replay = await page.request.post(`/api/words/${wordId}/contributions`, {
+    data: { requestId, kind: "COMMENT", body: "HTTP check." },
+  });
+  expect(replay.status()).toBe(200);
+  const get = await page.request.get(`/api/words/${wordId}/contributions`);
+  expect(get.headers()["cache-control"]).toContain("private, no-store");
+
+  // Unknown word 404s on GET and POST; malformed cursors 400.
+  expect((await page.request.get(`/api/words/no-such-word/contributions`)).status()).toBe(404);
+  expect((await page.request.post(`/api/words/no-such-word/contributions`, {
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "x" },
+  })).status()).toBe(404);
+  for (const bad of ["garbage", "2026-01-01|", "not-a-date|id"]) {
+    expect((await page.request.get(`/api/words/${wordId}/contributions?cursor=${encodeURIComponent(bad)}`)).status()).toBe(400);
+  }
+  // Malformed or untrusted Origin 400s; non-JSON 400s.
+  expect((await page.request.post(`/api/words/${wordId}/contributions`, {
+    headers: { Origin: "https://evil.example" },
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "x" },
+  })).status()).toBe(400);
+  expect((await page.request.post(`/api/words/${wordId}/contributions`, {
+    headers: { Origin: "not a url" },
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "x" },
+  })).status()).toBe(400);
+  expect((await page.request.post(`/api/words/${wordId}/contributions`, {
+    headers: { "Content-Type": "text/plain" }, data: "hello",
+  })).status()).toBe(400);
+
+  // Quota at the HTTP layer: 4 more posts succeed (5 total), the 6th is 429.
+  for (let i = 0; i < 4; i++) {
+    const r = await page.request.post(`/api/words/${wordId}/contributions`, {
+      data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: `quota ${i}` },
+    });
+    expect(r.status()).toBe(201);
+  }
+  const over = await page.request.post(`/api/words/${wordId}/contributions`, {
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "over quota" },
+  });
+  expect(over.status()).toBe(429);
+
+  // Exactly-20 boundary: 20 approved rows return 20 items and no cursor; the 21st adds one.
+  // Clear leftovers first: a previous run may have seeded this word already.
+  const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" } });
+  await db.wordContribution.deleteMany({ where: { wordId: hello.id } });
+  const boundaryRows = Array.from({ length: 20 }, (_, i) => ({
+    wordId: hello.id, authorId: quotaId, requestId: crypto.randomUUID(),
+    kind: "COMMENT" as const, status: "APPROVED" as const, body: `boundary ${i}`,
+    createdAt: new Date(Date.now() - i * 1000),
+    reviewedAt: new Date(), reviewerId: "e2e-moderator",
+  }));
+  await db.wordContribution.createMany({ data: boundaryRows });
+  const twenty = await (await page.request.get(`/api/words/${hello.id}/contributions`)).json();
+  expect(twenty.items).toHaveLength(20);
+  expect(twenty.nextCursor).toBeNull();
+  await db.wordContribution.create({
+    data: {
+      wordId: hello.id, authorId: quotaId, requestId: crypto.randomUUID(),
+      kind: "COMMENT", status: "APPROVED", body: "boundary 20",
+      createdAt: new Date(Date.now() - 20 * 1000),
+      reviewedAt: new Date(), reviewerId: "e2e-moderator",
+    },
+  });
+  const twentyOne = await (await page.request.get(`/api/words/${hello.id}/contributions`)).json();
+  expect(twentyOne.items).toHaveLength(20);
+  expect(twentyOne.nextCursor).not.toBeNull();
+
+  // Guest view of the contributions card shows the login action, and no reviewer or author email leaks.
+  const guestCtx = await browser.newContext({ locale: "vi-VN" });
+  const guest = await guestCtx.newPage();
+  await guest.goto(`/dictionary/${wordId}`);
+  await expect(guest.locator('#contributions a[href^="/login?next="]')).toBeVisible();
+  const html = await guest.content();
+  expect(html).not.toContain(moderatorEmail);
+  expect(html).not.toContain(quotaEmail);
+
+  // An English meaning submitted through the form is approved and shown with its language label.
+  // A fresh author: the main author already carries the pagination test's 21 seeded rows
+  // toward the 5-per-24h quota, so reusing it here would hit 429.
+  const enEmail = `contrib-en-${stamp}@example.com`;
+  const enId = (await createUser({ email: enEmail, password: PASSWORD })).id;
+  const authorCtx = await browser.newContext({ locale: "vi-VN" });
+  const observerCtx = await browser.newContext({ locale: "vi-VN" });
+  const moderatorCtx = await browser.newContext({ locale: "vi-VN" });
+  const author = await authorCtx.newPage();
+  const observer = await observerCtx.newPage();
+  const moderator = await moderatorCtx.newPage();
+  await signIn(author, enEmail);
+  await author.goto(`/dictionary/${wordId}`);
+  await author.getByRole("button", { name: "Thêm đóng góp" }).click();
+  await author.getByRole("radio", { name: "Nghĩa", exact: true }).check({ force: true });
+  await author.locator("#contribution-language").selectOption("en");
+  await author.locator("#contribution-body").fill("to study hard");
+  await author.locator("#contribution-source").fill("test dictionary");
+  await author.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  await expect(author.locator("#contributions").getByRole("status")).toHaveText("Đã gửi để duyệt.");
+  await signIn(moderator, moderatorEmail);
+  await moderator.goto("/moderation/contributions");
+  await expect(moderator.getByText("to study hard")).toBeVisible();
+  await moderator.locator("article", { hasText: "to study hard" })
+    .getByRole("button", { name: "Duyệt", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: "to study hard" })).toHaveCount(0);
+  await observer.goto(`/dictionary/${wordId}`);
+  const enMeaning = observer.locator("#contributions", { hasText: "to study hard" });
+  await expect(enMeaning.getByText("to study hard")).toBeVisible();
+  await expect(enMeaning.getByText("English")).toBeVisible();
+
+  await ctx.close();
+  await guestCtx.close();
+  await authorCtx.close();
+  await observerCtx.close();
+  await moderatorCtx.close();
+  await db.wordContribution.deleteMany({ where: { wordId: hello.id } });
+  await db.wordContribution.deleteMany({ where: { authorId: quotaId } });
+  await db.wordContribution.deleteMany({ where: { authorId: enId } });
+  await db.user.delete({ where: { id: quotaId } });
+  await db.user.delete({ where: { id: enId } });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toneOf } from "@/lib/pinyin";
-import { buildSentenceView, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { buildSentenceView, filterLegacyMeanings, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
 const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn, meaningVi, hskLevel: null });
@@ -49,7 +49,11 @@ describe("dictionary presentation", () => {
       { text: "你好", word: noVi }, { text: "未知" },
     ], "vi");
     expect(view.gloss).toBeNull();
-    expect(view.partial).toBe(false);
+    expect(view.partial).toBe(true);
+    expect(view.glossSegments).toEqual([
+      { text: "你好", translated: false },
+      { text: "未知", translated: false },
+    ]);
     expect(view.pinyinIncomplete).toBe(true);
     const partial = buildSentenceView("你好学习", [
       { text: "你好", word: noVi },
@@ -57,6 +61,26 @@ describe("dictionary presentation", () => {
     ], "vi");
     expect(partial.gloss).toBe("học tập");
     expect(partial.partial).toBe(true);
+    expect(partial.glossSegments).toEqual([
+      { text: "你好", translated: false },
+      { text: "học tập", translated: true },
+    ]);
+  });
+  it("hides legacy meanings only where the exact text is already a curated sense, per language", () => {
+    const senses = [
+      { meaningVi: "sự kiểm tra", meaningEn: "test" },
+      { meaningVi: null, meaningEn: "to test" },
+    ];
+    expect(filterLegacyMeanings(senses, ["sự kiểm tra", "bài kiểm tra"], ["test", "bài thi"])).toEqual({
+      vi: ["bài kiểm tra"],
+      en: ["bài thi"],
+    });
+    // A VI-only curated sense must not hide the same text in EN, and vice versa.
+    expect(filterLegacyMeanings([{ meaningVi: "kiểm tra", meaningEn: null }], ["kiểm tra"], ["kiểm tra"])).toEqual({
+      vi: [],
+      en: ["kiểm tra"],
+    });
+    expect(filterLegacyMeanings([], ["a"], ["b"])).toEqual({ vi: ["a"], en: ["b"] });
   });
   it("highlights literal occurrences of either spelling, longer first", () => {
     expect(highlightWordInExample("我在学习中文", "学习", "學習")).toEqual([

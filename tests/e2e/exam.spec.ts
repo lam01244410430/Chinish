@@ -37,3 +37,54 @@ test("mock exam from start to result", async ({ page }) => {
   await expect(page.getByTestId("exam-total")).toHaveText(/^[01]\/40$/);
   expect(errors).toEqual([]);
 });
+
+/** Listening plays at most twice at normal speed, and the count survives a reload. */
+test("listening plays at most twice at normal speed", async ({ page }) => {
+  await page.addInitScript(() => {
+    const played: { text: string; rate: number }[] = [];
+    Object.assign(window, { __played: played });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      value: class {
+        text: string;
+        rate = 1;
+        onstart: (() => void) | null = null;
+        constructor(text: string) { this.text = text; }
+      },
+    });
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => [{ lang: "zh-CN", name: "Mandarin test voice" }],
+        speak: (u: { text: string; rate: number; onstart?: (() => void) | null }) => {
+          played.push({ text: u.text, rate: u.rate });
+          u.onstart?.();
+        },
+        cancel: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined,
+      },
+    });
+  });
+
+  await page.goto("/signup?next=/exam");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Email").fill(`e2e-exam-play-${Date.now()}@example.com`);
+  await page.getByLabel("Mật khẩu").fill("password123");
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page).toHaveURL(/\/exam$/);
+  await page.getByTestId("exam-start-3.0-1").click();
+  await expect(page.getByTestId("exam-room")).toBeVisible();
+
+  // Autoplay on question 1 counts as the first heard play, at normal speed.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.length)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played[0]?.rate)).toBe(1);
+  await expect(page.getByRole("button", { name: "Nghe (còn 1 lần)" })).toBeVisible();
+
+  // One manual replay uses the second play; the button then disables.
+  await page.getByRole("button", { name: "Nghe (còn 1 lần)" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.length)).toBe(2);
+  await expect(page.getByRole("button", { name: "Nghe (còn 0 lần)" })).toBeDisabled();
+
+  // The count survives a reload: no autoplay, button still disabled.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Nghe (còn 0 lần)" })).toBeDisabled();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.length)).toBe(0);
+});

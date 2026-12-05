@@ -1,12 +1,12 @@
 /** Integration tests against the seeded database (`pnpm db:setup`). */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createUser } from "@/server/users";
 import { db } from "@/server/db";
 import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords, segmentSentence, findExactWord } from "@/server/search";
+import { searchWords, segmentSentence, findExactWord, _exactCacheForTests } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
@@ -51,7 +51,7 @@ describe("search", () => {
     expect((await findExactWord("nihao"))?.simplified).toBe("你好");
     expect((await findExactWord("ni3 hao3"))?.simplified).toBe("你好");
     expect((await findExactWord("nǐ hǎo"))?.simplified).toBe("你好");
-    expect(await findExactWord("hello")).not.toBeNull();
+    expect((await findExactWord("hello"))?.simplified).toBe("你好");
     expect((await findExactWord("xin chào"))?.simplified).toBe("你好");
     expect(await findExactWord("ni3 hao2")).toBeNull();
     expect(await findExactWord("学习你好")).toBeNull();
@@ -78,6 +78,116 @@ describe("search", () => {
   });
   it("is safe with LIKE wildcards", async () => {
     expect((await searchWords("%")).total).toBe(0);
+    expect((await searchWords("%_")).total).toBe(0);
+    expect((await searchWords("学%")).total).toBe(0);
+    expect((await searchWords("_")).total).toBe(0);
+    expect(await findExactWord("%")).toBeNull();
+  });
+  it("clamps non-finite and non-positive pages to page 1", async () => {
+    expect((await searchWords("好", Infinity)).page).toBe(1);
+    expect((await searchWords("好", Infinity)).items.length).toBeGreaterThan(0);
+    expect((await searchWords("好", Number.NaN)).page).toBe(1);
+    expect((await searchWords("好", -3)).page).toBe(1);
+    expect((await searchWords("好", 0)).page).toBe(1);
+  });
+});
+
+describe("exact cache", () => {
+  it("serves exact hits and misses from cache without a second query", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("你好");
+      await findExactWord("你好");
+      await findExactWord("zzzzqqqqxxxx");
+      await findExactWord("zzzzqqqqxxxx");
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+  it("expires positive entries after 60s and negative entries after 15s", async () => {
+    _exactCacheForTests.clear();
+    const hit = await findExactWord("你好");
+    expect(hit?.simplified).toBe("你好");
+    _exactCacheForTests.set("你好", hit, Date.now() - _exactCacheForTests.positiveTtl - 1000);
+    const agedPositive = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("你好");
+      expect(agedPositive).toHaveBeenCalled();
+    } finally {
+      agedPositive.mockRestore();
+    }
+    await findExactWord("zzzzqqqqxxxx");
+    _exactCacheForTests.set("zzzzqqqqxxxx", null, Date.now() - 10_000);
+    const freshNegative = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("zzzzqqqqxxxx");
+      expect(freshNegative).not.toHaveBeenCalled();
+    } finally {
+      freshNegative.mockRestore();
+    }
+    _exactCacheForTests.set("zzzzqqqqxxxx", null, Date.now() - _exactCacheForTests.negativeTtl - 1000);
+    const agedNegative = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("zzzzqqqqxxxx");
+      expect(agedNegative).toHaveBeenCalled();
+    } finally {
+      agedNegative.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+  it("evicts the oldest entry past 512 keys", async () => {
+    _exactCacheForTests.clear();
+    for (let i = 0; i < _exactCacheForTests.max; i++) {
+      _exactCacheForTests.set(`lru-${i}`, null);
+    }
+    expect(_exactCacheForTests.size()).toBe(512);
+    await findExactWord("你好");
+    expect(_exactCacheForTests.size()).toBe(512);
+    expect(_exactCacheForTests.has("lru-0")).toBe(false);
+    expect(_exactCacheForTests.has("你好")).toBe(true);
+    _exactCacheForTests.clear();
+  });
+});
+
+describe("search parity", () => {
+  it("Han totals match a direct count and pages do not overlap", async () => {
+    const first = await searchWords("好");
+    const counted = await db.$queryRaw<{ total: bigint }[]>`SELECT count(*)::bigint AS total FROM word WHERE simplified LIKE '%好%' OR traditional LIKE '%好%'`;
+    expect(first.total).toBe(Number(counted[0]!.total));
+    const second = await searchWords("好", 2);
+    const firstIds = new Set(first.items.map((w) => w.id));
+    expect(second.items.every((w) => !firstIds.has(w.id))).toBe(true);
+    expect(first.items.length + second.items.length).toBe(Math.min(first.total, 40));
+  });
+  it("Latin totals match a direct count of the same predicates", async () => {
+    const result = await searchWords("hello");
+    const counted = await db.$queryRaw<{ total: bigint }[]>`
+      SELECT count(*)::bigint AS total FROM word
+      WHERE pinyin_plain = 'hello' OR pinyin_plain LIKE 'hello%'
+        OR gloss_en @> ARRAY['hello'] OR gloss_vi @> ARRAY['hello']
+        OR search_en LIKE '%hello%' OR search_vi LIKE '%hello%'`;
+    expect(result.total).toBe(Number(counted[0]!.total));
+    expect(result.items[0]!.simplified).toBe("你好");
+  });
+  it("resolves a literal gloss despite extra internal whitespace", async () => {
+    expect((await findExactWord("xin  chào"))?.simplified).toBe("你好");
+  });
+  it("routes supplementary-plane Han through the Han path", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("𠀀");
+      await segmentSentence("𠀀");
+      expect(spy).toHaveBeenCalled();
+      const sql = spy.mock.calls.map((c) => String(c[0]));
+      expect(sql.some((s) => s.includes("simplified =") || s.includes("simplified = ANY"))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
   });
 });
 

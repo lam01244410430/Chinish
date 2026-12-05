@@ -198,8 +198,11 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   const median = (values: number[]) => percentile(values, 50);
   expect(median(times.feedback)).toBeLessThanOrEqual(300);
   expect(percentile(times.feedback, 95)).toBeLessThanOrEqual(isCI ? 1000 : 300);
-  expect(Math.max(...times.feedback)).toBeLessThanOrEqual(isCI ? 3000 : 300);
+  expect(Math.max(...times.feedback)).toBeLessThanOrEqual(isCI ? 1000 : 300);
   expect(Math.max(...times.finish)).toBeLessThanOrEqual(isCI ? 3000 : 1000);
+  // The next-question transition is collected too: it must stay fast as well.
+  expect(median(times.next)).toBeLessThanOrEqual(300);
+  expect(percentile(times.next, 95)).toBeLessThanOrEqual(isCI ? 1000 : 300);
   // Two tabs can retain the same draft after one tab submits it.
   await page.goto("/learn/lesson/hsk1-u1-l1");
   await expect(page.getByTestId("lesson-intro")).toBeVisible();

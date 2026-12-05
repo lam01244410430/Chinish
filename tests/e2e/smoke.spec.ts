@@ -73,6 +73,8 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(nodes.nth(1).getByTestId("learn-car")).toHaveCount(1);
   await expect(page.getByTestId("learn-car")).toHaveCount(1);
   await expect(nodes.first().getByRole("img", { name: "3/3" })).toBeVisible();
+  // The completed stop is jade (plan §6); only its stars are gold.
+  await expect(nodes.first().getByRole("link")).toHaveClass(/bg-jade/);
 
   // The completed stop can be replayed.
   await nodes.first().getByRole("link").click();
