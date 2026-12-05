@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { badRequest, forbidden, notFound } from "./errors";
+import { ApiError, badRequest, forbidden, notFound } from "./errors";
 import { generateExercises, isCorrect, seededRng, shuffle, type LessonWordData } from "./exercises";
 import { getLessonStatuses } from "./path";
 import { PASS_SCORE, XP_PER_CORRECT } from "./path-plan";
@@ -59,9 +59,16 @@ async function loadAttempt(userId: string, lessonId: string, attemptId: string) 
   return attempt;
 }
 
+export async function getLessonAttemptStatus(userId: string, lessonId: string, attemptId: string) {
+  const attempt = await loadAttempt(userId, lessonId, attemptId);
+  return { closed: Boolean(attempt.completedAt) };
+}
+
+const attemptClosed = () => new ApiError(409, "attempt_closed", "Attempt is already submitted");
+
 export async function prepareLessonAnswer(userId: string, lessonId: string, attemptId: string, exerciseIndex: number, answer: Answer) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
-  if (attempt.completedAt) throw badRequest("Attempt is already submitted");
+  if (attempt.completedAt) throw attemptClosed();
   const { keys, exercises } = attempt.exercises as unknown as Stored;
   const key = keys[exerciseIndex];
   if (!key) throw badRequest("Unknown exercise");
@@ -85,6 +92,10 @@ export async function prepareLessonAnswer(userId: string, lessonId: string, atte
         ELSE jsonb_set(answers, ARRAY[${String(exerciseIndex)}], ${JSON.stringify({ answer, correct })}::jsonb, true) END
       WHERE id = ${attemptId} AND user_id = ${userId} AND lesson_id = ${lessonId} AND completed_at IS NULL
       RETURNING answers`;
+    if (!rows.length) {
+      const latest = await loadAttempt(userId, lessonId, attemptId);
+      if (latest.completedAt) throw attemptClosed();
+    }
     const canonical = rows[0]?.answers ?? (await loadAttempt(userId, lessonId, attemptId)).answers as StoredAnswers;
     const saved = canonical[exerciseIndex];
     if (!saved) throw badRequest("Answer was not saved");

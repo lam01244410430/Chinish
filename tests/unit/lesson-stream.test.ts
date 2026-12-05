@@ -25,3 +25,14 @@ it("reports save failures after feedback, allowing the same payload to be retrie
   await expect(readLessonStream(response, receive)).rejects.toThrow("save_failed");
   expect(receive).toHaveBeenCalledWith({ correct: false });
 });
+
+it("preserves an attempt-closed response before feedback", async () => {
+  const response = new Response(JSON.stringify({ error: { code: "attempt_closed", message: "Attempt is already submitted" } }), { status: 409 });
+  await expect(readLessonStream(response, () => {})).rejects.toMatchObject({ code: "attempt_closed" });
+});
+
+it("preserves an attempt-closed error after feedback when submission wins the save race", async () => {
+  const { ApiError } = await import("@/server/errors");
+  const response = lessonStream({ correct: false }, async () => { throw new ApiError(409, "attempt_closed", "Attempt is already submitted"); });
+  await expect(readLessonStream(response, () => {})).rejects.toMatchObject({ code: "attempt_closed" });
+});

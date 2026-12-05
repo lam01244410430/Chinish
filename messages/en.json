@@ -111,6 +111,8 @@
     "addedToReview": "{n} missed words were added to Review.",
     "quit": "Quit",
     "reviewTag": "Review",
+    "attemptClosed": "This attempt was already submitted in another tab. Start a new attempt to continue.",
+    "startNewAttempt": "Start a new attempt",
     "loadError": "Could not open the lesson.",
     "listenFallback": "No voice available; read the pinyin:",
     "correctWord": "Correct word",

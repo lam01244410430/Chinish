@@ -118,5 +118,37 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await testInfo.attach("timing.json", { body: JSON.stringify(times, null, 2), contentType: "application/json" });
   expect(Math.max(...times.feedback)).toBeLessThanOrEqual(300);
   expect(Math.max(...times.finish)).toBeLessThanOrEqual(1000);
+  // Two tabs can retain the same draft after one tab submits it.
+  await page.goto("/learn/lesson/hsk1-u1-l1");
+  await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  const sibling = await page.context().newPage();
+  try {
+    await sibling.goto("/learn/lesson/hsk1-u1-l1");
+    await expect(sibling.getByTestId("lesson-intro")).toBeVisible();
+    const shared = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+    const closed = await page.request.post("/api/lessons/hsk1-u1-l1/submit", { data: { attemptId: shared.id, answers: {} } });
+    expect(closed.ok()).toBe(true);
+    await sibling.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+    const quiz = sibling.getByTestId("lesson-quiz");
+    if (await quiz.getAttribute("data-type") === "matching") {
+      const left = await quiz.locator("[data-left]").all();
+      const right = await quiz.locator("[data-right]").all();
+      for (let i = 0; i < left.length; i++) { await left[i]!.click(); await right[i]!.click(); }
+    } else await quiz.locator("[data-option]").first().click();
+    await sibling.getByTestId("check").click();
+    await expect(sibling.getByRole("alert")).toContainText("đã được nộp");
+    await sibling.getByRole("button", { name: "Bắt đầu bài làm mới" }).click();
+    await expect(sibling.getByTestId("lesson-intro")).toBeVisible();
+    const replacement = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+    expect(replacement.id).not.toBe(shared.id);
+    await sibling.request.post("/api/lessons/hsk1-u1-l1/submit", { data: { attemptId: replacement.id, answers: {} } });
+    let failedChecks = 0;
+    sibling.on("request", (request) => { if (request.url().endsWith("/answer")) failedChecks++; });
+    await sibling.reload();
+    await expect(sibling.getByTestId("lesson-intro")).toBeVisible();
+    const resumed = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+    expect(resumed.id).not.toBe(replacement.id);
+    expect(failedChecks).toBe(0);
+  } finally { await sibling.close(); }
   expect(errors).toEqual([]);
 });

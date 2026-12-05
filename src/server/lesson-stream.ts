@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ApiError } from "./errors";
 
 /** Keep the request alive until persistence ends, but flush the server grade first. */
 export function lessonStream<T>(grade: T, persist: () => Promise<unknown>) {
@@ -17,7 +18,7 @@ export function lessonStream<T>(grade: T, persist: () => Promise<unknown>) {
         send({ type: "saved", data: saved });
       } catch (error) {
         console.error("Lesson persistence failed", error);
-        send({ type: "error" });
+        send({ type: "error", code: error instanceof ApiError ? error.code : "save_failed" });
       } finally {
         if (connected) { try { controller.close(); } catch { /* The browser disconnected. */ } }
       }
