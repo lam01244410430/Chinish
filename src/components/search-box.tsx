@@ -43,7 +43,7 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false 
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" size={large ? 22 : 18} />
         <input name="q" type="search" value={query} autoFocus={autoFocus} autoComplete="off" maxLength={100}
-          placeholder={t("placeholder")} aria-label={t("placeholder")} aria-controls={id} aria-expanded={open && items.length > 0}
+          placeholder={t("placeholder")} aria-label={t("placeholder")} aria-controls={id}
           aria-activedescendant={active >= 0 && items[active] ? `${id}-${active}` : undefined}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
           onKeyDown={(e) => {

@@ -32,7 +32,7 @@ export function useSpeechRate() {
 export function SpeechSpeed({ rate, onChange }: { rate: number; onChange: (rate: number) => void }) {
   const t = useTranslations("audio");
   return (
-    <select aria-label={t("speed")} value={rate} onChange={(e) => onChange(Number(e.target.value))} className="input w-auto text-sm">
+    <select aria-label={t("speed")} value={rate} onChange={(e) => onChange(Number(e.target.value))} className="input !w-auto text-sm">
       <option value={0.5}>{t("slow")}</option>
       <option value={0.85}>0.85x</option>
       <option value={1}>1x</option>
