@@ -62,6 +62,24 @@ describe("search", () => {
 });
 
 describe("word detail", () => {
+  it.each([false, true])("links every repeated character when only one glyph is distinct (traditional=%s)", async (traditional) => {
+    const phrase = await db.word.findFirstOrThrow({ where: { traditional: "媽媽", pinyinMarks: "mā ma" } });
+    const entry = await db.word.findFirstOrThrow({ where: { traditional: "媽", pinyinMarks: "mā" } });
+    const detail = await getWord(phrase.id, null);
+    expect(detail.characters.map((character) => character.id)).toEqual([entry.id]);
+    expect(wordCharacters(detail.word, detail.characters, traditional).map(({ char, entry, pinyin }) => ({ char, id: entry?.id, pinyin }))).toEqual([
+      { char: traditional ? "媽" : "妈", id: entry.id, pinyin: "mā" },
+      { char: traditional ? "媽" : "妈", id: entry.id, pinyin: "ma" },
+    ]);
+  });
+  it.each([false, true])("preserves the current word fallback for a single character (traditional=%s)", async (traditional) => {
+    const entry = await db.word.findFirstOrThrow({ where: { traditional: "媽", pinyinMarks: "mā" } });
+    const detail = await getWord(entry.id, null);
+    expect(detail.characters).toEqual([]);
+    expect(wordCharacters(detail.word, detail.characters, traditional)).toEqual([
+      { char: traditional ? "媽" : "妈", entry: detail.word, pinyin: "mā" },
+    ]);
+  });
   it.each([false, true])("links repeated glyphs to their positional readings (traditional=%s)", async (traditional) => {
     const phrase = await db.word.findFirstOrThrow({ where: { traditional: "板上釘釘", pinyinMarks: "bǎn shàng dìng dīng" } });
     const detail = await getWord(phrase.id, null);

@@ -52,6 +52,16 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
     const entry = await db.word.findFirstOrThrow({ where: { traditional: "釘", pinyinMarks } });
     await expect(nailLinks.nth(i)).toHaveAttribute("href", `/dictionary/${entry.id}`);
   }
+  const mama = await db.word.findFirstOrThrow({ where: { traditional: "媽媽", pinyinMarks: "mā ma" } });
+  const mother = await db.word.findFirstOrThrow({ where: { traditional: "媽", pinyinMarks: "mā" } });
+  await page.goto(`/dictionary/${mama.id}`);
+  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
+  for (const traditional of [false, true]) {
+    if (traditional) await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
+    const links = characterPanel.getByRole("link", { name: traditional ? "媽" : "妈", exact: true });
+    await expect(links).toHaveCount(2);
+    for (const link of await links.all()) await expect(link).toHaveAttribute("href", `/dictionary/${mother.id}`);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("searchbox").fill("nihao");
   const suggestions = page.getByRole("list", { name: "Gợi ý" });
