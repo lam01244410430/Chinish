@@ -39,7 +39,21 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
           {view.gloss ? (
             <>
               <p className="text-sm font-semibold text-muted">{t("wordByWord")}{view.partial ? ` · ${t("partial")}` : ""}</p>
-              <p className="mt-2 leading-relaxed" lang={targetLang}>{view.gloss}</p>
+              <p className="mt-2 leading-relaxed" lang={targetLang}>
+                {view.glossSegments.map((segment, i) => (
+                  <span key={i}>
+                    {i > 0 && " · "}
+                    {segment.translated ? segment.text : (
+                      <span
+                        data-testid="untranslated"
+                        title={t("untranslated")}
+                        aria-label={`${segment.text} (${t("untranslated")})`}
+                        className="rounded bg-amber-50 px-1 underline decoration-dotted underline-offset-4"
+                      >{segment.text}</span>
+                    )}
+                  </span>
+                ))}
+              </p>
             </>
           ) : (
             <p className="text-sm text-muted" role="status">{t("unavailable")}</p>
@@ -64,7 +78,16 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-brand"><TonePinyin text={token.word!.pinyin} /></span>
                     <span className="block truncate text-sm text-muted">
-                      {targetLang === "vi" ? (token.word!.meaningVi ?? token.word!.meaningEn ?? "") : (token.word!.meaningEn ?? token.word!.meaningVi ?? "")}
+                      {(() => {
+                        const primary = targetLang === "vi" ? token.word!.meaningVi : token.word!.meaningEn;
+                        const fallback = targetLang === "vi" ? token.word!.meaningEn : token.word!.meaningVi;
+                        return primary ?? (
+                          <>
+                            {fallback ?? ""}
+                            {fallback != null && <span className="ml-1 rounded bg-paper px-1 text-xs font-semibold">{targetLang === "vi" ? "EN" : "VI"}</span>}
+                          </>
+                        );
+                      })()}
                     </span>
                   </span>
                   <HskBadge level={token.word!.hskLevel} />

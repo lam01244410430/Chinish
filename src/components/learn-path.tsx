@@ -61,7 +61,7 @@ export async function LearnPath({ level }: { level: Level }) {
                           aria-label={label}
                           aria-current={isFirstUnlocked ? "step" : undefined}
                           className={`${base} transition active:translate-y-1 active:shadow-none ${lesson.status === "completed"
-                            ? "bg-gold shadow-[0_5px_0_#c48f00]"
+                            ? "bg-jade shadow-[0_5px_0_var(--color-jade-dark)]"
                             : isFirstUnlocked
                               ? "animate-rise bg-brand shadow-[0_5px_0_var(--color-brand-dark)]"
                               : "animate-bob bg-brand shadow-[0_5px_0_var(--color-brand-dark)]"}`}

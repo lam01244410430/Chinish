@@ -303,7 +303,8 @@
     "wordsInPhrase": "Từ trong cụm",
     "browseRelated": "Xem kết quả liên quan",
     "googleTitle": "Bản dịch Google Translate",
-    "googleNote": "Bản dịch máy, chưa qua kiểm chứng."
+    "googleNote": "Bản dịch máy, chưa qua kiểm chứng.",
+    "untranslated": "Chưa dịch"
   },
   "contributions": {
     "title": "Đóng góp cộng đồng",

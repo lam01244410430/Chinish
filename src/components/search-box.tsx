@@ -34,6 +34,7 @@ const [active, setActive] = useState(-1);
 const [composing, setComposing] = useState(false);
 const cacheRef = useRef(new Map<string, CacheEntry>());
 const prefetchedRef = useRef(new Set<string>());
+const requestRef = useRef(0);
 useEffect(() => setQuery(defaultValue), [defaultValue]);
 
 useEffect(() => {
@@ -51,20 +52,23 @@ return;
 if (cached) cache.delete(query);
 const controller = new AbortController();
 const requested = query;
+// Generation counter: the effect re-runs per query, so a response only
+// applies while it is still the latest request (an aborted fetch rejects,
+// but a response that arrives after a newer request started must not win).
+const generation = ++requestRef.current;
 const timer = setTimeout(() => {
 fetch(`/api/search?mode=suggest&q=${encodeURIComponent(requested)}`, { signal: controller.signal})
 .then((r) => r.ok? r.json(): Promise.reject())
 .then((data) => {
-if (controller.signal.aborted) return;
+if (controller.signal.aborted || generation !== requestRef.current) return;
 const found = (data.items?.[0]?? null) as WordSummary | null;
 if (cache.size >= CLIENT_CACHE_MAX) {
 const oldest = cache.keys().next().value;
 if (oldest!== undefined) cache.delete(oldest);
 }
 cache.set(requested, { at: Date.now(), item: found});
-// Only show the suggestion while it still matches the current query.
-setItem((current) => (requested === query? found: current));
-setItemQuery((current) => (requested === query? requested: current));
+setItem(found);
+setItemQuery(requested);
 })
 .catch(() => undefined);
 }, 200);
@@ -113,7 +117,7 @@ setActive(0);
 className="block w-full px-4 py-3 text-left hover:bg-paper">
 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 <span className="hanzi text-xl font-semibold">{suggestion.simplified}</span>
-{suggestion.traditional!== suggestion.simplified && <span className="hanzi text-lg text-muted"></span>}
+{suggestion.traditional!== suggestion.simplified && <span className="hanzi text-lg text-muted">{suggestion.traditional}</span>}
 <TonePinyin text={suggestion.pinyin} />
 <span className="ml-auto shrink-0"><HskBadge level={suggestion.hskLevel} /></span>
 </span>

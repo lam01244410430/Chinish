@@ -14,13 +14,19 @@ export function normalizeDictionaryQuery(raw: string): string {
 
 export type SentenceToken = { text: string; word?: WordSummary };
 
+/** One word-by-word gloss segment: a stored translation, or the raw token
+ *  text when nothing is stored for it (never guessed). */
+export type GlossSegment = { text: string; translated: boolean };
+
 export type SentenceView = {
   source: string;
   /** Pinyin of known segments in source order; unknown Han slots stay empty. */
   pinyinLine: string;
   pinyinIncomplete: boolean;
-  /** Word-by-word glosses joined with " · ", or null when no target gloss exists. */
+  /** Translated glosses joined with " · ", or null when no target gloss exists. */
   gloss: string | null;
+  /** Per-token gloss segments in source order, including untranslated spans. */
+  glossSegments: GlossSegment[];
   partial: boolean;
   hasKnownWords: boolean;
   hasKnownReadings: boolean;
@@ -30,10 +36,12 @@ export type SentenceView = {
 /**
  * Builds the dictionary-backed word-by-word gloss view for a sentence.
  * Uses only stored glosses; nothing is guessed. Unknown Han and known words
- * without a target-language gloss stay untranslated in the output.
+ * without a target-language gloss stay untranslated in the output, as
+ * visibly untranslated spans; `partial` is true whenever any token is
+ * untranslated.
  */
 export function buildSentenceView(text: string, tokens: SentenceToken[], target: "vi" | "en"): SentenceView {
-  const glossParts: (string | null)[] = [];
+  const glossSegments: GlossSegment[] = [];
   const pinyinParts: string[] = [];
   let pinyinIncomplete = false;
   let hasKnownWords = false;
@@ -44,6 +52,7 @@ export function buildSentenceView(text: string, tokens: SentenceToken[], target:
       if (/[\p{Script=Han}]/u.test(token.text)) {
         pinyinParts.push("");
         pinyinIncomplete = true;
+        glossSegments.push({ text: token.text, translated: false });
       }
       continue;
     }
@@ -51,25 +60,43 @@ export function buildSentenceView(text: string, tokens: SentenceToken[], target:
     hasKnownReadings = true;
     pinyinParts.push(token.word.pinyin);
     const gloss = target === "vi" ? token.word.meaningVi : token.word.meaningEn;
-    glossParts.push(gloss ?? null);
+    glossSegments.push(gloss != null ? { text: gloss, translated: true } : { text: token.text, translated: false });
   }
-  const glossSegments = glossParts.filter((g): g is string => g != null);
+  const translated = glossSegments.filter((g) => g.translated);
   return {
     source: text,
     pinyinLine: pinyinParts.join(" ").replace(/\s+/g, " ").trim(),
     pinyinIncomplete,
-    gloss: glossSegments.length ? glossSegments.join(" · ") : null,
-    partial: glossSegments.length > 0 && glossSegments.length < glossParts.length,
+    gloss: translated.length ? translated.map((g) => g.text).join(" · ") : null,
+    glossSegments,
+    partial: glossSegments.some((g) => !g.translated),
     hasKnownWords,
     hasKnownReadings,
     tokens,
   };
 }
 
+/**
+ * Legacy meanings hidden only where the exact stored text is already shown
+ * in a curated sense for that language; VI/EN lists are never zipped.
+ */
+export function filterLegacyMeanings(
+  senses: { meaningVi: string | null; meaningEn: string | null }[],
+  meaningVi: string[],
+  meaningEn: string[],
+): { vi: string[]; en: string[] } {
+  const shownVi = new Set(senses.map((s) => s.meaningVi).filter((m): m is string => m != null));
+  const shownEn = new Set(senses.map((s) => s.meaningEn).filter((m): m is string => m != null));
+  return {
+    vi: meaningVi.filter((m) => !shownVi.has(m)),
+    en: meaningEn.filter((m) => !shownEn.has(m)),
+  };
+}
+
 export function searchGroup(word: WordSummary, query: string) {
   if (word.simplified === query || word.traditional === query) return "exact";
-  if (hasHan(query) && (word.simplified.includes(query) || word.traditional.includes(query))) return "contains";
-  if (!hasHan(query) && pinyinPlain(word.pinyin).startsWith(pinyinPlain(query))) return "pinyin";
+  if (/\p{Script=Han}/u.test(query) && (word.simplified.includes(query) || word.traditional.includes(query))) return "contains";
+  if (!/\p{Script=Han}/u.test(query) && pinyinPlain(word.pinyin).startsWith(pinyinPlain(query))) return "pinyin";
   return "meaning";
 }
 

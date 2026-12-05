@@ -303,7 +303,8 @@
     "wordsInPhrase": "Words in the phrase",
     "browseRelated": "Browse related results",
     "googleTitle": "Google Translate",
-    "googleNote": "Machine translation, not verified."
+    "googleNote": "Machine translation, not verified.",
+    "untranslated": "Untranslated"
   },
   "contributions": {
     "title": "Community contributions",

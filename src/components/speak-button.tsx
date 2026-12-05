@@ -47,7 +47,7 @@ export function SpeakButton({ text, size = 20, className = "", label, large = fa
 
   const triggerClass = large
     ? "flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] transition active:translate-y-1 active:shadow-none"
-    : "inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft text-brand transition hover:bg-brand hover:text-white";
+    : "inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand transition hover:bg-brand hover:text-white";
 
   return (
     <span ref={rootRef} className="relative inline-flex items-center gap-2">
@@ -76,6 +76,10 @@ export function SpeakButton({ text, size = 20, className = "", label, large = fa
               setOpen(false);
               triggerRef.current?.focus();
             }
+          }}
+          onBlur={(e) => {
+            // Tabbing past the last action leaves the group: close it.
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
           }}
           className="absolute left-0 top-full z-50 mt-2 flex flex-col gap-1 rounded-xl border border-line bg-white p-1.5 shadow-lg"
         >

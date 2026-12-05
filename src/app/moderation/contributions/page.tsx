@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { currentUserId } from "@/server/auth";
 import { isModerator, listModerationQueue } from "@/server/contributions";
+import { ApiError } from "@/server/errors";
 import { ModerationQueue } from "@/components/moderation-queue";
 
 export default async function ModerationPage({ searchParams }: { searchParams: Promise<{ status?: string; cursor?: string }> }) {
@@ -11,7 +12,17 @@ export default async function ModerationPage({ searchParams }: { searchParams: P
   const t = await getTranslations("moderation");
   const { status, cursor } = await searchParams;
   const view: "PENDING" | "APPROVED" = status === "approved" ? "APPROVED" : "PENDING";
-  const { items, nextCursor } = await listModerationQueue(view, cursor);
+  // A malformed cursor cannot produce a 400 from a server-component page
+  // (App Router pages cannot set a status); recover by dropping the cursor
+  // and showing the first page instead of erroring the whole page.
+  let items: Awaited<ReturnType<typeof listModerationQueue>>["items"];
+  let nextCursor: string | null;
+  try {
+    ({ items, nextCursor } = await listModerationQueue(view, cursor));
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 400) redirect("/moderation/contributions");
+    throw e;
+  }
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">

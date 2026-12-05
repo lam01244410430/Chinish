@@ -1,5 +1,5 @@
 import { respond } from "@/server/api";
-import { findExactWord, searchWords } from "@/server/search";
+import { findExactWord, safePageNumber, searchWords } from "@/server/search";
 
 export const GET = (req: Request) =>
   respond(async () => {
@@ -11,5 +11,5 @@ export const GET = (req: Request) =>
       const word = await findExactWord(q);
       return { items: word ? [word] : [] };
     }
-    return searchWords(q, Number(url.searchParams.get("page") ?? "1"));
+    return searchWords(q, safePageNumber(Number(url.searchParams.get("page") ?? "1")));
   });

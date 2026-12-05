@@ -6,7 +6,7 @@ import { SearchBox } from "@/components/search-box";
 import { SentenceTranslation } from "@/components/sentence-translation";
 import { WordRow } from "@/components/word-row";
 import { buildSentenceView, normalizeDictionaryQuery, searchGroup } from "@/lib/dictionary";
-import { findExactWord, searchWords, segmentSentence } from "@/server/search";
+import { findExactWord, safePageNumber, searchWords, segmentSentence } from "@/server/search";
 import { translateSentence } from "@/server/translate";
 
 export default async function DictionaryPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; mode?: string }> }) {
@@ -45,7 +45,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
     );
   }
 
-  const result = await searchWords(query, Number(page ?? "1"));
+  const result = await searchWords(query, safePageNumber(Number(page ?? "1")));
   const pages = Math.ceil(result.total / result.pageSize);
 
   return (
@@ -73,7 +73,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
               const group = searchGroup(w, query);
               return <li key={w.id}>
                 {(i === 0 || searchGroup(result.items[i - 1]!, query) !== group) && <h2 className="bg-paper px-4 py-2 text-sm font-bold">{t(`group_${group}`)}</h2>}
-                <WordRow word={w} locale={locale} />
+                <WordRow word={w} locale={locale} prefetch={false} />
               </li>;
             })}
           </ul>

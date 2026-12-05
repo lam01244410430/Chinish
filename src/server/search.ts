@@ -1,10 +1,21 @@
 import { Prisma } from "@prisma/client";
-import { foldText, hasHan, pinyinPlain } from "@/lib/pinyin";
+import { foldText, pinyinPlain } from "@/lib/pinyin";
 import { db } from "./db";
 import { normalizeDictionaryQuery, segmentKnownWords } from "@/lib/dictionary";
 import type { WordSummary } from "./types";
 
 export const PAGE_SIZE = 20;
+
+/** Supplementary-plane Han (e.g. U+20000) is Han too: the shared `hasHan`
+ *  covers the BMP only by design, so the search entry points test the
+ *  Unicode script property directly. */
+const HAN_SCRIPT = /\p{Script=Han}/u;
+const hasHanScript = (s: string) => HAN_SCRIPT.test(s);
+
+/** Finite, safe positive page number; non-finite input clamps to page 1. */
+export function safePageNumber(page: number): number {
+  return Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1;
+}
 
 type Row = {
   id: string;
@@ -57,9 +68,16 @@ function normalizePinyinMarks(pinyin: string): string {
   return pinyin.trim().toLowerCase().normalize("NFC").replace(/\s+/g, " ");
 }
 
-/** Complete semicolon-delimited pieces of a stored meaning list. */
+/** Complete semicolon-delimited pieces of a stored meaning list. Internal
+ *  whitespace is collapsed so a query with extra spaces still matches the
+ *  literal gloss. */
 function meaningPieces(meanings: string[]): string[] {
-  return meanings.flatMap((m) => m.split(/[;；]/)).map((p) => p.trim().normalize("NFC").toLowerCase()).filter(Boolean);
+  return meanings.flatMap((m) => m.split(/[;；]/)).map((p) => p.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ")).filter(Boolean);
+}
+
+/** Query side of the literal-gloss comparison, normalized the same way. */
+function collapsedQuery(q: string): string {
+  return q.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 const EXACT_CACHE_MAX = 512;
@@ -91,6 +109,18 @@ function exactCacheSet(key: string, value: WordSummary | null) {
   exactCache.set(key, { at: Date.now(), value });
 }
 
+/** Test-only introspection for the exact cache (TTL/LRU behavior). The
+ *  `at` override lets tests age an entry without fake timers. */
+export const _exactCacheForTests = {
+  clear: () => { exactCache.clear(); exactInflight.clear(); },
+  size: () => exactCache.size,
+  has: (key: string) => exactCache.has(key),
+  set: (key: string, value: WordSummary | null, at = Date.now()) => exactCache.set(key, { at, value }),
+  max: EXACT_CACHE_MAX,
+  positiveTtl: EXACT_CACHE_POSITIVE_TTL,
+  negativeTtl: EXACT_CACHE_NEGATIVE_TTL,
+};
+
 /**
  * The single exact-match resolver shared by suggestions and Enter.
  * Han queries match full simplified/traditional equality. Latin queries match
@@ -117,7 +147,7 @@ export async function findExactWord(raw: string): Promise<WordSummary | null> {
 }
 
 async function resolveExactWord(q: string): Promise<WordSummary | null> {
-  if (hasHan(q)) {
+  if (hasHanScript(q)) {
     const rows = await db.$queryRaw<Row[]>`
       SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
       FROM word WHERE simplified = ${q} OR traditional = ${q}
@@ -141,7 +171,7 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
     const numberedMatch = numbered != null && w.pinyin_numbered.replace(/\s+/g, "") === numbered;
     const toneMatch = toneMarked && normalizePinyinMarks(w.pinyin_marks) === normalizePinyinMarks(q);
     if (numberedMatch || toneMatch) return 0;
-    const literalGloss = meaningPieces(w.meaning_en).includes(q.toLowerCase()) || meaningPieces(w.meaning_vi).includes(q.toLowerCase());
+    const literalGloss = meaningPieces(w.meaning_en).includes(collapsedQuery(q)) || meaningPieces(w.meaning_vi).includes(collapsedQuery(q));
     if (literalGloss) return 1;
     // Explicit tone digits narrow the pinyin match: a pinyin hit only counts
     // when its numbered reading matches.
@@ -149,18 +179,31 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
     if (w.gloss_en.includes(folded) || w.gloss_vi.includes(folded)) return 3;
     return null;
   };
-  // First matching sense position: pinyin position is 1; gloss position is its array index + 1.
-  const senseOf = (w: Row): number => {
-    const plainMatch = plain !== "" && pinyinPlain(w.pinyin_marks) === plain;
-    if (plainMatch) return 1;
+  // Sense position of the rank-determining match: 1 for pinyin ranks, the
+  // literal-gloss piece position for gloss ranks, the folded-gloss array
+  // position for the folded rank.
+  const senseOf = (w: Row, rank: number): number => {
+    if (rank === 0 || rank === 2) return 1;
+    if (rank === 1) {
+      const target = collapsedQuery(q);
+      for (const list of [w.meaning_en, w.meaning_vi]) {
+        for (const m of list) {
+          const pieces = meaningPieces([m]);
+          const idx = pieces.indexOf(target);
+          if (idx >= 0) return idx + 1;
+        }
+      }
+      return 0;
+    }
     const en = w.gloss_en.findIndex((g) => g === folded);
     const vi = w.gloss_vi.findIndex((g) => g === folded);
     const best = [en, vi].filter((i) => i >= 0);
     return best.length ? Math.min(...best) + 1 : 0;
   };
   const ranked = rows
-    .map((w) => ({ w, rank: rankOf(w), sense: senseOf(w) }))
-    .filter((entry): entry is { w: Row; rank: number; sense: number } => entry.rank != null)
+    .map((w) => ({ w, rank: rankOf(w) }))
+    .filter((entry): entry is { w: Row; rank: number } => entry.rank != null)
+    .map((entry) => ({ ...entry, sense: senseOf(entry.w, entry.rank) }))
     .sort((a, b) =>
       a.rank - b.rank
       || a.sense - b.sense
@@ -172,7 +215,7 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
 
 export async function searchWords(rawQuery: string, page = 1): Promise<{ items: WordSummary[]; page: number; pageSize: number; total: number }> {
   const q = normalizeDictionaryQuery(rawQuery);
-  const safePage = Math.max(1, Math.floor(page) || 1);
+  const safePage = safePageNumber(page);
   const empty = { items: [], page: safePage, pageSize: PAGE_SIZE, total: 0 };
   if (!q) return empty;
   const offset = (safePage - 1) * PAGE_SIZE;
@@ -181,7 +224,7 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
   let filter: Prisma.Sql;
   // Position of the matching sense: a word whose first sense is the query outranks one that lists it last.
   let sense: Prisma.Sql = Prisma.sql`0`;
-  if (hasHan(q)) {
+  if (hasHanScript(q)) {
     const like = `%${escapeLike(q)}%`;
     const prefix = `${escapeLike(q)}%`;
     const exact = Prisma.sql`simplified = ${q} OR traditional = ${q}`;
@@ -225,7 +268,7 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
   // candidate-CTE shape lets Latin lookups use the GIN indexes (1-4ms vs
   // ~90ms). A single CTE shape for both measured ~3x slower on Han through
   // Prisma (the parameterized generic plan), so it was not kept for Han.
-  if (hasHan(q)) {
+  if (hasHanScript(q)) {
     // Single-scan browse query (the pre-redesign shape): the window count
     // rides along, so a page that returns no rows cannot tell an out-of-range
     // page from a genuine miss. Only then, run one extra count query to
@@ -281,7 +324,7 @@ export async function segmentSentence(rawQuery: string) {
   const text = normalizeDictionaryQuery(rawQuery);
   if (!text) return [];
   const chars = [...text];
-  if (!hasHan(text)) return [{ text }];
+  if (!hasHanScript(text)) return [{ text }];
   const candidates = new Set<string>();
   for (let at = 0; at < chars.length; at++) {
     for (let length = 1; length <= Math.min(12, chars.length - at); length++) {

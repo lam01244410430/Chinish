@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { db } from "./db";
-import { conflict, forbidden, notFound, tooManyRequests } from "./errors";
-import { hasHan } from "@/lib/pinyin";
+import { badRequest, conflict, forbidden, notFound, tooManyRequests } from "./errors";
 import type { ContributionKind, ContributionStatus } from "@prisma/client";
 
 /** Community contributions. Every submission starts PENDING and stays
@@ -40,7 +39,9 @@ export const contributionInputSchema = z.discriminatedUnion("kind", [
     translationEn: blankToNull(1000),
   }).strict(),
 ]).superRefine((input, ctx) => {
-  if (input.kind === "EXAMPLE" && !hasHan(input.body)) {
+  // Supplementary-plane Han counts too: test the script property, not the
+  // BMP-only shared helper.
+  if (input.kind === "EXAMPLE" && !/\p{Script=Han}/u.test(input.body)) {
     ctx.addIssue({ code: "custom", path: ["body"], message: "Example must contain at least one Chinese character" });
   }
 });
@@ -99,9 +100,9 @@ export function encodeContributionCursor(createdAt: Date, id: string): string {
 
 function decodeContributionCursor(cursor: string): { createdAt: Date; id: string } {
   const [iso, id] = cursor.split("|");
-  if (!iso || !id || cursor.split("|").length !== 2) throw new Error("Invalid cursor");
+  if (!iso || !id || cursor.split("|").length !== 2) throw badRequest("Invalid cursor");
   const createdAt = new Date(iso);
-  if (Number.isNaN(createdAt.getTime())) throw new Error("Invalid cursor");
+  if (Number.isNaN(createdAt.getTime())) throw badRequest("Invalid cursor");
   return { createdAt, id };
 }
 

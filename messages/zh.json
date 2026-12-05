@@ -301,7 +301,8 @@
     "wordsInPhrase": "短语中的词",
     "browseRelated": "查看相关结果",
     "googleTitle": "谷歌翻译",
-    "googleNote": "机器翻译，未经核对。"
+    "googleNote": "机器翻译，未经核对。",
+    "untranslated": "未翻译"
   },
   "contributions": {
     "title": "社区贡献",

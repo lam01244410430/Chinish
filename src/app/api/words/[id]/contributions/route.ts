@@ -23,7 +23,13 @@ function checkOrigin(request: Request): void {
   const origin = request.headers.get("origin");
   if (!origin) return;
   const trusted = trustedOrigin();
-  if (!trusted || new URL(origin).origin !== trusted) {
+  let parsed: string | null = null;
+  try {
+    parsed = new URL(origin).origin;
+  } catch {
+    throw badRequest("Unexpected request origin");
+  }
+  if (!trusted || parsed !== trusted) {
     throw badRequest("Unexpected request origin");
   }
 }
@@ -32,6 +38,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const cursor = new URL(request.url).searchParams.get("cursor") ?? undefined;
   return respond(async () => {
+    const word = await db.word.findUnique({ where: { id }, select: { id: true } });
+    if (!word) throw notFound("Word");
     const result = await listApprovedContributions(id, cursor);
     return NextResponse.json(result, { headers: NO_STORE });
   });

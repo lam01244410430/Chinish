@@ -5,7 +5,7 @@ import { Copy, Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
-import { highlightWordInExample, wordCharacters } from "@/lib/dictionary";
+import { filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
 import { SpeakButton } from "./speak-button";
@@ -84,10 +84,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
     if (b.pos == null) return -1;
     return a.senses[0]!.ordinal - b.senses[0]!.ordinal;
   });
-  const shownVi = new Set(word.senses.map((s) => s.meaningVi).filter((m): m is string => m != null));
-  const shownEn = new Set(word.senses.map((s) => s.meaningEn).filter((m): m is string => m != null));
-  const legacyVi = word.meaningVi.filter((m) => !shownVi.has(m));
-  const legacyEn = word.meaningEn.filter((m) => !shownEn.has(m));
+  const { vi: legacyVi, en: legacyEn } = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
   const hasMeanings = word.senses.length > 0 || legacyVi.length > 0 || legacyEn.length > 0;
 
   const wordLevelExamples = word.examples.filter((e) => e.senseId == null);
@@ -150,7 +147,8 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
                   <div className="min-w-0 flex-1 space-y-1">
                     {langOrder.map((lang) => {
                       const value = lang === "vi" ? sense.meaningVi : sense.meaningEn;
-                      return value ? <p key={lang} lang={lang} className={`break-words ${lang === (locale === "vi" ? "vi" : "en") ? "font-semibold" : "text-muted"}`}>{value}</p> : null;
+                      return value ? <p key={lang} lang={lang} className={`break-words ${lang === (locale === "vi" ? "vi" : "en") ? "font-semibold" : "text-muted"}`}>
+                        <span className="mr-2 text-xs font-semibold text-muted">{t(lang === "vi" ? "meaningVi" : "meaningEn")}</span>{value}</p> : null;
                     })}
                     <p className="text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
                     {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} />)}
@@ -197,7 +195,11 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
                 <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
-                  <span className="block truncate text-sm text-muted">{locale === "vi" ? (rel.word.meaningVi ?? rel.word.meaningEn ?? "") : (rel.word.meaningEn ?? rel.word.meaningVi ?? "")}</span>
+                  <span className="block truncate text-sm text-muted">{(() => {
+                    const primary = locale === "vi" ? rel.word.meaningVi : rel.word.meaningEn;
+                    const fallback = locale === "vi" ? rel.word.meaningEn : rel.word.meaningVi;
+                    return primary ?? (<>{fallback ?? ""}{fallback != null && <span className="ml-1 rounded bg-paper px-1 text-xs font-semibold">{locale === "vi" ? "EN" : "VI"}</span>}</>);
+                  })()}</span>
                   <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
@@ -217,7 +219,11 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
                 <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
-                  <span className="block truncate text-sm text-muted">{locale === "vi" ? (rel.word.meaningVi ?? rel.word.meaningEn ?? "") : (rel.word.meaningEn ?? rel.word.meaningVi ?? "")}</span>
+                  <span className="block truncate text-sm text-muted">{(() => {
+                    const primary = locale === "vi" ? rel.word.meaningVi : rel.word.meaningEn;
+                    const fallback = locale === "vi" ? rel.word.meaningEn : rel.word.meaningVi;
+                    return primary ?? (<>{fallback ?? ""}{fallback != null && <span className="ml-1 rounded bg-paper px-1 text-xs font-semibold">{locale === "vi" ? "EN" : "VI"}</span>}</>);
+                  })()}</span>
                   <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
@@ -251,7 +257,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
       {related.length > 0 && (
         <section id="related" tabIndex={-1} className="space-y-2" aria-label={t("related")}>
           <h2 className="font-bold">{t("related")}</h2>
-          <ul className="card divide-y divide-line">{related.map((w) => <li key={w.id}><WordRow word={w} locale={locale} /></li>)}</ul>
+          <ul className="card divide-y divide-line">{related.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
         </section>
       )}
 
