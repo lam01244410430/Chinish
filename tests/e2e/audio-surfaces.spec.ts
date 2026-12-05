@@ -7,6 +7,7 @@ test.afterAll(() => db.$disconnect());
 
 const stamp = Date.now().toString(36);
 let audioWordId = "";
+const createdEmails: string[] = [];
 
 test.beforeAll(async () => {
   const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
@@ -32,6 +33,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await db.word.deleteMany({ where: { id: { startsWith: `audio-${stamp}-` } } });
+  if (createdEmails.length) await db.user.deleteMany({ where: { email: { in: createdEmails } } });
 });
 
 async function stubSpeech(page: Page, voices: { lang: string; name: string }[] = [{ lang: "zh-CN", name: "Mandarin test voice" }]) {
@@ -65,6 +67,9 @@ const played = (page: Page) =>
 test("detail audio surfaces: header, example, relation, keyboard, focus-leave", async ({ page }) => {
   await stubSpeech(page);
   await page.goto(`/dictionary/${audioWordId}`);
+  // The old speed selector is gone: no 0.85x option anywhere on the page.
+  await expect(page.locator("select option[value='0.85']")).toHaveCount(0);
+  await expect(page.getByText("0.85x")).toHaveCount(0);
   const headerSection = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
   const headerListen = headerSection.getByRole("button", { name: "Nghe" });
 
@@ -115,9 +120,73 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
   expect(await played(page)).toHaveLength(0);
 });
 
+test("listening question replay uses slow then normal", async ({ page }) => {
+  await stubSpeech(page);
+  const email = `audio-listen-${Date.now()}@example.com`;
+  createdEmails.push(email);
+  await page.goto("/signup");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Mật khẩu").fill("password123");
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await page.waitForURL(/\/learn/);
+  await page.goto("/learn/lesson/hsk1-u1-l1");
+  await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+  const user = await db.user.findUniqueOrThrow({ where: { email } });
+  const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+  const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
+  // Answer until a listening question appears, then replay it slow and normal.
+  for (let step = 0; step < 12; step++) {
+    const quiz = page.getByTestId("lesson-quiz");
+    await expect(quiz).toBeVisible();
+    const index = Number(await quiz.getAttribute("data-index"));
+    const key = keys[index]!;
+    if (key.type === "listening") {
+      const replay = quiz.getByRole("button", { name: "Nghe lại" });
+      await replay.click();
+      await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
+      expect((await played(page)).at(-1)?.rate).toBe(0.5);
+      await replay.click();
+      await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
+      expect((await played(page)).at(-1)?.rate).toBe(1);
+      return;
+    }
+    if (key.type === "matching") {
+      const left = Object.keys(key.pairs);
+      for (let i = 0; i < left.length; i++) {
+        await page.locator(`[data-left="${left[i]}"]`).click();
+        await page.locator(`[data-right="${key.pairs[left[i]!]}"]`).click();
+      }
+    } else {
+      await page.locator(`[data-option="${key.correct}"]`).click();
+    }
+    await page.getByTestId("check").click();
+    await expect(page.getByTestId("feedback")).toBeVisible();
+    await page.getByTestId("continue").click();
+    await expect(page.getByTestId("feedback")).toHaveCount(0);
+  }
+  throw new Error("no listening question found in hsk1-u1-l1");
+});
+
+test("lesson without a Mandarin voice shows the fallback text", async ({ page }) => {
+  await stubSpeech(page, []);
+  const email = `audio-novoice-${Date.now()}@example.com`;
+  createdEmails.push(email);
+  await page.goto("/signup");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Mật khẩu").fill("password123");
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await page.waitForURL(/\/learn/);
+  await page.goto("/learn/lesson/hsk1-u1-l1");
+  await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  // The intro cannot play: the fallback text with the pinyin shows instead, and nothing plays.
+  await expect(page.getByTestId("lesson-intro").getByText("Không có giọng đọc, hãy đọc pinyin:")).toBeVisible();
+  expect(await played(page)).toHaveLength(0);
+});
 test("explanation replay and review listen use the listen menu", async ({ page }) => {
   await stubSpeech(page);
   const email = `audio-${Date.now()}@example.com`;
+  createdEmails.push(email);
   await page.goto("/signup");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Mật khẩu").fill("password123");
@@ -140,6 +209,9 @@ test("explanation replay and review listen use the listen menu", async ({ page }
   // Lesson: answer the first question, then replay from the explanation — the feedback stays in place.
   await page.goto("/learn/lesson/hsk1-u1-l1");
   await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  // No speed selector on the lesson either.
+  await expect(page.locator("select option[value='0.85']")).toHaveCount(0);
+  await expect(page.getByText("0.85x")).toHaveCount(0);
   await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
   const user = await db.user.findUniqueOrThrow({ where: { email } });
   const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
@@ -164,6 +236,13 @@ test("explanation replay and review listen use the listen menu", async ({ page }
   await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
   expect((await played(page)).at(-1)?.rate).toBe(0.5);
   // The exercise is still in place after dismissing audio inside the feedback.
+  await expect(page.getByTestId("feedback")).toBeVisible();
+  await expect(page.getByTestId("lesson-quiz")).toBeVisible();
+  // Escape with the menu open inside the feedback closes the menu only: the feedback stays.
+  await explanation.getByRole("button", { name: "Nghe" }).click();
+  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toHaveCount(0);
   await expect(page.getByTestId("feedback")).toBeVisible();
   await expect(page.getByTestId("lesson-quiz")).toBeVisible();
 });

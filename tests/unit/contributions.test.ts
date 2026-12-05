@@ -119,6 +119,33 @@ describe("submitContribution", () => {
     expect(meaningRow.sourceNote).toBe("từ điển");
   });
 
+  it("enforces the 5-per-24h quota across words, not per word", async () => {
+    const quotaUser = await createUser({ email: `contrib-quota-x-${stamp}@example.com`, password: "password123" });
+    try {
+      const otherWord = await db.word.findFirstOrThrow({ where: { simplified: "你好" } });
+      const results = await Promise.allSettled([
+        submitContribution(wordId, quotaUser.id, comment()),
+        submitContribution(wordId, quotaUser.id, comment()),
+        submitContribution(wordId, quotaUser.id, comment()),
+        submitContribution(otherWord.id, quotaUser.id, comment()),
+        submitContribution(otherWord.id, quotaUser.id, comment()),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(5);
+      await expect(submitContribution(otherWord.id, quotaUser.id, comment())).rejects.toMatchObject({ status: 429 });
+    } finally {
+      await db.wordContribution.deleteMany({ where: { authorId: quotaUser.id } });
+      await db.user.delete({ where: { id: quotaUser.id } });
+    }
+  });
+
+  it("replays the same request id when only the whitespace differs", async () => {
+    const replayAuthorId = await freshAuthor();
+    const requestId = randomUUID();
+    const first = await submitContribution(wordId, replayAuthorId, { requestId, kind: "COMMENT", body: "  Rất hữu ích.  " });
+    const replay = await submitContribution(wordId, replayAuthorId, { requestId, kind: "COMMENT", body: "Rất hữu ích." });
+    expect(replay).toEqual({ id: first.id, status: "PENDING", replay: true });
+  });
+
   it("enforces the 5-per-24h quota under concurrent submissions", async () => {
     const quotaUser = await createUser({ email: `contrib-quota-${stamp}@example.com`, password: "password123" });
     try {
@@ -209,6 +236,32 @@ describe("moderation", () => {
     const queue = await listModerationQueue("PENDING");
     const ids = queue.items.map((i) => i.id);
     expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(second.id));
+  });
+
+  it("pages the moderation queue at 50 with a cursor to the rest", async () => {
+    const pageAuthorId = await freshAuthor();
+    // Seeded directly: submitContribution enforces the 5-per-24h quota.
+    await db.wordContribution.createMany({
+      data: Array.from({ length: 51 }, (_, i) => ({
+        authorId: pageAuthorId, wordId, requestId: randomUUID(),
+        kind: "COMMENT" as const, status: "PENDING" as const, body: `page ${i}`,
+        createdAt: new Date(Date.now() - i * 1000),
+      })),
+    });
+    const seededIds = (await db.wordContribution.findMany({ where: { authorId: pageAuthorId }, select: { id: true } })).map((r) => r.id);
+    expect(seededIds).toHaveLength(51);
+    try {
+      const first = await listModerationQueue("PENDING");
+      expect(first.items).toHaveLength(50);
+      expect(first.nextCursor).not.toBeNull();
+      const second = await listModerationQueue("PENDING", first.nextCursor!);
+      const seen = new Set([...first.items, ...second.items].map((i) => i.id));
+      expect(seededIds.every((id) => seen.has(id))).toBe(true);
+      expect(second.items.length).toBeGreaterThan(0);
+      expect(second.nextCursor).toBeNull();
+    } finally {
+      await db.wordContribution.deleteMany({ where: { authorId: pageAuthorId } });
+    }
   });
 
   it("lets only one of two simultaneous decisions win", async () => {

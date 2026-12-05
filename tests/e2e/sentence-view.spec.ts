@@ -41,8 +41,14 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
   await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
 
   // Out-of-order: a delayed first response must not overwrite the newer suggestion.
+  // The in-flight 学 fetch is aborted when the query changes, so its response
+  // never arrives; the suggestion must stay on 学习. Track the abort itself
+  // instead of sleeping: the assertion runs only after the stale request has
+  // actually been cancelled.
   await page.goto("/dictionary");
   const search2 = page.getByRole("combobox", { name: "Nhập chữ Hán" });
+  const delayedRequest = page.waitForRequest((req) => /[?&]q=%E5%AD%A6$/.test(req.url()));
+  const aborted = page.waitForEvent("requestfailed", (req) => /[?&]q=%E5%AD%A6$/.test(req.url()));
   await page.route(
     (url) => url.pathname === "/api/search" && url.searchParams.get("mode") === "suggest" && url.searchParams.get("q") === "学",
     async (route) => {
@@ -51,11 +57,11 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
     },
   );
   await search2.fill("学");
-  await page.waitForTimeout(350); // debounce fired, delayed response in flight
+  await delayedRequest; // debounce fired, delayed response in flight
   await search2.fill("学习");
   const suggestions = page.getByRole("listbox", { name: "Gợi ý" });
   await expect(suggestions.getByRole("option")).toContainText("xué xí");
-  await page.waitForTimeout(900); // the delayed 学 response has now arrived
+  await aborted; // the stale 学 fetch was cancelled, so no stale response can win
   await expect(suggestions.getByRole("option")).toContainText("xué xí");
   await page.unrouteAll({ behavior: "wait" });
 
@@ -71,6 +77,44 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
     el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, cancelable: true, data: "ni" })));
   await search3.fill("nihao");
   await expect(page.getByRole("listbox", { name: "Gợi ý" }).getByRole("option")).toContainText("你好");
+});
+
+test("sentence view: Han audio, opposite-language badge, pinyin line, supplementary Listen", async ({ page }) => {
+  // Han miss with a known reading: Listen is offered and the pinyin line shows.
+  await page.goto(`/dictionary?q=${encodeURIComponent("你好𠀀")}`);
+  const sourceCard = page.locator("section", { has: page.getByRole("heading", { name: "Câu gốc" }) });
+  await expect(sourceCard.getByRole("button", { name: "Nghe" })).toBeVisible();
+  await expect(sourceCard.locator("p.mt-3")).toHaveCount(1);
+  await expect(sourceCard.locator("p.mt-3")).toContainText("nǐ hǎo");
+  // No Google Translate section without a key: the gloss view stands alone.
+  await expect(page.getByText("Bản dịch Google Translate")).toHaveCount(0);
+
+  // Latin miss: no Han in the source, so no Listen button.
+  await page.goto(`/dictionary?q=${encodeURIComponent("zzzzqqqq")}`);
+  await expect(page.getByRole("button", { name: "Nghe" })).toHaveCount(0);
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
+
+  // All-unknown supplementary-plane Han: no pinyin line, but Listen IS offered (D3).
+  await page.goto(`/dictionary?q=${encodeURIComponent("𠀀")}`);
+  const aloneCard = page.locator("section", { has: page.getByRole("heading", { name: "Câu gốc" }) });
+  await expect(aloneCard.getByRole("button", { name: "Nghe" })).toBeVisible();
+  await expect(aloneCard.locator("p.mt-3")).toHaveCount(0);
+
+  // A phrase word with no Vietnamese gloss shows the English gloss with an EN badge.
+  // 佤 has no Vietnamese gloss on any of its rows, so the segmenter can only pick an EN-only entry.
+  await page.goto(`/dictionary?q=${encodeURIComponent("佤好")}`);
+  await expect(page.getByText("Wa ethnic group")).toBeVisible();
+  const phraseRow = page.locator("li", { hasText: "Wa ethnic group" });
+  await expect(phraseRow.getByText("EN", { exact: true })).toBeVisible();
+});
+
+test("browse out-of-range page links back to the last page", async ({ page }) => {
+  await page.goto(`/dictionary?q=${encodeURIComponent("好")}&mode=results&page=9999`);
+  const back = page.getByRole("link", { name: "Về trang cuối" });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/mode=results&page=\d+/);
+  await expect(page.locator('[data-testid="search-results"] li')).not.toHaveCount(0);
 });
 
 test("dictionary resolves without JavaScript", async ({ browser }) => {

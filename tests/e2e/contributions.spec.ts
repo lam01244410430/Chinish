@@ -35,8 +35,12 @@ async function submitContribution(page: Page, kind: "Bình luận" | "Nghĩa" | 
 
 test.beforeAll(async () => {
   // A crashed run can leave decided contributions behind; the moderation queue is global,
-  // so stale rows would pollute this file's queue views. Start from an empty queue.
-  await db.wordContribution.deleteMany();
+  // so stale rows would pollute this file's queue views. Start from an empty queue for
+  // the words this spec uses (scoped to these words, not a global wipe, so other
+  // suites' fixtures are never touched).
+  wordId = (await db.word.findFirstOrThrow({ where: { simplified: "学习" } })).id;
+  const helloId = (await db.word.findFirstOrThrow({ where: { simplified: "你好" } })).id;
+  await db.wordContribution.deleteMany({ where: { wordId: { in: [wordId, helloId] } } });
   authorId = (await createUser({ email: authorEmail, password: PASSWORD })).id;
   await createUser({ email: observerEmail, password: PASSWORD });
   await createUser({ email: mobileEmail, password: PASSWORD });
@@ -50,7 +54,6 @@ test.beforeAll(async () => {
       progress: { create: {} },
     },
   });
-  wordId = (await db.word.findFirstOrThrow({ where: { simplified: "学习" } })).id;
 });
 
 test.afterAll(async () => {
@@ -319,4 +322,47 @@ test("contributions HTTP details and English meanings", async ({ browser }) => {
   await db.wordContribution.deleteMany({ where: { authorId: enId } });
   await db.user.delete({ where: { id: quotaId } });
   await db.user.delete({ where: { id: enId } });
+});
+
+test("contributions: guest moderation page 404s; example with optional fields goes through the form", async ({ browser }) => {
+  // A guest (not signed in) gets a 404 on the moderation page, like a signed-in non-moderator.
+  const guestCtx = await browser.newContext({ locale: "vi-VN" });
+  const guest = await guestCtx.newPage();
+  const res = await guest.goto("/moderation/contributions");
+  expect(res?.status()).toBe(404);
+  await guestCtx.close();
+
+  // An example with optional pinyin and translations, submitted through the form.
+  const exEmail = `contrib-ex-${stamp}@example.com`;
+  const exId = (await createUser({ email: exEmail, password: PASSWORD })).id;
+  const authorCtx = await browser.newContext({ locale: "vi-VN" });
+  const observerCtx = await browser.newContext({ locale: "vi-VN" });
+  const moderatorCtx = await browser.newContext({ locale: "vi-VN" });
+  const author = await authorCtx.newPage();
+  const observer = await observerCtx.newPage();
+  const moderator = await moderatorCtx.newPage();
+  await signIn(author, exEmail);
+  await author.goto(`/dictionary/${wordId}`);
+  await author.getByRole("button", { name: "Thêm đóng góp" }).click();
+  await author.getByRole("radio", { name: "Ví dụ", exact: true }).check({ force: true });
+  await author.locator("#contribution-body").fill("我在学习中文。");
+  await author.locator("#contribution-source").fill("original work");
+  await author.locator("#contribution-pinyin").fill("wǒ zài xué zhōngwén.");
+  await author.locator("#contribution-translation-vi").fill("Tôi đang học tiếng Trung.");
+  await author.locator("#contribution-translation-en").fill("I am learning Chinese.");
+  await author.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  await expect(author.locator("#contributions").getByRole("status")).toHaveText("Đã gửi để duyệt.");
+  await signIn(moderator, moderatorEmail);
+  await moderator.goto("/moderation/contributions");
+  await expect(moderator.getByText("我在学习中文。")).toBeVisible();
+  await moderator.locator("article", { hasText: "我在学习中文。" })
+    .getByRole("button", { name: "Duyệt", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: "我在学习中文。" })).toHaveCount(0);
+  await observer.goto(`/dictionary/${wordId}`);
+  await expect(observer.getByText("我在学习中文。")).toBeVisible();
+  await authorCtx.close();
+  await observerCtx.close();
+  await moderatorCtx.close();
+  await db.wordContribution.deleteMany({ where: { authorId: exId } });
+  await db.user.delete({ where: { id: exId } });
 });

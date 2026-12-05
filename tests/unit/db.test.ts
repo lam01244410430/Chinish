@@ -30,7 +30,9 @@ describe("import", () => {
     });
   });
   it("stores no example sentences (no approved source has any)", async () => {
-    expect(await db.example.count()).toBe(0);
+    // Scoped to non-test rows: sense/relation fixtures in this file create
+    // examples with source "test", so a global count would be order-sensitive.
+    expect(await db.example.count({ where: { source: { not: "test" } } })).toBe(0);
   });
 });
 
@@ -184,6 +186,43 @@ describe("search parity", () => {
       expect(spy).toHaveBeenCalled();
       const sql = spy.mock.calls.map((c) => String(c[0]));
       expect(sql.some((s) => s.includes("simplified =") || s.includes("simplified = ANY"))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+});
+
+describe("resolver budgets", () => {
+  // The dictionary resolver (src/app/dictionary/page.tsx) calls exactly
+  // findExactWord, then segmentSentence only on a miss; buildSentenceView is
+  // pure and translateSentence returns null without a key, so the resolver's
+  // whole DB budget is the two calls counted here.
+  it("resolves an exact hit with one lookup and no segmentation or count", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      const exact = await findExactWord("你好");
+      expect(exact?.simplified).toBe("你好");
+      expect(spy).toHaveBeenCalledTimes(1);
+      const sql = spy.mock.calls.map((c) => String(c[0])).join(" ");
+      expect(sql).not.toMatch(/count\(\*\)/i);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+  it("resolves a Han miss with one lookup plus one segmentation query", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      const exact = await findExactWord("你好𠀀");
+      expect(exact).toBeNull();
+      const tokens = await segmentSentence("你好𠀀");
+      expect(tokens.map((t) => t.text)).toEqual(["你好", "𠀀"]);
+      expect(spy).toHaveBeenCalledTimes(2);
+      const sql = spy.mock.calls.map((c) => String(c[0])).join(" ");
+      expect(sql).not.toMatch(/count\(\*\)/i);
     } finally {
       spy.mockRestore();
       _exactCacheForTests.clear();

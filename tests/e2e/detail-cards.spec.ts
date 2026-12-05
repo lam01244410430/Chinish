@@ -8,6 +8,9 @@ const stamp = Date.now().toString(36);
 let cardWordId = "";
 let synonymId = "";
 let antonymId = "";
+let attachedOnlyId = "";
+let bareId = "";
+let usageId = "";
 
 test.beforeAll(async () => {
   const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
@@ -51,6 +54,38 @@ test.beforeAll(async () => {
     ],
   });
   cardWordId = main.id;
+
+  // All examples sense-attached: no separate examples card.
+  const attachedOnly = await mk("attached", "测癸", "ce4 gui3", "cè guǐ");
+  const attachedNoun = await db.wordSense.create({
+    data: { id: `card-${stamp}-attached-noun`, wordId: attachedOnly.id, ordinal: 1, pos: "noun", meaningVi: "sự đo lường", meaningEn: "measurement", source: "test", sourceRef: "noun-1" },
+  });
+  await db.wordSense.create({
+    data: { id: `card-${stamp}-attached-bare`, wordId: attachedOnly.id, ordinal: 2, pos: null, meaningVi: "thử", meaningEn: null, source: "test", sourceRef: "bare-1" },
+  });
+  await db.example.create({
+    data: {
+      id: `card-${stamp}-ex-attached-only`, wordId: attachedOnly.id, senseId: attachedNoun.id, textZh: "这是一个测癸。",
+      pinyin: "zhè shì yí gè cè guǐ。", translationVi: "Đây là một phép đo.",
+      translationEn: "This is a measurement.", source: "test", sourceRef: null,
+    },
+  });
+  attachedOnlyId = attachedOnly.id;
+
+  // No senses and no legacy meanings: the empty-meanings state.
+  const bare = await mk("bare", "测子", "ce4 zi3", "cè zǐ");
+  bareId = bare.id;
+
+  // A classifier note in the legacy meanings: usage card, then related.
+  const usage = await db.word.create({
+    data: {
+      id: `card-${stamp}-usage`, simplified: "测丑", traditional: "测丑",
+      pinyinNumbered: "ce4 chou3", pinyinMarks: "cè chǒu", pinyinPlain: "cechou",
+      pos: [], meaningEn: ["used as a noun"], meaningVi: ["CL: 个"], glossEn: [], glossVi: [],
+      searchEn: "", searchVi: "", source: "test",
+    },
+  });
+  usageId = usage.id;
 });
 test.afterAll(async () => {
   await db.word.deleteMany({ where: { id: { startsWith: `card-${stamp}-` } } });
@@ -75,6 +110,9 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(2);
   await expect(meanings.getByText("1.", { exact: true })).toHaveCount(2);
 
+  // POS groups are headed in order: noun first, verb second.
+  await expect(meanings.locator("h3")).toHaveText(["Danh từ", "Động từ"]);
+
   // Synonym and antonym rows link to their words.
   await expect(page.locator("#synonyms").locator(`a[href="/dictionary/${synonymId}"]`)).toBeVisible();
   await expect(page.locator("#antonyms").locator(`a[href="/dictionary/${antonymId}"]`)).toBeVisible();
@@ -87,6 +125,29 @@ test("detail cards render in order with numbered senses, relations and highlight
   // Narrow viewport: no horizontal overflow.
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
+  // All examples sense-attached: the meanings card shows the example, and no separate examples card exists.
+  await page.goto(`/dictionary/${attachedOnlyId}`);
+  await expect(page.locator("#meanings")).toBeVisible();
+  await expect(page.locator("#examples")).toHaveCount(0);
+  await expect(page.locator("#meanings mark")).toHaveCount(1);
+  await expect(page.locator("#meanings mark").first()).toHaveText("测癸");
+  // Null-POS sense renders last, under "Chưa phân loại", after the noun group.
+  await expect(page.locator("#meanings h3")).toHaveText(["Danh từ", "Chưa phân loại"]);
+
+  // No senses and no legacy meanings: the empty-meanings state.
+  await page.goto(`/dictionary/${bareId}`);
+  await expect(page.locator("#meanings").getByText("Chưa có nghĩa.")).toBeVisible();
+
+  // A classifier note produces the usage card, before the related-words card.
+  await page.goto(`/dictionary/${usageId}`);
+  await expect(page.locator("#usage")).toBeVisible();
+  await expect(page.locator("#usage").getByText("CL: 个")).toBeVisible();
+  await expect(page.locator("#related")).toBeVisible();
+  const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
+  expect(order.indexOf("usage")).toBeLessThan(order.indexOf("related"));
 });
 
 test("copy button copies the word", async ({ browser }) => {

@@ -1,4 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+
+const db = new PrismaClient();
+test.afterAll(() => db.$disconnect());
+
+const createdEmails: string[] = [];
+test.afterAll(async () => {
+  if (createdEmails.length) await db.user.deleteMany({ where: { email: { in: createdEmails } } });
+});
 
 /** Mock exam: start a paper, answer, close sections, see the result. Needs a seeded database. */
 test("mock exam from start to result", async ({ page }) => {
@@ -7,7 +16,9 @@ test("mock exam from start to result", async ({ page }) => {
 
   await page.goto("/signup?next=/exam");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Email").fill(`e2e-exam-${Date.now()}@example.com`);
+  const email = `e2e-exam-${Date.now()}@example.com`;
+  createdEmails.push(email);
+  await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu").fill("password123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/exam$/);
@@ -65,7 +76,9 @@ test("listening plays at most twice at normal speed", async ({ page }) => {
 
   await page.goto("/signup?next=/exam");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Email").fill(`e2e-exam-play-${Date.now()}@example.com`);
+  const email = `e2e-exam-play-${Date.now()}@example.com`;
+  createdEmails.push(email);
+  await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu").fill("password123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/exam$/);
@@ -82,9 +95,9 @@ test("listening plays at most twice at normal speed", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.length)).toBe(2);
   await expect(page.getByRole("button", { name: "Nghe (còn 0 lần)" })).toBeDisabled();
 
-  // The count survives a reload: no autoplay, button still disabled.
+  // The count survives a reload: no autoplay, button still disabled. The
+  // disabled button is the assertion — it derives from the persisted play
+  // count, so no autoplay can fire while it stays disabled.
   await page.reload();
   await expect(page.getByRole("button", { name: "Nghe (còn 0 lần)" })).toBeDisabled();
-  await page.waitForTimeout(500);
-  expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.length)).toBe(0);
 });

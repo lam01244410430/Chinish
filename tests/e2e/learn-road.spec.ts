@@ -1,8 +1,18 @@
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+
+const db = new PrismaClient();
+test.afterAll(() => db.$disconnect());
+
+const createdEmails: string[] = [];
+test.afterAll(async () => {
+  if (createdEmails.length) await db.user.deleteMany({ where: { email: { in: createdEmails } } });
+});
 
 /** Learn road visuals (plan §6): narrow viewports, reduced motion, zig-zag positions. */
 test("learn road: narrow viewports, reduced motion, zig-zag positions", async ({ page }) => {
   const email = `road-${Date.now()}@example.com`;
+  createdEmails.push(email);
   await page.goto("/signup");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Mật khẩu").fill("password123");
@@ -55,6 +65,7 @@ test("learn road: car animates when motion is allowed", async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: "no-preference" });
   const page = await ctx.newPage();
   const email = `road-motion-${Date.now()}@example.com`;
+  createdEmails.push(email);
   await page.goto("/signup");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Mật khẩu").fill("password123");

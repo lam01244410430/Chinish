@@ -259,3 +259,66 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   } finally { await sibling.close(); }
   expect(errors).toEqual([]);
 });
+
+test("lesson result at 80% shows one star", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const played: { text: string; rate: number }[] = [];
+    Object.assign(window, { __played: played });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class {
+      text: string;
+      rate = 1;
+      constructor(text: string) { this.text = text; }
+    } });
+    Object.defineProperty(window, "speechSynthesis", { value: {
+      getVoices: () => [{ lang: "zh-CN", name: "Mandarin test voice" }],
+      speak: (utterance: SpeechSynthesisUtterance) => { played.push({ text: utterance.text, rate: utterance.rate }); },
+      cancel: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined,
+    } });
+  });
+
+  // Only the local, isolated database gets this demo account. No real account password is used.
+  const email = `demo-80-${randomUUID()}@example.com`;
+  const password = randomUUID();
+  await page.goto("/signup");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await page.waitForURL(/\/learn/);
+  await page.goto("/learn/lesson/hsk1-u1-l1");
+  await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+  const user = await db.user.findUniqueOrThrow({ where: { email } });
+  const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+  const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
+  const seen = new Set<number>();
+  for (let step = 0; step < 20; step++) {
+    if (await page.getByTestId("lesson-result").isVisible()) break;
+    const quiz = page.getByTestId("lesson-quiz");
+    await expect(quiz).toBeVisible();
+    const index = Number(await quiz.getAttribute("data-index"));
+    const key = keys[index]!;
+    // Two wrong first attempts: 8/10 correct is exactly the 80% pass line, one star.
+    const wrong = (index === 0 || index === 1) && !seen.has(index);
+    seen.add(index);
+    if (key.type === "matching") {
+      const left = Object.keys(key.pairs);
+      for (let i = 0; i < left.length; i++) {
+        await page.locator(`[data-left="${left[i]}"]`).click();
+        await page.locator(`[data-right="${key.pairs[left[(i + (wrong ? 1 : 0)) % left.length]!]}"]`).click();
+      }
+    } else {
+      const options = await quiz.locator("[data-option]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-option")!));
+      await page.locator(`[data-option="${wrong ? options.find((id) => id !== key.correct)! : key.correct}"]`).click();
+    }
+    await page.getByTestId("check").evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+    await expect(page.getByTestId("feedback")).toBeVisible();
+    await expect(page.getByTestId("feedback")).toHaveAttribute("data-correct", String(!wrong));
+    await page.getByTestId("continue").evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+    await expect(page.getByTestId("feedback")).toHaveCount(0);
+  }
+  await expect(page.getByTestId("lesson-result")).toContainText("80%");
+  await expect(page.getByTestId("lesson-result").getByRole("img", { name: "1/3" })).toBeVisible();
+  await expect(page.getByTestId("lesson-result")).toContainText("+80");
+  await db.user.delete({ where: { id: user.id } });
+});

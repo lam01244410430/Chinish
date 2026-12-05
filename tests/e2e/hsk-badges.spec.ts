@@ -17,6 +17,8 @@ test("HSK badges render on browse, suggestion, phrase words and detail header", 
   await page.goto(`/dictionary?q=${encodeURIComponent("不定")}&mode=results`);
   await expect(page.locator(`a[href="/dictionary/${indefinite.id}"]`)).toContainText("HSK 7-9");
   await page.goto(`/dictionary?q=${encodeURIComponent("乒乓")}&mode=results`);
+  // Positive assertion first: a negated text check passes vacuously on a missing row.
+  await expect(page.locator(`a[href="/dictionary/${pingpong.id}"]`)).toContainText("乒乓");
   await expect(page.locator(`a[href="/dictionary/${pingpong.id}"]`)).not.toContainText(/HSK [0-9]/);
 
   // The row ID agrees with the API: the first browse row for 学习 is the API's first item.
@@ -50,6 +52,7 @@ test("HSK badges render on browse, suggestion, phrase words and detail header", 
   await page.goto(`/dictionary/${pingpong.id}`);
   const pingpongHeader = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
   await expect(pingpongHeader).toContainText("Ngoài HSK");
+  await expect(pingpongHeader).toContainText("乒乓");
   await expect(pingpongHeader).not.toContainText(/HSK [0-9]/);
 
   // A long row at 320px still shows its badge without horizontal overflow.
