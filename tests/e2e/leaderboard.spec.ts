@@ -56,7 +56,10 @@ test("local demo: three tabs, highlighted self, warm-cache privacy and mobile", 
   for (const label of ["XP tổng", "XP hôm nay", "Chuỗi ngày"]) {
     await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page.getByTestId("leaderboard-self")).toContainText(demoName);
-    await expect(page.locator('tr[data-self="true"]')).toContainText(demoName);
+    const selfRow = page.locator('tr[data-self="true"]');
+    await expect(selfRow).toContainText(demoName);
+    const rank = (await selfRow.locator("td").first().innerText()).trim();
+    await expect(page.getByTestId("leaderboard-self")).toHaveAttribute("aria-label", `Hạng của bạn: #${rank}`);
     await expect(page.getByTestId("leaderboard-table").locator("tbody tr")).toHaveCount(50);
   }
   await expect(page.getByLabel("Huy hiệu hạng 1", { exact: true })).toBeVisible();

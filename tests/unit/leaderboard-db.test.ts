@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { queryLeaderboard } from "@/server/leaderboard-query";
+import { queryLeaderboard, queryLeaderboardSnapshot } from "@/server/leaderboard-query";
 
 const prefix = `leaderboard-${Date.now()}-`;
 const ids = Array.from({ length: 56 }, (_, i) => `${prefix}${String(i).padStart(2, "0")}`);
@@ -51,6 +51,10 @@ describe("leaderboard PostgreSQL ranking", () => {
   it("excludes hidden users but still returns their private insertion rank", async () => {
     await db.user.update({ where: { id: first }, data: { showOnLeaderboard: false } });
     try {
+      const snapshot = await queryLeaderboardSnapshot("total", first, now);
+      expect(snapshot.find((row) => row.userId === ids[1])).toMatchObject({ rank: 1 });
+      expect(snapshot.find((row) => row.userId === first)).toMatchObject({ rank: 1, showOnLeaderboard: false });
+      expect(snapshot.filter((row) => row.showOnLeaderboard)).toHaveLength(50);
       const board = await queryLeaderboard("total", null, now);
       expect(board[0]).toMatchObject({ userId: ids[1], rank: 1 });
       expect(board.some((row) => row.userId === first)).toBe(false);
