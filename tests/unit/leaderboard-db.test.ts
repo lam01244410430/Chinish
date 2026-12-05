@@ -9,7 +9,7 @@ const first = ids[0]!;
 const self = ids[55]!;
 
 beforeAll(async () => {
-  await db.user.createMany({ data: ids.map((id) => ({ id, email: `${id}@example.com` })) });
+  await db.user.createMany({ data: ids.map((id) => ({ id, email: `${id}@example.com`, showOnLeaderboard: true })) });
   await db.userProgress.createMany({ data: ids.map((userId, i) => ({ userId, xp: 10000 - i * 100, streakCurrent: i === 0 ? 99 : 56 - i, lastActiveUtcDate: new Date(i === 0 ? "2026-12-03" : "2026-12-04") })) });
   await db.lessonProgress.createMany({ data: [
     { userId: first, lessonId: "hsk1-u1-l1", bestScore: 0.8, status: "completed" },

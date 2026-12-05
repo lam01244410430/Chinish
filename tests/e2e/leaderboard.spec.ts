@@ -18,9 +18,9 @@ test.beforeAll(async () => {
   }
   const passwordHash = await bcrypt.hash(password, 10);
   await db.user.createMany({ data: [
-    { id: demoId, email: "demo@chinish.app", name: demoName, passwordHash },
+    { id: demoId, email: "demo@chinish.app", name: demoName, passwordHash, showOnLeaderboard: true },
     { id: observerId, email: observerEmail, name: "Leaderboard observer", passwordHash },
-    ...Array.from({ length: 55 }, (_, i) => ({ id: `${prefix}${i}`, email: `${prefix}${i}@example.com`, name: `Learner ${i}` })),
+    ...Array.from({ length: 55 }, (_, i) => ({ id: `${prefix}${i}`, email: `${prefix}${i}@example.com`, name: `Learner ${i}`, showOnLeaderboard: true })),
   ] });
   const now = new Date();
   await db.userProgress.createMany({ data: [
