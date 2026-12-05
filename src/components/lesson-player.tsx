@@ -12,6 +12,7 @@ import { speak, voicesReady } from "@/lib/speech";
 import type { Answer, Exercise, Label, MatchingExercise } from "@/server/types";
 import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
+import { LessonFeedback } from "./lesson-feedback";
 
 type LessonWord = { id: string; simplified: string; pinyin: string; meaningEn: string | null; meaningVi: string | null };
 type Started = { attemptId: string; words: LessonWord[]; exercises: Exercise[] };
@@ -206,7 +207,7 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
   const progressPct = phase === "intro" ? 0 : Math.round((done / total) * 100);
 
   const top = (
-    <div className="mb-6 flex items-center gap-3">
+    <div className="relative z-[60] mb-6 flex items-center gap-3 rounded-xl bg-paper">
       <Link href="/learn" aria-label={t("quit")} className="text-muted hover:text-ink"><X size={24} /></Link>
       <div className="h-3 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full rounded-full bg-jade transition-all duration-300" style={{ width: `${progressPct}%` }} />
@@ -309,10 +310,9 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
         </div>
       )}
 
-      <div className={`fixed inset-x-0 bottom-0 border-t px-4 py-4 ${feedback ? (feedback.correct ? "border-jade bg-jade-soft" : "border-brand bg-brand-soft") : "border-line bg-white"}`}>
-        <div className="mx-auto flex max-w-xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {feedback ? (
-            <div className="animate-rise flex items-center gap-3" role="status" data-testid="feedback" data-correct={feedback.correct}>
+      {feedback ? (
+        <LessonFeedback correct={feedback.correct} busy={busy} onContinue={next}>
+            <div className="animate-rise flex items-center gap-3" role="status">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white ${feedback.correct ? "bg-jade" : "bg-brand"}`}>{feedback.correct ? <Check size={22} strokeWidth={3} /> : <X size={22} strokeWidth={3} />}</span>
               <div>
                 <p className={`font-extrabold ${feedback.correct ? "text-jade-dark" : "text-brand-dark"}`}>{feedback.correct ? (combo >= 3 ? t("combo", { n: combo }) : t("correct")) : t("wrong")}</p>
@@ -328,14 +328,14 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
                 {retrying && <p className="text-xs text-muted">{t("retryNote")}</p>}
               </div>
             </div>
-          ) : <span />}
-          {feedback ? (
-            <button type="button" autoFocus disabled={busy} onClick={next} className={`btn px-8 py-3 text-base ${feedback.correct ? "btn-jade" : "btn-primary"}`} data-testid="continue">{t("continue")}</button>
-          ) : (
+        </LessonFeedback>
+      ) : (
+        <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">
+          <div className="mx-auto flex max-w-xl justify-end">
             <button type="button" disabled={!canCheck || busy} onClick={check} className="btn btn-jade px-8 py-3 text-base" data-testid="check">{t("check")}</button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
