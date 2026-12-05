@@ -86,7 +86,10 @@
     "unit": "Chương {n}",
     "lesson": "Bài {n}",
     "start": "Bắt đầu",
-    "done": "{done}/{total} bài"
+    "done": "{done}/{total} bài",
+    "locked": "Đã khóa",
+    "resume": "Tiếp tục",
+    "replay": "Ôn lại"
   },
   "lesson": {
     "introTitle": "Từ mới",

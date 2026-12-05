@@ -31,6 +31,44 @@
 }
 
 body { background: var(--color-paper); color: var(--color-ink); }
+
+/* Learn path road: a dashed center spine with zig-zag stops. The node lane
+ * is max-w-xl, so the 72 px offsets at sm+ and 24 px below it stay inside
+ * the page; below 360 px the lane runs straight. */
+.learn-road { position: relative; }
+.learn-road::before {
+  content: ""; position: absolute; top: 12px; bottom: 12px; left: 50%;
+  border-left: 3px dashed var(--color-line);
+}
+.learn-row { position: relative; display: flex; justify-content: center; min-height: 118px; padding-block: 6px; }
+.learn-row--shifted::before {
+  content: ""; position: absolute; top: 40px; width: 72px;
+  border-top: 3px dashed var(--color-line);
+}
+.learn-row--right::before { left: 50%; }
+.learn-row--left::before { right: 50%; }
+.learn-node-wrap {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  transform: translateX(calc(var(--shift, 0) * 72px));
+  background: var(--color-paper); padding-inline: 8px;
+}
+.learn-car {
+  position: absolute; right: -16px; bottom: -4px; color: var(--color-ink);
+  background: #fff; border: 2px solid var(--color-line); border-radius: 9999px; padding: 3px;
+}
+.learn-shrub { position: absolute; top: 56px; width: 34px; height: 20px; border-radius: 50% 50% 0 0; background: var(--color-jade); opacity: 0.22; }
+.learn-shrub::after { content: ""; position: absolute; right: -12px; bottom: 0; width: 20px; height: 13px; border-radius: 50% 50% 0 0; background: var(--color-jade); opacity: 0.6; }
+.learn-shrub--left { left: 6px; }
+.learn-shrub--right { right: 6px; }
+@media (max-width: 639px) {
+  .learn-node-wrap { transform: translateX(calc(var(--shift, 0) * 24px)); }
+  .learn-row--shifted::before { width: 24px; }
+}
+@media (max-width: 359px) {
+  .learn-node-wrap { transform: none; }
+  .learn-row--shifted::before { display: none; }
+  .learn-shrub { display: none; }
+}
 .hanzi { font-family: var(--font-hanzi); }
 .practice-square {
   background-image: linear-gradient(to right, transparent calc(50% - 0.5px), var(--color-line) 50%, transparent calc(50% + 0.5px)), linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--color-line) 50%, transparent calc(50% + 0.5px));

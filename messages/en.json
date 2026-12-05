@@ -86,7 +86,10 @@
     "unit": "Unit {n}",
     "lesson": "Lesson {n}",
     "start": "Start",
-    "done": "{done}/{total} lessons"
+    "done": "{done}/{total} lessons",
+    "locked": "Locked",
+    "resume": "Resume",
+    "replay": "Replay"
   },
   "lesson": {
     "introTitle": "New words",

@@ -86,7 +86,10 @@
     "unit": "第 {n} 单元",
     "lesson": "第 {n} 课",
     "start": "开始",
-    "done": "{done}/{total} 课"
+    "done": "{done}/{total} 课",
+    "locked": "已锁定",
+    "resume": "继续",
+    "replay": "重练"
   },
   "lesson": {
     "introTitle": "生词",

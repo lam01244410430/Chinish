@@ -44,27 +44,59 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.getByRole("button", { name: "Lưu để ôn" }).click();
   await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
 
-  // Path: only the first lesson is unlocked.
+  // Path: only the first lesson is unlocked, with the car on that stop.
   await page.goto("/learn");
   const nodes = page.getByTestId("lesson-node");
   await expect(nodes).toHaveCount(50);
   await expect(page.locator('[data-testid="lesson-node"][data-status="unlocked"]')).toHaveCount(1);
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
+  await expect(page.getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.nth(1).getByRole("link")).toHaveCount(0);
+  await expect(nodes.first().getByRole("link", { name: "Bài 1" })).toHaveAttribute("aria-current", "step");
 
-  // Fail the lesson: next stays locked.
+  // Fail the lesson: next stays locked, car stays on the first stop.
   await nodes.first().getByRole("link").click();
   await playLesson(page, 4);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "false");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
+  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
 
-  // Pass it: next unlocks.
+  // Pass it: next unlocks, car moves to the second stop, first is completed with 3 stars.
   await nodes.first().getByRole("link").click();
   await playLesson(page, 0);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "true");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.first()).toHaveAttribute("data-status", "completed");
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "unlocked");
+  await expect(nodes.nth(1).getByTestId("learn-car")).toHaveCount(1);
+  await expect(page.getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.first().getByRole("img", { name: "3/3" })).toBeVisible();
+
+  // The completed stop can be replayed.
+  await nodes.first().getByRole("link").click();
+  await expect(page.getByText("Từ mới")).toBeVisible();
+  await page.goto("/learn");
+
+  // The route guard rejects a direct locked start.
+  await page.goto("/learn/lesson/hsk1-u1-l3");
+  await expect(page.getByText("Không mở được bài học.")).toBeVisible();
+  await expect(page.getByTestId("lesson-quiz")).toHaveCount(0);
+  await page.goto("/learn");
+
+  // A coming-soon level has no road or linked stops.
+  await page.goto("/learn?level=7");
+  await expect(page.getByText("Sắp ra mắt")).toBeVisible();
+  await expect(page.getByTestId("lesson-node")).toHaveCount(0);
+  await expect(page.getByTestId("learn-car")).toHaveCount(0);
+
+  // Guests are redirected to login.
+  const guestCtx = await page.context().browser()!.newContext();
+  const guest = await guestCtx.newPage();
+  await guest.goto("/learn");
+  await expect(guest).toHaveURL(/\/login/);
+  await guestCtx.close();
 
   // Review: saved word + missed words are due; rate until done.
   await page.goto("/review");
@@ -82,7 +114,8 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("stat-streak")).toContainText("1");
   await expect(page.getByTestId("stat-due")).toContainText("0");
 
-  expect(errors).toEqual([]);
+  // The locked-lesson guard intentionally answers 403 to a direct locked start.
+  expect(errors.filter((e) => !e.includes("403 (Forbidden)"))).toEqual([]);
 });
 
 /** Answers every question; the first `wrongCount` first-pass questions get a wrong answer. */
