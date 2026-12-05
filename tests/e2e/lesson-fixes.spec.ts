@@ -42,6 +42,26 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await expect(characterPanel.locator("svg.hw")).toHaveCount(2);
   await page.getByRole("button", { name: "Giản thể", exact: true }).click();
   await expect(characterPanel.getByRole("link")).toHaveText(["学", "习"]);
+  const repeatedPhrase = await db.word.findFirstOrThrow({ where: { traditional: "板上釘釘", pinyinMarks: "bǎn shàng dìng dīng" } });
+  await page.goto(`/dictionary/${repeatedPhrase.id}`);
+  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
+  await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
+  const nailLinks = characterPanel.getByRole("link", { name: "釘", exact: true });
+  await expect(nailLinks).toHaveCount(2);
+  for (const [i, pinyinMarks] of ["dìng", "dīng"].entries()) {
+    const entry = await db.word.findFirstOrThrow({ where: { traditional: "釘", pinyinMarks } });
+    await expect(nailLinks.nth(i)).toHaveAttribute("href", `/dictionary/${entry.id}`);
+  }
+  const mama = await db.word.findFirstOrThrow({ where: { traditional: "媽媽", pinyinMarks: "mā ma" } });
+  const mother = await db.word.findFirstOrThrow({ where: { traditional: "媽", pinyinMarks: "mā" } });
+  await page.goto(`/dictionary/${mama.id}`);
+  await page.getByRole("tab", { name: "Chữ", exact: true }).click();
+  for (const traditional of [false, true]) {
+    if (traditional) await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
+    const links = characterPanel.getByRole("link", { name: traditional ? "媽" : "妈", exact: true });
+    await expect(links).toHaveCount(2);
+    for (const link of await links.all()) await expect(link).toHaveAttribute("href", `/dictionary/${mother.id}`);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("searchbox").fill("nihao");
   const suggestions = page.getByRole("list", { name: "Gợi ý" });
@@ -132,6 +152,32 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
     } else {
       await expect(page.getByTestId("lesson-result")).toBeVisible();
       times.finish.push(await page.evaluate(() => performance.now()) - advance);
+    }
+    if (step === 4) {
+      // A failed status check must preserve the draft and retry the same attempt at question six.
+      const storageKey = `chinish-lesson:${user.id}:hsk1-u1-l1`;
+      await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).queue[0], storageKey)).toBe(5);
+      const draft = await page.evaluate((key) => localStorage.getItem(key), storageKey);
+      const attemptCount = await db.lessonAttempt.count({ where: { userId: user.id } });
+      let statusRequests = 0;
+      let startRequests = 0;
+      page.on("request", (request) => {
+        if (request.url().endsWith(`/attempts/${attempt.id}`)) statusRequests++;
+        if (request.url().endsWith("/lessons/hsk1-u1-l1/start")) startRequests++;
+      });
+      await page.route(`**/api/lessons/hsk1-u1-l1/attempts/${attempt.id}`, (route) => route.abort("failed"), { times: 1 });
+      await page.reload();
+      const loadError = page.getByRole("alert").filter({ hasText: "Không mở được bài học." });
+      await expect(loadError).toBeVisible();
+      expect(await page.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(draft);
+      await loadError.getByRole("button", { name: "Thử lại", exact: true }).click();
+      await expect(quiz).toHaveAttribute("data-index", "5");
+      const resumedDraft = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), storageKey);
+      expect(resumedDraft.data.attemptId).toBe(attempt.id);
+      expect(resumedDraft.answers).toEqual(JSON.parse(draft!).answers);
+      expect(statusRequests).toBe(2);
+      expect(startRequests).toBe(0);
+      expect(await db.lessonAttempt.count({ where: { userId: user.id } })).toBe(attemptCount);
     }
   }
   await expect(page.getByTestId("lesson-result")).toContainText("90%");

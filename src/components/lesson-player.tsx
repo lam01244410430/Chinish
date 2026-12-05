@@ -329,7 +329,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
       <div className="flex flex-col items-center gap-4 py-24 text-center" role="alert">
         <p className="font-bold">{t("loadError")}</p>
         <div className="flex gap-3">
-          <button type="button" className="btn btn-primary" onClick={() => load()}>{tc("retry")}</button>
+          <button type="button" className="btn btn-primary" onClick={() => load(true)}>{tc("retry")}</button>
           <Link href="/learn" className="btn btn-ghost">{t("backToPath")}</Link>
         </div>
       </div>
