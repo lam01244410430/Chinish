@@ -66,7 +66,7 @@ test("contributions: pending is private, approval goes public, reject and hide n
   const meaningsBefore = await (async () => {
     await observer.goto(wordUrl);
     // textContent, so the later toHaveText comparison uses the same normalization.
-    return observer.locator("#meanings").textContent();
+    return (await observer.locator("#meanings").textContent()) ?? "";
   })();
 
   // Unauthenticated writes are rejected, and the moderation page is 404 for non-moderators.
