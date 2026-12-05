@@ -271,6 +271,15 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
   // candidate-CTE shape lets Latin lookups use the GIN indexes (1-4ms vs
   // ~90ms). A single CTE shape for both measured ~3x slower on Han through
   // Prisma (the parameterized generic plan), so it was not kept for Han.
+  //
+  // Final profile (2026-12-06, scripts/profile-dictionary.ts on the local
+  // test DB: PostgreSQL 16.16, 125,532 words, 13 indexes; p95 over the
+  // profile cases): 你好 exact 38.84ms, 學習 38.69ms, 学 broad 36.64ms,
+  // nihao 1.43ms, ni3hao3 1.30ms, xin chào 3.01ms, hello 2.27ms,
+  // the broad 88.76ms, page 2 95.65ms, page 9999 89.56ms with the total
+  // preserved (23206), segmentSentence 1.40ms. The Han empty-page second
+  // count query is included in the page-9999 figure; the plan's ≤200ms
+  // broad-browse budget holds.
   if (hasHanScript(q)) {
     // Single-scan browse query (the pre-redesign shape): the window count
     // rides along, so a page that returns no rows cannot tell an out-of-range

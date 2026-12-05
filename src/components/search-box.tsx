@@ -34,7 +34,6 @@ const [open, setOpen] = useState(false);
 const [active, setActive] = useState(-1);
 const [composing, setComposing] = useState(false);
 const cacheRef = useRef(new Map<string, CacheEntry>());
-const prefetchedRef = useRef(new Set<string>());
 const requestRef = useRef(0);
 useEffect(() => setQuery(defaultValue), [defaultValue]);
 
@@ -89,12 +88,6 @@ setOpen(false);
 router.push(`/dictionary/${word.id}`);
 }
 
-function prefetch(word: WordSummary) {
-if (prefetchedRef.current.has(word.id)) return;
-prefetchedRef.current.add(word.id);
-router.prefetch(`/dictionary/${word.id}`);
-}
-
 return (
 <form action="/dictionary" role="search" className="flex w-full gap-2" onSubmit={(e) => {
 if (open && active === 0 && suggestion) {
@@ -120,7 +113,7 @@ setActive(0);
 }} className={`input!pl-11 ${large? "py-4 text-lg shadow-sm": ""}`} />
 {open && suggestion && <ul id={id} role="listbox" aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg">
 <li key={suggestion.id} id={`${id}-0`} role="option" aria-selected={active === 0} className={active === 0? "bg-brand-soft": ""}>
-<button type="button" onClick={() => goTo(suggestion)} onMouseEnter={() => prefetch(suggestion)} onFocus={() => prefetch(suggestion)}
+<button type="button" onClick={() => goTo(suggestion)}
 className="block w-full px-4 py-3 text-left hover:bg-paper">
 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 <span className="hanzi text-xl font-semibold">{suggestion.simplified}</span>

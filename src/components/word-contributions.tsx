@@ -119,7 +119,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, ownStat
     status === "PENDING" ? t("status_pending") : status === "APPROVED" ? t("status_approved") : status === "REJECTED" ? t("status_rejected") : t("status_hidden");
 
   return (
-    <section id="contributions" tabIndex={-1} className="card space-y-4 p-5 sm:p-6" aria-label={t("title")}>
+    <section id="contributions" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("title")}>
       <h2 className="font-bold">{t("title")}</h2>
       <p className="text-sm text-muted">{t("communityNote")}</p>
 
