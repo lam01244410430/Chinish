@@ -133,6 +133,32 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
       await expect(page.getByTestId("lesson-result")).toBeVisible();
       times.finish.push(await page.evaluate(() => performance.now()) - advance);
     }
+    if (step === 4) {
+      // A failed status check must preserve the draft and retry the same attempt at question six.
+      const storageKey = `chinish-lesson:${user.id}:hsk1-u1-l1`;
+      await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).queue[0], storageKey)).toBe(5);
+      const draft = await page.evaluate((key) => localStorage.getItem(key), storageKey);
+      const attemptCount = await db.lessonAttempt.count({ where: { userId: user.id } });
+      let statusRequests = 0;
+      let startRequests = 0;
+      page.on("request", (request) => {
+        if (request.url().endsWith(`/attempts/${attempt.id}`)) statusRequests++;
+        if (request.url().endsWith("/lessons/hsk1-u1-l1/start")) startRequests++;
+      });
+      await page.route(`**/api/lessons/hsk1-u1-l1/attempts/${attempt.id}`, (route) => route.abort("failed"), { times: 1 });
+      await page.reload();
+      const loadError = page.getByRole("alert").filter({ hasText: "Không mở được bài học." });
+      await expect(loadError).toBeVisible();
+      expect(await page.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(draft);
+      await loadError.getByRole("button", { name: "Thử lại", exact: true }).click();
+      await expect(quiz).toHaveAttribute("data-index", "5");
+      const resumedDraft = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), storageKey);
+      expect(resumedDraft.data.attemptId).toBe(attempt.id);
+      expect(resumedDraft.answers).toEqual(JSON.parse(draft!).answers);
+      expect(statusRequests).toBe(2);
+      expect(startRequests).toBe(0);
+      expect(await db.lessonAttempt.count({ where: { userId: user.id } })).toBe(attemptCount);
+    }
   }
   await expect(page.getByTestId("lesson-result")).toContainText("90%");
   await expect(page.getByTestId("lesson-result").getByRole("img", { name: "2/3" })).toBeVisible();
