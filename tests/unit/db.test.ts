@@ -197,7 +197,9 @@ describe("resolver budgets", () => {
   // The dictionary resolver (src/app/dictionary/page.tsx) calls exactly
   // findExactWord, then segmentSentence only on a miss; buildSentenceView is
   // pure and translateSentence returns null without a key, so the resolver's
-  // whole DB budget is the two calls counted here.
+  // whole DB budget is the two calls counted here. The composition itself
+  // (that the resolver calls exactly these, in this order, with no
+  // searchWords/count) is verified by code review of page.tsx, not by this test.
   it("resolves an exact hit with one lookup and no segmentation or count", async () => {
     _exactCacheForTests.clear();
     const spy = vi.spyOn(db, "$queryRaw");

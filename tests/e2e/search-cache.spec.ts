@@ -1,8 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-/** Search-box client cache and prefetch (plan §7): warm backspace sends zero
- * HTTP requests, the cache key is the normalized query, and at most one
- * speculative navigation happens per suggestion. Needs a seeded database. */
+/** Search-box client cache (plan §7): warm backspace sends zero HTTP
+ * requests and the cache key is the normalized query. Needs a seeded
+ * database.
+ *
+ * No speculative prefetch: router.prefetch() on the dynamic detail route
+ * issues no request without a loading boundary (probed 2026-12-06: 0
+ * requests), and adding one breaks the no-JavaScript detail resolution —
+ * the streamed page content only reveals itself via JS. The cache plus the
+ * fast server resolver is the performance story; the dead prefetch was
+ * removed rather than shipped as a no-op. */
 test("suggestion cache: warm backspace and trailing space send no new request", async ({ page }) => {
   const suggestUrls: string[] = [];
   page.on("request", (req) => {
@@ -45,28 +52,4 @@ test("suggest endpoint: at most one item, blank returns empty", async ({ page })
   const miss = await page.request.get("/api/search?mode=suggest&q=zzzzqqqqxxxx");
   expect(miss.ok()).toBe(true);
   expect((await miss.json()).items).toEqual([]);
-});
-
-test("prefetch runs at most once per suggestion", async ({ page }) => {
-  await page.goto("/dictionary");
-  const search = page.getByRole("combobox", { name: "Nhập chữ Hán" });
-  await search.fill("你好");
-  const suggestions = page.getByRole("listbox", { name: "Gợi ý" });
-  const option = suggestions.getByRole("option");
-  await expect(option).toContainText("你好");
-  const suggest = await page.request.get("/api/search?mode=suggest&q=%E4%BD%A0%E5%A5%BD");
-  const wordId = (await suggest.json()).items[0].id as string;
-
-  // Hover and focus the same option repeatedly: the prefetch dedup must keep it to one navigation.
-  const prefetches: string[] = [];
-  page.on("request", (req) => {
-    if (req.url().includes(`/dictionary/${wordId}`)) prefetches.push(req.url());
-  });
-  const button = option.locator("button");
-  await button.hover();
-  await button.focus();
-  await button.hover();
-  await button.focus();
-  await page.waitForTimeout(500);
-  expect(prefetches.length).toBeLessThanOrEqual(1);
 });

@@ -360,6 +360,10 @@ test("contributions: guest moderation page 404s; example with optional fields go
   await expect(moderator.locator("article", { hasText: "我在学习中文。" })).toHaveCount(0);
   await observer.goto(`/dictionary/${wordId}`);
   await expect(observer.getByText("我在学习中文。")).toBeVisible();
+  // The optional fields render publicly with the example, not just on submit.
+  await expect(observer.getByText("wǒ zài xué zhōngwén.")).toBeVisible();
+  await expect(observer.getByText("Tôi đang học tiếng Trung.")).toBeVisible();
+  await expect(observer.getByText("I am learning Chinese.")).toBeVisible();
   await authorCtx.close();
   await observerCtx.close();
   await moderatorCtx.close();

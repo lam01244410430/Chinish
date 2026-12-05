@@ -96,8 +96,12 @@ test("listening plays at most twice at normal speed", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Nghe (còn 0 lần)" })).toBeDisabled();
 
   // The count survives a reload: no autoplay, button still disabled. The
-  // disabled button is the assertion — it derives from the persisted play
-  // count, so no autoplay can fire while it stays disabled.
+  // disabled button proves the count persisted; the absence window below
+  // proves playback did not fire anyway — autoplay runs on mount when plays
+  // remain, so a 1s window with no playback after the reload is the check
+  // a poll cannot express (absence cannot be proven by polling for a match).
   await page.reload();
   await expect(page.getByRole("button", { name: "Nghe (còn 0 lần)" })).toBeDisabled();
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.length)).toBe(0);
 });

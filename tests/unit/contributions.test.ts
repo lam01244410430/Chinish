@@ -142,8 +142,11 @@ describe("submitContribution", () => {
     const replayAuthorId = await freshAuthor();
     const requestId = randomUUID();
     const first = await submitContribution(wordId, replayAuthorId, { requestId, kind: "COMMENT", body: "  Rất hữu ích.  " });
+    expect(await db.wordContribution.count({ where: { authorId: replayAuthorId } })).toBe(1);
     const replay = await submitContribution(wordId, replayAuthorId, { requestId, kind: "COMMENT", body: "Rất hữu ích." });
     expect(replay).toEqual({ id: first.id, status: "PENDING", replay: true });
+    // The replay must not insert a second row.
+    expect(await db.wordContribution.count({ where: { authorId: replayAuthorId } })).toBe(1);
   });
 
   it("enforces the 5-per-24h quota under concurrent submissions", async () => {
@@ -257,6 +260,10 @@ describe("moderation", () => {
       const second = await listModerationQueue("PENDING", first.nextCursor!);
       const seen = new Set([...first.items, ...second.items].map((i) => i.id));
       expect(seededIds.every((id) => seen.has(id))).toBe(true);
+      // The pages are disjoint: a broken cursor duplicating a row onto page 2
+      // would still cover all ids above, so check the overlap explicitly.
+      const firstIds = new Set(first.items.map((i) => i.id));
+      expect(second.items.some((i) => firstIds.has(i.id))).toBe(false);
       expect(second.items.length).toBeGreaterThan(0);
       expect(second.nextCursor).toBeNull();
     } finally {

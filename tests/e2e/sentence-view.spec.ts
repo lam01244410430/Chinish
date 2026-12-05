@@ -45,6 +45,10 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
   // never arrives; the suggestion must stay on 学习. Track the abort itself
   // instead of sleeping: the assertion runs only after the stale request has
   // actually been cancelled.
+  // Note: this exercises the abort (the first defense). The generation-counter
+  // guard in search-box.tsx is defense-in-depth for a response that arrives
+  // despite the abort; it cannot be triggered through the UI (any query change
+  // aborts the in-flight fetch) and is verified by code review, not by this test.
   await page.goto("/dictionary");
   const search2 = page.getByRole("combobox", { name: "Nhập chữ Hán" });
   const delayedRequest = page.waitForRequest((req) => /[?&]q=%E5%AD%A6$/.test(req.url()));
@@ -110,10 +114,15 @@ test("sentence view: Han audio, opposite-language badge, pinyin line, supplement
 
 test("browse out-of-range page links back to the last page", async ({ page }) => {
   await page.goto(`/dictionary?q=${encodeURIComponent("好")}&mode=results&page=9999`);
+  const message = page.getByText(/vượt quá trang cuối/);
+  await expect(message).toBeVisible();
+  const last = (await message.textContent())!.match(/\((\d+)\)/)![1]!;
   const back = page.getByRole("link", { name: "Về trang cuối" });
   await expect(back).toBeVisible();
   await back.click();
-  await expect(page).toHaveURL(/mode=results&page=\d+/);
+  // Wait for the target URL itself: the generic /page=\d+/ pattern also
+  // matches the current page=9999 and would pass without any navigation.
+  await expect(page).toHaveURL(new RegExp(`mode=results&page=${last}(?:&|$)`));
   await expect(page.locator('[data-testid="search-results"] li')).not.toHaveCount(0);
 });
 

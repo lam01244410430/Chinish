@@ -11,10 +11,16 @@ describe("translateSentence", () => {
   });
 
   it("returns null without a key and for blank text even with a key", async () => {
+    // A throwing fetch proves the early return happens before any network call:
+    // without it, a dropped early return would still resolve null via a
+    // real-network failure and pass.
+    const fetchMock = vi.fn(async () => { throw new Error("must not be called"); });
+    vi.stubGlobal("fetch", fetchMock);
     delete process.env.GOOGLE_TRANSLATE_API_KEY;
     await expect(translateSentence("你好", "vi")).resolves.toBeNull();
     process.env.GOOGLE_TRANSLATE_API_KEY = "test-key";
     await expect(translateSentence("   ", "vi")).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("returns the translation and detected language, key in the body not the URL", async () => {
