@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickMeaning } from "@/i18n/locales";
-import { api } from "@/lib/api";
+import { api, ClientApiError } from "@/lib/api";
 import { sfx } from "@/lib/sfx";
 import { requestLesson } from "@/lib/lesson-stream";
 import { speak, voicesReady } from "@/lib/speech";
@@ -48,6 +48,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   const [saving, setSaving] = useState(false);
   const [resultSaved, setResultSaved] = useState(false);
   const [requestError, setRequestError] = useState(false);
+  const [attemptClosed, setAttemptClosed] = useState(false);
   const actionLock = useRef(false);
   const generation = useRef(0);
   const feedbackRef = useRef<Feedback | null>(null);
@@ -61,7 +62,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   const keys = useRef(new Map<number, Feedback>());
   const wrongOnce = useRef<number[]>([]);
 
-  const load = useCallback((resume = false) => {
+  const load = useCallback(async (resume = false) => {
     const epoch = ++generation.current;
     actionLock.current = false;
     feedbackRef.current = null;
@@ -72,33 +73,50 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     setSaveError(false);
     setResultSaved(false);
     setRequestError(false);
+    setAttemptClosed(false);
     setBusy(false);
     setError(false);
+    setData(null);
     if (resume) {
       try {
         const snapshot = JSON.parse(localStorage.getItem(storageKey) ?? "null");
         if (snapshot?.data?.attemptId && Array.isArray(snapshot.data.exercises) && snapshot.phase) {
-          ledger.current = snapshot.answers ?? {};
-          keys.current = new Map(snapshot.keys ?? []);
-          wrongOnce.current = snapshot.wrongOnce ?? [];
-          setData(snapshot.data);
-          setQueue(snapshot.queue);
-          setPhase(snapshot.phase);
-          setIntroAt(snapshot.introAt ?? 0);
-          setRetrying(Boolean(snapshot.retrying));
-          setFeedback(snapshot.feedback ?? null);
-          feedbackRef.current = snapshot.feedback ?? null;
-          setResult(snapshot.result ?? null);
-          setMissed(snapshot.missed ?? 0);
-          setBestCombo(snapshot.bestCombo ?? 0);
-          setChoice(snapshot.choice ?? null);
-          setPairs(snapshot.pairs ?? {});
-          setSaveError(snapshot.phase === "result");
-          return;
+          let status: { closed: boolean };
+          try {
+            status = await api(`/api/lessons/${lessonId}/attempts/${snapshot.data.attemptId}`);
+          } catch (error) {
+            if (!(error instanceof ClientApiError && error.status === 404)) {
+              if (generation.current === epoch) setError(true);
+              return;
+            }
+            status = { closed: true };
+          }
+          if (generation.current !== epoch) return;
+          if (status.closed) {
+            const stored = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+            if (stored?.data?.attemptId === snapshot.data.attemptId) localStorage.removeItem(storageKey);
+          } else {
+            ledger.current = snapshot.answers ?? {};
+            keys.current = new Map(snapshot.keys ?? []);
+            wrongOnce.current = snapshot.wrongOnce ?? [];
+            setData(snapshot.data);
+            setQueue(snapshot.queue);
+            setPhase(snapshot.phase);
+            setIntroAt(snapshot.introAt ?? 0);
+            setRetrying(Boolean(snapshot.retrying));
+            setFeedback(snapshot.feedback ?? null);
+            feedbackRef.current = snapshot.feedback ?? null;
+            setResult(snapshot.result ?? null);
+            setMissed(snapshot.missed ?? 0);
+            setBestCombo(snapshot.bestCombo ?? 0);
+            setChoice(snapshot.choice ?? null);
+            setPairs(snapshot.pairs ?? {});
+            setSaveError(snapshot.phase === "result");
+            return;
+          }
         }
       } catch { /* An unavailable or outdated snapshot must not block a new attempt. */ }
     }
-    setData(null);
     api<Started>(`/api/lessons/${lessonId}/start`, { method: "POST" })
       .then((d) => {
         if (generation.current !== epoch) return;
@@ -121,7 +139,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
       .catch(() => { if (generation.current === epoch) setError(true); });
   }, [lessonId, storageKey]);
 
-  useEffect(() => load(true), [load]);
+  useEffect(() => { void load(true); }, [load]);
   useEffect(() => {
     if (!data) return;
     try {
@@ -174,7 +192,17 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     updateSaveState();
     void run().then(() => {
       if (generation.current === epoch && jobs.current.get(id) === job) jobs.current.delete(id);
-    }).catch(() => { job.running = false; }).finally(() => { if (generation.current === epoch) updateSaveState(); });
+    }).catch((error) => {
+      job.running = false;
+      if (generation.current === epoch && error instanceof ClientApiError && error.code === "attempt_closed") {
+        setAttemptClosed(true);
+        setFeedback(null);
+        feedbackRef.current = null;
+        setRequestError(true);
+        actionLock.current = false;
+        setBusy(false);
+      }
+    }).finally(() => { if (generation.current === epoch) updateSaveState(); });
   }
 
   function finish(attemptId: string) {
@@ -282,7 +310,16 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     actionLock.current = false;
   }
 
-  const saveStatus = (saveError || requestError || (phase === "result" && saving)) && !resultSaved ? <div className="mb-4 rounded-xl border border-line bg-white p-3 text-sm" role="status">
+  const saveStatus = attemptClosed ? <div className="mb-4 rounded-xl border border-line bg-white p-3 text-sm" role="alert">
+    <p>{t("attemptClosed")}</p>
+    <button type="button" className="btn btn-primary mt-2" onClick={() => {
+      try {
+        const snapshot = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+        if (snapshot?.data?.attemptId === data?.attemptId) localStorage.removeItem(storageKey);
+      } catch { /* A stale draft must not block recovery when storage is unavailable. */ }
+      void load();
+    }}>{t("startNewAttempt")}</button>
+  </div> : (saveError || requestError || (phase === "result" && saving)) && !resultSaved ? <div className="mb-4 rounded-xl border border-line bg-white p-3 text-sm" role="status">
     <p>{saveError || requestError ? t("saveFailed") : t("saving")}</p>
     {(saveError || requestError) && <button type="button" onClick={retrySave} disabled={saving} className="btn btn-ghost mt-2">{tc("retry")}</button>}
   </div> : null;

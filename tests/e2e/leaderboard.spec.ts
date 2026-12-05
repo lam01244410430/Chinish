@@ -18,9 +18,9 @@ test.beforeAll(async () => {
   }
   const passwordHash = await bcrypt.hash(password, 10);
   await db.user.createMany({ data: [
-    { id: demoId, email: "demo@chinish.app", name: demoName, passwordHash },
+    { id: demoId, email: "demo@chinish.app", name: demoName, passwordHash, showOnLeaderboard: true },
     { id: observerId, email: observerEmail, name: "Leaderboard observer", passwordHash },
-    ...Array.from({ length: 55 }, (_, i) => ({ id: `${prefix}${i}`, email: `${prefix}${i}@example.com`, name: `Learner ${i}` })),
+    ...Array.from({ length: 55 }, (_, i) => ({ id: `${prefix}${i}`, email: `${prefix}${i}@example.com`, name: `Learner ${i}`, showOnLeaderboard: true })),
   ] });
   const now = new Date();
   await db.userProgress.createMany({ data: [
@@ -56,7 +56,10 @@ test("local demo: three tabs, highlighted self, warm-cache privacy and mobile", 
   for (const label of ["XP tổng", "XP hôm nay", "Chuỗi ngày"]) {
     await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page.getByTestId("leaderboard-self")).toContainText(demoName);
-    await expect(page.locator('tr[data-self="true"]')).toContainText(demoName);
+    const selfRow = page.locator('tr[data-self="true"]');
+    await expect(selfRow).toContainText(demoName);
+    const rank = (await selfRow.locator("td").first().innerText()).trim();
+    await expect(page.getByTestId("leaderboard-self")).toHaveAttribute("aria-label", `Hạng của bạn: #${rank}`);
     await expect(page.getByTestId("leaderboard-table").locator("tbody tr")).toHaveCount(50);
   }
   await expect(page.getByLabel("Huy hiệu hạng 1", { exact: true })).toBeVisible();

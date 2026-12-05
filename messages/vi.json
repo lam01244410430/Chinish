@@ -111,6 +111,8 @@
     "addedToReview": "{n} từ sai đã vào mục Ôn tập.",
     "quit": "Thoát",
     "reviewTag": "Ôn lại",
+    "attemptClosed": "Bài làm này đã được nộp ở tab khác. Hãy bắt đầu bài làm mới để tiếp tục.",
+    "startNewAttempt": "Bắt đầu bài làm mới",
     "loadError": "Không mở được bài học.",
     "listenFallback": "Không có giọng đọc, hãy đọc pinyin:",
     "correctWord": "Từ đúng",

@@ -6,7 +6,7 @@ import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords } from "@/server/search";
+import { searchWords, segmentSentence } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 
@@ -34,6 +34,13 @@ describe("import", () => {
 });
 
 describe("search", () => {
+  it("links both source characters in a two-character phrase", async () => {
+    const parts = await segmentSentence("书呢");
+    expect(parts.map((part) => part.text)).toEqual(["书", "呢"]);
+    expect(parts.map((part) => part.word?.simplified)).toEqual(["书", "呢"]);
+    expect(await segmentSentence("书")).toEqual([]);
+    expect(await segmentSentence("ab")).toEqual([]);
+  });
   const top = async (q: string) => (await searchWords(q)).items.slice(0, 5).map((w) => w.simplified);
   it.each(["你好", "nihao", "ni3 hao3", "nǐ hǎo", "hello", "xin chào", "xin chao"])("finds 你好 for %s", async (q) => {
     expect(await top(q)).toContain("你好");

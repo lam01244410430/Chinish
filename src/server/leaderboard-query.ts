@@ -6,8 +6,10 @@ import { utcDay } from "./streak";
 export type LeaderboardMetric = "total" | "today" | "streak";
 export type RankedScore = { userId: string; rank: number; value: number; lessonsPassed: number };
 
-/** Rank only public participants, plus the viewer when requesting their private rank. */
-export async function queryLeaderboard(metric: LeaderboardMetric, viewerId: string | null, now: Date): Promise<RankedScore[]> {
+export type SnapshotScore = RankedScore & { showOnLeaderboard: boolean };
+
+/** One statement snapshots the public table and the viewer's private insertion rank. */
+export async function queryLeaderboardSnapshot(metric: LeaderboardMetric, viewerId: string | null, now: Date): Promise<SnapshotScore[]> {
   const start = utcDay(now);
   const end = new Date(start.getTime() + 86_400_000);
   const yesterday = new Date(start.getTime() - 86_400_000);
@@ -21,22 +23,32 @@ export async function queryLeaderboard(metric: LeaderboardMetric, viewerId: stri
       GROUP BY user_id
     ) today ON today.user_id = u.id` : Prisma.empty;
 
-  return db.$queryRaw<RankedScore[]>(Prisma.sql`
+  return db.$queryRaw<SnapshotScore[]>(Prisma.sql`
     WITH scores AS (
-      SELECT u.id, (${value})::integer AS value
+      SELECT u.id, u.show_on_leaderboard, (${value})::integer AS value
       FROM "user" u
       LEFT JOIN user_progress p ON p.user_id = u.id
       ${dailyJoin}
       WHERE u.show_on_leaderboard = true OR u.id = ${viewerId}
     ), ranked AS (
-      SELECT id, value, (ROW_NUMBER() OVER (ORDER BY value DESC, id COLLATE "C" ASC))::integer AS rank
+      SELECT id, value, show_on_leaderboard,
+        (COUNT(*) FILTER (WHERE show_on_leaderboard) OVER (
+          ORDER BY value DESC, id COLLATE "C" ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) + CASE WHEN show_on_leaderboard THEN 0 ELSE 1 END)::integer AS rank
       FROM scores
     )
-    SELECT r.id AS "userId", r.rank, r.value,
+    SELECT r.id AS "userId", r.rank, r.value, r.show_on_leaderboard AS "showOnLeaderboard",
       (SELECT COUNT(*)::integer FROM lesson_progress lp
        WHERE lp.user_id = r.id AND lp.best_score >= ${PASS_SCORE}) AS "lessonsPassed"
     FROM ranked r
-    WHERE ${viewerId === null ? Prisma.sql`r.rank <= 50` : Prisma.sql`r.id = ${viewerId}`}
+    WHERE (r.show_on_leaderboard AND r.rank <= 50) OR r.id = ${viewerId}
     ORDER BY r.rank
   `);
+}
+
+/** Rank only public participants, plus the viewer when requesting their private rank. */
+export async function queryLeaderboard(metric: LeaderboardMetric, viewerId: string | null, now: Date): Promise<RankedScore[]> {
+  const snapshot = await queryLeaderboardSnapshot(metric, viewerId, now);
+  return snapshot.filter((row) => viewerId === null || row.userId === viewerId)
+    .map(({ userId, rank, value, lessonsPassed }) => ({ userId, rank, value, lessonsPassed }));
 }

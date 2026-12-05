@@ -5,7 +5,7 @@ import { Copy, Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import type { WordDetail as Detail, WordSummary } from "@/server/types";
-import { hasHan } from "@/lib/pinyin";
+import { wordCharacters } from "@/lib/dictionary";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
 import { SpeakButton } from "./speak-button";
@@ -25,8 +25,7 @@ export function WordDetail({ word, characters, related, saved, signedIn }: {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const text = traditional ? word.traditional : word.simplified;
-  const chars = [...word.simplified].filter(hasHan);
-  const syllables = word.pinyin.split(/\s+/);
+  const chars = wordCharacters(word, characters, traditional);
   // These are existing dictionary usage notes, displayed verbatim rather than inferred grammar.
   const grammar = [...word.meaningVi, ...word.meaningEn].filter((s) => /\bCL:|\bclassifier\b|\bused (?:as|with|to)\b|\busage\b/i.test(s));
   const tabs = ["word", "character", "sentence", ...(grammar.length ? ["grammar"] : [])];
@@ -84,9 +83,7 @@ export function WordDetail({ word, characters, related, saved, signedIn }: {
           {related.length > 0 && <div><h2 className="mb-2 font-bold">{t("related")}</h2><ul className="card divide-y divide-line">{related.map((w) => <li key={w.id}><WordRow word={w} locale={locale} /></li>)}</ul></div>}
         </>}
         {name === "character" && <div className="grid gap-5 sm:grid-cols-2">
-          {chars.map((char, i) => {
-            const entry = characters.find((w) => w.simplified === char) ?? (chars.length === 1 ? word : null);
-            const pinyin = syllables.length === chars.length ? syllables[i]! : entry?.pinyin;
+          {chars.map(({ char, entry, pinyin }, i) => {
             return <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-5">
               {entry ? <Link href={`/dictionary/${entry.id}`} className="hanzi text-3xl text-brand-dark underline underline-offset-4">{char}</Link> : <span className="hanzi text-3xl">{char}</span>}
               {pinyin && <TonePinyin text={pinyin} />}

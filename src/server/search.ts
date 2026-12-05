@@ -101,7 +101,7 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
 /** One bounded lookup for all candidate substrings, using only existing dictionary entries. */
 export async function segmentSentence(rawQuery: string) {
   const chars = [...rawQuery.trim().slice(0, 100)];
-  if (!hasHan(chars.join("")) || chars.length < 3) return [];
+  if (!hasHan(chars.join("")) || chars.length < 2) return [];
   const candidates = new Set<string>();
   for (let at = 0; at < chars.length; at++) {
     for (let length = 1; length <= Math.min(12, chars.length - at); length++) {

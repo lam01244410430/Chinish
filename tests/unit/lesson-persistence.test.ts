@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { db } from "@/server/db";
 import { createUser } from "@/server/users";
-import { answerExercise, prepareLessonSubmission, startLesson } from "@/server/lessons";
+import { answerExercise, getLessonAttemptStatus, prepareLessonAnswer, prepareLessonSubmission, startLesson } from "@/server/lessons";
 import type { Answer, ExerciseKey } from "@/server/types";
 
 it("preserves concurrent first answers and awards exactly 90 XP for 9/10 once", async () => {
@@ -39,5 +39,21 @@ it("re-grades a retained answer ledger on the server before saving any answers",
     expect((await db.lessonAttempt.findUniqueOrThrow({ where: { id: attemptId } })).answers).toEqual({});
     await prepared.persist();
     expect((await db.userProgress.findUniqueOrThrow({ where: { userId: user.id } })).xp).toBe(100);
+  } finally { await db.user.delete({ where: { id: user.id } }); }
+});
+
+it("identifies closed attempts on resume and rejects answers with a recoverable code", async () => {
+  const user = await createUser({ email: `lesson-closed-${Date.now()}@example.com`, password: "password123" });
+  const lessonId = "hsk1-u1-l1";
+  try {
+    const { attemptId } = await startLesson(user.id, lessonId, 42);
+    expect(await getLessonAttemptStatus(user.id, lessonId, attemptId)).toEqual({ closed: false });
+    await expect(getLessonAttemptStatus("another-user", lessonId, attemptId)).rejects.toMatchObject({ status: 404 });
+    await expect(getLessonAttemptStatus(user.id, "another-lesson", attemptId)).rejects.toMatchObject({ status: 404 });
+    const pending = await prepareLessonAnswer(user.id, lessonId, attemptId, 0, "wrong");
+    await (await prepareLessonSubmission(user.id, lessonId, attemptId, {})).persist();
+    expect(await getLessonAttemptStatus(user.id, lessonId, attemptId)).toEqual({ closed: true });
+    await expect(prepareLessonAnswer(user.id, lessonId, attemptId, 0, "wrong")).rejects.toMatchObject({ status: 409, code: "attempt_closed" });
+    await expect(pending.persist()).rejects.toMatchObject({ code: "attempt_closed" });
   } finally { await db.user.delete({ where: { id: user.id } }); }
 });

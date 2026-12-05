@@ -1,6 +1,12 @@
+import { ClientApiError } from "./api";
+
 /** A grade is usable immediately. A missing save acknowledgement is always retryable. */
 export async function readLessonStream<T>(response: Response, onGrade: (grade: T) => void, onSaved?: (saved: T) => void) {
-  if (!response.ok || !response.body) throw new Error("request_failed");
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ClientApiError(response.status, data?.error?.code ?? "request_failed", data?.error?.message ?? "request_failed");
+  }
+  if (!response.body) throw new Error("request_failed");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -16,7 +22,7 @@ export async function readLessonStream<T>(response: Response, onGrade: (grade: T
         buffer = buffer.slice(newline + 1);
         if (event.type === "grade") { graded = true; onGrade(event.data as T); }
         if (event.type === "saved") { saved = true; if (event.data != null) onSaved?.(event.data as T); }
-        if (event.type === "error") throw new Error("save_failed");
+        if (event.type === "error") throw new ClientApiError(409, event.code ?? "save_failed", "save_failed");
       }
       if (done) break;
     }

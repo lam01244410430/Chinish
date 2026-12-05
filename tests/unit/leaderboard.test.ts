@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { rows, users } = vi.hoisted(() => ({ rows: vi.fn(), users: vi.fn() }));
 vi.mock("@/server/db", () => ({ db: { $queryRaw: rows, user: { findMany: users } } }));
 // Run the loader itself; persistent Next cache needs a Next.js request runtime.
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+
+afterEach(() => { rows.mockReset(); users.mockReset(); });
 
 import { displayLeaderboardName, getLeaderboard, leaderboardMetric } from "@/server/leaderboard";
 
@@ -25,9 +27,10 @@ it("accepts only the three known leaderboard metrics", () => {
 
 it("filters a cached participant who opted out and keeps private self rank outside top 50", async () => {
   rows.mockResolvedValueOnce([
-    { userId: "visible", rank: 1, value: 500, lessonsPassed: 2 },
-    { userId: "now-hidden", rank: 2, value: 400, lessonsPassed: 1 },
-  ]).mockResolvedValueOnce([{ userId: "self", rank: 72, value: 10, lessonsPassed: 0 }]);
+    { userId: "visible", rank: 1, value: 500, lessonsPassed: 2, showOnLeaderboard: true },
+    { userId: "now-hidden", rank: 2, value: 400, lessonsPassed: 1, showOnLeaderboard: true },
+    { userId: "self", rank: 72, value: 10, lessonsPassed: 0, showOnLeaderboard: false },
+  ]);
   users.mockResolvedValue([
     { id: "visible", name: null, email: "visible@example.com", showOnLeaderboard: true },
     { id: "self", name: "Private self", email: "private@example.com", showOnLeaderboard: false },
@@ -38,4 +41,28 @@ it("filters a cached participant who opted out and keeps private self rank outsi
   expect(result.showOnLeaderboard).toBe(false);
   expect(JSON.stringify(result)).not.toContain("@example.com");
   expect(JSON.stringify(result)).not.toContain("now-hidden");
+});
+
+it("uses the rendered row for self even when a separate rank would be stale", async () => {
+  rows.mockResolvedValueOnce([{ userId: "self", rank: 8, value: 100, lessonsPassed: 2, showOnLeaderboard: true }])
+    .mockResolvedValueOnce([{ userId: "self", rank: 4, value: 200, lessonsPassed: 3 }]);
+  users.mockResolvedValue([{ id: "self", name: "Self", email: "self@example.com", showOnLeaderboard: true }]);
+  const board = await getLeaderboard("self", "total");
+  expect(board.self).toEqual(board.entries[0]);
+  expect(rows).toHaveBeenCalledTimes(1);
+});
+
+it("reads an outside-top-50 self and table from one score snapshot", async () => {
+  rows.mockResolvedValue([
+    { userId: "leader", rank: 1, value: 500, lessonsPassed: 2, showOnLeaderboard: true },
+    { userId: "self", rank: 72, value: 10, lessonsPassed: 0, showOnLeaderboard: true },
+  ]);
+  users.mockResolvedValue([
+    { id: "leader", name: "Leader", email: "leader@example.com", showOnLeaderboard: true },
+    { id: "self", name: "Self", email: "self@example.com", showOnLeaderboard: true },
+  ]);
+  const board = await getLeaderboard("self", "total");
+  expect(board.entries.map((row) => row.userId)).toEqual(["leader"]);
+  expect(board.self).toMatchObject({ rank: 72, value: 10 });
+  expect(rows).toHaveBeenCalledTimes(1);
 });

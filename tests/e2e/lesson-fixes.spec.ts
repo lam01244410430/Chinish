@@ -34,9 +34,35 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await page.getByRole("tab", { name: "Chữ", exact: true }).click();
   await expect(page.locator("svg.hw")).toHaveCount(2);
   await expect(page.getByRole("tabpanel", { name: "Chữ", exact: true }).getByRole("link")).toHaveCount(2);
+  await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
+  const characterPanel = page.getByRole("tabpanel", { name: "Chữ", exact: true });
+  await expect(characterPanel.getByRole("link")).toHaveText(["學", "習"]);
+  await expect(characterPanel.getByRole("img", { name: "學", exact: true })).toBeVisible();
+  await expect(characterPanel.getByRole("img", { name: "習", exact: true })).toBeVisible();
+  await expect(characterPanel.locator("svg.hw")).toHaveCount(2);
+  await page.getByRole("button", { name: "Giản thể", exact: true }).click();
+  await expect(characterPanel.getByRole("link")).toHaveText(["学", "习"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("searchbox").fill("nihao");
-  await expect(page.getByRole("list", { name: "Gợi ý" }).getByRole("link").first()).toContainText("你好");
+  const suggestions = page.getByRole("list", { name: "Gợi ý" });
+  const search = page.getByRole("searchbox");
+  await expect(suggestions.getByRole("link").first()).toContainText("你好");
+  await search.fill("学");
+  await expect(suggestions.locator("li")).toHaveCount(6);
+  const suggestionIds = await suggestions.locator("li").evaluateAll((items) => items.map((item) => item.id));
+  expect(suggestionIds.length).toBeGreaterThan(1);
+  await search.press("ArrowUp");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds.at(-1)!);
+  await search.press("ArrowUp");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds.at(-2)!);
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds.at(-1)!);
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", suggestionIds[0]!);
+  await search.fill("hao");
+  await expect(suggestions.getByRole("link").first()).toContainText("好");
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", await suggestions.locator("li").first().getAttribute("id") ?? "");
   await page.goto(`/dictionary?q=${encodeURIComponent("学习你好")}`);
   await expect(page.getByRole("heading", { name: "Tách từng từ" })).toBeVisible();
 
@@ -118,5 +144,59 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await testInfo.attach("timing.json", { body: JSON.stringify(times, null, 2), contentType: "application/json" });
   expect(Math.max(...times.feedback)).toBeLessThanOrEqual(300);
   expect(Math.max(...times.finish)).toBeLessThanOrEqual(1000);
+  // Two tabs can retain the same draft after one tab submits it.
+  await page.goto("/learn/lesson/hsk1-u1-l1");
+  await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  const sibling = await page.context().newPage();
+  try {
+    await sibling.goto("/learn/lesson/hsk1-u1-l1");
+    await expect(sibling.getByTestId("lesson-intro")).toBeVisible();
+    const shared = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+    const closed = await page.request.post("/api/lessons/hsk1-u1-l1/submit", { data: { attemptId: shared.id, answers: {} } });
+    expect(closed.ok()).toBe(true);
+    await sibling.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+    const quiz = sibling.getByTestId("lesson-quiz");
+    if (await quiz.getAttribute("data-type") === "matching") {
+      const left = await quiz.locator("[data-left]").all();
+      const right = await quiz.locator("[data-right]").all();
+      for (let i = 0; i < left.length; i++) { await left[i]!.click(); await right[i]!.click(); }
+    } else await quiz.locator("[data-option]").first().click();
+    await sibling.getByTestId("check").click();
+    await expect(sibling.getByRole("alert").filter({ hasText: "đã được nộp" })).toContainText("đã được nộp");
+    await sibling.getByRole("button", { name: "Bắt đầu bài làm mới" }).click();
+    await expect(sibling.getByTestId("lesson-intro")).toBeVisible();
+    const replacement = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+    expect(replacement.id).not.toBe(shared.id);
+    await sibling.request.post("/api/lessons/hsk1-u1-l1/submit", { data: { attemptId: replacement.id, answers: {} } });
+    let failedChecks = 0;
+    sibling.on("request", (request) => { if (request.url().endsWith("/answer")) failedChecks++; });
+    await sibling.reload();
+    await expect(sibling.getByTestId("lesson-intro")).toBeVisible();
+    const resumed = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
+    expect(resumed.id).not.toBe(replacement.id);
+    expect(failedChecks).toBe(0);
+
+    // Deliver a real server grade, then close the attempt before the save acknowledgement.
+    await sibling.route("**/api/lessons/*/answer", async (route) => {
+      const response = await route.fetch();
+      const grade = (await response.text()).split("\n").map((line) => line ? JSON.parse(line) : null)
+        .find((event) => event?.type === "grade");
+      expect(grade).toBeTruthy();
+      const submitted = await sibling.request.post("/api/lessons/hsk1-u1-l1/submit", { data: { attemptId: resumed.id, answers: {} } });
+      expect(submitted.ok()).toBe(true);
+      await route.fulfill({ status: 200, contentType: "application/x-ndjson", body: `${JSON.stringify(grade)}\n${JSON.stringify({ type: "error", code: "attempt_closed" })}\n` });
+    }, { times: 1 });
+    await sibling.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+    if (await quiz.getAttribute("data-type") === "matching") {
+      const left = await quiz.locator("[data-left]").all();
+      const right = await quiz.locator("[data-right]").all();
+      for (let i = 0; i < left.length; i++) { await left[i]!.click(); await right[i]!.click(); }
+    } else await quiz.locator("[data-option]").first().click();
+    await sibling.getByTestId("check").click();
+    await expect(sibling.getByRole("alert").filter({ hasText: "đã được nộp" })).toBeVisible();
+    await expect(sibling.getByTestId("feedback")).toHaveCount(0);
+    await sibling.getByRole("button", { name: "Bắt đầu bài làm mới" }).click();
+    await expect(sibling.getByTestId("lesson-intro")).toBeVisible();
+  } finally { await sibling.close(); }
   expect(errors).toEqual([]);
 });
