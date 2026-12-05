@@ -220,8 +220,36 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
       WHEN ${textContains} THEN 3 END`;
   }
 
-  // Narrow candidate CTE (ids + rank only), counted and paged before joining word rows.
-  // The total row is returned even for an empty/out-of-range page.
+  // Two query shapes, chosen by script: the old single-scan shape is fastest
+  // for Han (a seq scan over 125k rows is the floor there), while the
+  // candidate-CTE shape lets Latin lookups use the GIN indexes (1-4ms vs
+  // ~90ms). A single CTE shape for both measured ~3x slower on Han through
+  // Prisma (the parameterized generic plan), so it was not kept for Han.
+  if (hasHan(q)) {
+    // Single-scan browse query (the pre-redesign shape): the window count
+    // rides along, so a page that returns no rows cannot tell an out-of-range
+    // page from a genuine miss. Only then, run one extra count query to
+    // recover the real total.
+    const rows = await db.$queryRaw<Row[]>`
+      SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, count(*) OVER () AS total
+      FROM (SELECT *, ${rank} AS rank, ${sense} AS sense FROM word) ranked
+      WHERE rank IS NOT NULL
+      ORDER BY rank, sense NULLS LAST, hsk_level NULLS LAST, char_length(simplified), id
+      LIMIT ${PAGE_SIZE} OFFSET ${offset}`;
+
+    let total = Number(rows[0]?.total ?? 0);
+    const items = rows.map(toSummary);
+    if (items.length === 0 && total === 0) {
+      // Empty page: distinguish "no matches at all" from "page past the end".
+      const counted = await db.$queryRaw<{ total: bigint }[]>`
+        SELECT count(*)::bigint AS total FROM word WHERE ${filter}`;
+      total = Number(counted[0]?.total ?? 0);
+    }
+    return { items, page: safePage, pageSize: PAGE_SIZE, total };
+  }
+
+  // Latin: narrow candidate CTE (ids + rank only), counted and paged before
+  // joining word rows. The total row is returned even for an empty page.
   const rows = await db.$queryRaw<Row[]>`
     WITH candidates AS (
       SELECT id, ${rank} AS rank, ${sense} AS sense, hsk_level, char_length(simplified) AS len
