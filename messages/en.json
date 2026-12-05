@@ -111,7 +111,18 @@
     "quit": "Quit",
     "reviewTag": "Review",
     "loadError": "Could not open the lesson.",
-    "listenFallback": "No voice available; read the pinyin:"
+    "listenFallback": "No voice available; read the pinyin:",
+    "correctWord": "Correct word",
+    "replayCorrect": "Hear the correct word again",
+    "correctPairs": "Correct pairs",
+    "yourAnswer": "Your answer",
+    "explain_mc_meaning": "{hanzi} ({pinyin}) means: {meaning}.",
+    "explain_hanzi_to_pinyin": "{hanzi} is pronounced {pinyin}.",
+    "explain_pinyin_to_hanzi": "{pinyin} is the pronunciation of {hanzi}.",
+    "explain_listening": "You heard {hanzi} ({pinyin}): {meaning}.",
+    "explain_matching": "{hanzi} ({pinyin}) pairs with: {meaning}.",
+    "explainRight": "Your answer matches the correct answer above.",
+    "explainWrong": "Your answer does not match the correct answer above. Compare the characters, pinyin and meanings."
   },
   "review": {
     "title": "Review",

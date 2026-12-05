@@ -9,15 +9,16 @@ import { pickMeaning } from "@/i18n/locales";
 import { api } from "@/lib/api";
 import { sfx } from "@/lib/sfx";
 import { speak, voicesReady } from "@/lib/speech";
-import type { Answer, Exercise, Label, MatchingExercise } from "@/server/types";
+import type { Answer, Exercise, Label, MatchingExercise, LessonAnswerFeedback } from "@/server/types";
 import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
 import { LessonFeedback } from "./lesson-feedback";
 import { SpeechSpeed, useSpeechRate } from "./speech-speed";
+import { LessonExplanation } from "./lesson-explanation";
 
 type LessonWord = { id: string; simplified: string; pinyin: string; meaningEn: string | null; meaningVi: string | null };
 type Started = { attemptId: string; words: LessonWord[]; exercises: Exercise[] };
-type Feedback = { correct: boolean; correctAnswer: string | Record<string, string> };
+type Feedback = LessonAnswerFeedback;
 type Result = { score: number; correct: number; total: number; passed: boolean; xpEarned: number; nextLessonId: string | null };
 
 const PAIR_COLORS = ["bg-sky-100 border-sky-400", "bg-violet-100 border-violet-400", "bg-amber-100 border-amber-400", "bg-teal-100 border-teal-400"];
@@ -47,7 +48,7 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
   const [hasVoice, setHasVoice] = useState(true);
   const [speechRate, selectSpeechRate] = useSpeechRate();
   const firstHeard = useRef(new Set<string>());
-  const keys = useRef(new Map<number, Feedback["correctAnswer"]>());
+  const keys = useRef(new Map<number, Feedback>());
   const wrongOnce = useRef<number[]>([]);
 
   const load = useCallback(() => {
@@ -129,11 +130,12 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
       const known = keys.current.get(current.index);
       if (known !== undefined) {
         // Retry round: graded locally; the server keeps the first answer for the score.
-        const correct = typeof known === "string" ? answer === known : Object.entries(known).every(([l, r]) => (answer as Record<string, string>)[l] === r);
-        fb = { correct, correctAnswer: known };
+        const key = known.correctAnswer;
+        const correct = typeof key === "string" ? answer === key : Object.entries(key).every(([l, r]) => (answer as Record<string, string>)[l] === r);
+        fb = { ...known, correct };
       } else {
         fb = await api<Feedback>(`/api/lessons/${lessonId}/answer`, { body: { attemptId: data.attemptId, exerciseIndex: current.index, answer } });
-        keys.current.set(current.index, fb.correctAnswer);
+        keys.current.set(current.index, fb);
         if (!fb.correct) setMissed((m) => m + 1);
       }
       setFeedback(fb);
@@ -344,17 +346,10 @@ export function LessonPlayer({ lessonId }: { lessonId: string }) {
               <div>
                 <p className={`font-extrabold ${feedback.correct ? "text-jade-dark" : "text-brand-dark"}`}>{feedback.correct ? (combo >= 3 ? t("combo", { n: combo }) : t("correct")) : t("wrong")}</p>
                 {!feedback.correct && correctLabel && <p className="text-sm">{t("answerIs")} <span className="font-semibold">{labelText(correctLabel.label)}</span></p>}
-                {!feedback.correct && current.type === "matching" && typeof feedback.correctAnswer === "object" && (
-                  <ul className="text-sm" data-testid="correct-pairs">
-                    {current.left.map((l) => {
-                      const right = current.right.find((r) => r.id === (feedback.correctAnswer as Record<string, string>)[l.id]);
-                      return <li key={l.id}><span className="hanzi font-semibold">{labelText(l.label)}</span> = {right ? labelText(right.label) : ""}</li>;
-                    })}
-                  </ul>
-                )}
                 {retrying && <p className="text-xs text-muted">{t("retryNote")}</p>}
               </div>
             </div>
+          <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs : (choice ?? "")} rate={speechRate} />
         </LessonFeedback>
       ) : (
         <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">

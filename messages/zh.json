@@ -111,7 +111,18 @@
     "quit": "退出",
     "reviewTag": "复习",
     "loadError": "无法打开课程。",
-    "listenFallback": "没有语音，请看拼音："
+    "listenFallback": "没有语音，请看拼音：",
+    "correctWord": "正确词语",
+    "replayCorrect": "重听正确词语",
+    "correctPairs": "正确配对",
+    "yourAnswer": "你的答案",
+    "explain_mc_meaning": "{hanzi}（{pinyin}）的意思是：{meaning}。",
+    "explain_hanzi_to_pinyin": "{hanzi}的读音是{pinyin}。",
+    "explain_pinyin_to_hanzi": "{pinyin}是{hanzi}的读音。",
+    "explain_listening": "刚才听到的是{hanzi}（{pinyin}）：{meaning}。",
+    "explain_matching": "{hanzi}（{pinyin}）对应：{meaning}。",
+    "explainRight": "你的答案与上方正确答案一致。",
+    "explainWrong": "你的答案与上方正确答案不一致。请对照汉字、拼音和释义。"
   },
   "review": {
     "title": "复习",

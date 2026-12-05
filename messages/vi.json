@@ -111,7 +111,18 @@
     "quit": "Thoát",
     "reviewTag": "Ôn lại",
     "loadError": "Không mở được bài học.",
-    "listenFallback": "Không có giọng đọc, hãy đọc pinyin:"
+    "listenFallback": "Không có giọng đọc, hãy đọc pinyin:",
+    "correctWord": "Từ đúng",
+    "replayCorrect": "Nghe lại từ đúng",
+    "correctPairs": "Các cặp đúng",
+    "yourAnswer": "Đáp án của bạn",
+    "explain_mc_meaning": "{hanzi} ({pinyin}) có nghĩa: {meaning}.",
+    "explain_hanzi_to_pinyin": "{hanzi} được đọc là {pinyin}.",
+    "explain_pinyin_to_hanzi": "{pinyin} là cách đọc của {hanzi}.",
+    "explain_listening": "Từ vừa nghe là {hanzi} ({pinyin}): {meaning}.",
+    "explain_matching": "{hanzi} ({pinyin}) ghép với nghĩa: {meaning}.",
+    "explainRight": "Đáp án bạn chọn khớp với đáp án đúng ở trên.",
+    "explainWrong": "Đáp án bạn chọn không khớp với đáp án đúng ở trên. Hãy đối chiếu chữ, pinyin và nghĩa."
   },
   "review": {
     "title": "Ôn tập",

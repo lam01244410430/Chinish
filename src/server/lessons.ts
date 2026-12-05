@@ -62,7 +62,7 @@ async function loadAttempt(userId: string, lessonId: string, attemptId: string) 
 export async function answerExercise(userId: string, lessonId: string, attemptId: string, exerciseIndex: number, answer: Answer) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
   if (attempt.completedAt) throw badRequest("Attempt is already submitted");
-  const { keys } = attempt.exercises as unknown as Stored;
+  const { keys, exercises } = attempt.exercises as unknown as Stored;
   const key = keys[exerciseIndex];
   if (!key) throw badRequest("Unknown exercise");
   const answers = attempt.answers as unknown as StoredAnswers;
@@ -73,7 +73,13 @@ export async function answerExercise(userId: string, lessonId: string, attemptId
     answers[exerciseIndex] = { answer, correct };
     await db.lessonAttempt.update({ where: { id: attempt.id }, data: { answers } });
   }
-  return { correct, correctAnswer: key.type === "matching" ? key.pairs : key.correct };
+  const exercise = exercises[exerciseIndex]!;
+  const ids = exercise.type === "matching" ? [...exercise.left, ...exercise.right].map((o) => o.id) : exercise.options.map((o) => o.id);
+  const words = await db.word.findMany({ where: { id: { in: [...new Set([...key.wordIds, ...ids])] } }, select: wordSelect });
+  return {
+    correct, correctAnswer: key.type === "matching" ? key.pairs : key.correct,
+    explanation: { words: words.map((w) => ({ id: w.id, simplified: w.simplified, pinyin: w.pinyinMarks, meaningEn: w.meaningEn, meaningVi: w.meaningVi })) },
+  };
 }
 
 export async function submitLesson(userId: string, lessonId: string, attemptId: string, now = new Date()) {
