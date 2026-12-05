@@ -34,6 +34,14 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await page.getByRole("tab", { name: "Chữ", exact: true }).click();
   await expect(page.locator("svg.hw")).toHaveCount(2);
   await expect(page.getByRole("tabpanel", { name: "Chữ", exact: true }).getByRole("link")).toHaveCount(2);
+  await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
+  const characterPanel = page.getByRole("tabpanel", { name: "Chữ", exact: true });
+  await expect(characterPanel.getByRole("link")).toHaveText(["學", "習"]);
+  await expect(characterPanel.getByRole("img", { name: "學", exact: true })).toBeVisible();
+  await expect(characterPanel.getByRole("img", { name: "習", exact: true })).toBeVisible();
+  await expect(characterPanel.locator("svg.hw")).toHaveCount(2);
+  await page.getByRole("button", { name: "Giản thể", exact: true }).click();
+  await expect(characterPanel.getByRole("link")).toHaveText(["学", "习"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("searchbox").fill("nihao");
   await expect(page.getByRole("list", { name: "Gợi ý" }).getByRole("link").first()).toContainText("你好");

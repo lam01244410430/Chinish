@@ -36,3 +36,17 @@ export function segmentKnownWords(text: string, words: WordSummary[]) {
   }
   return tokens;
 }
+
+/** Character links and readings follow the selected script and existing dictionary data. */
+export function wordCharacters(word: Pick<WordSummary, "id" | "simplified" | "traditional" | "pinyin">, characters: WordSummary[], traditional: boolean) {
+  const script = traditional ? "traditional" : "simplified";
+  const chars = [...word[script]].filter(hasHan);
+  const syllables = word.pinyin.trim().split(/\s+/);
+  return chars.map((char, i) => {
+    const pinyin = syllables.length === chars.length ? syllables[i] : undefined;
+    const matches = characters.filter((entry) => entry[script] === char);
+    const entry = matches.find((entry) => entry.pinyin.toLowerCase() === pinyin?.toLowerCase())
+      ?? matches[0] ?? (chars.length === 1 ? word : null);
+    return { char, entry, pinyin: pinyin || entry?.pinyin || undefined };
+  });
+}
