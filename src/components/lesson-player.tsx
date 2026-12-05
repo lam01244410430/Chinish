@@ -196,6 +196,8 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
       job.running = false;
       if (generation.current === epoch && error instanceof ClientApiError && error.code === "attempt_closed") {
         setAttemptClosed(true);
+        setFeedback(null);
+        feedbackRef.current = null;
         setRequestError(true);
         actionLock.current = false;
         setBusy(false);
