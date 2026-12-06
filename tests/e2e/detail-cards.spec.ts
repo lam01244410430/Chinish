@@ -283,6 +283,17 @@ test("scroll spy uses the passed main section instead of the sticky Characters r
   await expect(page.locator('.word-detail-nav a[aria-current="true"]')).toHaveAttribute("href", "#meanings");
 });
 
+test("clicking the final section keeps it active when scrolling reaches the page bottom", async ({ page }) => {
+  await page.goto(`/dictionary/${cardWordId}`);
+  const lastLink = page.locator(".word-detail-nav a[href]").last();
+  const href = await lastLink.getAttribute("href");
+  expect(href).toBeTruthy();
+  await lastLink.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await page.waitForTimeout(1100);
+  await expect(lastLink).toHaveAttribute("aria-current", "true");
+});
+
 test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${learning.id}`);

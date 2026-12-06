@@ -91,6 +91,8 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   const sectionsRef = useRef<{ id: string; label: string }[]>([]);
   const stickyOffsetRef = useRef(0);
   const scrollSpyPausedRef = useRef(false);
+  const lastClickedSectionRef = useRef<number | null>(null);
+  const userScrollIntentRef = useRef(false);
   const scrollEndHandlerRef = useRef<(() => void) | null>(null);
   const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = traditional ? word.traditional : word.simplified;
@@ -147,15 +149,34 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
 
   const updateActiveFromScroll = useCallback(() => {
     if (scrollSpyPausedRef.current) return;
-    if (window.scrollY <= 0) {
-      setActiveSection(0);
-      return;
-    }
     const main = wordDetailGridRef.current?.querySelector(".word-detail-main");
     const side = wordDetailGridRef.current?.querySelector(".word-detail-side");
     const sideBesideMain = main && side
       ? side.getBoundingClientRect().left >= main.getBoundingClientRect().right - 1
       : false;
+    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    if (atBottom) {
+      const clickedIndex = lastClickedSectionRef.current;
+      const clickedId = clickedIndex === null ? undefined : sectionsRef.current[clickedIndex]?.id;
+      const clickedTop = clickedId ? document.getElementById(clickedId)?.getBoundingClientRect().top : undefined;
+      if (clickedIndex !== null && clickedTop !== undefined && clickedTop >= 0 && clickedTop <= window.innerHeight) {
+        setActiveSection(clickedIndex);
+        return;
+      }
+    }
+    if (window.scrollY <= 0) {
+      setActiveSection(0);
+      return;
+    }
+    if (atBottom) {
+      const lastVisible = sectionsRef.current.reduce((last, { id }, index) => {
+        const section = document.getElementById(id);
+        if (sideBesideMain && section?.closest(".word-detail-side")) return last;
+        return section && section.getBoundingClientRect().top < window.innerHeight ? index : last;
+      }, 0);
+      setActiveSection(lastVisible);
+      return;
+    }
     const passed: number[] = [];
     sectionsRef.current.forEach(({ id }, index) => {
       const section = document.getElementById(id);
@@ -206,6 +227,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
 
   useEffect(() => {
     const syncHistory = () => {
+      lastClickedSectionRef.current = null;
       const previousHandler = scrollEndHandlerRef.current;
       if (previousHandler) window.removeEventListener("scrollend", previousHandler);
       scrollEndHandlerRef.current = null;
@@ -233,6 +255,39 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     };
   }, [updateActiveFromScroll]);
 
+  useEffect(() => {
+    const markUserScrollIntent = () => {
+      userScrollIntentRef.current = true;
+      window.setTimeout(() => {
+        userScrollIntentRef.current = false;
+      }, 100);
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY !== 0) markUserScrollIntent();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
+      markUserScrollIntent();
+    };
+    const onScroll = () => {
+      if (!userScrollIntentRef.current) return;
+      userScrollIntentRef.current = false;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      if (!atBottom) lastClickedSectionRef.current = null;
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchmove", markUserScrollIntent, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchmove", markUserScrollIntent);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
   const pauseScrollSpy = () => {
     scrollSpyPausedRef.current = true;
     const previousHandler = scrollEndHandlerRef.current;
@@ -256,6 +311,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     const section = sectionsRef.current[index];
     const target = section ? document.getElementById(section.id) : null;
     if (!section || !target) return;
+    lastClickedSectionRef.current = index;
     const resume = pauseScrollSpy();
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setActiveSection(index);
