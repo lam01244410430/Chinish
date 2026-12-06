@@ -20,6 +20,10 @@ UI languages: Simplified Chinese (`zh`), Vietnamese (`vi`), English (`en`).
 | Content of both sources | No Vietnamese meanings and no example sentences in either |
 | `你好` | Not an HSK 3.0 term; present in CC-CEDICT (`/hello; hi/`) |
 
+## Third-party component
+
+- [React Bits GooeyNav](https://reactbits.dev/r/GooeyNav-TS-TW.json) by David Haz is licensed under MIT + Commons Clause. It may be used in apps, but the component itself must not be resold.
+
 ## 2. Screens
 
 Every screen has loading, empty and error states. Light mode only.

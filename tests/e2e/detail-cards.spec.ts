@@ -142,31 +142,34 @@ test("detail cards render in order with numbered senses, relations and highlight
       return { left, right, top, bottom, width };
     };
     return {
-      nav: rect(".word-detail-nav"),
+      nav: rect(".word-detail-nav-sticky"),
+      main: rect(".word-detail-main"),
       meanings: rect("#meanings"),
       characters: rect("#characters"),
       wrapper: rect("[data-dictionary-wide]"),
     };
   });
-  expect(wide.nav.right).toBeLessThanOrEqual(wide.meanings.left);
+  expect(wide.nav.left).toBeGreaterThanOrEqual(wide.main.left);
+  expect(wide.nav.right).toBeLessThanOrEqual(wide.main.right);
   expect(wide.characters.left).toBeGreaterThanOrEqual(wide.meanings.right);
   expect(wide.wrapper.width).toBeGreaterThanOrEqual(1440 - 64 - 2);
 
   await page.setViewportSize({ width: 1100, height: 800 });
   await capture(page, "detail-1100x800.png", true);
   const medium = await page.evaluate(() => {
-    const nav = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
+    const nav = document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect();
+    const header = document.querySelector(".word-detail-main > section")!.getBoundingClientRect();
     const meanings = document.querySelector("#meanings")!.getBoundingClientRect();
     const characters = document.querySelector("#characters")!.getBoundingClientRect();
-    return { navBottom: nav.bottom, meaningsTop: meanings.top, charactersLeft: characters.left, meaningsRight: meanings.right };
+    return { navBottom: nav.bottom, headerTop: header.top, meaningsTop: meanings.top, charactersLeft: characters.left, meaningsRight: meanings.right };
   });
-  expect(medium.navBottom).toBeLessThanOrEqual(medium.meaningsTop);
+  expect(medium.navBottom).toBeLessThanOrEqual(medium.headerTop);
   expect(medium.charactersLeft).toBeGreaterThanOrEqual(medium.meaningsRight);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "detail-390x844.png", true);
   const phone = await page.evaluate(() => {
-    const nav = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
+    const nav = document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect();
     const header = document.querySelector(".word-detail-main > section")!.getBoundingClientRect();
     const meanings = document.querySelector("#meanings")!.getBoundingClientRect();
     const characters = document.querySelector("#characters")!.getBoundingClientRect();
@@ -187,13 +190,14 @@ test("detail cards render in order with numbered senses, relations and highlight
         const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
         return { left, right, top, bottom };
       };
-      return { nav: box(".word-detail-nav"), meanings: box("#meanings"), characters: box("#characters") };
+      return { nav: box(".word-detail-nav-sticky"), main: box(".word-detail-main"), header: box(".word-detail-main > section"), meanings: box("#meanings"), characters: box("#characters") };
     });
     if (size.width < 1280) {
-      expect(boxes.nav.bottom).toBeLessThanOrEqual(boxes.meanings.top);
+      expect(boxes.nav.bottom).toBeLessThanOrEqual(boxes.header.top);
       expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
     } else {
-      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.meanings.left);
+      expect(boxes.nav.left).toBeGreaterThanOrEqual(boxes.main.left);
+      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.main.right);
       expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
     }
   }
@@ -227,6 +231,55 @@ test("keyboard jump activates and focuses a detail section", async ({ page }) =>
   await expect(page).toHaveURL(/#examples$/);
   await page.goBack();
   await expect(page).toHaveURL(wordUrl);
+});
+
+test("Gooey navigation scrolls, tracks the active section, and restores the previous hash", async ({ page }) => {
+  await page.goto(`/dictionary/${cardWordId}#meanings`);
+  const examplesLink = page.locator('.word-detail-nav a[href="#examples"]');
+  await expect(examplesLink).toHaveText("Ví dụ");
+  await examplesLink.click();
+  await expect(examplesLink).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/#examples$/);
+  await expect(page.locator("#examples")).toBeFocused();
+  const examplesPosition = await page.evaluate(() => ({
+    sectionTop: document.querySelector("#examples")!.getBoundingClientRect().top,
+    navBottom: document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect().bottom,
+  }));
+  expect(examplesPosition.sectionTop).toBeGreaterThanOrEqual(examplesPosition.navBottom - 1);
+
+  await page.evaluate(() => {
+    const related = document.querySelector("#related")!;
+    const nav = document.querySelector(".word-detail-nav-sticky")!;
+    const top = related.getBoundingClientRect().top + window.scrollY - nav.getBoundingClientRect().bottom + 1;
+    window.scrollTo({ top, behavior: "auto" });
+  });
+  const relatedLink = page.locator('.word-detail-nav a[href="#related"]');
+  await expect(relatedLink).toHaveAttribute("aria-current", "true");
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#meanings$/);
+  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveAttribute("aria-current", "true");
+});
+
+test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${learning.id}`);
+  const borderWidths = await page.locator("h1 .speech-glyph").evaluateAll((glyphs) =>
+    glyphs.map((glyph) => getComputedStyle(glyph).borderTopWidth),
+  );
+  expect(borderWidths).toEqual(["0px", "0px"]);
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expectNoHorizontalOverflow(page);
+  await page.locator('.word-detail-nav a[href="#characters"]').click();
+  await expect(page.locator('.word-detail-nav a[href="#characters"]')).toHaveAttribute("aria-current", "true");
+  await expectNoHorizontalOverflow(page);
+  const activeLinkIsVisible = await page.evaluate(() => {
+    const scroller = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
+    const link = document.querySelector('.word-detail-nav a[aria-current="true"]')!.getBoundingClientRect();
+    return link.left >= scroller.left && link.right <= scroller.right;
+  });
+  expect(activeLinkIsVisible).toBe(true);
 });
 
 test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {

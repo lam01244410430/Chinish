@@ -104,14 +104,40 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .word-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "nav" "main" "side";
+  grid-template-areas: "main" "side";
   gap: 24px;
   min-width: 0;
 }
-.word-detail-nav { grid-area: nav; }
 .word-detail-main { grid-area: main; min-width: 0; }
 .word-detail-side { grid-area: side; min-width: 0; align-self: start; }
-.word-detail-grid [id] { scroll-margin-top: 80px; }
+.word-detail-nav-sticky {
+  position: sticky;
+  top: var(--word-detail-header-height, 0px);
+  z-index: 20;
+  background: var(--color-paper);
+}
+.word-detail-nav {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-block: -72px;
+  padding: 72px;
+  scroll-padding-inline: 72px;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.word-detail-nav-gooey {
+  width: max-content;
+  max-width: none;
+}
+.word-detail-nav-gooey > div > ul {
+  width: max-content;
+  flex-wrap: nowrap;
+}
+.word-detail-nav::-webkit-scrollbar { display: none; }
+.word-detail-grid [id] {
+  scroll-margin-top: calc(var(--word-detail-header-height, 0px) + var(--word-detail-nav-height, 0px));
+}
 .wrap-anywhere { overflow-wrap: anywhere; }
 .dictionary-row-gloss {
   display: -webkit-box;
@@ -134,27 +160,18 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 @media (min-width: 1024px) and (max-width: 1279px) {
   .word-detail-grid {
     grid-template-columns: minmax(0, 1fr) 264px;
-    grid-template-areas: "nav nav" "main side";
+    grid-template-areas: "main side";
   }
 }
 @media (min-width: 1280px) {
   .word-detail-grid {
-    grid-template-columns: clamp(176px, 16vw, 224px) minmax(0, 1fr) clamp(260px, 20vw, 320px);
-    grid-template-areas: "nav main side";
-  }
-  .word-detail-nav {
-    align-self: start;
-    position: sticky;
-    top: 72px;
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100vh - 88px);
-    overflow: auto;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 20vw, 320px);
+    grid-template-areas: "main side";
   }
   .word-detail-side {
     position: sticky;
-    top: 72px;
-    max-height: calc(100vh - 88px);
+    top: var(--word-detail-header-height, 0px);
+    max-height: calc(100vh - var(--word-detail-header-height, 0px));
     overflow: auto;
   }
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Copy, Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
@@ -13,6 +13,7 @@ import { SpeakButton } from "./speak-button";
 import { TonePinyin } from "./tone-pinyin";
 import { HanziStroke } from "./hanzi-stroke";
 import { WordRow } from "./word-row";
+import GooeyNav from "./reactbits/gooey-nav";
 
 const POS_COLORS = ["bg-jade-soft text-jade-dark", "bg-brand-soft text-brand-dark", "bg-blue-50 text-blue-800", "bg-amber-50 text-amber-800"];
 
@@ -83,6 +84,15 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const [activeSection, setActiveSection] = useState(0);
+  const wordDetailGridRef = useRef<HTMLDivElement>(null);
+  const stickyNavRef = useRef<HTMLDivElement>(null);
+  const navScrollRef = useRef<HTMLDivElement>(null);
+  const sectionsRef = useRef<{ id: string; label: string }[]>([]);
+  const stickyOffsetRef = useRef(0);
+  const scrollSpyPausedRef = useRef(false);
+  const scrollEndHandlerRef = useRef<(() => void) | null>(null);
+  const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = traditional ? word.traditional : word.simplified;
   const chars = wordCharacters(word, characters, traditional);
   const meaningLanguage = dictionaryMeaningLanguage(locale);
@@ -118,7 +128,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   });
   const hasMeanings = word.senses.some((sense) => dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null) || legacyMeanings.length > 0;
 
-  const sections: { id: string; label: string }[] = [
+  const sections = useMemo<{ id: string; label: string }[]>(() => [
     { id: "meanings", label: t("meanings") },
     ...(alternates.length ? [{ id: "alternates", label: t("alternates") }] : []),
     ...(sameSpelling.length ? [{ id: "same-spelling", label: t("sameSpelling") }] : []),
@@ -129,34 +139,167 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     ...(grammar.length ? [{ id: "usage", label: t("usageNotes") }] : []),
     ...(related.length ? [{ id: "related", label: t("related") }] : []),
     ...(contributions ? [{ id: "contributions", label: t("contributions") }] : []),
-  ];
+  ], [alternates.length, sameSpelling.length, showExamplesCard, word.synonyms.length, word.antonyms.length, grammar.length, related.length, contributions, t]);
+
+  useEffect(() => {
+    sectionsRef.current = sections;
+  }, [sections]);
+
+  const updateActiveFromScroll = useCallback(() => {
+    if (scrollSpyPausedRef.current) return;
+    if (window.scrollY <= 0) {
+      setActiveSection(0);
+      return;
+    }
+    const passed: { index: number; top: number }[] = [];
+    sectionsRef.current.forEach(({ id }, index) => {
+      const section = document.getElementById(id);
+      if (!section) return;
+      const top = section.getBoundingClientRect().top;
+      if (top <= stickyOffsetRef.current) passed.push({ index, top });
+    });
+    passed.sort((a, b) => a.top - b.top || a.index - b.index);
+    setActiveSection(passed.at(-1)?.index ?? 0);
+  }, []);
+
+  useEffect(() => {
+    const grid = wordDetailGridRef.current;
+    const stickyNav = stickyNavRef.current;
+    if (!grid || !stickyNav) return;
+    const header = document.querySelector<HTMLElement>("header.sticky");
+    const targets = sectionsRef.current
+      .map(({ id }) => document.getElementById(id))
+      .filter((section): section is HTMLElement => section instanceof HTMLElement);
+    let intersectionObserver: IntersectionObserver | null = null;
+    const measureAndObserve = () => {
+      const headerHeight = header?.getBoundingClientRect().height ?? 0;
+      const navHeight = stickyNav.querySelector("nav")?.getBoundingClientRect().height ?? stickyNav.getBoundingClientRect().height;
+      stickyOffsetRef.current = headerHeight + navHeight;
+      grid.style.setProperty("--word-detail-header-height", `${headerHeight}px`);
+      grid.style.setProperty("--word-detail-nav-height", `${navHeight}px`);
+      intersectionObserver?.disconnect();
+      const topInset = Math.max(0, Math.round(stickyOffsetRef.current));
+      const bottomInset = Math.max(0, Math.round(window.innerHeight - stickyOffsetRef.current - 1));
+      intersectionObserver = new IntersectionObserver(updateActiveFromScroll, {
+        rootMargin: `-${topInset}px 0px -${bottomInset}px 0px`,
+        threshold: 0,
+      });
+      targets.forEach((section) => intersectionObserver?.observe(section));
+      updateActiveFromScroll();
+    };
+    const resizeObserver = new ResizeObserver(measureAndObserve);
+    if (header) resizeObserver.observe(header);
+    resizeObserver.observe(stickyNav);
+    window.addEventListener("resize", measureAndObserve);
+    measureAndObserve();
+    return () => {
+      intersectionObserver?.disconnect();
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", measureAndObserve);
+    };
+  }, [updateActiveFromScroll]);
+
+  useEffect(() => {
+    const syncHistory = () => {
+      const previousHandler = scrollEndHandlerRef.current;
+      if (previousHandler) window.removeEventListener("scrollend", previousHandler);
+      scrollEndHandlerRef.current = null;
+      if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+      scrollEndTimerRef.current = null;
+      scrollSpyPausedRef.current = false;
+      const id = window.location.hash.slice(1);
+      const index = sectionsRef.current.findIndex((section) => section.id === id);
+      if (index >= 0) {
+        setActiveSection(index);
+        document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "auto" });
+      } else {
+        updateActiveFromScroll();
+      }
+    };
+    syncHistory();
+    window.addEventListener("popstate", syncHistory);
+    window.addEventListener("hashchange", syncHistory);
+    return () => {
+      window.removeEventListener("popstate", syncHistory);
+      window.removeEventListener("hashchange", syncHistory);
+      const previousHandler = scrollEndHandlerRef.current;
+      if (previousHandler) window.removeEventListener("scrollend", previousHandler);
+      if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+    };
+  }, [updateActiveFromScroll]);
+
+  const pauseScrollSpy = () => {
+    scrollSpyPausedRef.current = true;
+    const previousHandler = scrollEndHandlerRef.current;
+    if (previousHandler) window.removeEventListener("scrollend", previousHandler);
+    if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+    const resume = () => {
+      if (scrollEndHandlerRef.current !== resume) return;
+      scrollEndHandlerRef.current = null;
+      if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+      scrollEndTimerRef.current = null;
+      scrollSpyPausedRef.current = false;
+      updateActiveFromScroll();
+    };
+    scrollEndHandlerRef.current = resume;
+    window.addEventListener("scrollend", resume, { once: true });
+    scrollEndTimerRef.current = setTimeout(resume, 1000);
+    return resume;
+  };
+
+  const navigateToSection = (index: number) => {
+    const section = sectionsRef.current[index];
+    const target = section ? document.getElementById(section.id) : null;
+    if (!section || !target) return;
+    const resume = pauseScrollSpy();
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setActiveSection(index);
+    target.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+    target.focus({ preventScroll: true });
+    if (window.location.hash !== `#${section.id}`) window.history.pushState(null, "", `#${section.id}`);
+    if (reducedMotion) window.requestAnimationFrame(resume);
+  };
+
+  const handleNavClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!link) return;
+    event.preventDefault();
+    const id = link.getAttribute("href")?.slice(1);
+    const index = sectionsRef.current.findIndex((section) => section.id === id);
+    if (index === activeSection) navigateToSection(index);
+  };
+
+  const activeSectionId = sections[activeSection]?.id;
+  useEffect(() => {
+    if (!activeSectionId) return;
+    const link = Array.from(navScrollRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])
+      .find((anchor) => anchor.getAttribute("href") === `#${activeSectionId}`);
+    link?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeSectionId]);
 
   return (
-    <div className="word-detail-grid">
-      <nav className="word-detail-nav card flex flex-nowrap gap-2 overflow-x-auto p-2" aria-label={t("jumpTo")}>
-        {sections.map((s) => <a
-          key={s.id}
-          href={`#${s.id}`}
-          className="flex min-h-11 shrink-0 items-center rounded-full border border-line bg-white px-3 text-sm font-semibold text-brand hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
-          onClick={(e) => {
-            e.preventDefault();
-            const id = s.id;
-            const target = document.getElementById(id);
-            if (!target) return;
-            target.scrollIntoView({ block: "start" });
-            target.focus({ preventScroll: true });
-            if (location.hash !== `#${id}`) history.pushState(null, "", `#${id}`);
-          }}
-        >{s.label}</a>)}
-      </nav>
+    <div className="word-detail-grid" ref={wordDetailGridRef}>
       <div className="word-detail-main flex min-w-0 flex-col gap-5">
+      <div className="word-detail-nav-sticky" ref={stickyNavRef}>
+        <div className="word-detail-nav" ref={navScrollRef} onClickCapture={handleNavClickCapture}>
+          <GooeyNav
+            ariaLabel={t("jumpTo")}
+            items={sections.map(({ id, label }) => ({ label, href: `#${id}` }))}
+            activeIndex={activeSection}
+            onChange={(index) => navigateToSection(index)}
+            theme="light"
+            color="#d9363e"
+            activeTextColor="#fff"
+            size="sm"
+            className="word-detail-nav-gooey"
+          />
+        </div>
+      </div>
       <section className="card flex flex-wrap items-center gap-5 p-4 sm:p-6">
-        <h1 className="hanzi flex flex-wrap gap-1 text-4xl font-medium leading-none sm:text-5xl lg:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
+        <h1 className="hanzi wrap-anywhere text-4xl font-medium leading-none sm:text-5xl lg:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
           {glyphHighlight(text, headerPlayback).map((glyph, i) => (
-            <span key={i} className="practice-square flex h-14 w-14 items-center justify-center border border-line sm:h-16 sm:w-16 lg:h-20 lg:w-20">
-              <span className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
-            </span>
+            <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
           ))}
         </h1>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
