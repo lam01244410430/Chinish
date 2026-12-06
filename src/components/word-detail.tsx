@@ -160,7 +160,18 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
           ))}
         </h1>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="wrap-anywhere text-2xl font-semibold" data-testid="pinyin"><TonePinyin text={word.pinyin} /></div>
+          <div className="wrap-anywhere text-2xl font-semibold" data-testid="pinyin">
+            <TonePinyin text={word.pinyin} />
+            {word.hanViet !== null && (
+              <span
+                className="ml-2 inline-block rounded-full bg-brand-soft px-2 py-1 align-middle text-sm font-bold text-brand-dark"
+                data-testid="hanviet"
+                lang="vi"
+                role="group"
+                aria-label={t("hanVietLabel")}
+              >[{word.hanViet.toLocaleUpperCase("vi")}]</span>
+            )}
+          </div>
           <SpeakButton text={text} onPlaybackState={setHeaderPlayback} />
           <div className="flex flex-wrap gap-2">
             <HskBadge level={word.hskLevel} />
@@ -305,7 +316,10 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       )}
 
       {contributions}
-      <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{t("source")}</p>
+      <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">
+        {t("source")}
+        {word.hanViet !== null && <span className="mt-1 block">{t("hanVietSource")}</span>}
+      </p>
       </div>
       <section id="characters" tabIndex={-1} className="word-detail-side card space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
         <h2 className="font-bold">{t("characters")}</h2>

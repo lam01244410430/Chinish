@@ -59,6 +59,8 @@
     "noVoice": "Trình duyệt này không có giọng đọc tiếng Trung.",
     "traditional": "Phồn thể",
     "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi.",
+    "hanVietLabel": "Âm Hán-Việt",
+    "hanVietSource": "Âm Hán-Việt: ph0ngp/hanviet-pinyin-wordlist (MIT)",
     "copy": "Copy",
     "copied": "Đã copy",
     "copyError": "Không copy được. Hãy chọn chữ để copy.",
