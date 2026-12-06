@@ -1,13 +1,20 @@
 import { createReadStream } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { put } from "@vercel/blob";
+import { get, put } from "@vercel/blob";
 import manifest from "../data/official-papers.json";
 
 type Paper = { id: string; pages: number };
 const papers = manifest as Paper[];
 const sourceDir = path.resolve(process.env.OFFICIAL_PAPERS_DIR ?? path.join(process.cwd(), "data", "official"));
 const concurrency = 4;
+
+async function installedIds(): Promise<Set<string>> {
+  const result = await get("official/installed.json", { access: "private" });
+  if (!result) return new Set();
+  const marker = JSON.parse(await new Response(result.stream).text()) as { ids?: unknown };
+  return new Set(Array.isArray(marker.ids) ? marker.ids.filter((id): id is string => typeof id === "string") : []);
+}
 
 async function uploadPaper(paper: Paper): Promise<boolean> {
   const dir = path.join(sourceDir, paper.id);
@@ -52,24 +59,36 @@ async function uploadPaper(paper: Paper): Promise<boolean> {
 async function main() {
   if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Error("BLOB_READ_WRITE_TOKEN is required");
   const uploaded = new Set<string>();
+  const failed = new Set<string>();
   let next = 0;
   await Promise.all(Array.from({ length: concurrency }, async () => {
     while (next < papers.length) {
       const paper = papers[next++]!;
       try {
         if (await uploadPaper(paper)) uploaded.add(paper.id);
+        else failed.add(paper.id);
       } catch (error) {
+        failed.add(paper.id);
         console.error(`${paper.id}: upload failed (${error instanceof Error ? error.message : "unknown error"})`);
       }
     }
   }));
-  await put("official/installed.json", JSON.stringify({ ids: papers.map((paper) => paper.id).filter((id) => uploaded.has(id)) }), {
+  if (failed.size) console.error(`not uploaded: ${[...failed].join(", ")}`);
+  if (uploaded.size === 0) {
+    console.error("No papers uploaded; installed marker unchanged");
+    process.exitCode = 1;
+    return;
+  }
+  const existing = await installedIds();
+  const ids = papers.map((paper) => paper.id).filter((id) => existing.has(id) || uploaded.has(id));
+  await put("official/installed.json", JSON.stringify({ ids }), {
     access: "private",
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
   });
-  console.log(`installed marker: ${uploaded.size}/${papers.length} papers`);
+  console.log(`installed marker: ${ids.length}/${papers.length} papers (${uploaded.size} uploaded this run)`);
+  if (failed.size) process.exitCode = 1;
 }
 
 main().catch((error: unknown) => {
