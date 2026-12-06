@@ -271,10 +271,10 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       markUserScrollIntent();
     };
     const onScroll = () => {
-      if (!userScrollIntentRef.current) return;
+      const userInitiated = userScrollIntentRef.current;
       userScrollIntentRef.current = false;
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      if (!atBottom) lastClickedSectionRef.current = null;
+      if (!atBottom && (userInitiated || !scrollSpyPausedRef.current)) lastClickedSectionRef.current = null;
     };
     window.addEventListener("wheel", onWheel, { passive: true });
     window.addEventListener("touchmove", markUserScrollIntent, { passive: true });
