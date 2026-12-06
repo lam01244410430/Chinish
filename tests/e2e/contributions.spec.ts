@@ -439,7 +439,7 @@ test("contributions: guest moderation page 404s; example with optional fields go
   await db.user.delete({ where: { id: exId } });
 });
 
-test("reactions persist and approved replies stay within a visible root thread", async ({ browser }) => {
+test("reactions persist and approved replies stay within a visible root thread", async ({ browser }, testInfo) => {
   const rootBody = `Thread root ${stamp}`;
   const anonymousBody = `Anonymous root ${stamp}`;
   const threadAuthorEmail = `contrib-thread-${stamp}@example.com`;
@@ -520,18 +520,18 @@ test("reactions persist and approved replies stay within a visible root thread",
     await rootCard.getByRole("button", { name: /Xem \d+ trả lời/ }).click();
     await expect(rootCard.getByRole("button", { name: "Thích", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
     await contributions.evaluate((element) => element.scrollIntoView({ block: "start" }));
-    await voter.screenshot({ path: "/home/ubuntu/screens/threads/detail-1440x900.png" });
+    await voter.screenshot({ path: testInfo.outputPath("detail-1440x900.png") });
     await voter.setViewportSize({ width: 320, height: 568 });
     await rootCard.evaluate((element) => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 120));
     expect(await voter.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await voter.screenshot({ path: "/home/ubuntu/screens/threads/detail-320x568.png" });
+    await voter.screenshot({ path: testInfo.outputPath("detail-320x568.png") });
     await rootCard.getByRole("button", { name: "Trả lời", exact: true }).click();
     const replyTextarea = voter.locator(`#reply-body-${root.id}`);
     await replyTextarea.scrollIntoViewIfNeeded();
     await expect(replyTextarea).toBeFocused();
     await expect(voter.getByRole("button", { name: "Gửi để duyệt", exact: true })).toBeInViewport();
     expect(await voter.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await voter.screenshot({ path: "/home/ubuntu/screens/threads/reply-composer-320x568.png" });
+    await voter.screenshot({ path: testInfo.outputPath("reply-composer-320x568.png") });
     const replyDraft = `Reply draft ${stamp}`;
     await replyTextarea.fill(replyDraft);
     await rootCard.getByRole("button", { name: "Trả lời", exact: true }).click();
@@ -545,7 +545,7 @@ test("reactions persist and approved replies stay within a visible root thread",
     const pendingReplyCard = moderator.locator("article", { hasText: `Conflict reply ${stamp}` });
     await expect(pendingReplyCard).toContainText(rootBody);
     await pendingReplyCard.scrollIntoViewIfNeeded();
-    await moderator.screenshot({ path: "/home/ubuntu/screens/threads/moderation-pending-reply-1440x900.png" });
+    await moderator.screenshot({ path: testInfo.outputPath("moderation-pending-reply-1440x900.png") });
     await moderator.goto(`/moderation/contributions?status=approved`);
     await moderator.locator("article").filter({ has: moderator.getByText(rootBody, { exact: true }) }).getByRole("button", { name: "Ẩn", exact: true }).click();
     await moderator.goto("/moderation/contributions");
