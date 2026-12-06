@@ -30,6 +30,6 @@ describe("hanziTree", () => {
 
   it("returns only unambiguous character readings", () => {
     expect(hanVietCharReading("子")).toBe("tử");
-    expect(hanVietCharReading("行")).toBeNull();
+    expect(hanVietCharReading("仿")).toBeNull();
   });
 });
