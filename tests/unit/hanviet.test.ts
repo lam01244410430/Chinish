@@ -15,10 +15,22 @@ describe("hanVietReading", () => {
     expect(hanVietReading(traditional, pinyin)).toBe(expected);
   });
 
+  it.each([
+    ["不太", "bù tài", "bất thái"],
+    ["效仿", "xiàofǎng", null],
+    ["有勁兒", "yǒujìnr", null],
+    ["難以想象", "nányǐ-xiǎngxiàng", "nan dĩ tưởng tượng"],
+    ["很難說", "hěn nánshuō", "ngận nan thuyết"],
+    ["綠", "Lǜ", "lục"],
+  ])("reads tone-marked pinyin for %s (%s)", (traditional, pinyin, expected) => {
+    expect(hanVietReading(traditional, pinyin)).toBe(expected);
+  });
+
   it("returns null when a character reading is ambiguous or missing", () => {
     expect(hanVietReading("銀行", "yin2 hang2")).toBeNull();
     expect(hanVietReading("學習", "xue2")).toBeNull();
     expect(hanVietReading("A", "a1")).toBeNull();
+    expect(hanVietReading("不", "xyzq")).toBeNull();
   });
 
   it("contains no empty strings in the generated index", () => {
