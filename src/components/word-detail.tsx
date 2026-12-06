@@ -119,6 +119,7 @@ function SectionHeading({ id, label, count, expanded, onToggle }: {
 function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
   word: WordSummary; locale: string; query?: string; playbackState: PlaybackState; onPlaybackState: (state: PlaybackState) => void;
 }) {
+  const [unavailableMessage, setUnavailableMessage] = useState("");
   const parts = query ? highlightWordInExample(word.simplified, query, query) : [{ text: word.simplified, highlighted: false }];
   const gloss = dictionaryGloss(locale, word.meaningEn, word.meaningVi);
   let offset = 0;
@@ -144,9 +145,18 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
         {gloss && (
           <span className="dictionary-row-gloss mt-auto block text-xs text-muted">{gloss}</span>
         )}
+        {unavailableMessage && <span data-testid="word-card-no-voice" className="block line-clamp-2 text-xs text-muted">{unavailableMessage}</span>}
       </Link>
       <span className="absolute right-2 top-2 z-10 inline-flex w-fit">
-        <SpeakButton text={word.simplified} size={14} compact className="!h-7 !min-h-7 !w-7 !min-w-7" onPlaybackState={onPlaybackState} />
+        <SpeakButton
+          text={word.simplified}
+          size={14}
+          compact
+          className="!h-7 !min-h-7 !w-7 !min-w-7"
+          onPlaybackState={onPlaybackState}
+          onPlaybackResult={(ok) => { if (ok) setUnavailableMessage(""); }}
+          onUnavailable={setUnavailableMessage}
+        />
       </span>
     </li>
   );

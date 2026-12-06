@@ -5,14 +5,16 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { glyphHighlight, NORMAL_SPEECH_RATE, playSpeech, SLOW_SPEECH_RATE, type PlaybackHandle, type PlaybackState } from "@/lib/speech";
 
-export function SpeakButton({ text, size = 20, className = "", label, large = false, compact = false, onPlaybackResult, allowSlow = false, onPlaybackState, showText = false }: {
+export function SpeakButton({ text, size = 20, className = "", label, large = false, compact = false, onPlaybackResult, allowSlow = false, onPlaybackState, onUnavailable, showText = false }: {
   text: string; size?: number; className?: string; label?: string; large?: boolean;
   compact?: boolean;
   onPlaybackResult?: (ok: boolean) => void; allowSlow?: boolean;
-  onPlaybackState?: (state: PlaybackState) => void; showText?: boolean;
+  onPlaybackState?: (state: PlaybackState) => void; onUnavailable?: (message: string) => void; showText?: boolean;
 }) {
   const t = useTranslations("word");
   const ta = useTranslations("audio");
+  const listenLabel = label ?? t("listen");
+  const noVoiceLabel = t("noVoice");
   const [noVoice, setNoVoice] = useState(false);
   const [playbackState, setPlaybackState] = useState<PlaybackState>({ status: "idle" });
   const handleRef = useRef<PlaybackHandle | null>(null);
@@ -35,6 +37,7 @@ export function SpeakButton({ text, size = 20, className = "", label, large = fa
     playingRateRef.current = handle ? rate : null;
     setNoVoice(!handle);
     if (!handle) {
+      onUnavailable?.(noVoiceLabel);
       const idle = { status: "idle" } as const;
       setPlaybackState(idle);
       onPlaybackState?.(idle);
@@ -47,8 +50,6 @@ export function SpeakButton({ text, size = 20, className = "", label, large = fa
     ? "speak-button inline-flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] transition active:translate-y-1 active:shadow-none"
     : `speak-button inline-flex ${compact ? "h-9 min-h-9 w-9 min-w-9" : "h-11 min-w-11"} items-center justify-center rounded-full bg-brand-soft text-brand transition hover:bg-brand hover:text-white`} ${compact && noVoice ? "!bg-paper !text-muted !opacity-60 !cursor-not-allowed" : ""} focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/40 ${className}`;
   const glyphs = showText ? glyphHighlight(text, playbackState) : [];
-  const listenLabel = label ?? t("listen");
-  const noVoiceLabel = t("noVoice");
 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">

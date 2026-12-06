@@ -141,6 +141,18 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
   const status = card.getByRole("status");
   await expect(status).toContainText(warning);
   await expect(status).toHaveClass(/sr-only/);
+  const visibleWarning = card.getByTestId("word-card-no-voice");
+  await expect(visibleWarning).toBeVisible();
+  const overlapsHanzi = await card.evaluate((element) => {
+    const message = element.querySelector<HTMLElement>("[data-testid='word-card-no-voice']");
+    const hanzi = element.querySelector<HTMLElement>(".hanzi");
+    if (!message || !hanzi) return null;
+    const messageBox = message.getBoundingClientRect();
+    const hanziBox = hanzi.getBoundingClientRect();
+    return messageBox.left < hanziBox.right && messageBox.right > hanziBox.left
+      && messageBox.top < hanziBox.bottom && messageBox.bottom > hanziBox.top;
+  });
+  expect(overlapsHanzi).toBe(false);
 
   const link = card.locator("a");
   const targetUrl = new URL((await link.getAttribute("href"))!, page.url()).href;
@@ -155,6 +167,26 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
   expect(center.hitsLink).toBe(true);
   await page.mouse.click(center.x, center.y);
   await expect(page).toHaveURL(targetUrl);
+});
+
+test("mini-card no-voice message clears when playback succeeds", async ({ page }) => {
+  await stubSpeech(page, []);
+  await page.goto(`/dictionary/${audioWordId}`);
+  const card = page.locator("#synonyms .word-card-snap-item").first();
+  const button = card.getByRole("button", { name: "Nghe", exact: true });
+  await button.click();
+  const warning = card.getByTestId("word-card-no-voice");
+  await expect(warning).toBeVisible();
+
+  await page.evaluate(() => {
+    const synthesis = window.speechSynthesis as unknown as { getVoices: () => { lang: string; name: string }[] };
+    synthesis.getVoices = () => [{ lang: "zh-CN", name: "Mandarin test voice" }];
+  });
+  const buttonBox = await button.boundingBox();
+  expect(buttonBox).not.toBeNull();
+  await page.mouse.click(buttonBox!.x + buttonBox!.width / 2, buttonBox!.y + buttonBox!.height / 2);
+  await expect(warning).toHaveCount(0);
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
 });
 
 test("sentence source uses direct normal playback only", async ({ page }) => {
