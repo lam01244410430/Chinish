@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { toneOf } from "@/lib/pinyin";
-import { buildSentenceView, filterLegacyMeanings, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
 const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn, meaningVi, hskLevel: null });
 
 describe("dictionary presentation", () => {
+  it("maps UI locales to the available dictionary meaning languages", () => {
+    expect(["vi", "en", "zh", "fr"].map(dictionaryMeaningLanguage)).toEqual(["vi", "en", null, null]);
+  });
+  it("never falls back to a different meaning language", () => {
+    expect(dictionaryGloss("vi", "English gloss", "Nghĩa Việt")).toBe("Nghĩa Việt");
+    expect(dictionaryGloss("vi", "English gloss", null)).toBeNull();
+    expect(dictionaryGloss("en", "English gloss", "Nghĩa Việt")).toBe("English gloss");
+    expect(dictionaryGloss("en", null, "Nghĩa Việt")).toBeNull();
+    expect(dictionaryGloss("zh", "English gloss", "Nghĩa Việt")).toBeNull();
+    expect(dictionaryGloss("fr", "English gloss", "Nghĩa Việt")).toBeNull();
+  });
   it("recognizes all five tones including uppercase and umlauts", () => {
     expect(["mā", "má", "mǎ", "mà", "ma"].map(toneOf)).toEqual([1, 2, 3, 4, 5]);
     expect(toneOf("Lǜ")).toBe(4);
@@ -42,6 +53,20 @@ describe("dictionary presentation", () => {
     expect(view.pinyinLine).toBe("nǐ hǎo xué xí");
     expect(view.partial).toBe(false);
     expect(view.hasKnownWords).toBe(true);
+  });
+  it("keeps all sentence tokens untranslated when no dictionary meaning language is available", () => {
+    const view = buildSentenceView("你好，学习", [
+      { text: "你好", word: word("a", "你好", "nǐ hǎo", "xin chào", "hello") },
+      { text: "，" },
+      { text: "学习", word: word("b", "学习", "xué xí", "học tập", "to study") },
+    ], null);
+    expect(view.gloss).toBeNull();
+    expect(view.glossSegments).toEqual([
+      { text: "你好", translated: false },
+      { text: "学习", translated: false },
+    ]);
+    expect(view.pinyinLine).toBe("nǐ hǎo xué xí");
+    expect(view.hasKnownReadings).toBe(true);
   });
   it("marks unknown Han and missing target glosses as untranslated", () => {
     const noVi = word("a", "你好", "nǐ hǎo", null, "hello");

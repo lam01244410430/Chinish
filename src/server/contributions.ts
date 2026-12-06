@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dictionaryMeaningLanguage } from "@/lib/dictionary";
 import { db } from "./db";
 import { badRequest, conflict, forbidden, notFound, tooManyRequests } from "./errors";
 import type { ContributionKind, ContributionStatus } from "@prisma/client";
@@ -79,15 +80,15 @@ type ContributionRow = {
   createdAt: Date;
 };
 
-function toPublic(row: ContributionRow): PublicContribution {
+function toPublic(row: ContributionRow, locale?: string): PublicContribution {
   return {
     id: row.id,
     kind: row.kind,
     body: row.body,
     language: row.language,
     pinyin: row.pinyin,
-    translationVi: row.translationVi,
-    translationEn: row.translationEn,
+    translationVi: locale === undefined || locale === "vi" ? row.translationVi : null,
+    translationEn: locale === undefined || locale === "en" ? row.translationEn : null,
     sourceNote: row.sourceNote,
     createdAt: row.createdAt.toISOString(),
   };
@@ -106,12 +107,16 @@ function decodeContributionCursor(cursor: string): { createdAt: Date; id: string
   return { createdAt, id };
 }
 
-export async function listApprovedContributions(wordId: string, cursor?: string): Promise<{ items: PublicContribution[]; nextCursor: string | null }> {
+export async function listApprovedContributions(wordId: string, locale: string, cursor?: string): Promise<{ items: PublicContribution[]; nextCursor: string | null }> {
   const decoded = cursor ? decodeContributionCursor(cursor) : null;
+  const meaningLanguage = dictionaryMeaningLanguage(locale);
   const rows = await db.wordContribution.findMany({
     where: {
       wordId,
       status: "APPROVED",
+      ...(meaningLanguage
+        ? { NOT: { kind: "MEANING", language: { not: meaningLanguage } } }
+        : { NOT: { kind: "MEANING" } }),
       ...(decoded ? { OR: [{ createdAt: { lt: decoded.createdAt } }, { createdAt: decoded.createdAt, id: { lt: decoded.id } }] } : {}),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -120,7 +125,7 @@ export async function listApprovedContributions(wordId: string, cursor?: string)
   const page = rows.slice(0, CONTRIBUTION_PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    items: page.map(toPublic),
+    items: page.map((row) => toPublic(row, locale)),
     nextCursor: rows.length > CONTRIBUTION_PAGE_SIZE && last ? encodeContributionCursor(last.createdAt, last.id) : null,
   };
 }

@@ -14,6 +14,22 @@ export function normalizeDictionaryQuery(raw: string): string {
 
 export type SentenceToken = { text: string; word?: WordSummary };
 
+export function dictionaryMeaningLanguage(locale: string): "vi" | "en" | null {
+  if (locale === "vi") return "vi";
+  if (locale === "en") return "en";
+  return null;
+}
+
+export function dictionaryGloss(
+  locale: string,
+  en: string | null | undefined,
+  vi: string | null | undefined,
+): string | null {
+  const language = dictionaryMeaningLanguage(locale);
+  const gloss = language === "vi" ? vi : language === "en" ? en : null;
+  return gloss || null;
+}
+
 /** One word-by-word gloss segment: a stored translation, or the raw token
  *  text when nothing is stored for it (never guessed). */
 export type GlossSegment = { text: string; translated: boolean };
@@ -40,7 +56,7 @@ export type SentenceView = {
  * visibly untranslated spans; `partial` is true whenever any token is
  * untranslated.
  */
-export function buildSentenceView(text: string, tokens: SentenceToken[], target: "vi" | "en"): SentenceView {
+export function buildSentenceView(text: string, tokens: SentenceToken[], target: "vi" | "en" | null): SentenceView {
   const glossSegments: GlossSegment[] = [];
   const pinyinParts: string[] = [];
   let pinyinIncomplete = false;
@@ -63,7 +79,7 @@ export function buildSentenceView(text: string, tokens: SentenceToken[], target:
     hasKnownWords = true;
     hasKnownReadings = true;
     pinyinParts.push(token.word.pinyin);
-    const gloss = target === "vi" ? token.word.meaningVi : token.word.meaningEn;
+    const gloss = target === "vi" ? token.word.meaningVi : target === "en" ? token.word.meaningEn : null;
     glossSegments.push(gloss != null ? { text: gloss, translated: true } : { text: token.text, translated: false });
   }
   const translated = glossSegments.filter((g) => g.translated);

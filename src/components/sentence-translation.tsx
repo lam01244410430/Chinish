@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { SentenceView } from "@/lib/dictionary";
+import { dictionaryGloss, type SentenceView } from "@/lib/dictionary";
 import type { SentenceTranslation as GoogleSentenceTranslation } from "@/server/translate";
 import { HskBadge } from "./hsk-badge";
 import { SpeakButton } from "./speak-button";
@@ -18,7 +18,7 @@ import { TonePinyin } from "./tone-pinyin";
 export function SentenceTranslation({ view, google, targetLang, browseHref }: {
   view: SentenceView;
   google: GoogleSentenceTranslation | null;
-  targetLang: "vi" | "en";
+  targetLang: "vi" | "en" | null;
   browseHref: string;
 }) {
   const t = useTranslations("sentence");
@@ -37,7 +37,7 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
         </section>
         <section className="card p-5">
           <h2 className="mb-3 font-bold">{t("target")}</h2>
-          {view.gloss ? (
+          {targetLang && view.gloss ? (
             <>
               <p className="text-sm font-semibold text-muted">{t("wordByWord")}{view.partial ? ` · ${t("partial")}` : ""}</p>
               <p className="mt-2 leading-relaxed" lang={targetLang}>
@@ -59,7 +59,7 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
           ) : (
             <p className="text-sm text-muted" role="status">{t("unavailable")}</p>
           )}
-          {google && (
+          {targetLang && google && (
             <div className="mt-4 border-t border-line pt-4">
               <p className="text-sm font-semibold text-muted">{t("googleTitle")}</p>
               <p className="mt-2 leading-relaxed" lang={targetLang}>{google.text}</p>
@@ -72,29 +72,19 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
         <section className="card p-5">
           <h2 className="mb-3 font-bold">{t("wordsInPhrase")}</h2>
           <ul className="divide-y divide-line">
-            {view.tokens.filter((token) => token.word).map((token, i) => (
-              <li key={`${token.word!.id}-${i}`} className="py-3 first:pt-0 last:pb-0">
+            {view.tokens.filter((token) => token.word).map((token, i) => {
+              const gloss = dictionaryGloss(targetLang ?? "", token.word!.meaningEn, token.word!.meaningVi);
+              return <li key={`${token.word!.id}-${i}`} className="py-3 first:pt-0 last:pb-0">
                 <Link href={`/dictionary/${token.word!.id}`} prefetch={false} className="flex items-center gap-4 hover:bg-paper">
                   <span className="hanzi min-w-16 text-2xl font-medium text-ink">{token.text}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-brand"><TonePinyin text={token.word!.pinyin} /></span>
-                    <span className="block truncate text-sm text-muted">
-                      {(() => {
-                        const primary = targetLang === "vi" ? token.word!.meaningVi : token.word!.meaningEn;
-                        const fallback = targetLang === "vi" ? token.word!.meaningEn : token.word!.meaningVi;
-                        return primary ?? (
-                          <>
-                            {fallback ?? ""}
-                            {fallback != null && <span className="ml-1 rounded bg-paper px-1 text-xs font-semibold">{targetLang === "vi" ? "EN" : "VI"}</span>}
-                          </>
-                        );
-                      })()}
-                    </span>
+                    {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
                   </span>
                   <HskBadge level={token.word!.hskLevel} />
                 </Link>
-              </li>
-            ))}
+              </li>;
+            })}
           </ul>
         </section>
       )}

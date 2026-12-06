@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { SearchBox } from "@/components/search-box";
 import { SentenceTranslation } from "@/components/sentence-translation";
 import { WordRow } from "@/components/word-row";
-import { buildSentenceView, normalizeDictionaryQuery, searchGroup } from "@/lib/dictionary";
+import { buildSentenceView, dictionaryMeaningLanguage, normalizeDictionaryQuery, searchGroup } from "@/lib/dictionary";
 import { findExactWord, safePageNumber, searchWords, segmentSentence } from "@/server/search";
 import { translateSentence } from "@/server/translate";
 
@@ -34,9 +34,9 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
     const exact = await findExactWord(query);
     if (exact) redirect(`/dictionary/${exact.id}`);
     const tokens = await segmentSentence(query);
-    const target = locale === "vi" ? "vi" : "en";
+    const target = dictionaryMeaningLanguage(locale);
     const view = buildSentenceView(query, tokens, target);
-    const google = await translateSentence(query, target);
+    const google = target ? await translateSentence(query, target) : null;
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         <SearchBox defaultValue={query} />

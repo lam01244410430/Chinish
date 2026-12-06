@@ -47,7 +47,7 @@ describe("submitContribution", () => {
     const { id, status, replay } = await submitContribution(wordId, authorId, comment());
     expect(status).toBe("PENDING");
     expect(replay).toBe(false);
-    const listed = await listApprovedContributions(wordId);
+    const listed = await listApprovedContributions(wordId, "vi");
     expect(listed.items.map((i) => i.id)).not.toContain(id);
     const own = await listOwnContributionStatuses(wordId, authorId);
     expect(own.find((s) => s.id === id)?.status).toBe("PENDING");
@@ -93,10 +93,10 @@ describe("submitContribution", () => {
 
   it("rejects malformed cursors with 400 on the public list and the queue", async () => {
     for (const bad of ["garbage", "2026-01-01|", "not-a-date|id", "a|b|c", "|id"]) {
-      await expect(listApprovedContributions(wordId, bad)).rejects.toMatchObject({ status: 400 });
+      await expect(listApprovedContributions(wordId, "vi", bad)).rejects.toMatchObject({ status: 400 });
       await expect(listModerationQueue("PENDING", bad)).rejects.toMatchObject({ status: 400 });
     }
-    const ok = await listApprovedContributions(wordId);
+    const ok = await listApprovedContributions(wordId, "vi");
     expect(ok.nextCursor).toBeNull();
   });
 
@@ -187,13 +187,13 @@ describe("moderation", () => {
       expect(isModerator(modAuthorId)).toBe(false);
       const approved = await moderateContribution(reviewerId, id, "APPROVED");
       expect(approved.status).toBe("APPROVED");
-      const listed = await listApprovedContributions(wordId);
+      const listed = await listApprovedContributions(wordId, "vi");
       expect(listed.items.map((i) => i.id)).toContain(id);
       // A second decision on the same item conflicts.
       await expect(moderateContribution(reviewerId, id, "REJECTED")).rejects.toThrowError(/already reviewed/);
       const hidden = await moderateContribution(reviewerId, id, "HIDDEN");
       expect(hidden.status).toBe("HIDDEN");
-      const listedAgain = await listApprovedContributions(wordId);
+      const listedAgain = await listApprovedContributions(wordId, "vi");
       expect(listedAgain.items.map((i) => i.id)).not.toContain(id);
       await expect(moderateContribution(reviewerId, id, "HIDDEN")).rejects.toThrowError(/already reviewed/);
     } finally {
@@ -209,7 +209,7 @@ describe("moderation", () => {
     process.env.CHINISH_MODERATOR_USER_IDS = reviewerId;
     try {
       await moderateContribution(reviewerId, id, "REJECTED");
-      const listed = await listApprovedContributions(wordId);
+      const listed = await listApprovedContributions(wordId, "vi");
       expect(listed.items.map((i) => i.id)).not.toContain(id);
       const own = await listOwnContributionStatuses(wordId, modAuthorId);
       expect(own.find((s) => s.id === id)?.status).toBe("REJECTED");

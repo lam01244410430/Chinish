@@ -100,14 +100,14 @@ test("detail cards render in order with numbered senses, relations and highlight
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
   expect(order.slice(0, 5)).toEqual(["meanings", "examples", "synonyms", "antonyms", "characters"]);
 
-  // Senses are numbered within each POS group, with visible language labels.
+  // Senses are numbered within each POS group and show only the selected language.
   const meanings = page.locator("#meanings");
   const senseItems = meanings.locator("ol li");
   await expect(senseItems).toHaveCount(2);
   await expect(senseItems.nth(0).locator('p[lang="vi"]').first()).toContainText("sự kiểm tra");
   await expect(senseItems.nth(1).locator('p[lang="vi"]').first()).toContainText("kiểm tra");
   await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(2);
-  await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(2);
+  await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(0);
   await expect(meanings.getByText("1.", { exact: true })).toHaveCount(2);
 
   // POS groups are headed in order: noun first, verb second.
