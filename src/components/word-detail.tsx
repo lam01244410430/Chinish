@@ -141,11 +141,12 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
           onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
           onClick={(e) => {
             e.preventDefault();
-            const target = document.getElementById(s.id);
+            const id = s.id;
+            const target = document.getElementById(id);
             if (!target) return;
             target.scrollIntoView({ block: "start" });
             target.focus({ preventScroll: true });
-            history.replaceState(null, "", `#${s.id}`);
+            if (location.hash !== `#${id}`) history.pushState(null, "", `#${id}`);
           }}
         >{s.label}</a>)}
       </nav>

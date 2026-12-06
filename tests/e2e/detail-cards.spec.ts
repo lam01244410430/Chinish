@@ -217,12 +217,16 @@ test("detail cards render in order with numbered senses, relations and highlight
 });
 
 test("keyboard jump activates and focuses a detail section", async ({ page }) => {
+  await page.goto("/dictionary");
   await page.goto(`/dictionary/${cardWordId}`);
+  const wordUrl = page.url();
   const link = page.locator('.word-detail-nav a[href="#examples"]');
   await link.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("#examples")).toBeFocused();
   await expect(page).toHaveURL(/#examples$/);
+  await page.goBack();
+  await expect(page).toHaveURL(wordUrl);
 });
 
 test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
