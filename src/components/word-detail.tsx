@@ -160,6 +160,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const scrollEndHandlerRef = useRef<(() => void) | null>(null);
   const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = traditional ? word.traditional : word.simplified;
+  const trees = traditional ? word.treesTraditional : word.trees;
   const chars = wordCharacters(word, characters, traditional);
   const meaningLanguage = dictionaryMeaningLanguage(locale);
   const legacy = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
@@ -496,16 +497,16 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             </span>
           )}
         </div>
-        {word.trees.length > 0 && (
+        {trees.length > 0 && (
           <div className="min-w-0 border-t border-line pt-3">
             <p className="text-xs text-muted">
               <span className="font-semibold text-ink">{t("radicals")}:</span>{" "}
-              {word.trees.flatMap(({ radical }) => radical ? [radical] : []).map((radical, index) => (
+              {trees.flatMap(({ radical }) => radical ? [radical] : []).map((radical, index) => (
                 <span key={`${radical.char}-${index}`}>{index > 0 ? ", " : ""}<span className="hanzi" lang="zh-Hans">{radical.char}</span>{radical.hanViet && ` ${radical.hanViet.toLocaleUpperCase("vi")}`}</span>
               ))}
             </p>
             <div className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
-              {word.trees.map(({ char, tree }, index) => tree
+              {trees.map(({ char, tree }, index) => tree
                 ? <HanziTreeNodeView key={`${char}-${index}`} node={tree} radicalLabel={t("radicalMark")} />
                 : <span key={`${char}-${index}`} className="hanzi text-lg">{char}</span>)}
             </div>
@@ -636,7 +637,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">
         {t("source")}
         {word.hanViet !== null && <span className="mt-1 block">{t("hanVietSource")}</span>}
-        {word.trees.some(({ tree }) => tree !== null) && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
+        {trees.some(({ tree }) => tree !== null) && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
       </p>
       </div>
       <section id="characters" tabIndex={-1} className="word-detail-side card min-w-0 space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
