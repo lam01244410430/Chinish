@@ -1,7 +1,8 @@
 import { Car, Check, Lock, Star } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
+import { SpeakButton } from "./speak-button";
 import type { getPath } from "@/server/path";
 
 type Level = Awaited<ReturnType<typeof getPath>>["levels"][number];
@@ -15,7 +16,9 @@ const SHIFTS = [0, 1, 0, -1, 0];
 /** The unit road for one level. The car sits on the first unlocked stop,
  *  derived from rendered status only — after a saved pass it appears at
  *  the next unlocked stop, and it is absent when nothing is unlocked. */
-export async function LearnPath({ level }: { level: Level }) {
+export async function LearnPath({ level, practiceWord }: {
+  level: Level; practiceWord: { simplified: string; pinyinMarks: string } | null;
+}) {
   const t = await getTranslations("learn");
   const firstUnlockedId = level.units.flatMap((u) => u.lessons).find((l) => l.status === "unlocked")?.id;
   let n = 0;
@@ -44,8 +47,8 @@ export async function LearnPath({ level }: { level: Level }) {
                 const isFirstUnlocked = lesson.id === firstUnlockedId;
                 const base = "relative flex h-[68px] w-[68px] items-center justify-center rounded-full text-white";
                 return (
+                  <Fragment key={lesson.id}>
                   <li
-                    key={lesson.id}
                     className={`learn-row ${shift !== 0 ? `learn-row--shifted learn-row--${shift > 0 ? "right" : "left"}` : ""}`}
                     style={{ "--shift": shift } as CSSProperties}
                     data-status={lesson.status}
@@ -83,6 +86,18 @@ export async function LearnPath({ level }: { level: Level }) {
                       )}
                     </div>
                   </li>
+                  {isFirstUnlocked && practiceWord && (
+                    <li className="flex justify-center px-3 py-2">
+                      <div className="card flex w-full max-w-sm flex-wrap items-center justify-center gap-3 p-3">
+                        <div className="flex flex-col items-center">
+                          <span className="text-xs font-semibold text-muted">{t("practice")}</span>
+                          <span className="text-lg font-semibold text-brand">{practiceWord.pinyinMarks}</span>
+                        </div>
+                        <SpeakButton text={practiceWord.simplified} allowSlow showText />
+                      </div>
+                    </li>
+                  )}
+                  </Fragment>
                 );
               })}
             </ol>

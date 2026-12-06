@@ -56,6 +56,11 @@ body { background: var(--color-paper); color: var(--color-ink); }
   position: absolute; right: -16px; bottom: -4px; color: var(--color-ink);
   background: #fff; border: 2px solid var(--color-line); border-radius: 9999px; padding: 3px;
 }
+.speech-glyph[data-active="true"] { background: var(--color-brand-soft); border-radius: 4px; transition: background-color 120ms; }
+.speak-button[data-playing="true"] { outline: 4px solid color-mix(in srgb, var(--color-brand) 35%, transparent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .speech-glyph[data-active="true"] { transition: none !important; }
+}
 .learn-shrub { position: absolute; top: 56px; width: 34px; height: 20px; border-radius: 50% 50% 0 0; background: var(--color-jade); opacity: 0.22; }
 .learn-shrub::after { content: ""; position: absolute; right: -12px; bottom: 0; width: 20px; height: 13px; border-radius: 50% 50% 0 0; background: var(--color-jade); opacity: 0.6; }
 .learn-shrub--left { left: 6px; }

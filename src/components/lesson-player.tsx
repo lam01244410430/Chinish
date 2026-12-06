@@ -8,7 +8,7 @@ import { pickMeaning } from "@/i18n/locales";
 import { api, ClientApiError } from "@/lib/api";
 import { sfx } from "@/lib/sfx";
 import { requestLesson } from "@/lib/lesson-stream";
-import { SLOW_SPEECH_RATE, speak, voicesReady } from "@/lib/speech";
+import { glyphHighlight, playSpeech, SLOW_SPEECH_RATE, voicesReady, type PlaybackHandle, type PlaybackState } from "@/lib/speech";
 import type { Answer, Exercise, Label, MatchingExercise, LessonAnswerFeedback } from "@/server/types";
 import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
@@ -57,7 +57,11 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   const jobs = useRef(new Map<string, { run: () => Promise<void>; running: boolean }>());
   const storageKey = `chinish-lesson:${userId}:${lessonId}`;
   const [hasVoice, setHasVoice] = useState(true);
+  const [introPlayback, setIntroPlayback] = useState<PlaybackState>({ status: "idle" });
+  const [questionPlayback, setQuestionPlayback] = useState<PlaybackState>({ status: "idle" });
   const firstHeard = useRef(new Set<string>());
+  const manuallyPlayed = useRef(new Set<string>());
+  const autoplayHandle = useRef<PlaybackHandle | null>(null);
   const keys = useRef(new Map<number, Feedback>());
   const wrongOnce = useRef<number[]>([]);
 
@@ -121,6 +125,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
         if (generation.current !== epoch) return;
         keys.current = new Map();
         firstHeard.current = new Set();
+        manuallyPlayed.current = new Set();
         wrongOnce.current = [];
         setData(d);
         setQueue(d.exercises.map((e) => e.index));
@@ -155,26 +160,40 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   useEffect(() => {
     if (phase !== "intro" || !introWord) return;
     const key = `intro:${introWord.id}`;
-    if (firstHeard.current.has(key)) return;
     let cancelled = false;
     void voicesReady().then((ready) => {
-      if (cancelled || firstHeard.current.has(key)) return;
+      if (cancelled || firstHeard.current.has(key) || manuallyPlayed.current.has(key)) return;
       firstHeard.current.add(key);
-      setHasVoice(ready && speak(introWord.simplified, SLOW_SPEECH_RATE));
+      if (!ready) { setHasVoice(false); return; }
+      const handle = playSpeech(introWord.simplified, SLOW_SPEECH_RATE, setIntroPlayback);
+      autoplayHandle.current = handle;
+      setHasVoice(Boolean(handle));
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      const handle = autoplayHandle.current;
+      autoplayHandle.current = null;
+      handle?.stop();
+    };
   }, [phase, introWord]);
   useEffect(() => {
     if (phase !== "quiz" || current?.type !== "listening" || !current.prompt.audioText) return;
     const key = `question:${current.index}`;
-    if (firstHeard.current.has(key)) return;
     let cancelled = false;
     void voicesReady().then((ready) => {
-      if (cancelled || firstHeard.current.has(key)) return;
+      if (cancelled || firstHeard.current.has(key) || manuallyPlayed.current.has(key)) return;
       firstHeard.current.add(key);
-      setHasVoice(ready && speak(current.prompt.audioText!, SLOW_SPEECH_RATE));
+      if (!ready) { setHasVoice(false); return; }
+      const handle = playSpeech(current.prompt.audioText!, SLOW_SPEECH_RATE, setQuestionPlayback);
+      autoplayHandle.current = handle;
+      setHasVoice(Boolean(handle));
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      const handle = autoplayHandle.current;
+      autoplayHandle.current = null;
+      handle?.stop();
+    };
   }, [phase, current]);
 
   function updateSaveState() {
@@ -408,10 +427,13 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
           <button type="button" className="text-sm font-semibold text-brand" onClick={() => setPhase("quiz")}>{t("skip")}</button>
         </div>
         <div key={introWord.id} className="card animate-rise flex flex-col items-center gap-3 p-6 text-center">
-          <p className="hanzi text-6xl font-medium" lang="zh-Hans">{introWord.simplified}</p>
+          <p className="hanzi text-6xl font-medium" lang="zh-Hans">
+            {glyphHighlight(introWord.simplified, introPlayback).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+          </p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-semibold text-brand">
             {introWord.pinyin}
-            <SpeakButton text={introWord.simplified} label={t("play")} onPlaybackResult={setHasVoice} />
+            <SpeakButton text={introWord.simplified} label={t("play")} allowSlow onPlaybackState={setIntroPlayback}
+              onPlaybackResult={(ok) => { manuallyPlayed.current.add(`intro:${introWord.id}`); setHasVoice(ok); }} />
           </div>
           {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} {introWord.pinyin}</p>}
           <p className="text-lg">{pickMeaning(locale, introWord.meaningEn, introWord.meaningVi)}</p>
@@ -461,8 +483,9 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
           <div className="card mb-5 flex min-h-36 flex-col items-center justify-center gap-2 p-6 text-center">
             {current.prompt.audioText ? (
               <>
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <SpeakButton text={current.prompt.audioText!} size={36} large label={t("play")} onPlaybackResult={setHasVoice} />
+                <div className="flex flex-wrap items-center justify-center gap-3" data-playing={questionPlayback.status === "playing" ? "true" : undefined}>
+                  <SpeakButton text={current.prompt.audioText!} size={36} large label={t("play")} allowSlow onPlaybackState={setQuestionPlayback}
+                    onPlaybackResult={(ok) => { manuallyPlayed.current.add(`question:${current.index}`); setHasVoice(ok); }} />
                 </div>
                 {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand">{current.prompt.pinyin}</span></p>}
               </>

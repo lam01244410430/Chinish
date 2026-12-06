@@ -56,3 +56,18 @@ export async function getPath(userId: string) {
     }),
   };
 }
+
+export async function getPracticeWord(lessonId: string) {
+  const lessonWord = await db.lessonWord.findFirst({
+    where: { lessonId },
+    orderBy: [{ position: "asc" }, { hskTermId: "asc" }],
+    select: {
+      hskTerm: {
+        select: {
+          word: { select: { simplified: true, pinyinMarks: true } },
+        },
+      },
+    },
+  });
+  return lessonWord?.hskTerm.word ?? null;
+}

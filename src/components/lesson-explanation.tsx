@@ -2,6 +2,8 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { pickMeaning } from "@/i18n/locales";
+import { glyphHighlight, type PlaybackState } from "@/lib/speech";
+import { useState } from "react";
 import type { Answer, Exercise, ExplanationWord, Label, LessonAnswerFeedback } from "@/server/types";
 import { SpeakButton } from "./speak-button";
 import { TonePinyin } from "./tone-pinyin";
@@ -22,20 +24,23 @@ export function LessonExplanation({ exercise, feedback, answer }: {
   const label = (l: Label) => l.zh ?? pickMeaning(locale, l.en, l.vi);
   const correctIds = typeof feedback.correctAnswer === "string" ? [feedback.correctAnswer] : Object.keys(feedback.correctAnswer);
   const correctWords = correctIds.flatMap((id) => words.find((w) => w.id === id) ?? []);
+  const [playbackStates, setPlaybackStates] = useState<Record<string, PlaybackState>>({});
   const chosen = typeof answer === "string" ? words.find((w) => w.id === answer) : null;
   const chosenOption = exercise.type !== "matching" ? exercise.options.find((o) => o.id === answer) : null;
   return (
     <div className="space-y-4 border-t border-current/15 pt-4" data-testid="lesson-explanation">
       <h2 className="font-bold">{t("correctWord")}</h2>
       {correctWords.map((word) => <div key={word.id} className="space-y-1">
-        <p className="hanzi text-4xl font-medium" lang="zh-Hans">{word.simplified}</p>
+        <p className="hanzi text-4xl font-medium" lang="zh-Hans">
+          {glyphHighlight(word.simplified, playbackStates[word.id] ?? { status: "idle" }).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+        </p>
         <p className="text-lg"><TonePinyin text={word.pinyin} /></p>
         <WordMeaning word={word} />
         <p className="py-2 text-sm font-semibold">{t(`explain_${exercise.type}`, {
           hanzi: word.simplified, pinyin: word.pinyin,
           meaning: pickMeaning(locale, word.meaningEn.join("; ") || null, word.meaningVi.join("; ") || null),
         })}</p>
-        <div className="flex items-center gap-2 text-sm"><SpeakButton text={word.simplified} /><span>{t("replayCorrect")}</span></div>
+        <div className="flex items-center gap-2 text-sm"><SpeakButton text={word.simplified} allowSlow onPlaybackState={(state) => setPlaybackStates((states) => ({ ...states, [word.id]: state }))} /><span>{t("replayCorrect")}</span></div>
       </div>)}
       {exercise.type === "matching" && typeof feedback.correctAnswer === "object" && <>
         <h3 className="font-bold">{t("correctPairs")}</h3>
