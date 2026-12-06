@@ -261,6 +261,20 @@ test("Gooey navigation scrolls, tracks the active section, and restores the prev
   await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveAttribute("aria-current", "true");
 });
 
+test("history restores the active Characters selection beside the main column", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const charactersLink = page.locator('.word-detail-nav a[href="#characters"]');
+  await charactersLink.click();
+  await expect(charactersLink).toHaveAttribute("aria-current", "true");
+  const examplesLink = page.locator('.word-detail-nav a[href="#examples"]');
+  await examplesLink.click();
+  await expect(examplesLink).toHaveAttribute("aria-current", "true");
+  await page.goBack();
+  await expect(page).toHaveURL(/#characters$/);
+  await expect(charactersLink).toHaveAttribute("aria-current", "true");
+});
+
 test("scroll spy uses the passed main section instead of the sticky Characters rail", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);

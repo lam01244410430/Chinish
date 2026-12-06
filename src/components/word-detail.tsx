@@ -241,6 +241,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       const id = window.location.hash.slice(1);
       const index = sectionsRef.current.findIndex((section) => section.id === id);
       if (index >= 0) {
+        lastClickedSectionRef.current = index;
         setActiveSection(index);
         document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "auto" });
       } else {
