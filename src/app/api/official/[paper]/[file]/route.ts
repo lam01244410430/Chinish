@@ -1,9 +1,10 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
+import { get } from "@vercel/blob";
 import { currentUserId } from "@/server/auth";
 import { db } from "@/server/db";
-import { officialFile } from "@/server/official";
+import { blobStorageEnabled, officialFile } from "@/server/official";
 
 const missing = () => Response.json({ error: { code: "not_found", message: "No such file" } }, { status: 404 });
 
@@ -20,14 +21,24 @@ export async function GET(req: Request, { params }: { params: Promise<{ paper: s
     }));
     if (!done) return Response.json({ error: { code: "forbidden", message: "Hand in the paper first" } }, { status: 403 });
   }
-  const size = await stat(found.path).then((s) => s.size, () => -1);
-  if (size < 0) return missing();
-
   const headers: Record<string, string> = {
     "content-type": found.type,
     "accept-ranges": "bytes",
     "cache-control": found.afterExam ? "private, no-store" : "public, max-age=86400",
   };
+  if (blobStorageEnabled()) {
+    const rangeHeader = req.headers.get("range");
+    const result = await get(found.blobPath, { access: "private", headers: rangeHeader ? { range: rangeHeader } : undefined });
+    if (!result) return missing();
+    const contentLength = result.headers.get("content-length");
+    const contentRange = result.headers.get("content-range");
+    if (contentLength) headers["content-length"] = contentLength;
+    if (contentRange) headers["content-range"] = contentRange;
+    return new Response(result.stream, { status: contentRange ? 206 : result.statusCode, headers });
+  }
+  const size = await stat(found.path).then((s) => s.size, () => -1);
+  if (size < 0) return missing();
+
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (range && (range[1] || range[2])) {
     // "a-b", "a-" or "-n" (the last n bytes); browsers seek in the recording this way.

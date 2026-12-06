@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { get } from "@vercel/blob";
 import { db } from "@/server/db";
 import { generateExam, gradeExam } from "@/server/exam-gen";
 import { EXAM_SPECS, examClock } from "@/server/exam-spec";
@@ -9,6 +10,8 @@ import { getExam, nextSection, saveAnswers, startExam, startOfficialExam, submit
 import { listOfficialPapers, officialExam, officialFile } from "@/server/official";
 import { seededRng, type LessonWordData } from "@/server/exercises";
 import { createUser } from "@/server/users";
+
+vi.mock("@vercel/blob", () => ({ get: vi.fn() }));
 
 const words: LessonWordData[] = Array.from({ length: 40 }, (_, i) => ({
   id: `w${i}`, simplified: `字${i}`, pinyin: `zi${i}`, meaningEn: `meaning ${i}`, meaningVi: `nghĩa ${i}`,
@@ -146,8 +149,8 @@ describe("official papers", () => {
     await db.user.delete({ where: { id: userId } });
   });
 
-  it("lists every level of both standards with the published section sizes", () => {
-    const papers = listOfficialPapers();
+  it("lists every level of both standards with the published section sizes", async () => {
+    const papers = await listOfficialPapers();
     expect(papers.map((p) => p.id)).toEqual([1, 2, 3, 4, 5, 6].flatMap((l) => [`hsk2-${l}`]).concat([1, 2, 3, 4, 5, 6].map((l) => `hsk3-${l}`)));
     for (const p of papers) {
       expect(p.sections.map((s) => [s.kind, s.questions])).toEqual(EXAM_SPECS[p.standard][p.level]!.map((s) => [s.kind, s.questions]));
@@ -155,8 +158,8 @@ describe("official papers", () => {
     }
   });
 
-  it("numbers questions without gaps and keys every objective question", () => {
-    const { paper, keys } = officialExam("hsk2-4")!;
+  it("numbers questions without gaps and keys every objective question", async () => {
+    const { paper, keys } = (await officialExam("hsk2-4"))!;
     const items = paper.sections.flatMap((s) => s.items);
     expect(items.map((q) => q.number)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
     expect(items.filter((q) => q.sheet !== "text").every((q) => keys[q.number])).toBe(true);
@@ -176,7 +179,7 @@ describe("official papers", () => {
     expect(running).not.toHaveProperty("keys");
     expect(JSON.stringify(running.paper)).not.toContain("key");
 
-    const { keys } = officialExam("hsk3-2")!;
+    const { keys } = (await officialExam("hsk3-2"))!;
     await saveAnswers(userId, attemptId, { 1: keys[1]!, 2: "?" }, at(1));
     await nextSection(userId, attemptId, 0, at(2));
     await nextSection(userId, attemptId, 1, at(3));
@@ -188,9 +191,63 @@ describe("official papers", () => {
   });
 
   it("serves only page images and the recording", () => {
-    expect(officialFile("hsk3-2", "page-01.png")).toMatchObject({ type: "image/png", afterExam: false });
+    expect(officialFile("hsk3-2", "page-01.png")).toMatchObject({ type: "image/png", afterExam: false, blobPath: "official/hsk3-2/page-01.png" });
     expect(officialFile("hsk3-2", "after-01.png")?.afterExam).toBe(true);
     expect(officialFile("hsk3-2", "../hsk2-4/audio.mp3")).toBeNull();
     expect(officialFile("nope", "audio.mp3")).toBeNull();
+  });
+});
+
+describe("official paper Blob storage", () => {
+  it("uses the installed marker to expose only uploaded papers", async () => {
+    const previousDir = process.env.OFFICIAL_PAPERS_DIR;
+    const previousStore = process.env.BLOB_STORE_ID;
+    const previousToken = process.env.BLOB_READ_WRITE_TOKEN;
+    try {
+      delete process.env.OFFICIAL_PAPERS_DIR;
+      process.env.BLOB_STORE_ID = "store_test";
+      delete process.env.BLOB_READ_WRITE_TOKEN;
+      vi.mocked(get).mockResolvedValue({
+        statusCode: 200,
+        stream: new Response(JSON.stringify({ ids: ["hsk3-1"] })).body!,
+        headers: new Headers(),
+        blob: {} as never,
+      });
+      await vi.resetModules();
+      const { listOfficialPapers: listFromBlob, officialExam: examFromBlob } = await import("@/server/official");
+      const papers = await listFromBlob();
+      expect(papers.filter((paper) => paper.available).map((paper) => paper.id)).toEqual(["hsk3-1"]);
+      expect(await examFromBlob("hsk2-1")).toBeNull();
+      expect(get).toHaveBeenCalledWith("official/installed.json", { access: "private" });
+    } finally {
+      if (previousDir === undefined) delete process.env.OFFICIAL_PAPERS_DIR;
+      else process.env.OFFICIAL_PAPERS_DIR = previousDir;
+      if (previousStore === undefined) delete process.env.BLOB_STORE_ID;
+      else process.env.BLOB_STORE_ID = previousStore;
+      if (previousToken === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
+      else process.env.BLOB_READ_WRITE_TOKEN = previousToken;
+    }
+  });
+
+  it("prefers the disk directory when it is set, even with a Blob store configured", async () => {
+    const previousDir = process.env.OFFICIAL_PAPERS_DIR;
+    const previousStore = process.env.BLOB_STORE_ID;
+    const dir = mkdtempSync(path.join(tmpdir(), "official-disk-"));
+    mkdirSync(path.join(dir, "hsk3-1"));
+    writeFileSync(path.join(dir, "hsk3-1", "audio.mp3"), "");
+    try {
+      process.env.OFFICIAL_PAPERS_DIR = dir;
+      process.env.BLOB_STORE_ID = "store_test";
+      vi.mocked(get).mockClear();
+      await vi.resetModules();
+      const { listOfficialPapers: listFromDisk } = await import("@/server/official");
+      expect((await listFromDisk()).filter((paper) => paper.available).map((paper) => paper.id)).toEqual(["hsk3-1"]);
+      expect(get).not.toHaveBeenCalled();
+    } finally {
+      if (previousDir === undefined) delete process.env.OFFICIAL_PAPERS_DIR;
+      else process.env.OFFICIAL_PAPERS_DIR = previousDir;
+      if (previousStore === undefined) delete process.env.BLOB_STORE_ID;
+      else process.env.BLOB_STORE_ID = previousStore;
+    }
   });
 });
