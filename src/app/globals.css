@@ -115,12 +115,13 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   top: var(--word-detail-header-height, 0px);
   z-index: 20;
   background: var(--color-paper);
+  overflow-x: clip;
 }
 .word-detail-nav {
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  margin-block: -72px;
+  margin: -72px;
   padding: 72px;
   scroll-padding-inline: 72px;
   overscroll-behavior-inline: contain;
