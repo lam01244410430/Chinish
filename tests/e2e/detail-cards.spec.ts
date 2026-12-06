@@ -419,7 +419,7 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await expect(compounds.locator(`a[href="/dictionary/${compound.id}"] .hanzi .text-brand`)).toHaveText("学习");
   await expect(page.locator("#related [data-testid='word-card-hanviet']").first()).not.toBeEmpty();
 
-  const toggle = compounds.getByRole("button", { name: "Thu gọn phần" });
+  const toggle = compounds.locator('button[aria-controls="compounds-content"]');
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(compounds.locator("#compounds-content")).toBeHidden();

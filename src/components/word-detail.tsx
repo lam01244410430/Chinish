@@ -108,7 +108,7 @@ function SectionHeading({ id, label, count, expanded, onToggle }: {
       <h2 className="flex min-w-0 items-center gap-2 font-bold">
         <span>{label}</span>{" "}<span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>
       </h2>
-      <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 p-0" aria-expanded={expanded} aria-controls={`${id}-content`}
+      <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 !p-0" aria-expanded={expanded} aria-controls={`${id}-content`}
         aria-label={expanded ? t("collapseSection") : t("expandSection")} title={expanded ? t("collapseSection") : t("expandSection")} onClick={onToggle}>
         <ChevronDown size={18} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
       </button>
@@ -117,7 +117,8 @@ function SectionHeading({ id, label, count, expanded, onToggle }: {
 }
 
 function WordMiniCard({ word, locale, query }: { word: WordSummary; locale: string; query?: string }) {
-  const parts = query ? highlightWordInExample(word.simplified, query) : [{ text: word.simplified, highlighted: false }];
+  const parts = query ? highlightWordInExample(word.simplified, query, query) : [{ text: word.simplified, highlighted: false }];
+  const gloss = dictionaryGloss(locale, word.meaningEn, word.meaningVi);
   return (
     <li className="word-card-snap-item">
       <Link href={`/dictionary/${word.id}`} prefetch={false} className="flex h-full min-h-28 flex-col gap-1 rounded-xl border border-line bg-white p-3 transition hover:bg-paper">
@@ -128,8 +129,8 @@ function WordMiniCard({ word, locale, query }: { word: WordSummary; locale: stri
             : <span key={index}>{part.text}</span>)}
         </span>
         {word.hanViet && <span data-testid="word-card-hanviet" className="wrap-anywhere block text-[10px] font-semibold text-muted">{word.hanViet.toLocaleUpperCase("vi")}</span>}
-        {query && dictionaryGloss(locale, word.meaningEn, word.meaningVi) && (
-          <span className="dictionary-row-gloss mt-auto block text-xs text-muted">{dictionaryGloss(locale, word.meaningEn, word.meaningVi)}</span>
+        {gloss && (
+          <span className="dictionary-row-gloss mt-auto block text-xs text-muted">{gloss}</span>
         )}
       </Link>
     </li>
