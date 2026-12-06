@@ -111,7 +111,11 @@ test("dictionary title, example, and relation use one-click normal playback", as
     u.onboundary?.({ charIndex: 2, charLength: 1 });
   });
   await expect(exampleHan.locator("> span .speech-glyph[data-active='true']")).toHaveCount(1);
-  await page.locator("#synonyms").getByRole("button", { name: "Nghe" }).click();
+  const synonymCard = page.locator("#synonyms .word-card-snap-item").first();
+  await expect(synonymCard.locator("a button")).toHaveCount(0);
+  await expect(synonymCard.getByRole("button", { name: "Nghe", exact: true })).toBeVisible();
+  await synonymCard.getByRole("button", { name: "Nghe", exact: true }).click();
+  await expect(page).toHaveURL(`/dictionary/${audioWordId}`);
   expect((await played(page)).at(-1)?.rate).toBe(1);
   await page.evaluate(() => {
     const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;

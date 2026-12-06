@@ -116,23 +116,38 @@ function SectionHeading({ id, label, count, expanded, onToggle }: {
   );
 }
 
-function WordMiniCard({ word, locale, query }: { word: WordSummary; locale: string; query?: string }) {
+function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
+  word: WordSummary; locale: string; query?: string; playbackState: PlaybackState; onPlaybackState: (state: PlaybackState) => void;
+}) {
   const parts = query ? highlightWordInExample(word.simplified, query, query) : [{ text: word.simplified, highlighted: false }];
   const gloss = dictionaryGloss(locale, word.meaningEn, word.meaningVi);
+  let offset = 0;
+  const highlightedParts = parts.map((part, index) => {
+    const partOffset = offset;
+    offset += part.text.length;
+    const state = playbackState.status === "playing" && playbackState.range
+      ? { status: "playing" as const, range: { start: playbackState.range.start - partOffset, end: playbackState.range.end - partOffset } }
+      : playbackState;
+    const glyphs = glyphHighlight(part.text, state).map((glyph, glyphIndex) =>
+      <span key={glyphIndex} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>,
+    );
+    return part.highlighted
+      ? <span key={index} className="font-bold text-brand">{glyphs}</span>
+      : <span key={index}>{glyphs}</span>;
+  });
   return (
-    <li className="word-card-snap-item">
+    <li className="word-card-snap-item relative">
       <Link href={`/dictionary/${word.id}`} prefetch={false} className="flex h-full min-h-28 flex-col gap-1 rounded-xl border border-line bg-white p-3 transition hover:bg-paper">
-        <span className="block text-xs font-medium text-brand"><TonePinyin text={word.pinyin} /></span>
-        <span className="hanzi wrap-anywhere block text-xl font-medium text-ink">
-          {parts.map((part, index) => part.highlighted
-            ? <span key={index} className="font-bold text-brand">{part.text}</span>
-            : <span key={index}>{part.text}</span>)}
-        </span>
+        <span className="block pr-8 text-xs font-medium text-brand"><TonePinyin text={word.pinyin} /></span>
+        <span className="hanzi wrap-anywhere block text-xl font-medium text-ink" lang="zh-Hans">{highlightedParts}</span>
         {word.hanViet && <span data-testid="word-card-hanviet" className="wrap-anywhere block text-[10px] font-semibold text-muted">{word.hanViet.toLocaleUpperCase("vi")}</span>}
         {gloss && (
           <span className="dictionary-row-gloss mt-auto block text-xs text-muted">{gloss}</span>
         )}
       </Link>
+      <span className="absolute right-2 top-2 z-10">
+        <SpeakButton text={word.simplified} size={14} compact className="!h-7 !min-h-7 !w-7 !min-w-7" onPlaybackState={onPlaybackState} />
+      </span>
     </li>
   );
 }
@@ -145,6 +160,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const locale = useLocale();
   const [traditional, setTraditional] = useState(false);
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
+  const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -178,6 +194,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const grammar = grammarPattern ? selectedMeanings.filter((s) => grammarPattern.test(s)) : [];
   const isCollapsed = (id: string) => Boolean(collapsedSections[id]);
   const toggleSection = (id: string) => setCollapsedSections((current) => ({ ...current, [id]: !current[id] }));
+  const relationPlaybackProps = (key: string) => ({
+    playbackState: relationPlayback[key] ?? { status: "idle" as const },
+    onPlaybackState: (state: PlaybackState) => setRelationPlayback((current) => ({ ...current, [key]: state })),
+  });
 
   // Curated senses grouped by POS, ordered by first sense ordinal; senses
   // without a POS go last with the legacy meanings.
@@ -592,7 +612,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <section id="synonyms" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("synonyms")}>
           <SectionHeading id="synonyms" label={t("synonyms")} count={word.synonyms.length} expanded={!isCollapsed("synonyms")} onToggle={() => toggleSection("synonyms")} />
           <div id="synonyms-content" hidden={isCollapsed("synonyms")}>
-            <ul className="word-card-snap-row">{word.synonyms.map((rel) => <WordMiniCard key={rel.word.id} word={rel.word} locale={locale} />)}</ul>
+            <ul className="word-card-snap-row">{word.synonyms.map((rel) => <WordMiniCard key={rel.word.id} word={rel.word} locale={locale} {...relationPlaybackProps(`synonym:${rel.word.id}`)} />)}</ul>
           </div>
         </section>
       )}
@@ -601,7 +621,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <section id="antonyms" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("antonyms")}>
           <SectionHeading id="antonyms" label={t("antonyms")} count={word.antonyms.length} expanded={!isCollapsed("antonyms")} onToggle={() => toggleSection("antonyms")} />
           <div id="antonyms-content" hidden={isCollapsed("antonyms")}>
-            <ul className="word-card-snap-row">{word.antonyms.map((rel) => <WordMiniCard key={rel.word.id} word={rel.word} locale={locale} />)}</ul>
+            <ul className="word-card-snap-row">{word.antonyms.map((rel) => <WordMiniCard key={rel.word.id} word={rel.word} locale={locale} {...relationPlaybackProps(`antonym:${rel.word.id}`)} />)}</ul>
           </div>
         </section>
       )}
@@ -619,7 +639,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <section id="compounds" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("compounds")}>
           <SectionHeading id="compounds" label={t("compounds")} count={compounds.length} expanded={!isCollapsed("compounds")} onToggle={() => toggleSection("compounds")} />
           <div id="compounds-content" hidden={isCollapsed("compounds")}>
-            <ul className="word-card-snap-row">{compounds.map((compound) => <WordMiniCard key={compound.id} word={compound} locale={locale} query={word.simplified} />)}</ul>
+            <ul className="word-card-snap-row">{compounds.map((compound) => <WordMiniCard key={compound.id} word={compound} locale={locale} query={word.simplified} {...relationPlaybackProps(`compound:${compound.id}`)} />)}</ul>
           </div>
         </section>
       )}
@@ -628,7 +648,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <section id="related" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("related")}>
           <SectionHeading id="related" label={t("related")} count={related.length} expanded={!isCollapsed("related")} onToggle={() => toggleSection("related")} />
           <div id="related-content" hidden={isCollapsed("related")}>
-            <ul className="word-card-snap-row">{related.map((w) => <WordMiniCard key={w.id} word={w} locale={locale} />)}</ul>
+            <ul className="word-card-snap-row">{related.map((w) => <WordMiniCard key={w.id} word={w} locale={locale} {...relationPlaybackProps(`related:${w.id}`)} />)}</ul>
           </div>
         </section>
       )}

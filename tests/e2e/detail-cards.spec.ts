@@ -127,6 +127,11 @@ test("detail cards render in order with numbered senses, relations and highlight
   // Synonym and antonym rows link to their words.
   await expect(page.locator("#synonyms").locator(`a[href="/dictionary/${synonymId}"]`)).toBeVisible();
   await expect(page.locator("#antonyms").locator(`a[href="/dictionary/${antonymId}"]`)).toBeVisible();
+  for (const section of ["#synonyms", "#antonyms"]) {
+    const card = page.locator(`${section} .word-card-snap-item`).first();
+    await expect(card.getByRole("button", { name: "Nghe", exact: true })).toBeVisible();
+    await expect(card.locator("a button")).toHaveCount(0);
+  }
 
   // The word is highlighted inside its examples, once per example.
   await expect(page.locator("#examples mark")).toHaveCount(1);
@@ -494,6 +499,11 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await expect(compounds.locator(`a[href="/dictionary/${compound.id}"]`)).toContainText("学习强国");
   await expect(compounds.locator(`a[href="/dictionary/${compound.id}"] .hanzi .text-brand`)).toHaveText("学习");
   await expect(page.locator("#related [data-testid='word-card-hanviet']").first()).not.toBeEmpty();
+  for (const section of [compounds, page.locator("#related")]) {
+    const card = section.locator(".word-card-snap-item").first();
+    await expect(card.getByRole("button", { name: "Nghe", exact: true })).toBeVisible();
+    await expect(card.locator("a button")).toHaveCount(0);
+  }
 
   const toggle = compounds.locator('button[aria-controls="compounds-content"]');
   await toggle.click();
@@ -506,6 +516,12 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await page.setViewportSize({ width: 320, height: 568 });
   const pageFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   expect(pageFits).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("#related").scrollIntoViewIfNeeded();
+  await capture(page, "word-detail-lower-1440x900.png");
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.locator("#related").scrollIntoViewIfNeeded();
+  await capture(page, "word-detail-lower-360x780.png");
 });
 
 test("clicking a section link flashes its target card", async ({ page }) => {
