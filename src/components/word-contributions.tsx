@@ -195,6 +195,16 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
     }
   };
 
+  const updateReplyBody = (nextBody: string) => {
+    setReplyDraft((current) => {
+      if (!current) return current;
+      const nextKey = JSON.stringify({ parentId: current.parentId, body: nextBody.trim() });
+      return current.attemptedKey && current.attemptedKey !== nextKey
+        ? { ...current, body: nextBody, requestId: crypto.randomUUID(), attemptedKey: null }
+        : { ...current, body: nextBody };
+    });
+  };
+
   const startReply = (item: PublicContribution) => {
     setReplyDraft({ parentId: item.id, body: "", requestId: crypto.randomUUID(), attemptedKey: null });
     setReplyError(null);
@@ -335,18 +345,13 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
                       ref={replyInputRef}
                       id={`reply-body-${item.id}`}
                       value={replyDraft.body}
-                      onChange={(event) => {
-                        const nextBody = event.target.value;
-                        setReplyDraft((current) => {
-                        if (!current) return current;
-                        const nextKey = JSON.stringify({ parentId: current.parentId, body: nextBody.trim() });
-                        return current.attemptedKey && current.attemptedKey !== nextKey
-                          ? { ...current, body: nextBody, requestId: crypto.randomUUID(), attemptedKey: null }
-                          : { ...current, body: nextBody };
-                        });
-                      }}
+                      onChange={(event) => updateReplyBody(event.currentTarget.value)}
                       onCompositionStart={() => { composingRef.current = true; }}
-                      onCompositionEnd={(event) => { composingRef.current = false; setReplyDraft((current) => current ? { ...current, body: event.currentTarget.value } : current); }}
+                      onCompositionEnd={(event) => {
+                        composingRef.current = false;
+                        const value = event.currentTarget.value;
+                        updateReplyBody(value);
+                      }}
                       required
                       maxLength={1000}
                       rows={3}
