@@ -151,15 +151,20 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       setActiveSection(0);
       return;
     }
-    const passed: { index: number; top: number }[] = [];
+    const main = wordDetailGridRef.current?.querySelector(".word-detail-main");
+    const side = wordDetailGridRef.current?.querySelector(".word-detail-side");
+    const sideBesideMain = main && side
+      ? side.getBoundingClientRect().left >= main.getBoundingClientRect().right - 1
+      : false;
+    const passed: number[] = [];
     sectionsRef.current.forEach(({ id }, index) => {
       const section = document.getElementById(id);
       if (!section) return;
+      if (sideBesideMain && section.closest(".word-detail-side")) return;
       const top = section.getBoundingClientRect().top;
-      if (top <= stickyOffsetRef.current) passed.push({ index, top });
+      if (top <= stickyOffsetRef.current) passed.push(index);
     });
-    passed.sort((a, b) => a.top - b.top || a.index - b.index);
-    setActiveSection(passed.at(-1)?.index ?? 0);
+    setActiveSection(passed.at(-1) ?? 0);
   }, []);
 
   useEffect(() => {

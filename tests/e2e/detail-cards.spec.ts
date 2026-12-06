@@ -261,6 +261,28 @@ test("Gooey navigation scrolls, tracks the active section, and restores the prev
   await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveAttribute("aria-current", "true");
 });
 
+test("scroll spy uses the passed main section instead of the sticky Characters rail", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  await page.locator('.word-detail-nav a[href="#examples"]').waitFor();
+  const positions = await page.evaluate(() => {
+    const meanings = document.querySelector("#meanings")!;
+    const examples = document.querySelector("#examples")!;
+    const nav = document.querySelector(".word-detail-nav-sticky")!;
+    const offset = nav.getBoundingClientRect().bottom;
+    const top = meanings.getBoundingClientRect().top + window.scrollY - (offset - 60);
+    window.scrollTo({ top, behavior: "auto" });
+    return {
+      meaningsTop: meanings.getBoundingClientRect().top,
+      examplesTop: examples.getBoundingClientRect().top,
+      navBottom: nav.getBoundingClientRect().bottom,
+    };
+  });
+  expect(positions.meaningsTop).toBeLessThan(positions.navBottom);
+  expect(positions.examplesTop).toBeGreaterThan(positions.navBottom);
+  await expect(page.locator('.word-detail-nav a[aria-current="true"]')).toHaveAttribute("href", "#meanings");
+});
+
 test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${learning.id}`);
