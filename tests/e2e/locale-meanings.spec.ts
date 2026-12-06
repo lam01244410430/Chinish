@@ -111,7 +111,7 @@ test.beforeAll(async () => {
     mainHanzi,
     "ce4 wen2",
     "cè wén",
-    [text.legacyVi, `CL: ${text.usageVi}`],
+    [text.legacyVi, `lượng từ: ${text.usageVi}`],
     [text.legacyEn, `used as ${text.usageEn}`],
     ["noun"],
   );
@@ -361,4 +361,22 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("body")).not.toContainText(text.legacyEn);
     }
   }
+});
+
+test("usage notes follow the selected locale for 上衣", async ({ page }) => {
+  const upperGarment = await db.word.findFirstOrThrow({
+    where: { simplified: "上衣" },
+    orderBy: { id: "asc" },
+    select: { id: true },
+  });
+
+  await visitLocale(page, "vi", `/dictionary/${upperGarment.id}`);
+  const viUsageJump = page.locator('a[href="#usage"]');
+  await expect(viUsageJump).toBeVisible();
+  await expect(page.locator("#usage")).toContainText("lượng từ: 件");
+
+  await visitLocale(page, "en", `/dictionary/${upperGarment.id}`);
+  const enUsageJump = page.locator('a[href="#usage"]');
+  await expect(enUsageJump).toBeVisible();
+  await expect(page.locator("#usage")).toContainText("CL:");
 });

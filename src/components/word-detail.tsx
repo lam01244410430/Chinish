@@ -77,7 +77,12 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   const showExamplesCard = word.examples.length === 0 || wordLevelExamples.length > 0;
   // These are existing dictionary usage notes, displayed verbatim rather than inferred grammar.
   const selectedMeanings = meaningLanguage === "vi" ? word.meaningVi : meaningLanguage === "en" ? word.meaningEn : [];
-  const grammar = selectedMeanings.filter((s) => /\bCL:|\bclassifier\b|\bused (?:as|with|to)\b|\busage\b/i.test(s));
+  const grammarPattern = meaningLanguage === "en"
+    ? /\bCL:|\bclassifier\b|\bused (?:as|with|to)\b|\busage\b/i
+    : meaningLanguage === "vi"
+      ? /lượng từ|(?:^|[\s(])dùng (?:như|với|để)\s|cách dùng/iu
+      : null;
+  const grammar = grammarPattern ? selectedMeanings.filter((s) => grammarPattern.test(s)) : [];
 
   // Curated senses grouped by POS, ordered by first sense ordinal; senses
   // without a POS go last with the legacy meanings.
