@@ -463,7 +463,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       <section className="card space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 min-[360px]:flex-nowrap">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-            <h1 className={`hanzi whitespace-nowrap font-medium leading-none sm:text-5xl lg:text-6xl ${[...word.simplified].length > 2 ? "text-[clamp(1.25rem,6.5vw,1.875rem)]" : "text-3xl"}`} lang={traditional ? "zh-Hant" : "zh-Hans"}>
+            <h1 className={`hanzi ${[...word.simplified].length <= 4 ? "whitespace-nowrap" : "wrap-anywhere"} font-medium leading-none sm:text-5xl lg:text-6xl ${[...word.simplified].length > 2 ? "text-[clamp(1.25rem,6.5vw,1.875rem)]" : "text-3xl"}`} lang={traditional ? "zh-Hant" : "zh-Hans"}>
               {glyphHighlight(text, headerPlayback).map((glyph, i) => (
                 <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
               ))}

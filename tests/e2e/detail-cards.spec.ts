@@ -418,6 +418,27 @@ test("word detail header aligns actions and displays both scripts with its radic
   await expect(traditionalTree.locator('.hanzi-tree-node[data-char="羽"]')).toBeVisible();
 });
 
+test("long headwords wrap before header actions on narrow screens", async ({ page }) => {
+  const words = await Promise.all([
+    db.word.findFirstOrThrow({ where: { simplified: "一分耕耘，一分收获" }, select: { id: true } }),
+    db.word.findFirstOrThrow({ where: { simplified: "中华人民共和国" }, select: { id: true } }),
+  ]);
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const word of words) {
+    await page.goto(`/dictionary/${word.id}`);
+    await expectNoHorizontalOverflow(page);
+    const boxes = await page.locator(".word-detail-main h1").first().evaluate((heading) => {
+      const wordBox = heading.parentElement!;
+      const actions = wordBox.nextElementSibling!;
+      return {
+        wordRight: wordBox.getBoundingClientRect().right,
+        actionsLeft: actions.getBoundingClientRect().left,
+      };
+    });
+    expect(boxes.wordRight).toBeLessThanOrEqual(boxes.actionsLeft);
+  }
+});
+
 test("decomposition trees connect all components of a three-part character", async ({ page }) => {
   const thanks = await db.word.findFirstOrThrow({ where: { simplified: "谢谢" }, select: { id: true } });
   await page.goto(`/dictionary/${thanks.id}`);
