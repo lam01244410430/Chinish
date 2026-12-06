@@ -57,6 +57,7 @@ body { background: var(--color-paper); color: var(--color-ink); }
   background: #fff; border: 2px solid var(--color-line); border-radius: 9999px; padding: 3px;
 }
 .speech-glyph[data-active="true"] { background: var(--color-brand-soft); border-radius: 4px; transition: background-color 120ms; }
+mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: #fff; }
 .speak-button[data-playing="true"] { outline: 4px solid color-mix(in srgb, var(--color-brand) 35%, transparent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .speech-glyph[data-active="true"] { transition: none !important; }
