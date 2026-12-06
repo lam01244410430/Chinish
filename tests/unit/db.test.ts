@@ -443,5 +443,10 @@ describe("exact resolver tone and gloss ranking (Devin Review PR #10)", () => {
     expect(hao?.pinyin).toBe("hǎo");
     const detail = await getWord(hao!.id, null);
     expect(detail.alternates.map((w) => w.pinyin)).toContain("hào");
+    // Same spelling and same reading is a traditional variant, not another
+    // reading: 你 must not list 妳 (both nǐ).
+    const ni = await findExactWord("你");
+    expect(ni?.pinyin).toBe("nǐ");
+    expect((await getWord(ni!.id, null)).alternates).toHaveLength(0);
   });
 });

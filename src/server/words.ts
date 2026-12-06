@@ -54,12 +54,18 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   // Other entries with the same spelling (polyphonic readings such as
   // 好 hǎo/hào). Related words exclude same-spelling entries, so without
   // this an exact-match lookup gives the learner no route to the alternate
-  // reading.
-  const alternates = await db.$queryRaw<RelatedRow[]>`
+  // reading. Same spelling and same reading is a traditional variant, not
+  // another reading (你/妳 are both nǐ) — it would render as a duplicate
+  // link, so those are filtered out below.
+  const alternateRows = await db.$queryRaw<RelatedRow[]>`
     SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
     FROM word
     WHERE id <> ${id} AND (simplified = ${w.simplified} OR traditional = ${w.traditional})
     ORDER BY hsk_level NULLS LAST, id`;
+  const reading = w.pinyinMarks.trim().toLowerCase().replace(/\s+/g, " ");
+  const alternates = alternateRows.filter(
+    (r) => r.pinyin_marks.trim().toLowerCase().replace(/\s+/g, " ") !== reading,
+  );
 
   // One dictionary entry per character of a multi-character word.
   const traditionalChars = [...new Set(traditionalPositions)];
