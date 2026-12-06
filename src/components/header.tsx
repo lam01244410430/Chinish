@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, Zap } from "lucide-react";
+import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { currentUserId } from "@/server/auth";
@@ -18,7 +18,7 @@ export async function Header() {
   ];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-      <div className="site-container mx-auto flex min-h-14 flex-wrap items-center gap-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-3 sm:py-0">
+      <div className="site-container mx-auto flex min-h-14 flex-wrap items-center gap-x-0 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-3 sm:py-0">
         <Link href="/" className="mr-1 flex min-h-11 min-w-11 items-center gap-2 text-lg font-extrabold text-brand">
           <span className="hanzi flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-base text-white">汉</span>
           <span className="hidden sm:inline">Chinish</span>
@@ -34,14 +34,18 @@ export async function Header() {
           ))}
         </nav>
         {progress ? (
-          <Link href="/dashboard" className="flex min-h-11 min-w-11 items-center gap-3 rounded-lg px-2 text-sm font-bold hover:bg-paper" aria-label={t("nav.dashboard")}>
-            <span className="flex items-center gap-1 text-orange-500"><Flame size={18} aria-hidden />{progress.streak}</span>
-            <span className="flex items-center gap-1 text-gold"><Zap size={18} aria-hidden />{progress.xp}</span>
+          <Link href="/dashboard" className="flex min-h-11 min-w-11 items-center gap-0 rounded-lg px-0 text-xs font-bold hover:bg-paper sm:gap-3 sm:px-2 sm:text-sm" aria-label={t("nav.dashboard")}>
+            <span className="flex items-center gap-0.5 text-orange-500 sm:gap-1"><Flame size={18} aria-hidden />{progress.streak}</span>
+            <span className="flex items-center gap-0.5 text-gold sm:gap-1"><Zap size={18} aria-hidden />{progress.xp}</span>
           </Link>
         ) : null}
         <LocaleSwitch label={t("profile.language")} />
         {userId ? (
-          <Link href="/profile" className="btn btn-ghost min-h-11 min-w-11 px-3">{t("nav.profile")}</Link>
+          <Link href="/profile" aria-label={t("nav.profile")} className="btn btn-ghost min-h-11 min-w-11 px-0 sm:px-3">
+            <UserRound size={18} className="sm:hidden" aria-hidden />
+            <span className="hidden sm:inline">{t("nav.profile")}</span>
+            <span className="sr-only sm:hidden">{t("nav.profile")}</span>
+          </Link>
         ) : (
           <Link href="/login" className="btn btn-primary min-h-11 min-w-11 shrink-0 px-2 sm:px-3">{t("nav.login")}</Link>
         )}

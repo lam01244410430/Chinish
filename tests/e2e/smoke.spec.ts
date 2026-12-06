@@ -14,6 +14,25 @@ async function captureHeader(page: Page, filename: string) {
   if (screenshotDir) await page.locator("header").screenshot({ path: `${screenshotDir}/${filename}` });
 }
 
+async function expectMobileHeader(page: Page) {
+  const header = page.locator("header");
+  const box = await header.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.height).toBeLessThanOrEqual(112);
+  const links = await header.getByRole("link").all();
+  expect(links.length).toBeGreaterThan(0);
+  for (const link of links) {
+    await expect(link).toBeVisible();
+    await expect(link).toBeEnabled();
+    const linkBox = await link.boundingBox();
+    expect(linkBox).not.toBeNull();
+    expect(linkBox!.x).toBeGreaterThanOrEqual(0);
+    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(320);
+    expect(linkBox!.y + linkBox!.height).toBeLessThanOrEqual(112);
+    await link.click({ trial: true });
+  }
+}
+
 test("search, word detail, lesson and review", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -65,6 +84,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   const nodes = page.getByTestId("lesson-node");
   await expect(nodes).toHaveCount(50);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectMobileHeader(page);
   await capture(page, "learn-signed-in-320x568.png");
   await captureHeader(page, "header-signed-in-320x568.png");
   await expect(page.locator('[data-testid="lesson-node"][data-status="unlocked"]')).toHaveCount(1);
@@ -125,6 +145,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   const guestCtx = await page.context().browser()!.newContext({ viewport: { width: 320, height: 568 } });
   const guest = await guestCtx.newPage();
   await guest.goto("/dictionary");
+  await expectMobileHeader(guest);
   await captureHeader(guest, "header-signed-out-320x568.png");
   expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await guest.goto("/learn");

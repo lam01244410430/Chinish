@@ -10,7 +10,7 @@ export function LocaleSwitch({ label }: { label: string }) {
   const router = useRouter();
   return (
     <label className="inline-flex min-h-11 min-w-11 items-center gap-1 text-sm text-muted">
-      <Globe size={16} aria-hidden />
+      <Globe size={16} className="hidden sm:block" aria-hidden />
       <span className="sr-only">{label}</span>
       <select
         value={locale}

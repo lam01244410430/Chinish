@@ -110,7 +110,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 }
 .word-detail-nav { grid-area: nav; }
 .word-detail-main { grid-area: main; min-width: 0; }
-.word-detail-side { grid-area: side; min-width: 0; }
+.word-detail-side { grid-area: side; min-width: 0; align-self: start; }
 .word-detail-grid [id] { scroll-margin-top: 80px; }
 .wrap-anywhere { overflow-wrap: anywhere; }
 .dictionary-row-gloss {
@@ -152,7 +152,6 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
     overflow: auto;
   }
   .word-detail-side {
-    align-self: start;
     position: sticky;
     top: 72px;
     max-height: calc(100vh - 88px);
