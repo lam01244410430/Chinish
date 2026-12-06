@@ -294,6 +294,29 @@ test("clicking the final section keeps it active when scrolling reaches the page
   await expect(lastLink).toHaveAttribute("aria-current", "true");
 });
 
+test("small wheel scrolls activate examples and related sections", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  await page.locator('.word-detail-nav a[href="#related"]').waitFor();
+  const activeSections = new Set<string>();
+
+  for (let step = 0; step < 100; step += 1) {
+    await page.mouse.wheel(0, 40);
+    await page.waitForTimeout(25);
+    const activeHref = await page.locator('.word-detail-nav a[aria-current="true"]').getAttribute("href");
+    if (activeHref) activeSections.add(activeHref);
+    const relatedPassed = await page.evaluate(() => {
+      const related = document.querySelector("#related")!;
+      const nav = document.querySelector(".word-detail-nav-sticky")!;
+      return related.getBoundingClientRect().top <= nav.getBoundingClientRect().bottom;
+    });
+    if (relatedPassed) break;
+  }
+
+  expect(activeSections.has("#examples")).toBe(true);
+  expect(activeSections.has("#related")).toBe(true);
+});
+
 test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${learning.id}`);

@@ -193,35 +193,33 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     const stickyNav = stickyNavRef.current;
     if (!grid || !stickyNav) return;
     const header = document.querySelector<HTMLElement>("header.sticky");
-    const targets = sectionsRef.current
-      .map(({ id }) => document.getElementById(id))
-      .filter((section): section is HTMLElement => section instanceof HTMLElement);
-    let intersectionObserver: IntersectionObserver | null = null;
-    const measureAndObserve = () => {
+    let scrollFrame = 0;
+    const measure = () => {
       const headerHeight = header?.getBoundingClientRect().height ?? 0;
       const navHeight = stickyNav.querySelector("nav")?.getBoundingClientRect().height ?? stickyNav.getBoundingClientRect().height;
       stickyOffsetRef.current = headerHeight + navHeight;
       grid.style.setProperty("--word-detail-header-height", `${headerHeight}px`);
       grid.style.setProperty("--word-detail-nav-height", `${navHeight}px`);
-      intersectionObserver?.disconnect();
-      const topInset = Math.max(0, Math.round(stickyOffsetRef.current));
-      const bottomInset = Math.max(0, Math.round(window.innerHeight - stickyOffsetRef.current - 1));
-      intersectionObserver = new IntersectionObserver(updateActiveFromScroll, {
-        rootMargin: `-${topInset}px 0px -${bottomInset}px 0px`,
-        threshold: 0,
-      });
-      targets.forEach((section) => intersectionObserver?.observe(section));
       updateActiveFromScroll();
     };
-    const resizeObserver = new ResizeObserver(measureAndObserve);
+    const onScroll = () => {
+      if (scrollFrame) return;
+      scrollFrame = window.requestAnimationFrame(() => {
+        scrollFrame = 0;
+        updateActiveFromScroll();
+      });
+    };
+    const resizeObserver = new ResizeObserver(measure);
     if (header) resizeObserver.observe(header);
     resizeObserver.observe(stickyNav);
-    window.addEventListener("resize", measureAndObserve);
-    measureAndObserve();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    measure();
     return () => {
-      intersectionObserver?.disconnect();
       resizeObserver.disconnect();
-      window.removeEventListener("resize", measureAndObserve);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", onScroll);
+      if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
     };
   }, [updateActiveFromScroll]);
 
