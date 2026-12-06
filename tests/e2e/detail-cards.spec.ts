@@ -340,6 +340,23 @@ test("clicking the final section keeps it active when scrolling reaches the page
   await expect(lastLink).toHaveAttribute("aria-current", "true");
 });
 
+test("mobile Gooey canvas covers the last active navigation link", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const lastLink = page.locator(".word-detail-nav a[href]").last();
+  await lastLink.click();
+  await expect(lastLink).toHaveAttribute("aria-current", "true");
+  const bounds = await page.evaluate(() => {
+    const link = document.querySelector('.word-detail-nav a[aria-current="true"]')!.getBoundingClientRect();
+    const canvas = document.querySelector(".word-detail-nav-gooey canvas")!.getBoundingClientRect();
+    return { linkLeft: link.left, linkRight: link.right, canvasLeft: canvas.left, canvasRight: canvas.right };
+  });
+  expect(bounds.linkLeft).toBeGreaterThanOrEqual(bounds.canvasLeft);
+  expect(bounds.linkRight).toBeLessThanOrEqual(bounds.canvasRight);
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "nav-last-360.png");
+});
+
 test("small wheel scrolls activate examples and related sections", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);

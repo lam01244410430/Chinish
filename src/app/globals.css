@@ -134,6 +134,10 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   max-width: none;
   pointer-events: auto;
 }
+.word-detail-nav-gooey > div {
+  width: max-content;
+  max-width: none;
+}
 .word-detail-nav-gooey > div > ul {
   width: max-content;
   flex-wrap: nowrap;
@@ -201,7 +205,6 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .hanzi-tree-children:has(> .hanzi-tree-child:only-child)::before { height: 14px; }
 @media (max-width: 639px) {
   .word-detail-nav { width: 100%; box-sizing: content-box; }
-  .word-detail-nav-gooey { width: 100%; min-width: 100%; }
 }
 .word-card-snap-row {
   display: flex;
