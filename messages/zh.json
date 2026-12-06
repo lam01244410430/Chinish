@@ -59,6 +59,8 @@
     "noVoice": "此浏览器没有中文语音。",
     "traditional": "繁体",
     "source": "来源：CC-CEDICT、CVDICT（CC BY-SA 4.0）。越南语释义译自 CC-CEDICT，可能有误。",
+    "hanVietLabel": "汉越音",
+    "hanVietSource": "汉越音来源：ph0ngp/hanviet-pinyin-wordlist (MIT)",
     "copy": "复制",
     "copied": "已复制",
     "copyError": "无法复制，请选择文字后复制。",
