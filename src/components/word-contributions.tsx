@@ -206,6 +206,10 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
   };
 
   const startReply = (item: PublicContribution) => {
+    if (replyDraft?.parentId === item.id) {
+      requestAnimationFrame(() => replyInputRef.current?.focus());
+      return;
+    }
     setReplyDraft({ parentId: item.id, body: "", requestId: crypto.randomUUID(), attemptedKey: null });
     setReplyError(null);
     setReplySent(false);

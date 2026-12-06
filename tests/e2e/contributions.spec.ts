@@ -532,6 +532,11 @@ test("reactions persist and approved replies stay within a visible root thread",
     await expect(voter.getByRole("button", { name: "Gửi để duyệt", exact: true })).toBeInViewport();
     expect(await voter.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await voter.screenshot({ path: "/home/ubuntu/screens/threads/reply-composer-320x568.png" });
+    const replyDraft = `Reply draft ${stamp}`;
+    await replyTextarea.fill(replyDraft);
+    await rootCard.getByRole("button", { name: "Trả lời", exact: true }).click();
+    await expect(replyTextarea).toHaveValue(replyDraft);
+    await expect(replyTextarea).toBeFocused();
 
     const pendingUnderRoot = await apiCall(author, "POST", `/api/words/${wordId}/contributions`, { requestId: crypto.randomUUID(), kind: "COMMENT", body: `Conflict reply ${stamp}`, parentId: root.id });
     expect(pendingUnderRoot.status).toBe(201);
