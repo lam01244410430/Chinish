@@ -141,6 +141,37 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .word-detail-grid [id] {
   scroll-margin-top: calc(var(--word-detail-header-height, 0px) + var(--word-detail-nav-height, 0px));
 }
+.hanzi-tree-scroller {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.hanzi-tree-children {
+  position: relative;
+  gap: 0.25rem;
+  padding-top: 0.5rem;
+}
+.hanzi-tree-children::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 0.5rem;
+  border-left: 1px solid var(--color-line);
+}
+.hanzi-tree-child {
+  position: relative;
+  border-top: 1px solid var(--color-line);
+  padding: 0.5rem 0.125rem 0;
+}
+.hanzi-tree-child::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 0.5rem;
+  border-left: 1px solid var(--color-line);
+}
 .wrap-anywhere { overflow-wrap: anywhere; }
 .dictionary-row-gloss {
   display: -webkit-box;

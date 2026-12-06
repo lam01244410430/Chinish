@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 
-export function SaveButton({ wordId, initialSaved, signedIn }: { wordId: string; initialSaved: boolean; signedIn: boolean }) {
+export function SaveButton({ wordId, initialSaved, signedIn, compact = false }: { wordId: string; initialSaved: boolean; signedIn: boolean; compact?: boolean }) {
   const t = useTranslations();
   const router = useRouter();
   const [saved, setSaved] = useState(initialSaved);
@@ -28,11 +28,12 @@ export function SaveButton({ wordId, initialSaved, signedIn }: { wordId: string;
     }
   }
 
+  const label = saved ? t("word.saved") : t("word.save");
   return (
     <span className="inline-flex items-center gap-2">
-      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} className={`btn min-h-11 ${saved ? "btn-jade" : "btn-ghost"}`}>
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} aria-label={compact ? label : undefined} title={compact ? label : undefined} className={`btn min-h-11 ${compact ? "h-9 w-9 p-0" : ""} ${saved ? "btn-jade" : "btn-ghost"}`}>
         {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
-        {saved ? t("word.saved") : t("word.save")}
+        {compact ? <span className="sr-only">{label}</span> : label}
       </button>
       {failed && <span role="alert" className="text-xs text-brand">{t("common.error")}</span>}
     </span>

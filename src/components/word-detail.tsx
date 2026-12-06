@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, Languages } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
@@ -69,6 +69,32 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
       {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
       {translation && <p className={`wrap-anywhere mt-3 max-w-[75ch] ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
       <p className="wrap-anywhere mt-3 max-w-[75ch] text-xs text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
+    </div>
+  );
+}
+
+function HanziTreeNodeView({ node, radicalLabel }: { node: NonNullable<Detail["trees"][number]["tree"]>; radicalLabel: string }) {
+  const leaf = !node.children?.length;
+  return (
+    <div className="hanzi-tree-node flex min-w-0 flex-col items-center">
+      {node.char && (
+        <div className="relative flex flex-col items-center">
+          {leaf && node.char !== "?"
+            ? <Link href={`/dictionary?q=${encodeURIComponent(node.char)}`} className={`hanzi text-lg leading-none ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</Link>
+            : <span className={`hanzi text-lg leading-none ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</span>}
+          {node.hanViet && <span className="mt-1 whitespace-nowrap text-[10px] font-semibold text-muted" lang="vi">{node.hanViet.toLocaleUpperCase("vi")}</span>}
+          {node.isRadical && <span data-testid="hanzi-tree-radical" className="absolute -right-3 -top-3 rounded-full bg-brand px-1.5 py-0.5 text-[9px] font-bold leading-none text-white">{radicalLabel}</span>}
+        </div>
+      )}
+      {node.children && node.children.length > 0 && (
+        <div className="hanzi-tree-children flex items-start justify-center">
+          {node.children.map((child, index) => (
+            <div key={`${child.char}-${index}`} className="hanzi-tree-child flex min-w-0 flex-col items-center">
+              <HanziTreeNodeView node={child} radicalLabel={radicalLabel} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -362,42 +388,64 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
           />
         </div>
       </div>
-      <section className="card flex flex-wrap items-center gap-5 p-4 sm:p-6">
-        <h1 className="hanzi wrap-anywhere text-4xl font-medium leading-none sm:text-5xl lg:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
-          {glyphHighlight(text, headerPlayback).map((glyph, i) => (
-            <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
-          ))}
-        </h1>
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <div className="wrap-anywhere text-2xl font-semibold" data-testid="pinyin">
-              <TonePinyin text={word.pinyin} />
-            </div>
-            {word.hanViet !== null && (
-              <span
-                className="inline-block rounded-full bg-brand-soft px-2 py-1 text-sm font-bold text-brand-dark"
-                data-testid="hanviet"
-                lang="vi"
-                role="group"
-                aria-label={t("hanVietLabel")}
-              >[{word.hanViet.toLocaleUpperCase("vi")}]</span>
+      <section className="card space-y-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 min-[360px]:flex-nowrap">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+            <h1 className="hanzi wrap-anywhere text-4xl font-medium leading-none sm:text-5xl lg:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
+              {glyphHighlight(text, headerPlayback).map((glyph, i) => (
+                <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
+              ))}
+            </h1>
+            {word.traditional !== word.simplified && (
+              <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted sm:text-3xl" lang={traditional ? "zh-Hans" : "zh-Hant"}>
+                {traditional ? word.simplified : word.traditional}
+              </span>
             )}
           </div>
-          <SpeakButton text={text} onPlaybackState={setHeaderPlayback} />
-          <div className="flex flex-wrap gap-2">
-            <HskBadge level={word.hskLevel} />
-            {word.pos.map((pos, i) => <span key={pos} className={`rounded-full px-2 py-1 text-xs font-semibold ${POS_COLORS[i % POS_COLORS.length]}`}>{posLabel(pos, locale)}</span>)}
+          <div className="flex shrink-0 items-center gap-1">
+            <SpeakButton text={text} size={18} className="h-9 min-w-9 w-9 p-0" onPlaybackState={setHeaderPlayback} />
+            <SaveButton wordId={word.id} initialSaved={saved} signedIn={signedIn} compact />
+            <button type="button" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")} className="btn btn-ghost h-9 min-h-9 w-9 p-0" onClick={async () => {
+              try { await navigator.clipboard.writeText(text); setCopied(true); setCopyError(false); }
+              catch { setCopyError(true); }
+            }}>{copied ? <Check size={16} /> : <Copy size={16} />}<span className="sr-only">{copied ? t("copied") : t("copy")}</span></button>
+            {word.traditional !== word.simplified && (
+              <button type="button" className="btn btn-ghost h-9 min-h-9 gap-1 px-2 py-1 text-xs" aria-label={traditional ? t("simplified") : t("traditional")} title={traditional ? t("simplified") : t("traditional")} aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>
+                <Languages size={14} /><span>{traditional ? t("simplified") : t("traditional")}</span>
+              </button>
+            )}
           </div>
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2">
-          <SaveButton wordId={word.id} initialSaved={saved} signedIn={signedIn} />
-          <button type="button" className="btn btn-ghost min-h-11" onClick={async () => {
-            try { await navigator.clipboard.writeText(text); setCopied(true); setCopyError(false); }
-            catch { setCopyError(true); }
-          }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t("copied") : t("copy")}</button>
-          {word.traditional !== word.simplified && <button type="button" className="btn btn-ghost min-h-11" aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>{traditional ? t("simplified") : t("traditional")}</button>}
-          {copyError && <span role="status" className="text-sm text-brand-dark">{t("copyError")}</span>}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-lg font-semibold sm:text-2xl">
+          <span aria-hidden="true">[</span><span data-testid="pinyin"><TonePinyin text={word.pinyin} /></span><span aria-hidden="true">]</span>
+          {word.hanViet !== null && (
+            <span className="inline-block rounded-full bg-brand-soft px-2 py-1 text-sm font-bold text-brand-dark"
+              data-testid="hanviet" lang="vi" role="group" aria-label={t("hanVietLabel")}>
+              [{word.hanViet.toLocaleUpperCase("vi")}]
+            </span>
+          )}
         </div>
+        {word.trees.length > 0 && (
+          <div className="min-w-0 border-t border-line pt-3">
+            <p className="text-xs text-muted">
+              <span className="font-semibold text-ink">{t("radicals")}:</span>{" "}
+              {word.trees.flatMap(({ radical }) => radical ? [radical] : []).map((radical, index) => (
+                <span key={`${radical.char}-${index}`}>{index > 0 ? ", " : ""}<span className="hanzi" lang="zh-Hans">{radical.char}</span>{radical.hanViet && ` ${radical.hanViet.toLocaleUpperCase("vi")}`}</span>
+              ))}
+            </p>
+            <div className="hanzi-tree-scroller mt-3 flex min-w-0 flex-wrap items-start gap-6">
+              {word.trees.map(({ char, tree }, index) => tree
+                ? <HanziTreeNodeView key={`${char}-${index}`} node={tree} radicalLabel={t("radicalMark")} />
+                : <span key={`${char}-${index}`} className="hanzi text-lg">{char}</span>)}
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+          <span className="text-xs font-semibold text-muted">{t("level")}:</span>
+          <HskBadge level={word.hskLevel} />
+          {word.pos.map((pos, i) => <span key={pos} className={`rounded-full px-2 py-1 text-xs font-semibold ${POS_COLORS[i % POS_COLORS.length]}`}>{posLabel(pos, locale)}</span>)}
+        </div>
+        {copyError && <span role="status" className="text-sm text-brand-dark">{t("copyError")}</span>}
       </section>
 
       {alternates.length > 0 && (
@@ -419,7 +467,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
         {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
         {senseGroups.map((group) => (
           <div key={group.pos ?? "unassigned"}>
-            <h3 className="mb-3 font-bold text-brand-dark">{group.pos == null ? t("unassigned") : posLabel(group.pos, locale)}</h3>
+            {group.pos !== null && <h3 className="mb-3 font-bold text-brand-dark">{posLabel(group.pos, locale)}</h3>}
             <ol className="space-y-4">
               {group.senses.map((sense, i) => (
                 <li key={sense.id} className="flex items-baseline gap-3">
@@ -530,6 +578,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">
         {t("source")}
         {word.hanViet !== null && <span className="mt-1 block">{t("hanVietSource")}</span>}
+        {word.trees.some(({ tree }) => tree !== null) && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
       </p>
       </div>
       <section id="characters" tabIndex={-1} className="word-detail-side card space-y-4 p-4 sm:p-6" aria-label={t("characters")}>

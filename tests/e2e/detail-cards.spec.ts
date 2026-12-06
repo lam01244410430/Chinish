@@ -376,6 +376,27 @@ test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px
   expect(activeLinkIsVisible).toBe(true);
 });
 
+test("word detail header aligns actions and displays both scripts with its radical tree", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 780 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/dictionary/${learning.id}`);
+    const heading = page.locator("h1").first();
+    await expect(heading).toContainText("学习");
+    await expect(heading).toContainText("學習");
+    await expect(page.locator('[data-testid="hanviet"]')).toHaveText("[HỌC TẬP]");
+    await expect(page.locator("#meanings")).not.toContainText("Chưa phân loại");
+    await expect(page.locator('[data-testid="hanzi-tree-radical"]')).toContainText("子");
+    const tops = await page.evaluate(() => ({
+      word: document.querySelector("h1")!.getBoundingClientRect().top,
+      speak: document.querySelector('h1')!.closest("section")!.querySelector(".speak-button")!.getBoundingClientRect().top,
+      save: Array.from(document.querySelectorAll("button")).find((button) => button.getAttribute("aria-label") === "Lưu để ôn")!.getBoundingClientRect().top,
+    }));
+    expect(Math.abs(tops.speak - tops.word)).toBeLessThanOrEqual(8);
+    expect(Math.abs(tops.save - tops.word)).toBeLessThanOrEqual(8);
+  }
+});
+
 test("search input remains clickable beneath the Gooey navigation padding", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${learning.id}`);
@@ -400,7 +421,8 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await expect(page.locator("#meanings mark")).toHaveCount(1);
   await expect(page.locator("#meanings mark").first()).toHaveText("测癸");
   // Null-POS sense renders last, under "Chưa phân loại", after the noun group.
-  await expect(page.locator("#meanings h3")).toHaveText(["Danh từ", "Chưa phân loại"]);
+  await expect(page.locator("#meanings h3")).toHaveText(["Danh từ"]);
+  await expect(page.locator("#meanings")).not.toContainText("Chưa phân loại");
 
   // No senses and no legacy meanings: the empty-meanings state.
   await page.goto(`/dictionary/${bareId}`);
