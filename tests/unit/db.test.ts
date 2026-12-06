@@ -443,10 +443,21 @@ describe("exact resolver tone and gloss ranking (Devin Review PR #10)", () => {
     expect(hao?.pinyin).toBe("hǎo");
     const detail = await getWord(hao!.id, null);
     expect(detail.alternates.map((w) => w.pinyin)).toContain("hào");
-    // Same spelling and same reading is a traditional variant, not another
-    // reading: 你 must not list 妳 (both nǐ).
+    // Same spelling and same reading is a variant written form, not
+    // another reading: 你 must not list 妳 (both nǐ) under alternates, but
+    // 妳 stays reachable under sameSpelling.
     const ni = await findExactWord("你");
     expect(ni?.pinyin).toBe("nǐ");
-    expect((await getWord(ni!.id, null)).alternates).toHaveLength(0);
+    const niDetail = await getWord(ni!.id, null);
+    expect(niDetail.alternates).toHaveLength(0);
+    expect(niDetail.sameSpelling.map((w) => w.traditional)).toContain("妳");
+    // Same reading, distinct words: 后 'empress' and the surname Hou must
+    // stay reachable from 後 'after' (all hòu), under sameSpelling.
+    const hou = await findExactWord("后");
+    expect(hou?.traditional).toBe("後");
+    const houDetail = await getWord(hou!.id, null);
+    expect(houDetail.alternates).toHaveLength(0);
+    expect(houDetail.sameSpelling.map((w) => w.meaningEn)).toContain("empress");
+    expect(houDetail.sameSpelling.map((w) => w.meaningEn)).toContain("surname Hou");
   });
 });

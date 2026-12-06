@@ -22,7 +22,7 @@ function toSummaryFromWord(w: {
   };
 }
 
-export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; saved: boolean }> {
+export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean }> {
   const w = await db.word.findUnique({
     where: { id },
     include: {
@@ -54,18 +54,22 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   // Other entries with the same spelling (polyphonic readings such as
   // 好 hǎo/hào). Related words exclude same-spelling entries, so without
   // this an exact-match lookup gives the learner no route to the alternate
-  // reading. Same spelling and same reading is a traditional variant, not
-  // another reading (你/妳 are both nǐ) — it would render as a duplicate
-  // link, so those are filtered out below.
+  // reading. Same-spelling entries split two ways: a different reading is
+  // another reading, while the same reading is a variant written form
+  // (你/妳 are both nǐ) — it must not be labelled "another reading", but
+  // it must stay reachable, because same-reading entries can be distinct
+  // words (后 'empress' vs 後 'after', both hòu), and the row gloss tells
+  // them apart.
   const alternateRows = await db.$queryRaw<RelatedRow[]>`
     SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
     FROM word
     WHERE id <> ${id} AND (simplified = ${w.simplified} OR traditional = ${w.traditional})
     ORDER BY hsk_level NULLS LAST, id`;
   const reading = w.pinyinMarks.trim().toLowerCase().replace(/\s+/g, " ");
-  const alternates = alternateRows.filter(
-    (r) => r.pinyin_marks.trim().toLowerCase().replace(/\s+/g, " ") !== reading,
-  );
+  const isSameReading = (r: RelatedRow) =>
+    r.pinyin_marks.trim().toLowerCase().replace(/\s+/g, " ") === reading;
+  const alternates = alternateRows.filter((r) => !isSameReading(r));
+  const sameSpelling = alternateRows.filter(isSameReading);
 
   // One dictionary entry per character of a multi-character word.
   const traditionalChars = [...new Set(traditionalPositions)];
@@ -130,6 +134,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     characters,
     related: related.map(toSummary),
     alternates: alternates.map(toSummary),
+    sameSpelling: sameSpelling.map(toSummary),
     saved,
   };
 }

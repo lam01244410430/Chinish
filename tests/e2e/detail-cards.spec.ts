@@ -173,4 +173,12 @@ test("shows alternate readings of the same spelling", async ({ page }) => {
   await page.goto(`/dictionary?q=${encodeURIComponent("好")}`);
   await expect(page).toHaveURL(new RegExp(`/dictionary/${hao3.id}`));
   await expect(page.locator(`#alternates a[href="/dictionary/${hao4.id}"]`)).toBeVisible();
+  // Same reading, distinct words stay reachable: 後 'after' lists 后
+  // 'empress' under same-spelling, not under other readings.
+  const hou = await db.word.findMany({ where: { simplified: "后" }, orderBy: { pinyinNumbered: "asc" } });
+  const houAfter = hou.find((w) => w.traditional === "後")!;
+  const houEmpress = hou.find((w) => w.traditional === "后" && w.pinyinMarks === "hòu")!;
+  await page.goto(`/dictionary/${houAfter.id}`);
+  await expect(page.locator(`#same-spelling a[href="/dictionary/${houEmpress.id}"]`)).toBeVisible();
+  await expect(page.locator("#alternates")).toHaveCount(0);
 });

@@ -57,8 +57,8 @@ function ExampleBlock({ example, word }: { example: ExampleDTO; word: Detail }) 
   );
 }
 
-export function WordDetail({ word, characters, related, alternates, saved, signedIn, contributions }: {
-  word: Detail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; saved: boolean; signedIn: boolean;
+export function WordDetail({ word, characters, related, alternates, sameSpelling, saved, signedIn, contributions }: {
+  word: Detail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean; signedIn: boolean;
   contributions?: ReactNode;
 }) {
   const t = useTranslations("word");
@@ -94,6 +94,7 @@ export function WordDetail({ word, characters, related, alternates, saved, signe
   const sections: { id: string; label: string }[] = [
     { id: "meanings", label: t("meanings") },
     ...(alternates.length ? [{ id: "alternates", label: t("alternates") }] : []),
+    ...(sameSpelling.length ? [{ id: "same-spelling", label: t("sameSpelling") }] : []),
     ...(showExamplesCard ? [{ id: "examples", label: t("examples") }] : []),
     ...(word.synonyms.length ? [{ id: "synonyms", label: t("synonyms") }] : []),
     ...(word.antonyms.length ? [{ id: "antonyms", label: t("antonyms") }] : []),
@@ -138,6 +139,13 @@ export function WordDetail({ word, characters, related, alternates, saved, signe
         <section id="alternates" tabIndex={-1} className="space-y-2" aria-label={t("alternates")}>
           <h2 className="font-bold">{t("alternates")}</h2>
           <ul className="card divide-y divide-line">{alternates.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
+        </section>
+      )}
+
+      {sameSpelling.length > 0 && (
+        <section id="same-spelling" tabIndex={-1} className="space-y-2" aria-label={t("sameSpelling")}>
+          <h2 className="font-bold">{t("sameSpelling")}</h2>
+          <ul className="card divide-y divide-line">{sameSpelling.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
         </section>
       )}
 

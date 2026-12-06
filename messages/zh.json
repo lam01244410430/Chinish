@@ -51,7 +51,7 @@
     "noStroke": "该字暂无笔顺数据。",
     "practiceHint": "按顺序书写每一笔。",
     "practiceDone": "完成！错了 {n} 笔。",
-    "related": "相关词语", "alternates": "其他读音",
+    "related": "相关词语", "alternates": "其他读音", "sameSpelling": "其他写法",
     "chars": "单字",
     "save": "加入复习",
     "saved": "已保存",
