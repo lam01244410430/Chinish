@@ -247,12 +247,17 @@ test("Gooey navigation scrolls, tracks the active section, and restores the prev
   }));
   expect(examplesPosition.sectionTop).toBeGreaterThanOrEqual(examplesPosition.navBottom - 1);
 
-  await page.evaluate(() => {
-    const related = document.querySelector("#related")!;
-    const nav = document.querySelector(".word-detail-nav-sticky")!;
-    const top = related.getBoundingClientRect().top + window.scrollY - nav.getBoundingClientRect().bottom + 1;
-    window.scrollTo({ top, behavior: "auto" });
-  });
+  await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
+  for (let step = 0; step < 100; step += 1) {
+    await page.mouse.wheel(0, 40);
+    await page.waitForTimeout(25);
+    const relatedPassed = await page.evaluate(() => {
+      const related = document.querySelector("#related")!;
+      const nav = document.querySelector(".word-detail-nav-sticky")!;
+      return related.getBoundingClientRect().top <= nav.getBoundingClientRect().bottom;
+    });
+    if (relatedPassed) break;
+  }
   const relatedLink = page.locator('.word-detail-nav a[href="#related"]');
   await expect(relatedLink).toHaveAttribute("aria-current", "true");
 
@@ -304,12 +309,15 @@ test("mobile scroll spy follows Characters after its top passes the nav", async 
   await page.goto(`/dictionary/${cardWordId}`);
   const charactersLink = page.locator('.word-detail-nav a[href="#characters"]');
   await charactersLink.waitFor();
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     document.body.style.paddingBottom = "900px";
-    const characters = document.querySelector("#characters")!;
     const nav = document.querySelector(".word-detail-nav-sticky")!;
-    const top = characters.getBoundingClientRect().top + window.scrollY - nav.getBoundingClientRect().bottom + 1;
-    window.scrollTo({ top, behavior: "instant" });
+    const characters = document.querySelector<HTMLElement>("#characters")!;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      characters.scrollIntoView({ block: "start", behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+      if (characters.getBoundingClientRect().top <= nav.getBoundingClientRect().bottom + 1) break;
+    }
   });
   await expect.poll(async () => charactersLink.getAttribute("aria-current")).toBe("true");
   const positions = await page.evaluate(() => ({
@@ -336,6 +344,7 @@ test("small wheel scrolls activate examples and related sections", async ({ page
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);
   await page.locator('.word-detail-nav a[href="#related"]').waitFor();
+  await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
   const activeSections = new Set<string>();
 
   for (let step = 0; step < 100; step += 1) {

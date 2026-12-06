@@ -215,6 +215,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
 
   const updateActiveFromScroll = useCallback(() => {
     if (scrollSpyPausedRef.current) return;
+    const stickyOffset = stickyNavRef.current?.getBoundingClientRect().bottom ?? stickyOffsetRef.current;
     const main = wordDetailGridRef.current?.querySelector(".word-detail-main");
     const side = wordDetailGridRef.current?.querySelector(".word-detail-side");
     const sideBesideMain = main && side
@@ -241,7 +242,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       setActiveSection(lastVisible);
       return;
     }
-    if (clickedIndex !== null && clickedTop !== undefined && clickedTop <= stickyOffsetRef.current + 1) {
+    if (clickedIndex !== null && clickedTop !== undefined && clickedTop <= stickyOffset + 1) {
       setActiveSection(clickedIndex);
       return;
     }
@@ -251,7 +252,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       if (!section) return;
       if (sideBesideMain && section.closest(".word-detail-side")) return;
       const top = section.getBoundingClientRect().top;
-      if (top <= stickyOffsetRef.current + 1) passed.push({ index, top });
+      if (top <= stickyOffset + 1) passed.push({ index, top });
     });
     const closestPassed = passed.reduce<{ index: number; top: number } | null>(
       (closest, section) => !closest || section.top > closest.top ? section : closest,
@@ -268,7 +269,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     let scrollFrame = 0;
     const measure = () => {
       const headerHeight = header?.getBoundingClientRect().height ?? 0;
-      const navHeight = stickyNav.querySelector("nav")?.getBoundingClientRect().height ?? stickyNav.getBoundingClientRect().height;
+      const navHeight = stickyNav.getBoundingClientRect().height;
       stickyOffsetRef.current = headerHeight + navHeight;
       grid.style.setProperty("--word-detail-header-height", `${headerHeight}px`);
       grid.style.setProperty("--word-detail-nav-height", `${navHeight}px`);
@@ -345,7 +346,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       const userInitiated = userScrollIntentRef.current;
       userScrollIntentRef.current = false;
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      if (!atBottom && (userInitiated || !scrollSpyPausedRef.current)) lastClickedSectionRef.current = null;
+      if (!atBottom && userInitiated) lastClickedSectionRef.current = null;
     };
     window.addEventListener("wheel", onWheel, { passive: true });
     window.addEventListener("touchmove", markUserScrollIntent, { passive: true });
@@ -441,7 +442,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
 
   return (
     <div className="word-detail-grid" ref={wordDetailGridRef}>
-      <div className="word-detail-main flex min-w-0 flex-col gap-5">
       <div className="word-detail-nav-sticky" ref={stickyNavRef}>
         <div className="word-detail-nav" ref={navScrollRef} onClickCapture={handleNavClickCapture}>
           <GooeyNav
@@ -457,6 +457,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           />
         </div>
       </div>
+      <div className="word-detail-main flex min-w-0 flex-col gap-5">
       <section className="card space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 min-[360px]:flex-nowrap">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">

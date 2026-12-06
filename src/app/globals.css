@@ -104,10 +104,11 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .word-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "main" "side";
+  grid-template-areas: "nav" "main" "side";
   gap: 24px;
   min-width: 0;
 }
+.word-detail-nav-sticky { grid-area: nav; }
 .word-detail-main { grid-area: main; min-width: 0; }
 .word-detail-side { grid-area: side; min-width: 0; align-self: start; }
 .word-detail-nav-sticky {
@@ -226,13 +227,13 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 @media (min-width: 1024px) and (max-width: 1279px) {
   .word-detail-grid {
     grid-template-columns: minmax(0, 1fr) 264px;
-    grid-template-areas: "main side";
+    grid-template-areas: "nav side" "main side";
   }
 }
 @media (min-width: 1280px) {
   .word-detail-grid {
     grid-template-columns: minmax(0, 1fr) clamp(260px, 20vw, 320px);
-    grid-template-areas: "main side";
+    grid-template-areas: "nav side" "main side";
   }
   .word-detail-side {
     position: sticky;
