@@ -285,6 +285,28 @@ test("scroll spy uses the passed main section instead of the sticky Characters r
   await expect(page.locator('.word-detail-nav a[aria-current="true"]')).toHaveAttribute("href", "#meanings");
 });
 
+test("mobile scroll spy follows Characters after its top passes the nav", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const charactersLink = page.locator('.word-detail-nav a[href="#characters"]');
+  await charactersLink.waitFor();
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "900px";
+    const characters = document.querySelector("#characters")!;
+    const nav = document.querySelector(".word-detail-nav-sticky")!;
+    const top = characters.getBoundingClientRect().top + window.scrollY - nav.getBoundingClientRect().bottom + 1;
+    window.scrollTo({ top, behavior: "instant" });
+  });
+  await expect.poll(async () => charactersLink.getAttribute("aria-current")).toBe("true");
+  const positions = await page.evaluate(() => ({
+    charactersTop: document.querySelector("#characters")!.getBoundingClientRect().top,
+    navBottom: document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect().bottom,
+    atBottom: window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2,
+  }));
+  expect(positions.charactersTop).toBeLessThanOrEqual(positions.navBottom);
+  expect(positions.atBottom).toBe(false);
+});
+
 test("clicking the final section keeps it active when scrolling reaches the page bottom", async ({ page }) => {
   await page.goto(`/dictionary/${cardWordId}`);
   const lastLink = page.locator(".word-detail-nav a[href]").last();
