@@ -4,19 +4,13 @@ type ReadingIndex = {
   star: Record<string, string>;
   exact: Record<string, string>;
   base: Record<string, string>;
+  char: Record<string, string>;
+  traditional: Record<string, string>;
 };
 
 type Match = { end: number; syllable: string };
 
 const readingIndex = readings as ReadingIndex;
-const exactReadingsByChar = new Map<string, Set<string>>();
-for (const [key, reading] of Object.entries(readingIndex.exact)) {
-  const separator = key.indexOf("|");
-  const char = key.slice(0, separator);
-  const values = exactReadingsByChar.get(char) ?? new Set<string>();
-  values.add(reading);
-  exactReadingsByChar.set(char, values);
-}
 const toneByMark: Record<string, string> = {
   "\u0304": "1",
   "\u0301": "2",
@@ -146,8 +140,8 @@ export function hanVietReading(traditional: string, pinyinNumbered: string): str
 }
 
 export function hanVietCharReading(char: string): string | null {
-  const star = readingIndex.star[char];
-  if (star) return star;
-  const readings = exactReadingsByChar.get(char);
-  return readings?.size === 1 ? [...readings][0]! : null;
+  const candidate = readingIndex.char[char]
+    ? char
+    : readingIndex.traditional[char];
+  return candidate ? readingIndex.char[candidate] ?? null : null;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import readings from "@/data/hanviet.json";
-import { hanVietReading } from "@/lib/hanviet";
+import { hanVietCharReading, hanVietReading } from "@/lib/hanviet";
 
 describe("hanVietReading", () => {
   it.each([
@@ -31,6 +31,12 @@ describe("hanVietReading", () => {
     expect(hanVietReading("學習", "xue2")).toBeNull();
     expect(hanVietReading("A", "a1")).toBeNull();
     expect(hanVietReading("不", "xyzq")).toBeNull();
+  });
+
+  it("returns a character reading only when all source rows agree", () => {
+    expect(hanVietCharReading("行")).toBeNull();
+    expect(hanVietCharReading("子")).toBe("tử");
+    expect(hanVietCharReading("学")).toBe("học");
   });
 
   it("contains no empty strings in the generated index", () => {
