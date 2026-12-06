@@ -129,8 +129,32 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
   await page.goto(`/dictionary/${audioWordId}`);
   const header = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
   await header.getByRole("button", { name: "Nghe" }).click();
-  await expect(header.getByRole("status")).toContainText("Trình duyệt này không có giọng đọc tiếng Trung.");
+  const warning = "Trình duyệt này không có giọng đọc tiếng Trung.";
+  await expect(header.getByRole("status")).toContainText(warning);
   expect(await played(page)).toHaveLength(0);
+
+  const card = page.locator("#synonyms .word-card-snap-item").first();
+  const button = card.getByRole("button", { name: "Nghe", exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute("title", warning);
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  const status = card.getByRole("status");
+  await expect(status).toContainText(warning);
+  await expect(status).toHaveClass(/sr-only/);
+
+  const link = card.locator("a");
+  const targetUrl = new URL((await link.getAttribute("href"))!, page.url()).href;
+  const center = await link.locator(".hanzi").evaluate((hanzi) => {
+    const rect = hanzi.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    const anchor = hanzi.closest("a");
+    return { x, y, hitsLink: Boolean(hit && anchor?.contains(hit)) };
+  });
+  expect(center.hitsLink).toBe(true);
+  await page.mouse.click(center.x, center.y);
+  await expect(page).toHaveURL(targetUrl);
 });
 
 test("sentence source uses direct normal playback only", async ({ page }) => {

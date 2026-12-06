@@ -45,8 +45,10 @@ export function SpeakButton({ text, size = 20, className = "", label, large = fa
 
   const buttonClass = `${large
     ? "speak-button inline-flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] transition active:translate-y-1 active:shadow-none"
-    : `speak-button inline-flex ${compact ? "h-9 min-h-9 w-9 min-w-9" : "h-11 min-w-11"} items-center justify-center rounded-full bg-brand-soft text-brand transition hover:bg-brand hover:text-white`} focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/40 ${className}`;
+    : `speak-button inline-flex ${compact ? "h-9 min-h-9 w-9 min-w-9" : "h-11 min-w-11"} items-center justify-center rounded-full bg-brand-soft text-brand transition hover:bg-brand hover:text-white`} ${compact && noVoice ? "!bg-paper !text-muted !opacity-60 !cursor-not-allowed" : ""} focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/40 ${className}`;
   const glyphs = showText ? glyphHighlight(text, playbackState) : [];
+  const listenLabel = label ?? t("listen");
+  const noVoiceLabel = t("noVoice");
 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -67,13 +69,15 @@ export function SpeakButton({ text, size = 20, className = "", label, large = fa
           </button>
         </span>
       ) : (
-        <button type="button" aria-label={label ?? t("listen")} title={label ?? t("listen")}
+        <button type="button" aria-label={listenLabel} title={compact && noVoice ? noVoiceLabel : listenLabel}
+          aria-disabled={compact && noVoice ? true : undefined}
           data-playing={playbackState.status === "playing" ? "true" : undefined}
           onClick={() => play(NORMAL_SPEECH_RATE)} className={buttonClass}>
           <Volume2 size={size} />
         </button>
       )}
-      {noVoice && !onPlaybackResult && <span role="status" className="text-xs text-muted">{t("noVoice")}</span>}
+      {noVoice && !compact && !onPlaybackResult && <span role="status" className="text-xs text-muted">{noVoiceLabel}</span>}
+      {noVoice && compact && <span role="status" aria-live="polite" className="sr-only">{noVoiceLabel}</span>}
     </span>
   );
 }

@@ -145,7 +145,7 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
           <span className="dictionary-row-gloss mt-auto block text-xs text-muted">{gloss}</span>
         )}
       </Link>
-      <span className="absolute right-2 top-2 z-10">
+      <span className="absolute right-2 top-2 z-10 inline-flex w-fit">
         <SpeakButton text={word.simplified} size={14} compact className="!h-7 !min-h-7 !w-7 !min-w-7" onPlaybackState={onPlaybackState} />
       </span>
     </li>
