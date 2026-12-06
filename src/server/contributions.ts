@@ -87,7 +87,7 @@ type ContributionRow = {
   translationEn: string | null;
   sourceNote: string | null;
   createdAt: Date;
-  author?: { name: string | null; email: string; image: string | null; showOnLeaderboard: boolean } | null;
+  author?: { name: string | null; email: string; image: string | null } | null;
 };
 
 function toPublic(row: ContributionRow, locale?: string): PublicContribution {
@@ -106,7 +106,7 @@ function toPublic(row: ContributionRow, locale?: string): PublicContribution {
     likeCount: 0,
     dislikeCount: 0,
     viewerReaction: null,
-    author: row.author?.showOnLeaderboard
+    author: row.author
       ? { name: displayLeaderboardName(row.author.name, row.author.email), image: row.author.image }
       : null,
   };
@@ -162,7 +162,7 @@ export async function listApprovedContributions(
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: CONTRIBUTION_PAGE_SIZE + 1,
-      include: { author: { select: { name: true, email: true, image: true, showOnLeaderboard: true } } },
+      include: { author: { select: { name: true, email: true, image: true } } },
     }),
   ]);
   const page = rows.slice(0, CONTRIBUTION_PAGE_SIZE);

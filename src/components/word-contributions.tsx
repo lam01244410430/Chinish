@@ -48,7 +48,7 @@ function ContributionItem({ item, wordId, signedIn, isReply = false, replies, re
         {item.author?.image
           ? <img src={item.author.image} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover" />
           : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft text-brand-dark"><UserRound aria-hidden="true" size={16} /></span>}
-        <span className="text-sm font-medium">{item.author?.name ?? t("anonymous")}</span>
+        <span className="text-sm font-medium">{item.author ? item.author.name : t("anonymous")}</span>
         <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{t(`kind_${item.kind.toLowerCase()}`)}</span>
         <span className="text-xs text-muted">{new Date(item.createdAt).toLocaleDateString(locale === "zh" ? "zh-CN" : locale === "en" ? "en-US" : "vi-VN")}</span>
       </div>

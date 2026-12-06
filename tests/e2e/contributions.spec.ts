@@ -441,17 +441,25 @@ test("contributions: guest moderation page 404s; example with optional fields go
 
 test("reactions persist and approved replies stay within a visible root thread", async ({ browser }, testInfo) => {
   const rootBody = `Thread root ${stamp}`;
-  const anonymousBody = `Anonymous root ${stamp}`;
-  const threadAuthorEmail = `contrib-thread-${stamp}@example.com`;
+  const maskedBody = `Masked root ${stamp}`;
+  const imageBody = `Image root ${stamp}`;
+  const threadAuthorEmail = `xxx-contrib-thread-${stamp}@masked.invalid`;
+  const imageAuthorEmail = `avatar-contrib-${stamp}@masked.invalid`;
+  const avatarImage = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
   const threadAuthorId = (await createUser({ email: threadAuthorEmail, password: PASSWORD })).id;
-  fixtureAuthorIds.push(threadAuthorId);
-  await db.user.update({ where: { id: threadAuthorId }, data: { showOnLeaderboard: false } });
-  await db.user.update({ where: { id: mobileId }, data: { name: "Visible Contributor", showOnLeaderboard: true } });
+  const imageAuthorId = (await createUser({ email: imageAuthorEmail, password: PASSWORD })).id;
+  fixtureAuthorIds.push(threadAuthorId, imageAuthorId);
+  await db.user.update({ where: { id: threadAuthorId }, data: { name: null, showOnLeaderboard: false } });
+  await db.user.update({ where: { id: mobileId }, data: { name: "Visible Contributor", showOnLeaderboard: false } });
+  await db.user.update({ where: { id: imageAuthorId }, data: { name: "Avatar Contributor", image: avatarImage, showOnLeaderboard: false } });
   const root = await db.wordContribution.create({
     data: { wordId, authorId: mobileId, requestId: crypto.randomUUID(), kind: "COMMENT", status: "APPROVED", body: rootBody, reviewedAt: new Date(), reviewerId: "e2e-moderator" },
   });
-  const visibleRoot = await db.wordContribution.create({
-    data: { wordId, authorId: threadAuthorId, requestId: crypto.randomUUID(), kind: "COMMENT", status: "APPROVED", body: anonymousBody, reviewedAt: new Date(), reviewerId: "e2e-moderator" },
+  const maskedRoot = await db.wordContribution.create({
+    data: { wordId, authorId: threadAuthorId, requestId: crypto.randomUUID(), kind: "COMMENT", status: "APPROVED", body: maskedBody, reviewedAt: new Date(), reviewerId: "e2e-moderator" },
+  });
+  const imageRoot = await db.wordContribution.create({
+    data: { wordId, authorId: imageAuthorId, requestId: crypto.randomUUID(), kind: "COMMENT", status: "APPROVED", body: imageBody, reviewedAt: new Date(), reviewerId: "e2e-moderator" },
   });
   const contexts = await Promise.all([browser.newContext({ locale: "vi-VN" }), browser.newContext({ locale: "vi-VN" }), browser.newContext({ locale: "vi-VN" }), browser.newContext({ locale: "vi-VN" })]);
   const author = await contexts[0]!.newPage();
@@ -480,10 +488,27 @@ test("reactions persist and approved replies stay within a visible root thread",
     await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: null });
     await voter.reload();
     const publicBeforeReply = await apiCall(voter, "GET", `/api/words/${wordId}/contributions`);
-    expect(publicBeforeReply.data.items.find((item: { id: string }) => item.id === root.id)).toMatchObject({ likeCount: 1, dislikeCount: 0, viewerReaction: null, replyCount: 0, author: { name: "Visible Contributor" } });
-    expect(JSON.stringify(publicBeforeReply.data)).not.toContain(authorEmail);
-    expect(JSON.stringify(publicBeforeReply.data)).not.toContain(authorId);
-    expect(publicBeforeReply.data.items.find((item: { id: string }) => item.id === visibleRoot.id).author).toBeNull();
+    const publicItems = publicBeforeReply.data.items as Array<{ id: string; author: { name: string; image: string | null } | null }>;
+    expect(publicItems.find((item) => item.id === root.id)).toMatchObject({
+      likeCount: 1, dislikeCount: 0, viewerReaction: null, replyCount: 0, author: { name: "Visible Contributor", image: null },
+    });
+    expect(publicItems.find((item) => item.id === maskedRoot.id)?.author).toEqual({ name: "xxx***", image: null });
+    expect(publicItems.find((item) => item.id === imageRoot.id)?.author).toEqual({ name: "Avatar Contributor", image: avatarImage });
+    const publicJson = JSON.stringify(publicBeforeReply.data);
+    const publicHtml = await voter.locator("#contributions").innerHTML();
+    for (const privateValue of [
+      authorEmail, authorId, mobileEmail, mobileId, threadAuthorEmail, threadAuthorId,
+      imageAuthorEmail, imageAuthorId, "masked.invalid",
+    ]) {
+      expect(publicJson).not.toContain(privateValue);
+      expect(publicHtml).not.toContain(privateValue);
+    }
+    const contributionList = voter.locator("#contributions ul > li");
+    await expect(contributionList.filter({ hasText: rootBody }).getByText("Visible Contributor", { exact: true })).toBeVisible();
+    await expect(contributionList.filter({ hasText: maskedBody }).getByText("xxx***", { exact: true })).toBeVisible();
+    const imageCard = contributionList.filter({ hasText: imageBody });
+    await expect(imageCard.locator("img")).toBeVisible();
+    await expect(imageCard.locator("img")).toHaveAttribute("src", avatarImage);
 
     const replyBody = `Pending reply ${stamp}`;
     const replyResponse = await apiCall(author, "POST", `/api/words/${wordId}/contributions`, { requestId: crypto.randomUUID(), kind: "COMMENT", body: replyBody, parentId: root.id });
