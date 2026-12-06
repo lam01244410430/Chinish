@@ -26,6 +26,7 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
         signedIn={Boolean(userId)}
         contributions={
           <WordContributions
+            key={locale}
             wordId={wordId}
             initialItems={approved.items}
             initialCursor={approved.nextCursor}
