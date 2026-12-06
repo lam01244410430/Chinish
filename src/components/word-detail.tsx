@@ -155,14 +155,12 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       ? side.getBoundingClientRect().left >= main.getBoundingClientRect().right - 1
       : false;
     const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-    if (atBottom) {
-      const clickedIndex = lastClickedSectionRef.current;
-      const clickedId = clickedIndex === null ? undefined : sectionsRef.current[clickedIndex]?.id;
-      const clickedTop = clickedId ? document.getElementById(clickedId)?.getBoundingClientRect().top : undefined;
-      if (clickedIndex !== null && clickedTop !== undefined && clickedTop >= 0 && clickedTop <= window.innerHeight) {
-        setActiveSection(clickedIndex);
-        return;
-      }
+    const clickedIndex = lastClickedSectionRef.current;
+    const clickedId = clickedIndex === null ? undefined : sectionsRef.current[clickedIndex]?.id;
+    const clickedTop = clickedId ? document.getElementById(clickedId)?.getBoundingClientRect().top : undefined;
+    if (atBottom && clickedIndex !== null && clickedTop !== undefined && clickedTop >= 0 && clickedTop <= window.innerHeight) {
+      setActiveSection(clickedIndex);
+      return;
     }
     if (window.scrollY <= 0) {
       setActiveSection(0);
@@ -175,6 +173,10 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
         return section && section.getBoundingClientRect().top < window.innerHeight ? index : last;
       }, 0);
       setActiveSection(lastVisible);
+      return;
+    }
+    if (clickedIndex !== null && clickedTop !== undefined && clickedTop <= stickyOffsetRef.current + 1) {
+      setActiveSection(clickedIndex);
       return;
     }
     const passed: number[] = [];
