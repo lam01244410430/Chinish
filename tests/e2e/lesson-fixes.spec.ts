@@ -93,10 +93,9 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await expect(page.getByTestId("lesson-intro")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played[0]?.rate)).toBe(0.5);
-  await page.getByRole("button", { name: "Nghe lại", exact: true }).click();
+  await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
   await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
   expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.at(-1)?.rate)).toBe(0.5);
-  await page.getByRole("button", { name: "Nghe lại", exact: true }).click();
   await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
   expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.at(-1)?.rate)).toBe(1);
   await page.reload();
