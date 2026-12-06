@@ -5,7 +5,7 @@ import { Copy, Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
-import { filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
+import { dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
 import { SpeakButton } from "./speak-button";
@@ -37,8 +37,10 @@ function posLabel(pos: string, locale: string): string {
 
 type ExampleDTO = Detail["examples"][number];
 
-function ExampleBlock({ example, word }: { example: ExampleDTO; word: Detail }) {
+function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: Detail; locale: string }) {
   const parts = highlightWordInExample(example.textZh, word.simplified, word.traditional);
+  const translation = dictionaryGloss(locale, example.translationEn, example.translationVi);
+  const translationLanguage = dictionaryMeaningLanguage(locale);
   return (
     <div className="rounded-xl border border-line bg-jade-soft p-4">
       <div className="flex items-start justify-between gap-3">
@@ -50,8 +52,7 @@ function ExampleBlock({ example, word }: { example: ExampleDTO; word: Detail }) 
         <SpeakButton text={example.textZh} />
       </div>
       {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
-      {example.translationVi && <p className="mt-3 font-semibold break-words" lang="vi">{example.translationVi}</p>}
-      {example.translationEn && <p className="mt-1 break-words text-muted" lang="en">{example.translationEn}</p>}
+      {translation && <p className={`mt-3 break-words ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
       <p className="mt-3 text-xs break-words text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
     </div>
   );
@@ -68,13 +69,28 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   const [copyError, setCopyError] = useState(false);
   const text = traditional ? word.traditional : word.simplified;
   const chars = wordCharacters(word, characters, traditional);
+  const meaningLanguage = dictionaryMeaningLanguage(locale);
+  const legacy = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
+  const legacyMeanings = meaningLanguage === "vi" ? legacy.vi : meaningLanguage === "en" ? legacy.en : [];
+  const wordLevelExamples = word.examples.filter((e) => e.senseId == null);
+  const examplesForSense = (senseId: string) => word.examples.filter((e) => e.senseId === senseId);
+  const showExamplesCard = word.examples.length === 0 || wordLevelExamples.length > 0;
   // These are existing dictionary usage notes, displayed verbatim rather than inferred grammar.
-  const grammar = [...word.meaningVi, ...word.meaningEn].filter((s) => /\bCL:|\bclassifier\b|\bused (?:as|with|to)\b|\busage\b/i.test(s));
+  const selectedMeanings = meaningLanguage === "vi" ? word.meaningVi : meaningLanguage === "en" ? word.meaningEn : [];
+  const grammarPattern = meaningLanguage === "en"
+    ? /\bCL:|\bclassifier\b|\bused (?:as|with|to)\b|\busage\b/i
+    : meaningLanguage === "vi"
+      ? /lượng từ|(?:^|[\s(])dùng (?:như|với|để)\s|cách dùng/iu
+      : null;
+  const grammar = grammarPattern ? selectedMeanings.filter((s) => grammarPattern.test(s)) : [];
 
   // Curated senses grouped by POS, ordered by first sense ordinal; senses
   // without a POS go last with the legacy meanings.
   const senseGroups: { pos: string | null; senses: WordSenseDetail[] }[] = [];
-  for (const sense of word.senses) {
+  const visibleSenses = word.senses.filter((sense) =>
+    dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null || examplesForSense(sense.id).length > 0,
+  );
+  for (const sense of visibleSenses) {
     const group = senseGroups.find((g) => g.pos === sense.pos);
     if (group) group.senses.push(sense);
     else senseGroups.push({ pos: sense.pos, senses: [sense] });
@@ -84,12 +100,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     if (b.pos == null) return -1;
     return a.senses[0]!.ordinal - b.senses[0]!.ordinal;
   });
-  const { vi: legacyVi, en: legacyEn } = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
-  const hasMeanings = word.senses.length > 0 || legacyVi.length > 0 || legacyEn.length > 0;
-
-  const wordLevelExamples = word.examples.filter((e) => e.senseId == null);
-  const examplesForSense = (senseId: string) => word.examples.filter((e) => e.senseId === senseId);
-  const showExamplesCard = word.examples.length === 0 || wordLevelExamples.length > 0;
+  const hasMeanings = word.senses.some((sense) => dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null) || legacyMeanings.length > 0;
 
   const sections: { id: string; label: string }[] = [
     { id: "meanings", label: t("meanings") },
@@ -104,8 +115,6 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     ...(contributions ? [{ id: "contributions", label: t("contributions") }] : []),
   ];
 
-  const langOrder = locale === "vi" ? (["vi", "en"] as const) : (["en", "vi"] as const);
-
   return (
     <div className="flex flex-col gap-5">
       <section className="card flex flex-wrap items-center gap-5 p-4 sm:p-6">
@@ -116,8 +125,8 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
           <div className="text-2xl font-semibold" data-testid="pinyin"><TonePinyin text={word.pinyin} /></div>
           <SpeakButton text={text} />
           <div className="flex flex-wrap gap-2">
-            {word.hskLevel != null ? <HskBadge level={word.hskLevel} /> : <span className="text-sm text-muted">{t("notHsk")}</span>}
-            {word.pos.map((pos, i) => <span key={pos} className={`rounded-full px-2 py-1 text-xs font-semibold ${POS_COLORS[i % POS_COLORS.length]}`}>{pos}</span>)}
+            <HskBadge level={word.hskLevel} />
+            {word.pos.map((pos, i) => <span key={pos} className={`rounded-full px-2 py-1 text-xs font-semibold ${POS_COLORS[i % POS_COLORS.length]}`}>{posLabel(pos, locale)}</span>)}
           </div>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2">
@@ -152,7 +161,6 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       <section id="meanings" tabIndex={-1} className="card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
         <h2 className="font-bold">{t("meanings")}</h2>
         {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
-        {word.meaningVi.length === 0 && locale === "vi" && word.senses.length === 0 && <p className="text-sm text-muted">{t("noVi")}</p>}
         {senseGroups.map((group) => (
           <div key={group.pos ?? "unassigned"}>
             <h3 className="mb-3 font-bold text-brand-dark">{group.pos == null ? t("unassigned") : posLabel(group.pos, locale)}</h3>
@@ -161,34 +169,28 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
                 <li key={sense.id} className="flex items-baseline gap-3">
                   <span className="font-bold text-brand-dark">{i + 1}.</span>
                   <div className="min-w-0 flex-1 space-y-1">
-                    {langOrder.map((lang) => {
-                      const value = lang === "vi" ? sense.meaningVi : sense.meaningEn;
-                      return value ? <p key={lang} lang={lang} className={`break-words ${lang === (locale === "vi" ? "vi" : "en") ? "font-semibold" : "text-muted"}`}>
-                        <span className="mr-2 text-xs font-semibold text-muted">{t(lang === "vi" ? "meaningVi" : "meaningEn")}</span>{value}</p> : null;
-                    })}
+                    {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) && (
+                      <p lang={meaningLanguage ?? undefined} className="break-words font-semibold">
+                        <span className="mr-2 text-xs font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</span>
+                        {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi)}
+                      </p>
+                    )}
                     <p className="text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
-                    {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} />)}
+                    {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
                   </div>
                 </li>
               ))}
             </ol>
           </div>
         ))}
-        {(legacyVi.length > 0 || legacyEn.length > 0) && (
+        {legacyMeanings.length > 0 && (
           <div>
             <h3 className="mb-3 font-bold text-brand-dark">{word.senses.length > 0 ? t("legacyMeanings") : t("unassigned")}</h3>
-            {langOrder.map((lang) => {
-              const meanings = lang === "vi" ? legacyVi : legacyEn;
-              return meanings.length > 0 && (
-                <div key={lang} className="mb-3 last:mb-0">
-                  <p className="mb-2 text-sm font-semibold text-muted">{t(lang === "vi" ? "meaningVi" : "meaningEn")}</p>
-                  <ol className="space-y-3" lang={lang}>{meanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
-                    <span className="font-bold text-brand-dark">{i + 1}.</span>
-                    <span className={i === 0 ? "font-semibold break-words" : "break-words text-muted"}>{sense}</span>
-                  </li>)}</ol>
-                </div>
-              );
-            })}
+            <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
+            <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
+              <span className="font-bold text-brand-dark">{i + 1}.</span>
+              <span className={i === 0 ? "font-semibold break-words" : "break-words text-muted"}>{sense}</span>
+            </li>)}</ol>
           </div>
         )}
       </section>
@@ -198,7 +200,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
           <h2 className="font-bold">{t("examples")}</h2>
           {word.examples.length === 0
             ? <p className="py-6 text-center text-muted">{t("noExamples")}</p>
-            : <ul className="space-y-4">{wordLevelExamples.map((example) => <li key={example.id}><ExampleBlock example={example} word={word} /></li>)}</ul>}
+            : <ul className="space-y-4">{wordLevelExamples.map((example) => <li key={example.id}><ExampleBlock example={example} word={word} locale={locale} /></li>)}</ul>}
         </section>
       )}
 
@@ -206,22 +208,21 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
         <section id="synonyms" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("synonyms")}>
           <h2 className="font-bold">{t("synonyms")}</h2>
           <ul className="divide-y divide-line">
-            {word.synonyms.map((rel) => (
+            {word.synonyms.map((rel) => {
+              const gloss = dictionaryGloss(locale, rel.word.meaningEn, rel.word.meaningVi);
+              return (
               <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
                 <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
-                  <span className="block truncate text-sm text-muted">{(() => {
-                    const primary = locale === "vi" ? rel.word.meaningVi : rel.word.meaningEn;
-                    const fallback = locale === "vi" ? rel.word.meaningEn : rel.word.meaningVi;
-                    return primary ?? (<>{fallback ?? ""}{fallback != null && <span className="ml-1 rounded bg-paper px-1 text-xs font-semibold">{locale === "vi" ? "EN" : "VI"}</span>}</>);
-                  })()}</span>
+                  {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
                   <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
                 <SpeakButton text={rel.word.simplified} />
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       )}
@@ -230,22 +231,21 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
         <section id="antonyms" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("antonyms")}>
           <h2 className="font-bold">{t("antonyms")}</h2>
           <ul className="divide-y divide-line">
-            {word.antonyms.map((rel) => (
+            {word.antonyms.map((rel) => {
+              const gloss = dictionaryGloss(locale, rel.word.meaningEn, rel.word.meaningVi);
+              return (
               <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
                 <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
-                  <span className="block truncate text-sm text-muted">{(() => {
-                    const primary = locale === "vi" ? rel.word.meaningVi : rel.word.meaningEn;
-                    const fallback = locale === "vi" ? rel.word.meaningEn : rel.word.meaningVi;
-                    return primary ?? (<>{fallback ?? ""}{fallback != null && <span className="ml-1 rounded bg-paper px-1 text-xs font-semibold">{locale === "vi" ? "EN" : "VI"}</span>}</>);
-                  })()}</span>
+                  {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
                   <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
                 <SpeakButton text={rel.word.simplified} />
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       )}

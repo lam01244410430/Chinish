@@ -45,15 +45,17 @@ test("HSK badges render on browse, suggestion, phrase words and detail header", 
   await page.goto(`/dictionary?q=${encodeURIComponent("学习你好")}`);
   await expect(page.locator(`a[href="/dictionary/${study.id}"]`)).toContainText("HSK 1");
 
-  // Detail header: badge for a leveled word, "Ngoài HSK" text and no chip for a null level.
+  // Detail header: badge for a leveled word and no label or chip for a null level.
   await page.goto(`/dictionary/${study.id}`);
   const studyHeader = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
   await expect(studyHeader).toContainText("HSK 1");
-  await page.goto(`/dictionary/${pingpong.id}`);
-  const pingpongHeader = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
-  await expect(pingpongHeader).toContainText("Ngoài HSK");
-  await expect(pingpongHeader).toContainText("乒乓");
-  await expect(pingpongHeader).not.toContainText(/HSK [0-9]/);
+  for (const locale of ["vi", "en", "zh"]) {
+    await page.context().addCookies([{ name: "locale", value: locale, url: new URL(page.url()).origin }]);
+    await page.goto(`/dictionary/${pingpong.id}`);
+    const pingpongHeader = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
+    await expect(pingpongHeader).toContainText("乒乓");
+    await expect(pingpongHeader).not.toContainText(/HSK|Ngoài HSK|Not in HSK|非HSK/);
+  }
 
   // A long row at 320px still shows its badge without horizontal overflow.
   await page.setViewportSize({ width: 320, height: 700 });

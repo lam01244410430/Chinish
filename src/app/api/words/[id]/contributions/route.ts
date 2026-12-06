@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getLocale } from "next-intl/server";
 import { listApprovedContributions, submitContribution } from "@/server/contributions";
 import { respond, requireUser } from "@/server/api";
 import { badRequest, notFound } from "@/server/errors";
@@ -18,10 +19,11 @@ function checkOrigin(request: Request): void {
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const cursor = new URL(request.url).searchParams.get("cursor") ?? undefined;
+  const locale = await getLocale();
   return respond(async () => {
     const word = await db.word.findUnique({ where: { id }, select: { id: true } });
     if (!word) throw notFound("Word");
-    const result = await listApprovedContributions(id, cursor);
+    const result = await listApprovedContributions(id, locale, cursor);
     return NextResponse.json(result, { headers: NO_STORE });
   });
 }

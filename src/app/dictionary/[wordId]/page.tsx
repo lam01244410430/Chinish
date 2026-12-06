@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { SearchBox } from "@/components/search-box";
 import { WordDetail } from "@/components/word-detail";
 import { WordContributions } from "@/components/word-contributions";
@@ -10,11 +11,12 @@ import { getWord } from "@/server/words";
 export default async function WordPage({ params }: { params: Promise<{ wordId: string }> }) {
   const { wordId } = await params;
   const userId = await currentUserId();
+  const locale = await getLocale();
   const data = await getWord(wordId, userId).catch((e) => {
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
-  const approved = await listApprovedContributions(wordId);
+  const approved = await listApprovedContributions(wordId, locale);
   const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">

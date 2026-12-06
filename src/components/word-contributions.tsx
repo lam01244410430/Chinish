@@ -43,6 +43,8 @@ export function WordContributions({ wordId, initialItems, initialCursor, ownStat
   const router = useRouter();
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
+  const [listLocale, setListLocale] = useState(locale);
+  const localeRef = useRef(locale);
   const [loadingMore, setLoadingMore] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [kind, setKind] = useState<Kind>("COMMENT");
@@ -58,13 +60,22 @@ export function WordContributions({ wordId, initialItems, initialCursor, ownStat
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
+  localeRef.current = locale;
+  if (listLocale !== locale) {
+    setListLocale(locale);
+    setItems(initialItems);
+    setCursor(initialCursor);
+  }
+
   const loadOlder = async () => {
     if (!cursor || loadingMore) return;
+    const requestLocale = locale;
     setLoadingMore(true);
     try {
       const data = await api<{ items: PublicContribution[]; nextCursor: string | null }>(
         `/api/words/${wordId}/contributions?cursor=${encodeURIComponent(cursor)}`,
       );
+      if (localeRef.current !== requestLocale) return;
       setItems((prev) => [...prev, ...data.items]);
       setCursor(data.nextCursor);
     } finally {

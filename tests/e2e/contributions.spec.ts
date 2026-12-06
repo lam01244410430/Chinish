@@ -81,6 +81,44 @@ test("contribution composer blocks sending during IME composition", async ({ pag
   await expect(body).toHaveValue("我正在学习");
 });
 
+test("locale switch preserves an open contribution draft and filters approved meanings", async ({ page }) => {
+  const viMeaning = `VI locale-filtered meaning ${stamp}`;
+  const contribution = await db.wordContribution.create({
+    data: {
+      wordId,
+      authorId,
+      requestId: crypto.randomUUID(),
+      kind: "MEANING",
+      status: "APPROVED",
+      body: viMeaning,
+      language: "vi",
+      sourceNote: "locale switch test",
+      reviewedAt: new Date(),
+      reviewerId: "e2e-moderator",
+    },
+  });
+
+  try {
+    await signIn(page, mobileEmail);
+    await page.goto(`/dictionary/${wordId}`);
+    const contributions = page.locator("#contributions");
+    await expect(contributions).toContainText(viMeaning);
+    await contributions.getByRole("button", { name: "Thêm đóng góp" }).click();
+    const draft = `Draft preserved across locale switch ${stamp}`;
+    await page.locator("#contribution-body").fill(draft);
+
+    const localeSwitch = page.locator("header select");
+    await expect(localeSwitch).toHaveValue("vi");
+    await localeSwitch.selectOption("en");
+
+    await expect(contributions).not.toContainText(viMeaning);
+    await expect(contributions.locator("form")).toBeVisible();
+    await expect(page.locator("#contribution-body")).toHaveValue(draft);
+  } finally {
+    await db.wordContribution.deleteMany({ where: { id: contribution.id } });
+  }
+});
+
 test("contributions: pending is private, approval goes public, reject and hide never do", async ({ browser }) => {
   const authorCtx = await browser.newContext({ locale: "vi-VN" });
   const observerCtx = await browser.newContext({ locale: "vi-VN" });
@@ -301,7 +339,7 @@ test("contributions HTTP details and English meanings", async ({ browser }) => {
   expect(html).not.toContain(moderatorEmail);
   expect(html).not.toContain(quotaEmail);
 
-  // An English meaning submitted through the form is approved and shown with its language label.
+  // An approved English meaning is hidden in VI and shown with its language label in EN.
   // A fresh author: the main author already carries the pagination test's 21 seeded rows
   // toward the 5-per-24h quota, so reusing it here would hit 429.
   const enEmail = `contrib-en-${stamp}@example.com`;
@@ -327,6 +365,10 @@ test("contributions HTTP details and English meanings", async ({ browser }) => {
   await moderator.locator("article", { hasText: "to study hard" })
     .getByRole("button", { name: "Duyệt", exact: true }).click();
   await expect(moderator.locator("article", { hasText: "to study hard" })).toHaveCount(0);
+  await observer.goto(`/dictionary/${wordId}`);
+  await expect(observer.locator("#contributions", { hasText: "to study hard" })).toHaveCount(0);
+  await observer.goto("/dictionary");
+  await observer.context().addCookies([{ name: "locale", value: "en", url: new URL(observer.url()).origin }]);
   await observer.goto(`/dictionary/${wordId}`);
   const enMeaning = observer.locator("#contributions", { hasText: "to study hard" });
   await expect(enMeaning.getByText("to study hard")).toBeVisible();
@@ -383,7 +425,12 @@ test("contributions: guest moderation page 404s; example with optional fields go
   // The optional fields render publicly with the example, not just on submit.
   await expect(observer.getByText("wǒ zài xué zhōngwén.")).toBeVisible();
   await expect(observer.getByText("Tôi đang học tiếng Trung.")).toBeVisible();
+  await expect(observer.getByText("I am learning Chinese.")).toHaveCount(0);
+  await observer.goto("/dictionary");
+  await observer.context().addCookies([{ name: "locale", value: "en", url: new URL(observer.url()).origin }]);
+  await observer.goto(`/dictionary/${wordId}`);
   await expect(observer.getByText("I am learning Chinese.")).toBeVisible();
+  await expect(observer.getByText("Tôi đang học tiếng Trung.")).toHaveCount(0);
   await authorCtx.close();
   await observerCtx.close();
   await moderatorCtx.close();

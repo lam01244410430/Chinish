@@ -4,8 +4,7 @@ import { Search} from "lucide-react";
 import { useRouter} from "next/navigation";
 import { useLocale, useTranslations} from "next-intl";
 import { useEffect, useId, useRef, useState} from "react";
-import { pickMeaning} from "@/i18n/locales";
-import { normalizeDictionaryQuery } from "@/lib/dictionary";
+import { dictionaryGloss, normalizeDictionaryQuery } from "@/lib/dictionary";
 import type { WordSummary} from "@/server/types";
 import { HskBadge} from "./hsk-badge";
 import { TonePinyin} from "./tone-pinyin";
@@ -84,6 +83,9 @@ return () => { clearTimeout(timer); controller.abort();};
 
 const suggestion = item && itemQuery === query? item: null;
 const visibleSuggestion = open && !composing && suggestion? suggestion: null;
+const visibleSuggestionGloss = visibleSuggestion
+? dictionaryGloss(locale, visibleSuggestion.meaningEn, visibleSuggestion.meaningVi)
+: null;
 
 function goTo(word: WordSummary) {
 if (!visibleSuggestion || visibleSuggestion.id !== word.id) return;
@@ -142,7 +144,7 @@ className={`cursor-pointer px-4 py-3 text-left hover:bg-paper ${active === 0? "b
 <TonePinyin text={visibleSuggestion.pinyin} />
 <span className="ml-auto shrink-0"><HskBadge level={visibleSuggestion.hskLevel} /></span>
 </span>
-<span className="block truncate text-sm text-muted">{pickMeaning(locale, visibleSuggestion.meaningEn, visibleSuggestion.meaningVi)}</span>
+{visibleSuggestionGloss && <span className="block truncate text-sm text-muted">{visibleSuggestionGloss}</span>}
 </li>
 </ul>}
 </div>

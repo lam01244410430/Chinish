@@ -134,7 +134,7 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
   await expect(page.getByRole("heading", { name: "Câu gốc" })).toBeVisible();
 });
 
-test("sentence view: Han audio, opposite-language badge, pinyin line, supplementary Listen", async ({ page }) => {
+test("sentence view: Han audio, locale-matched glosses, pinyin line, supplementary Listen", async ({ page }) => {
   // Han miss with a known reading: Listen is offered and the pinyin line shows.
   await page.goto(`/dictionary?q=${encodeURIComponent("你好𠀀")}`);
   const sourceCard = page.locator("section", { has: page.getByRole("heading", { name: "Câu gốc" }) });
@@ -155,12 +155,13 @@ test("sentence view: Han audio, opposite-language badge, pinyin line, supplement
   await expect(aloneCard.getByRole("button", { name: "Nghe" })).toBeVisible();
   await expect(aloneCard.locator("p.mt-3")).toHaveCount(0);
 
-  // A phrase word with no Vietnamese gloss shows the English gloss with an EN badge.
-  // 佤 has no Vietnamese gloss on any of its rows, so the segmenter can only pick an EN-only entry.
+  // 佤 has no Vietnamese gloss on any of its rows, so VI leaves it untranslated.
   await page.goto(`/dictionary?q=${encodeURIComponent("佤好")}`);
-  await expect(page.getByText("Wa ethnic group")).toBeVisible();
-  const phraseRow = page.locator("li", { hasText: "Wa ethnic group" });
-  await expect(phraseRow.getByText("EN", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("untranslated")).toContainText("佤");
+  await expect(page.getByText("Wa ethnic group")).toHaveCount(0);
+  await expect(page.getByText("EN", { exact: true })).toHaveCount(0);
+  const phraseRow = page.locator("li", { hasText: "佤" }).first();
+  await expect(phraseRow).toContainText("Wǎ");
 });
 
 test("browse out-of-range page links back to the last page", async ({ page }) => {
