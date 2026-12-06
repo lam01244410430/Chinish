@@ -92,7 +92,7 @@ router.push(`/dictionary/${word.id}`);
 }
 
 return (
-<form action="/dictionary" role="search" className="flex w-full flex-wrap gap-2" onPointerDown={() => { imeConfirmRef.current = false;}} onSubmit={(e) => {
+<form action="/dictionary" role="search" className="flex w-full gap-2" onPointerDown={() => { imeConfirmRef.current = false;}} onSubmit={(e) => {
 if (composingRef.current || imeConfirmRef.current) {
 e.preventDefault();
 return;
@@ -103,7 +103,7 @@ goTo(visibleSuggestion);
 }
 setOpen(false);
 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}>
-<div className="relative min-w-[10rem] flex-1">
+<div className="relative min-w-0 flex-1">
 <Search className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" size={large? 22: 18} />
 <input name="q" type="search" role="combobox" value={query} autoFocus={autoFocus} autoComplete="off" maxLength={100}
 placeholder={t("placeholder")} aria-label={t("placeholder")} aria-controls={id} aria-expanded={visibleSuggestion !== null}
