@@ -390,11 +390,37 @@ test("word detail header aligns actions and displays both scripts with its radic
     const tops = await page.evaluate(() => ({
       word: document.querySelector("h1")!.getBoundingClientRect().top,
       speak: document.querySelector('h1')!.closest("section")!.querySelector(".speak-button")!.getBoundingClientRect().top,
-      save: Array.from(document.querySelectorAll("button")).find((button) => button.getAttribute("aria-label") === "Lưu để ôn")!.getBoundingClientRect().top,
+      save: document.querySelector('h1')!.closest("section")!.querySelector("button[aria-pressed]")!.getBoundingClientRect().top,
     }));
     expect(Math.abs(tops.speak - tops.word)).toBeLessThanOrEqual(8);
     expect(Math.abs(tops.save - tops.word)).toBeLessThanOrEqual(8);
   }
+});
+
+test("compounds and related cards show Hán-Việt, and collapsed content reopens from navigation", async ({ page }) => {
+  const [learning, compound] = await Promise.all([
+    db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } }),
+    db.word.findFirstOrThrow({ where: { simplified: "学习强国" }, select: { id: true } }),
+  ]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${learning.id}`);
+  const compounds = page.locator("#compounds");
+  await expect(compounds).toBeVisible();
+  await expect(compounds.locator(`a[href="/dictionary/${compound.id}"]`)).toContainText("学习强国");
+  await expect(compounds.locator(`a[href="/dictionary/${compound.id}"] .hanzi .text-brand`)).toHaveText("学习");
+  await expect(page.locator("#related [data-testid='word-card-hanviet']").first()).not.toBeEmpty();
+
+  const toggle = compounds.getByRole("button", { name: "Thu gọn phần" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(compounds.locator("#compounds-content")).toBeHidden();
+  await page.getByRole("link", { name: "Từ ghép", exact: true }).click();
+  await expect(compounds.getByRole("button", { name: "Thu gọn phần" })).toHaveAttribute("aria-expanded", "true");
+  await expect(compounds.locator("#compounds-content")).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  const pageFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  expect(pageFits).toBe(true);
 });
 
 test("search input remains clickable beneath the Gooey navigation padding", async ({ page }) => {

@@ -65,6 +65,9 @@
     "radicals": "Bộ",
     "radicalMark": "Bộ",
     "level": "Cấp độ",
+    "compounds": "Từ ghép",
+    "collapseSection": "Thu gọn phần",
+    "expandSection": "Mở rộng phần",
     "copy": "Copy",
     "copied": "Đã copy",
     "copyError": "Không copy được. Hãy chọn chữ để copy.",
@@ -79,7 +82,6 @@
     "characters": "Chữ Hán",
     "usageNotes": "Cách dùng",
     "noMeanings": "Chưa có nghĩa.",
-    "unassigned": "Chưa phân loại",
     "legacyMeanings": "Nghĩa gốc",
     "contributions": "Đóng góp",
     "jumpTo": "Chuyển tới mục"

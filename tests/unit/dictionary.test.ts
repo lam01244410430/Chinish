@@ -3,7 +3,7 @@ import { toneOf } from "@/lib/pinyin";
 import { buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
-const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn, meaningVi, hskLevel: null });
+const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, hanViet: null, meaningEn, meaningVi, hskLevel: null });
 
 describe("dictionary presentation", () => {
   it("maps UI locales to the available dictionary meaning languages", () => {

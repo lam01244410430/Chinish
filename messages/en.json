@@ -65,6 +65,9 @@
     "radicals": "Radicals",
     "radicalMark": "Radical",
     "level": "Level",
+    "compounds": "Compounds",
+    "collapseSection": "Collapse section",
+    "expandSection": "Expand section",
     "copy": "Copy",
     "copied": "Copied",
     "copyError": "Could not copy. Select the text to copy it.",
@@ -79,7 +82,6 @@
     "characters": "Characters",
     "usageNotes": "Usage notes",
     "noMeanings": "No meanings yet.",
-    "unassigned": "Unclassified",
     "legacyMeanings": "Dictionary meanings",
     "contributions": "Contributions",
     "jumpTo": "Jump to section"

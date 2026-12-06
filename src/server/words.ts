@@ -18,13 +18,14 @@ function toSummaryFromWord(w: {
     simplified: w.simplified,
     traditional: w.traditional,
     pinyin: w.pinyinMarks,
+    hanViet: hanVietReading(w.traditional, w.pinyinMarks),
     meaningEn: w.meaningEn[0] ?? null,
     meaningVi: w.meaningVi[0] ?? null,
     hskLevel: w.hskLevel,
   };
 }
 
-export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean }> {
+export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; compounds: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean }> {
   const w = await db.word.findUnique({
     where: { id },
     include: {
@@ -53,6 +54,13 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         ORDER BY hsk_level NULLS LAST, char_length(simplified), id
         LIMIT 12`
     : [];
+  const compoundRows = await db.word.findMany({
+    where: {
+      id: { not: id },
+      simplified: { contains: w.simplified, not: w.simplified },
+    },
+    orderBy: [{ hskLevel: { sort: "asc", nulls: "last" } }, { simplified: "asc" }],
+  });
   // Other entries with the same spelling (polyphonic readings such as
   // 好 hǎo/hào). Related words exclude same-spelling entries, so without
   // this an exact-match lookup gives the learner no route to the alternate
@@ -94,6 +102,14 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   });
   const characters = [...new Map(selected.map((entry) => [entry.id, entry])).values()];
   const saved = userId ? (await db.reviewCard.count({ where: { userId, wordId: id } })) > 0 : false;
+  const relatedIds = new Set(related.map((row) => row.id));
+  const compounds = compoundRows
+    .filter((row) => !relatedIds.has(row.id))
+    .sort((a, b) => (a.hskLevel ?? Number.POSITIVE_INFINITY) - (b.hskLevel ?? Number.POSITIVE_INFINITY)
+      || [...a.simplified].length - [...b.simplified].length
+      || (a.simplified < b.simplified ? -1 : a.simplified > b.simplified ? 1 : 0))
+    .slice(0, 12)
+    .map(toSummaryFromWord);
   const toRelation = (r: (typeof w.outgoingRelations)[number]) => ({
     word: toSummaryFromWord(r.relatedWord),
     source: r.source,
@@ -137,6 +153,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     },
     characters,
     related: related.map(toSummary),
+    compounds,
     alternates: alternates.map(toSummary),
     sameSpelling: sameSpelling.map(toSummary),
     saved,

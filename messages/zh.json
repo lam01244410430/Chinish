@@ -65,6 +65,9 @@
     "radicals": "部首",
     "radicalMark": "部首",
     "level": "等级",
+    "compounds": "复合词",
+    "collapseSection": "折叠部分",
+    "expandSection": "展开部分",
     "copy": "复制",
     "copied": "已复制",
     "copyError": "无法复制，请选择文字后复制。",
@@ -79,7 +82,6 @@
     "characters": "汉字",
     "usageNotes": "用法",
     "noMeanings": "暂无释义。",
-    "unassigned": "未分类",
     "legacyMeanings": "词典释义",
     "contributions": "贡献",
     "jumpTo": "跳转到"

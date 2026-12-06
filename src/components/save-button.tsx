@@ -31,7 +31,7 @@ export function SaveButton({ wordId, initialSaved, signedIn, compact = false }: 
   const label = saved ? t("word.saved") : t("word.save");
   return (
     <span className="inline-flex items-center gap-2">
-      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} aria-label={compact ? label : undefined} title={compact ? label : undefined} className={`btn min-h-11 ${compact ? "h-9 w-9 p-0" : ""} ${saved ? "btn-jade" : "btn-ghost"}`}>
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} aria-label={compact ? label : undefined} title={compact ? label : undefined} className={`btn ${compact ? "h-9 min-h-9 w-9 p-0" : "min-h-11"} ${saved ? "btn-jade" : "btn-ghost"}`}>
         {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
         {compact ? <span className="sr-only">{label}</span> : label}
       </button>

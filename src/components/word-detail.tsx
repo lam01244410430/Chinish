@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, Check, Languages } from "lucide-react";
+import { Copy, Check, Languages, ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
@@ -55,18 +55,18 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
       <span key={j} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>,
     );
     return part.highlighted
-      ? <mark key={i} className="rounded bg-brand-soft font-bold text-brand-dark">{glyphs}</mark>
+      ? <mark key={i} className="rounded bg-brand-soft font-bold text-brand">{glyphs}</mark>
       : <span key={i}>{glyphs}</span>;
   });
   return (
     <div className="rounded-xl border border-line bg-jade-soft p-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="hanzi wrap-anywhere max-w-[75ch] text-xl" lang="zh-Hans">
+      <div className="flex items-start gap-3">
+        <SpeakButton text={example.textZh} onPlaybackState={setPlaybackState} />
+        <p className="hanzi wrap-anywhere min-w-0 max-w-[75ch] flex-1 text-xl" lang="zh-Hans">
           {highlightedParts}
         </p>
-        <SpeakButton text={example.textZh} onPlaybackState={setPlaybackState} />
       </div>
-      {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
+      {example.pinyin && <p className="mt-2 text-muted opacity-75"><TonePinyin text={example.pinyin} /></p>}
       {translation && <p className={`wrap-anywhere mt-3 max-w-[75ch] ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
       <p className="wrap-anywhere mt-3 max-w-[75ch] text-xs text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
     </div>
@@ -99,15 +99,52 @@ function HanziTreeNodeView({ node, radicalLabel }: { node: NonNullable<Detail["t
   );
 }
 
-export function WordDetail({ word, characters, related, alternates, sameSpelling, saved, signedIn, contributions }: {
-  word: Detail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean; signedIn: boolean;
+function SectionHeading({ id, label, count, expanded, onToggle }: {
+  id: string; label: string; count: number; expanded: boolean; onToggle: () => void;
+}) {
+  const t = useTranslations("word");
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="flex min-w-0 items-center gap-2 font-bold">
+        <span>{label}</span>{" "}<span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>
+      </h2>
+      <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 p-0" aria-expanded={expanded} aria-controls={`${id}-content`}
+        aria-label={expanded ? t("collapseSection") : t("expandSection")} title={expanded ? t("collapseSection") : t("expandSection")} onClick={onToggle}>
+        <ChevronDown size={18} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
+      </button>
+    </div>
+  );
+}
+
+function WordMiniCard({ word, locale, query }: { word: WordSummary; locale: string; query?: string }) {
+  const parts = query ? highlightWordInExample(word.simplified, query) : [{ text: word.simplified, highlighted: false }];
+  return (
+    <li className="word-card-snap-item">
+      <Link href={`/dictionary/${word.id}`} prefetch={false} className="flex h-full min-h-28 flex-col gap-1 rounded-xl border border-line bg-white p-3 transition hover:bg-paper">
+        <span className="block text-xs font-medium text-brand"><TonePinyin text={word.pinyin} /></span>
+        <span className="hanzi wrap-anywhere block text-xl font-medium text-ink">
+          {parts.map((part, index) => part.highlighted
+            ? <span key={index} className="font-bold text-brand">{part.text}</span>
+            : <span key={index}>{part.text}</span>)}
+        </span>
+        {word.hanViet && <span data-testid="word-card-hanviet" className="wrap-anywhere block text-[10px] font-semibold text-muted">{word.hanViet.toLocaleUpperCase("vi")}</span>}
+        {query && dictionaryGloss(locale, word.meaningEn, word.meaningVi) && (
+          <span className="dictionary-row-gloss mt-auto block text-xs text-muted">{dictionaryGloss(locale, word.meaningEn, word.meaningVi)}</span>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+export function WordDetail({ word, characters, related, compounds, alternates, sameSpelling, saved, signedIn, contributions }: {
+  word: Detail; characters: WordSummary[]; related: WordSummary[]; compounds: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean; signedIn: boolean;
   contributions?: ReactNode;
 }) {
   const t = useTranslations("word");
   const locale = useLocale();
   const [traditional, setTraditional] = useState(false);
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
-  const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
@@ -137,6 +174,8 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       ? /lượng từ|(?:^|[\s(])dùng (?:như|với|để)\s|cách dùng/iu
       : null;
   const grammar = grammarPattern ? selectedMeanings.filter((s) => grammarPattern.test(s)) : [];
+  const isCollapsed = (id: string) => Boolean(collapsedSections[id]);
+  const toggleSection = (id: string) => setCollapsedSections((current) => ({ ...current, [id]: !current[id] }));
 
   // Curated senses grouped by POS, ordered by first sense ordinal; senses
   // without a POS go last with the legacy meanings.
@@ -165,9 +204,10 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     ...(word.antonyms.length ? [{ id: "antonyms", label: t("antonyms") }] : []),
     { id: "characters", label: t("characters") },
     ...(grammar.length ? [{ id: "usage", label: t("usageNotes") }] : []),
+    ...(compounds.length ? [{ id: "compounds", label: t("compounds") }] : []),
     ...(related.length ? [{ id: "related", label: t("related") }] : []),
     ...(contributions ? [{ id: "contributions", label: t("contributions") }] : []),
-  ], [alternates.length, sameSpelling.length, showExamplesCard, word.synonyms.length, word.antonyms.length, grammar.length, related.length, contributions, t]);
+  ], [alternates.length, sameSpelling.length, showExamplesCard, word.synonyms.length, word.antonyms.length, grammar.length, compounds.length, related.length, contributions, t]);
 
   useEffect(() => {
     sectionsRef.current = sections;
@@ -346,10 +386,18 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     const resume = pauseScrollSpy();
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setActiveSection(index);
-    target.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
-    target.focus({ preventScroll: true });
-    if (window.location.hash !== `#${section.id}`) window.history.pushState(null, "", `#${section.id}`);
-    if (reducedMotion) window.requestAnimationFrame(resume);
+    const scroll = () => {
+      target.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+      target.focus({ preventScroll: true });
+      if (window.location.hash !== `#${section.id}`) window.history.pushState(null, "", `#${section.id}`);
+      if (reducedMotion) window.requestAnimationFrame(resume);
+    };
+    if (isCollapsed(section.id)) {
+      setCollapsedSections((current) => ({ ...current, [section.id]: false }));
+      window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
+    } else {
+      scroll();
+    }
   };
 
   const handleNavClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -363,6 +411,16 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   };
 
   const activeSectionId = sections[activeSection]?.id;
+  const contributionSection = isValidElement(contributions)
+    ? cloneElement(contributions as ReactElement<{
+      collapsed?: boolean; onToggleCollapse?: () => void; collapseLabel?: string; expandLabel?: string;
+    }>, {
+      collapsed: isCollapsed("contributions"),
+      onToggleCollapse: () => toggleSection("contributions"),
+      collapseLabel: t("collapseSection"),
+      expandLabel: t("expandSection"),
+    })
+    : contributions;
   useEffect(() => {
     if (!activeSectionId) return;
     const link = Array.from(navScrollRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])
@@ -403,7 +461,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <SpeakButton text={text} size={18} className="h-9 min-w-9 w-9 p-0" onPlaybackState={setHeaderPlayback} />
+            <SpeakButton text={text} size={18} compact onPlaybackState={setHeaderPlayback} />
             <SaveButton wordId={word.id} initialSaved={saved} signedIn={signedIn} compact />
             <button type="button" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")} className="btn btn-ghost h-9 min-h-9 w-9 p-0" onClick={async () => {
               try { await navigator.clipboard.writeText(text); setCopied(true); setCopyError(false); }
@@ -449,148 +507,137 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       </section>
 
       {alternates.length > 0 && (
-        <section id="alternates" tabIndex={-1} className="space-y-2" aria-label={t("alternates")}>
-          <h2 className="font-bold">{t("alternates")}</h2>
-          <ul className="card divide-y divide-line">{alternates.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
+        <section id="alternates" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("alternates")}>
+          <SectionHeading id="alternates" label={t("alternates")} count={alternates.length} expanded={!isCollapsed("alternates")} onToggle={() => toggleSection("alternates")} />
+          <div id="alternates-content" hidden={isCollapsed("alternates")}>
+            <ul className="divide-y divide-line">{alternates.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
+          </div>
         </section>
       )}
 
       {sameSpelling.length > 0 && (
-        <section id="same-spelling" tabIndex={-1} className="space-y-2" aria-label={t("sameSpelling")}>
-          <h2 className="font-bold">{t("sameSpelling")}</h2>
-          <ul className="card divide-y divide-line">{sameSpelling.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} showTraditional /></li>)}</ul>
+        <section id="same-spelling" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("sameSpelling")}>
+          <SectionHeading id="same-spelling" label={t("sameSpelling")} count={sameSpelling.length} expanded={!isCollapsed("same-spelling")} onToggle={() => toggleSection("same-spelling")} />
+          <div id="same-spelling-content" hidden={isCollapsed("same-spelling")}>
+            <ul className="divide-y divide-line">{sameSpelling.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} showTraditional /></li>)}</ul>
+          </div>
         </section>
       )}
 
       <section id="meanings" tabIndex={-1} className="card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
-        <h2 className="font-bold">{t("meanings")}</h2>
-        {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
-        {senseGroups.map((group) => (
-          <div key={group.pos ?? "unassigned"}>
-            {group.pos !== null && <h3 className="mb-3 font-bold text-brand-dark">{posLabel(group.pos, locale)}</h3>}
-            <ol className="space-y-4">
-              {group.senses.map((sense, i) => (
-                <li key={sense.id} className="flex items-baseline gap-3">
-                  <span className="font-bold text-brand-dark">{i + 1}.</span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) && (
-                      <p lang={meaningLanguage ?? undefined} className="wrap-anywhere max-w-[75ch] font-semibold">
-                        <span className="mr-2 text-xs font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</span>
-                        {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi)}
-                      </p>
-                    )}
-                    <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
-                    {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ))}
-        {legacyMeanings.length > 0 && (
-          <div>
-            <h3 className="mb-3 font-bold text-brand-dark">{word.senses.length > 0 ? t("legacyMeanings") : t("unassigned")}</h3>
-            <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
-            <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
-              <span className="font-bold text-brand-dark">{i + 1}.</span>
-              <span className={`wrap-anywhere max-w-[75ch] ${i === 0 ? "font-semibold" : "text-muted"}`}>{sense}</span>
-            </li>)}</ol>
-          </div>
-        )}
+        <SectionHeading id="meanings" label={t("meanings")} count={senseGroups.reduce((count, group) => count + group.senses.length, 0) + legacyMeanings.length} expanded={!isCollapsed("meanings")} onToggle={() => toggleSection("meanings")} />
+        <div id="meanings-content" hidden={isCollapsed("meanings")}>
+          {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
+          {senseGroups.map((group) => (
+            <div key={group.pos ?? "unassigned"}>
+              {group.pos !== null && <h3 className="mb-3 font-bold text-brand-dark">{posLabel(group.pos, locale)}</h3>}
+              <ol className="space-y-4">
+                {group.senses.map((sense, i) => (
+                  <li key={sense.id} className="flex items-baseline gap-3">
+                    <span className="font-bold text-brand-dark">{i + 1}.</span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) && (
+                        <p lang={meaningLanguage ?? undefined} className="wrap-anywhere max-w-[75ch] font-semibold">
+                          <span className="mr-2 text-xs font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</span>
+                          {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi)}
+                        </p>
+                      )}
+                      <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
+                      {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+          {legacyMeanings.length > 0 && (
+            <div>
+              {word.senses.length > 0 && <h3 className="mb-3 font-bold text-brand-dark">{t("legacyMeanings")}</h3>}
+              <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
+              <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
+                <span className="font-bold text-brand-dark">{i + 1}.</span>
+                <span className={`wrap-anywhere max-w-[75ch] ${i === 0 ? "font-semibold" : "text-muted"}`}>{sense}</span>
+              </li>)}</ol>
+            </div>
+          )}
+        </div>
       </section>
 
       {showExamplesCard && (
         <section id="examples" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("examples")}>
-          <h2 className="font-bold">{t("examples")}</h2>
-          {word.examples.length === 0
-            ? <p className="py-6 text-center text-muted">{t("noExamples")}</p>
-            : <ul className="space-y-4">{wordLevelExamples.map((example) => <li key={example.id}><ExampleBlock example={example} word={word} locale={locale} /></li>)}</ul>}
+          <SectionHeading id="examples" label={t("examples")} count={wordLevelExamples.length} expanded={!isCollapsed("examples")} onToggle={() => toggleSection("examples")} />
+          <div id="examples-content" hidden={isCollapsed("examples")}>
+            {word.examples.length === 0
+              ? <p className="py-6 text-center text-muted">{t("noExamples")}</p>
+              : <ul className="space-y-4">{wordLevelExamples.map((example) => <li key={example.id}><ExampleBlock example={example} word={word} locale={locale} /></li>)}</ul>}
+          </div>
         </section>
       )}
 
       {word.synonyms.length > 0 && (
-        <section id="synonyms" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("synonyms")}>
-          <h2 className="font-bold">{t("synonyms")}</h2>
-          <ul className="divide-y divide-line">
-            {word.synonyms.map((rel) => {
-              const gloss = dictionaryGloss(locale, rel.word.meaningEn, rel.word.meaningVi);
-              const playbackKey = `synonym:${rel.word.id}`;
-              return (
-              <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">
-                  {glyphHighlight(rel.word.simplified, relationPlayback[playbackKey] ?? { status: "idle" }).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
-                </Link>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
-                  {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
-                  <span className="wrap-anywhere block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
-                </span>
-                <HskBadge level={rel.word.hskLevel} />
-                <SpeakButton text={rel.word.simplified} onPlaybackState={(state) => setRelationPlayback((states) => ({ ...states, [playbackKey]: state }))} />
-              </li>
-              );
-            })}
-          </ul>
+        <section id="synonyms" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("synonyms")}>
+          <SectionHeading id="synonyms" label={t("synonyms")} count={word.synonyms.length} expanded={!isCollapsed("synonyms")} onToggle={() => toggleSection("synonyms")} />
+          <div id="synonyms-content" hidden={isCollapsed("synonyms")}>
+            <ul className="word-card-snap-row">{word.synonyms.map((rel) => <WordMiniCard key={rel.word.id} word={rel.word} locale={locale} />)}</ul>
+          </div>
         </section>
       )}
 
       {word.antonyms.length > 0 && (
-        <section id="antonyms" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("antonyms")}>
-          <h2 className="font-bold">{t("antonyms")}</h2>
-          <ul className="divide-y divide-line">
-            {word.antonyms.map((rel) => {
-              const gloss = dictionaryGloss(locale, rel.word.meaningEn, rel.word.meaningVi);
-              const playbackKey = `antonym:${rel.word.id}`;
-              return (
-              <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">
-                  {glyphHighlight(rel.word.simplified, relationPlayback[playbackKey] ?? { status: "idle" }).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
-                </Link>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
-                  {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
-                  <span className="wrap-anywhere block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
-                </span>
-                <HskBadge level={rel.word.hskLevel} />
-                <SpeakButton text={rel.word.simplified} onPlaybackState={(state) => setRelationPlayback((states) => ({ ...states, [playbackKey]: state }))} />
-              </li>
-              );
-            })}
-          </ul>
+        <section id="antonyms" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("antonyms")}>
+          <SectionHeading id="antonyms" label={t("antonyms")} count={word.antonyms.length} expanded={!isCollapsed("antonyms")} onToggle={() => toggleSection("antonyms")} />
+          <div id="antonyms-content" hidden={isCollapsed("antonyms")}>
+            <ul className="word-card-snap-row">{word.antonyms.map((rel) => <WordMiniCard key={rel.word.id} word={rel.word} locale={locale} />)}</ul>
+          </div>
         </section>
       )}
 
       {grammar.length > 0 && (
         <section id="usage" tabIndex={-1} className="card p-4 sm:p-6" aria-label={t("usageNotes")}>
-          <h2 className="mb-3 font-bold">{t("usageNotes")}</h2>
-          <ul className="max-w-[75ch] list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="wrap-anywhere">{note}</li>)}</ul>
+          <SectionHeading id="usage" label={t("usageNotes")} count={grammar.length} expanded={!isCollapsed("usage")} onToggle={() => toggleSection("usage")} />
+          <div id="usage-content" hidden={isCollapsed("usage")} className="pt-3">
+            <ul className="max-w-[75ch] list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="wrap-anywhere">{note}</li>)}</ul>
+          </div>
+        </section>
+      )}
+
+      {compounds.length > 0 && (
+        <section id="compounds" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("compounds")}>
+          <SectionHeading id="compounds" label={t("compounds")} count={compounds.length} expanded={!isCollapsed("compounds")} onToggle={() => toggleSection("compounds")} />
+          <div id="compounds-content" hidden={isCollapsed("compounds")}>
+            <ul className="word-card-snap-row">{compounds.map((compound) => <WordMiniCard key={compound.id} word={compound} locale={locale} query={word.simplified} />)}</ul>
+          </div>
         </section>
       )}
 
       {related.length > 0 && (
-        <section id="related" tabIndex={-1} className="space-y-2" aria-label={t("related")}>
-          <h2 className="font-bold">{t("related")}</h2>
-          <ul className="card divide-y divide-line">{related.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
+        <section id="related" tabIndex={-1} className="card min-w-0 space-y-3 p-4 sm:p-6" aria-label={t("related")}>
+          <SectionHeading id="related" label={t("related")} count={related.length} expanded={!isCollapsed("related")} onToggle={() => toggleSection("related")} />
+          <div id="related-content" hidden={isCollapsed("related")}>
+            <ul className="word-card-snap-row">{related.map((w) => <WordMiniCard key={w.id} word={w} locale={locale} />)}</ul>
+          </div>
         </section>
       )}
 
-      {contributions}
+      {contributionSection}
       <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">
         {t("source")}
         {word.hanViet !== null && <span className="mt-1 block">{t("hanVietSource")}</span>}
         {word.trees.some(({ tree }) => tree !== null) && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
       </p>
       </div>
-      <section id="characters" tabIndex={-1} className="word-detail-side card space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
-        <h2 className="font-bold">{t("characters")}</h2>
-        <div className="grid grid-cols-1 gap-5">
-          {chars.map(({ char, entry, pinyin }, i) => (
-            <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-5">
-              {entry ? <Link href={`/dictionary/${entry.id}`} className="hanzi flex min-h-11 min-w-11 items-center justify-center text-3xl text-brand-dark underline underline-offset-4">{char}</Link> : <span className="hanzi text-3xl">{char}</span>}
-              {pinyin && <TonePinyin text={pinyin} />}
-              <HanziStroke char={char} showMetadata />
-            </div>
-          ))}
+      <section id="characters" tabIndex={-1} className="word-detail-side card min-w-0 space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
+        <SectionHeading id="characters" label={t("characters")} count={chars.length} expanded={!isCollapsed("characters")} onToggle={() => toggleSection("characters")} />
+        <div id="characters-content" hidden={isCollapsed("characters")}>
+          <div className="grid grid-cols-1 gap-5">
+            {chars.map(({ char, entry, pinyin }, i) => (
+              <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-5">
+                {entry ? <Link href={`/dictionary/${entry.id}`} className="hanzi flex min-h-11 min-w-11 items-center justify-center text-3xl text-brand-dark underline underline-offset-4">{char}</Link> : <span className="hanzi text-3xl">{char}</span>}
+                {pinyin && <TonePinyin text={pinyin} />}
+                <HanziStroke char={char} showMetadata />
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>
