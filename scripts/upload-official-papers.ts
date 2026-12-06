@@ -9,14 +9,14 @@ const papers = manifest as Paper[];
 const sourceDir = path.resolve(process.env.OFFICIAL_PAPERS_DIR ?? path.join(process.cwd(), "data", "official"));
 const concurrency = 4;
 
-async function installedIds(): Promise<Set<string>> {
-  const result = await get("official/installed.json", { access: "private" });
+async function installedIds(token: string): Promise<Set<string>> {
+  const result = await get("official/installed.json", { access: "private", token });
   if (!result) return new Set();
   const marker = JSON.parse(await new Response(result.stream).text()) as { ids?: unknown };
   return new Set(Array.isArray(marker.ids) ? marker.ids.filter((id): id is string => typeof id === "string") : []);
 }
 
-async function uploadPaper(paper: Paper): Promise<boolean> {
+async function uploadPaper(paper: Paper, token: string): Promise<boolean> {
   const dir = path.join(sourceDir, paper.id);
   let files: string[];
   try {
@@ -40,6 +40,7 @@ async function uploadPaper(paper: Paper): Promise<boolean> {
     const contentType = file.endsWith(".png") ? "image/png" : "application/octet-stream";
     await put(`official/${paper.id}/${file}`, await readFile(path.join(dir, file)), {
       access: "private",
+      token,
       addRandomSuffix: false,
       allowOverwrite: true,
       contentType,
@@ -47,6 +48,7 @@ async function uploadPaper(paper: Paper): Promise<boolean> {
   }
   await put(`official/${paper.id}/audio.mp3`, createReadStream(audio), {
     access: "private",
+    token,
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "audio/mpeg",
@@ -57,7 +59,8 @@ async function uploadPaper(paper: Paper): Promise<boolean> {
 }
 
 async function main() {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Error("BLOB_READ_WRITE_TOKEN is required");
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!token) throw new Error("BLOB_READ_WRITE_TOKEN is required");
   const uploaded = new Set<string>();
   const failed = new Set<string>();
   let next = 0;
@@ -65,7 +68,7 @@ async function main() {
     while (next < papers.length) {
       const paper = papers[next++]!;
       try {
-        if (await uploadPaper(paper)) uploaded.add(paper.id);
+        if (await uploadPaper(paper, token)) uploaded.add(paper.id);
         else failed.add(paper.id);
       } catch (error) {
         failed.add(paper.id);
@@ -79,10 +82,11 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  const existing = await installedIds();
+  const existing = await installedIds(token);
   const ids = papers.map((paper) => paper.id).filter((id) => existing.has(id) || uploaded.has(id));
   await put("official/installed.json", JSON.stringify({ ids }), {
     access: "private",
+    token,
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
