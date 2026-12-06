@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { get } from "@vercel/blob";
 import manifest from "../../data/official-papers.json";
 import type { ExamKeys, ExamPaper, SheetType } from "./exam-gen";
 import type { ExamStandard, SectionKind } from "./exam-spec";
@@ -24,12 +25,30 @@ type OfficialPaper = {
 
 const PAPERS = manifest as OfficialPaper[];
 const officialDir = () => path.resolve(process.env.OFFICIAL_PAPERS_DIR ?? path.join(process.cwd(), "data", "official"));
+export const blobStorageEnabled = () => !process.env.OFFICIAL_PAPERS_DIR && Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
 
 const find = (id: string) => PAPERS.find((p) => p.id === id);
-// The installer writes the recording last, after the page images.
-const installed = (id: string) => existsSync(path.join(officialDir(), id, "audio.mp3"));
+let installedIdsCache: { expires: number; ids: Promise<Set<string>> } | null = null;
 
-export function listOfficialPapers() {
+export async function installedIds(): Promise<Set<string>> {
+  if (!blobStorageEnabled()) {
+    // The installer writes the recording last, after the page images.
+    return new Set(PAPERS.filter((p) => existsSync(path.join(officialDir(), p.id, "audio.mp3"))).map((p) => p.id));
+  }
+  if (installedIdsCache && installedIdsCache.expires > Date.now()) return installedIdsCache.ids;
+  const ids = get("official/installed.json", { access: "private" })
+    .then(async (result) => {
+      if (!result) return new Set<string>();
+      const marker = JSON.parse(await new Response(result.stream).text()) as { ids?: unknown };
+      return new Set(Array.isArray(marker.ids) ? marker.ids.filter((id): id is string => typeof id === "string") : []);
+    })
+    .catch(() => new Set<string>());
+  installedIdsCache = { expires: Date.now() + 5 * 60 * 1000, ids };
+  return ids;
+}
+
+export async function listOfficialPapers() {
+  const installed = await installedIds();
   return PAPERS.map((p) => ({
     id: p.id,
     standard: p.standard as ExamStandard,
@@ -37,13 +56,13 @@ export function listOfficialPapers() {
     title: p.title,
     sourcePage: p.source.page,
     sections: p.sections.map((s) => ({ kind: s.kind as SectionKind, questions: s.items.length, minutes: s.minutes })),
-    available: installed(p.id),
+    available: installed.has(p.id),
   }));
 }
 
-export function officialExam(id: string): { standard: string; level: number; paper: ExamPaper; keys: ExamKeys } | null {
+export async function officialExam(id: string): Promise<{ standard: string; level: number; paper: ExamPaper; keys: ExamKeys } | null> {
   const p = find(id);
-  if (!p || !installed(id)) return null;
+  if (!p || !(await installedIds()).has(id)) return null;
   const keys: ExamKeys = {};
   const sections = p.sections.map((s) => ({
     kind: s.kind as SectionKind,
@@ -71,7 +90,12 @@ export function referenceAnswers(id: string): Record<string, string> {
 const FILE = /^(?:page-\d{2}\.png|after-\d{2}\.png|audio\.mp3)$/;
 
 /** Path of one paper file, or null when the name is not one this module serves. */
-export function officialFile(id: string, file: string): { path: string; type: string; afterExam: boolean } | null {
+export function officialFile(id: string, file: string): { path: string; blobPath: string; type: string; afterExam: boolean } | null {
   if (!find(id) || !FILE.test(file)) return null;
-  return { path: path.join(officialDir(), id, file), type: file.endsWith(".mp3") ? "audio/mpeg" : "image/png", afterExam: file.startsWith("after-") };
+  return {
+    path: path.join(officialDir(), id, file),
+    blobPath: `official/${id}/${file}`,
+    type: file.endsWith(".mp3") ? "audio/mpeg" : "image/png",
+    afterExam: file.startsWith("after-"),
+  };
 }

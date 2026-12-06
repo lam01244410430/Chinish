@@ -40,7 +40,7 @@ export async function startExam(userId: string, standard: string, level: number,
 
 /** Starts an attempt at an official paper: the paper is shown as published, only the answer sheet is ours. */
 export async function startOfficialExam(userId: string, paperId: string, now = new Date()) {
-  const exam = officialExam(paperId);
+  const exam = await officialExam(paperId);
   if (!exam) throw badRequest("Unknown exam");
   const attempt = await db.examAttempt.create({
     data: { userId, standard: exam.standard, level: exam.level, origin: "official", paper: exam.paper, keys: exam.keys, sectionStart: now, startedAt: now },

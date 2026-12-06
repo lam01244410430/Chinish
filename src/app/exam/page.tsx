@@ -12,7 +12,7 @@ export default async function ExamPage() {
   const userId = await requireUserPage("/exam");
   const t = await getTranslations("exam");
   const attempts = await listExamAttempts(userId);
-  const official = listOfficialPapers();
+  const official = await listOfficialPapers();
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
