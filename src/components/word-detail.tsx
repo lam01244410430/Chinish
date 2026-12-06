@@ -145,7 +145,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       {sameSpelling.length > 0 && (
         <section id="same-spelling" tabIndex={-1} className="space-y-2" aria-label={t("sameSpelling")}>
           <h2 className="font-bold">{t("sameSpelling")}</h2>
-          <ul className="card divide-y divide-line">{sameSpelling.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
+          <ul className="card divide-y divide-line">{sameSpelling.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} showTraditional /></li>)}</ul>
         </section>
       )}
 

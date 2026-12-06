@@ -181,4 +181,18 @@ test("shows alternate readings of the same spelling", async ({ page }) => {
   await page.goto(`/dictionary/${houAfter.id}`);
   await expect(page.locator(`#same-spelling a[href="/dictionary/${houEmpress.id}"]`)).toBeVisible();
   await expect(page.locator("#alternates")).toHaveCount(0);
+  // Variant written forms are distinguishable: 碗 lists 㼝, 椀 and 盌 with
+  // their traditional form visible, each linking to its own entry.
+  const wan = await db.word.findMany({ where: { simplified: "碗" }, orderBy: { pinyinNumbered: "asc" } });
+  const wanBowl = wan.find((w) => w.traditional === "碗")!;
+  await page.goto(`/dictionary/${wanBowl.id}`);
+  for (const traditional of ["㼝", "椀", "盌"]) {
+    const variant = wan.find((w) => w.traditional === traditional)!;
+    const link = page.locator(`#same-spelling a[href="/dictionary/${variant.id}"]`);
+    await expect(link).toContainText(traditional);
+    await expect(link).toBeVisible();
+  }
+  const wanVariant = wan.find((w) => w.traditional === "椀")!;
+  await page.locator(`#same-spelling a[href="/dictionary/${wanVariant.id}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`/dictionary/${wanVariant.id}`));
 });
