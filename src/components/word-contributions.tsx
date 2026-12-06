@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { api, ClientApiError } from "@/lib/api";
 import type { OwnContributionStatus, PublicContribution } from "@/server/contributions";
 import { TonePinyin } from "./tone-pinyin";
@@ -53,6 +53,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, ownStat
   const [translationVi, setTranslationVi] = useState("");
   const [translationEn, setTranslationEn] = useState("");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const composingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -79,6 +80,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, ownStat
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (composingRef.current) return;
     setError(null);
     setSent(false);
     setSubmitting(true);
@@ -165,7 +167,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, ownStat
               </fieldset>
               <div>
                 <label htmlFor="contribution-body" className="mb-1 block text-sm font-bold">{t(kind === "EXAMPLE" ? "bodyExample" : kind === "MEANING" ? "bodyMeaning" : "bodyComment")}</label>
-                <textarea id="contribution-body" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={1000} rows={3} className="input w-full" />
+                <textarea id="contribution-body" value={body} onChange={(e) => setBody(e.target.value)} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={(e) => { composingRef.current = false; setBody(e.currentTarget.value); }} required maxLength={1000} rows={3} className="input w-full" />
               </div>
               {kind === "MEANING" && (
                 <div>

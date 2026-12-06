@@ -61,6 +61,26 @@ test.afterAll(async () => {
   await db.user.deleteMany({ where: { email: { in: [authorEmail, observerEmail, mobileEmail, moderatorEmail] } } });
 });
 
+test("contribution composer blocks sending during IME composition", async ({ page }) => {
+  await signIn(page, mobileEmail);
+  await page.goto(`/dictionary/${wordId}`);
+  await page.getByRole("button", { name: "Thêm đóng góp" }).click();
+  const body = page.locator("#contribution-body");
+  await body.fill("我正在学习");
+  await body.evaluate((el: HTMLTextAreaElement) =>
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, cancelable: true, data: "xuexi" })));
+
+  let postCount = 0;
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (request.method() === "POST" && url.pathname === `/api/words/${wordId}/contributions`) postCount += 1;
+  });
+  await page.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  expect(postCount).toBe(0);
+  await expect(page.locator("#contributions").getByRole("status")).toHaveCount(0);
+  await expect(body).toHaveValue("我正在学习");
+});
+
 test("contributions: pending is private, approval goes public, reject and hide never do", async ({ browser }) => {
   const authorCtx = await browser.newContext({ locale: "vi-VN" });
   const observerCtx = await browser.newContext({ locale: "vi-VN" });
