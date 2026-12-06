@@ -69,18 +69,69 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
   await expect(suggestions.getByRole("option")).toContainText("xué xí");
   await page.unrouteAll({ behavior: "wait" });
 
-  // IME composition: no suggestion while composing, one after composition ends.
+  // IME composition keeps the committed option hidden and prevents both native and app submits.
+  const suggestionRequests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/search" && url.searchParams.get("mode") === "suggest") {
+      suggestionRequests.push(url.searchParams.get("q") ?? "");
+    }
+  });
   await page.goto("/dictionary");
   const search3 = page.getByRole("combobox", { name: "Nhập chữ Hán" });
-  await search3.click();
+  await search3.fill("学习");
+  const suggestions3 = page.getByRole("listbox", { name: "Gợi ý" });
+  await expect(suggestions3.getByRole("option")).toContainText("xué xí");
+  const requestCountBeforeComposition = suggestionRequests.length;
+  const urlBeforeComposition = page.url();
+
   await search3.evaluate((el: HTMLInputElement) =>
-    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, cancelable: true })));
-  await search3.fill("ni");
-  await expect(page.getByRole("listbox", { name: "Gợi ý" })).toHaveCount(0);
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, cancelable: true, data: "xuexi" })));
+  await search3.press("ArrowDown");
+  await expect(suggestions3).toHaveCount(0);
+  await expect(search3).toHaveAttribute("aria-expanded", "false");
+  await expect(search3).not.toHaveAttribute("aria-activedescendant", /.+/);
+  await expect(search3).toBeFocused();
+
+  await search3.fill("xuexi");
+  await page.waitForTimeout(300);
+  expect(suggestionRequests).toHaveLength(requestCountBeforeComposition);
+  await expect(page).toHaveURL(urlBeforeComposition);
+  await search3.evaluate((el: HTMLInputElement) => el.form?.requestSubmit());
+  await expect(page).toHaveURL(urlBeforeComposition);
+  await expect(search3).toBeFocused();
+
+  // Some IMEs send compositionend before the legacy Enter event with keyCode 229.
+  await search3.fill("学习");
   await search3.evaluate((el: HTMLInputElement) =>
-    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, cancelable: true, data: "ni" })));
-  await search3.fill("nihao");
-  await expect(page.getByRole("listbox", { name: "Gợi ý" }).getByRole("option")).toContainText("你好");
+    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, cancelable: true, data: "学习" })));
+  await search3.evaluate((el: HTMLInputElement) =>
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, which: 229, bubbles: true, cancelable: true })));
+  await search3.evaluate((el: HTMLInputElement) => el.form?.requestSubmit());
+  await expect(page).toHaveURL(urlBeforeComposition);
+  await expect(search3).toBeFocused();
+
+  // The next deliberate Enter after commitment resolves the exact entry.
+  await expect(suggestions3.getByRole("option")).toContainText("xué xí");
+  await expect(search3).not.toHaveAttribute("aria-activedescendant", /.+/);
+  await search3.press("Enter");
+  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+
+  // Pointer activation remains available without a nested tab stop.
+  await page.goto("/dictionary");
+  const search4 = page.getByRole("combobox", { name: "Nhập chữ Hán" });
+  await search4.fill("学习");
+  const option = page.getByRole("listbox", { name: "Gợi ý" }).getByRole("option");
+  await expect(option).toContainText("xué xí");
+  await option.click();
+  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+
+  // A deliberate submit with a sentence still uses the server resolver.
+  await page.goto("/dictionary");
+  const search5 = page.getByRole("combobox", { name: "Nhập chữ Hán" });
+  await search5.fill("你好，我正在学习中文。");
+  await page.locator('form[role="search"] button[type="submit"]').click();
+  await expect(page.getByRole("heading", { name: "Câu gốc" })).toBeVisible();
 });
 
 test("sentence view: Han audio, opposite-language badge, pinyin line, supplementary Listen", async ({ page }) => {
@@ -129,7 +180,9 @@ test("browse out-of-range page links back to the last page", async ({ page }) =>
 test("dictionary resolves without JavaScript", async ({ browser }) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const page = await ctx.newPage();
-  await page.goto(`/dictionary?q=${encodeURIComponent("你好")}`);
+  await page.goto("/dictionary");
+  await page.getByRole("combobox", { name: "Nhập chữ Hán" }).fill("你好");
+  await page.locator('form[role="search"] button[type="submit"]').click();
   await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await ctx.close();

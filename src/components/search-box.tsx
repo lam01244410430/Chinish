@@ -19,8 +19,7 @@ type CacheEntry = { at: number; item: WordSummary | null};
 * Exact-match suggestion box: at most one suggestion, shown only when the
 * query has an exact dictionary entry. No suggestion for a miss — Enter then
 * goes through the server resolver to the sentence view. Plain form
-* submission always works, including before a suggestion fetch resolves
-* and while an IME composition is in progress.
+* submission always works before a suggestion fetch resolves.
 */
 export function SearchBox({ defaultValue = "", large = false, autoFocus = false}: { defaultValue?: string; large?: boolean; autoFocus?: boolean}) {
 const t = useTranslations("search");
@@ -35,6 +34,8 @@ const [active, setActive] = useState(-1);
 const [composing, setComposing] = useState(false);
 const cacheRef = useRef(new Map<string, CacheEntry>());
 const requestRef = useRef(0);
+const composingRef = useRef(false);
+const imeConfirmRef = useRef(false);
 useEffect(() => setQuery(defaultValue), [defaultValue]);
 
 useEffect(() => {
@@ -82,51 +83,70 @@ return () => { clearTimeout(timer); controller.abort();};
 }, [query, open, composing]);
 
 const suggestion = item && itemQuery === query? item: null;
+const visibleSuggestion = open && !composing && suggestion? suggestion: null;
 
 function goTo(word: WordSummary) {
+if (!visibleSuggestion || visibleSuggestion.id !== word.id) return;
 setOpen(false);
 router.push(`/dictionary/${word.id}`);
 }
 
 return (
-<form action="/dictionary" role="search" className="flex w-full gap-2" onSubmit={(e) => {
-if (open && active === 0 && suggestion) {
+<form action="/dictionary" role="search" className="flex w-full flex-wrap gap-2" onPointerDown={() => { imeConfirmRef.current = false;}} onSubmit={(e) => {
+if (composingRef.current || imeConfirmRef.current) {
 e.preventDefault();
-goTo(suggestion);
+return;
+}
+if (active === 0 && visibleSuggestion) {
+e.preventDefault();
+goTo(visibleSuggestion);
 }
 setOpen(false);
 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}>
-<div className="relative min-w-0 flex-1">
+<div className="relative min-w-[10rem] flex-1">
 <Search className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" size={large? 22: 18} />
 <input name="q" type="search" role="combobox" value={query} autoFocus={autoFocus} autoComplete="off" maxLength={100}
-placeholder={t("placeholder")} aria-label={t("placeholder")} aria-controls={id} aria-expanded={open && suggestion!= null}
-aria-activedescendant={active === 0 && suggestion? `${id}-0`: undefined}
+placeholder={t("placeholder")} aria-label={t("placeholder")} aria-controls={id} aria-expanded={visibleSuggestion !== null}
+aria-activedescendant={active === 0 && visibleSuggestion? `${id}-0`: undefined}
 onChange={(e) => { setQuery(e.target.value); setOpen(true);}} onFocus={() => setOpen(true)}
-onCompositionStart={() => setComposing(true)}
-onCompositionEnd={(e) => { setComposing(false); setQuery(e.currentTarget.value); setOpen(true);}}
+onCompositionStart={() => {
+composingRef.current = true;
+imeConfirmRef.current = false;
+requestRef.current += 1;
+setComposing(true);
+setOpen(false);
+setActive(-1);
+}}
+onCompositionEnd={(e) => { composingRef.current = false; setComposing(false); setQuery(e.currentTarget.value); setOpen(true);}}
 onKeyDown={(e) => {
+const imeOwnsKey = composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229;
+if (imeOwnsKey) {
+if (e.key === "Enter") imeConfirmRef.current = true;
+return;
+}
+imeConfirmRef.current = false;
 if (e.key === "Escape") { setOpen(false); setActive(-1);}
-if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestion) {
+if ((e.key === "ArrowDown" || e.key === "ArrowUp") && visibleSuggestion) {
 e.preventDefault();
 setActive(0);
 }
-}} className={`input!pl-11 ${large? "py-4 text-lg shadow-sm": ""}`} />
-{open && suggestion && <ul id={id} role="listbox" aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg">
-<li key={suggestion.id} id={`${id}-0`} role="option" aria-selected={active === 0} className={active === 0? "bg-brand-soft": ""}>
-<button type="button" onClick={() => goTo(suggestion)}
-className="block w-full px-4 py-3 text-left hover:bg-paper">
+}} onKeyUp={() => {
+if (imeConfirmRef.current) window.setTimeout(() => { imeConfirmRef.current = false; }, 0);
+}} className={`input min-w-0 text-base pl-11! ${large? "py-4 text-lg shadow-sm": ""}`} />
+{visibleSuggestion && <ul id={id} role="listbox" aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg">
+<li key={visibleSuggestion.id} id={`${id}-0`} role="option" aria-selected={active === 0} onPointerDown={(e) => e.preventDefault()} onClick={() => goTo(visibleSuggestion)}
+className={`cursor-pointer px-4 py-3 text-left hover:bg-paper ${active === 0? "bg-brand-soft": ""}`}>
 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-<span className="hanzi text-xl font-semibold">{suggestion.simplified}</span>
-{suggestion.traditional!== suggestion.simplified && <span className="hanzi text-lg text-muted">{suggestion.traditional}</span>}
-<TonePinyin text={suggestion.pinyin} />
-<span className="ml-auto shrink-0"><HskBadge level={suggestion.hskLevel} /></span>
+<span className="hanzi text-xl font-semibold">{visibleSuggestion.simplified}</span>
+{visibleSuggestion.traditional!== visibleSuggestion.simplified && <span className="hanzi text-lg text-muted">{visibleSuggestion.traditional}</span>}
+<TonePinyin text={visibleSuggestion.pinyin} />
+<span className="ml-auto shrink-0"><HskBadge level={visibleSuggestion.hskLevel} /></span>
 </span>
-<span className="block truncate text-sm text-muted">{pickMeaning(locale, suggestion.meaningEn, suggestion.meaningVi)}</span>
-</button>
+<span className="block truncate text-sm text-muted">{pickMeaning(locale, visibleSuggestion.meaningEn, visibleSuggestion.meaningVi)}</span>
 </li>
 </ul>}
 </div>
-<button type="submit" className={`btn btn-primary ${large? "px-6 text-base": ""}`}>{t("button")}</button>
+<button type="submit" className={`btn btn-primary min-h-11 shrink-0 ${large? "px-6 text-base": ""}`}>{t("button")}</button>
 </form>
 );
 }
