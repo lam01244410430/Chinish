@@ -51,7 +51,7 @@
     "noStroke": "No stroke data for this character.",
     "practiceHint": "Draw each stroke in order.",
     "practiceDone": "Done! {n} stroke mistakes.",
-    "related": "Related words",
+    "related": "Related words", "alternates": "Other readings",
     "chars": "Characters",
     "save": "Save to review",
     "saved": "Saved",

@@ -2,34 +2,15 @@ import { NextResponse } from "next/server";
 import { listApprovedContributions, submitContribution } from "@/server/contributions";
 import { respond, requireUser } from "@/server/api";
 import { badRequest, notFound } from "@/server/errors";
+import { isAllowedOrigin } from "@/server/origin";
 import { db } from "@/server/db";
 
 const NO_STORE = { "Cache-Control": "private, no-store" } as const;
 
-/** Trusted app origin for browser Origin checks. Set via AUTH_URL (or
- *  NEXTAUTH_URL); when unset, only same-origin requests without an Origin
- *  header are accepted. */
-function trustedOrigin(): string | null {
-  const raw = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL;
-  if (!raw) return null;
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return null;
-  }
-}
-
 function checkOrigin(request: Request): void {
-  const origin = request.headers.get("origin");
-  if (!origin) return;
-  const trusted = trustedOrigin();
-  let parsed: string | null = null;
-  try {
-    parsed = new URL(origin).origin;
-  } catch {
-    throw badRequest("Unexpected request origin");
-  }
-  if (!trusted || parsed !== trusted) {
+  // Trusted origin: AUTH_URL (or NEXTAUTH_URL) when set, otherwise the
+  // request's own origin — see src/server/origin.ts.
+  if (!isAllowedOrigin(request.headers.get("origin"), process.env.AUTH_URL ?? process.env.NEXTAUTH_URL, request.url)) {
     throw badRequest("Unexpected request origin");
   }
 }

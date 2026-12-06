@@ -48,12 +48,16 @@ export function buildSentenceView(text: string, tokens: SentenceToken[], target:
   let hasKnownReadings = false;
   for (const token of tokens) {
     if (!token.word) {
-      // Separator-only spans (punctuation/whitespace) are not missing readings.
+      // Separator-only spans (punctuation/whitespace) carry no reading or
+      // gloss. Any other unmatched span — digits, Latin text, unknown Han —
+      // stays visible as untranslated; only unknown Han marks the pinyin
+      // line incomplete.
+      if (/^[\s\p{P}]+$/u.test(token.text)) continue;
       if (/[\p{Script=Han}]/u.test(token.text)) {
         pinyinParts.push("");
         pinyinIncomplete = true;
-        glossSegments.push({ text: token.text, translated: false });
       }
+      glossSegments.push({ text: token.text, translated: false });
       continue;
     }
     hasKnownWords = true;

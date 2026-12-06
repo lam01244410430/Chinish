@@ -423,3 +423,25 @@ describe("review", () => {
     expect((await getProgress(userId, now)).reviewsToday).toBe(1);
   });
 });
+
+describe("exact resolver tone and gloss ranking (Devin Review PR #10)", () => {
+  it("matches explicit tones ignoring spaces and case", async () => {
+    // dōngxī (unspaced, marked) is "east and west", not the neutral-tone "thing".
+    const eastWest = await findExactWord("dōngxī");
+    expect(eastWest?.simplified).toBe("东西");
+    expect(eastWest?.meaningEn).toBe("east and west");
+    // Stored "Ou1 yang2" starts with a capital letter.
+    expect((await findExactWord("ou1yang2"))?.simplified).toBe("欧阳");
+    expect((await findExactWord("Ou1Yang2"))?.simplified).toBe("欧阳");
+  });
+  it("ranks a first-position gloss ahead of a later-position one", async () => {
+    // "thing" is the first gloss of 东西 but only the second of 事.
+    expect((await findExactWord("thing"))?.simplified).toBe("东西");
+  });
+  it("exposes alternate readings of the same spelling", async () => {
+    const hao = await findExactWord("好");
+    expect(hao?.pinyin).toBe("hǎo");
+    const detail = await getWord(hao!.id, null);
+    expect(detail.alternates.map((w) => w.pinyin)).toContain("hào");
+  });
+});

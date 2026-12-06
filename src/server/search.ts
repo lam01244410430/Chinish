@@ -171,8 +171,12 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
 
   const rankOf = (w: Row): number | null => {
     const plainMatch = plain !== "" && pinyinPlain(w.pinyin_marks) === plain;
-    const numberedMatch = numbered != null && w.pinyin_numbered.replace(/\s+/g, "") === numbered;
-    const toneMatch = toneMarked && normalizePinyinMarks(w.pinyin_marks) === normalizePinyinMarks(q);
+    // Compare tones symmetrically: ignore syllable separators and case on
+    // both sides, preserving tone distinctions (dōngxī must match
+    // "dōng xī", not the neutral-tone "dōng xi"; ou1yang2 must match
+    // stored "Ou1 yang2").
+    const numberedMatch = numbered != null && w.pinyin_numbered.toLowerCase().replace(/\s+/g, "") === numbered;
+    const toneMatch = toneMarked && normalizePinyinMarks(w.pinyin_marks).replace(/ /g, "") === normalizePinyinMarks(q).replace(/ /g, "");
     if (numberedMatch || toneMatch) return 0;
     const literalGloss = meaningPieces(w.meaning_en).includes(collapsedQuery(q)) || meaningPieces(w.meaning_vi).includes(collapsedQuery(q));
     if (literalGloss) return 1;
@@ -188,15 +192,16 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
   const senseOf = (w: Row, rank: number): number => {
     if (rank === 0 || rank === 2) return 1;
     if (rank === 1) {
+      // Flatten each language's glosses first: a match in a later stored
+      // element must not restart the count at 1 (事 lists "thing" second,
+      // 东西 lists it first, so 东西 must win).
       const target = collapsedQuery(q);
+      let best = 0;
       for (const list of [w.meaning_en, w.meaning_vi]) {
-        for (const m of list) {
-          const pieces = meaningPieces([m]);
-          const idx = pieces.indexOf(target);
-          if (idx >= 0) return idx + 1;
-        }
+        const idx = meaningPieces(list).indexOf(target);
+        if (idx >= 0) best = best === 0 ? idx + 1 : Math.min(best, idx + 1);
       }
-      return 0;
+      return best;
     }
     const en = w.gloss_en.findIndex((g) => g === folded);
     const vi = w.gloss_vi.findIndex((g) => g === folded);

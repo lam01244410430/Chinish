@@ -23,7 +23,7 @@ describe("translateSentence", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("returns the translation and detected language, key in the body not the URL", async () => {
+  it("returns the translation and detected language, key in the header not the body or URL", async () => {
     process.env.GOOGLE_TRANSLATE_API_KEY = "test-key";
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -36,7 +36,10 @@ describe("translateSentence", () => {
     const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
     expect(url).toBe("https://translation.googleapis.com/language/translate/v2");
     expect(url).not.toContain("test-key");
-    expect(JSON.parse(String(init.body))).toMatchObject({ q: "你好", target: "vi", format: "text", key: "test-key" });
+    expect(init.headers).toMatchObject({ "x-goog-api-key": "test-key" });
+    const body = JSON.parse(String(init.body));
+    expect(body).toMatchObject({ q: "你好", target: "vi", format: "text" });
+    expect(body).not.toHaveProperty("key");
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 

@@ -158,3 +158,19 @@ test("copy button copies the word", async ({ browser }) => {
   await expect(page.getByRole("button", { name: "Đã copy" })).toBeVisible();
   await ctx.close();
 });
+
+test("shows alternate readings of the same spelling", async ({ page }) => {
+  const hao = await db.word.findMany({ where: { simplified: "好" }, orderBy: { pinyinNumbered: "asc" } });
+  expect(hao).toHaveLength(2);
+  const hao3 = hao.find((w) => w.pinyinNumbered === "hao3")!;
+  const hao4 = hao.find((w) => w.pinyinNumbered === "hao4")!;
+  await page.goto(`/dictionary/${hao3.id}`);
+  const altLink = page.locator(`#alternates a[href="/dictionary/${hao4.id}"]`);
+  await expect(altLink).toBeVisible();
+  await altLink.click();
+  await expect(page).toHaveURL(new RegExp(`/dictionary/${hao4.id}`));
+  // Form submission takes the same exact-match flow and still shows the link back.
+  await page.goto(`/dictionary?q=${encodeURIComponent("好")}`);
+  await expect(page).toHaveURL(new RegExp(`/dictionary/${hao3.id}`));
+  await expect(page.locator(`#alternates a[href="/dictionary/${hao4.id}"]`)).toBeVisible();
+});

@@ -66,6 +66,35 @@ describe("dictionary presentation", () => {
       { text: "học tập", translated: true },
     ]);
   });
+  it("keeps digits and Latin text as untranslated spans, drops only separators", () => {
+    const you = word("a", "有", "yǒu", "có", "to have");
+    const book = word("b", "书", "shū", "sách", "book");
+    const view = buildSentenceView("我有3本书", [
+      { text: "我" }, { text: "有", word: you }, { text: "3" }, { text: "本" }, { text: "书", word: book },
+    ], "vi");
+    expect(view.partial).toBe(true);
+    expect(view.glossSegments).toEqual([
+      { text: "我", translated: false },
+      { text: "có", translated: true },
+      { text: "3", translated: false },
+      { text: "本", translated: false },
+      { text: "sách", translated: true },
+    ]);
+    // Digits/Latin do not mark the pinyin line incomplete; unknown Han does.
+    expect(view.pinyinIncomplete).toBe(true);
+    const digitsOnly = buildSentenceView("3 books", [{ text: "3 books" }], "vi");
+    expect(digitsOnly.glossSegments).toEqual([{ text: "3 books", translated: false }]);
+    expect(digitsOnly.partial).toBe(true);
+    expect(digitsOnly.pinyinIncomplete).toBe(false);
+    const punct = buildSentenceView("你好，学习", [
+      { text: "你好", word: word("c", "你好", "nǐ hǎo", "xin chào", "hello") }, { text: "，" }, { text: "学习", word: word("d", "学习", "xué xí", "học tập", "to study") },
+    ], "vi");
+    expect(punct.glossSegments).toEqual([
+      { text: "xin chào", translated: true },
+      { text: "học tập", translated: true },
+    ]);
+    expect(punct.partial).toBe(false);
+  });
   it("hides legacy meanings only where the exact text is already a curated sense, per language", () => {
     const senses = [
       { meaningVi: "sự kiểm tra", meaningEn: "test" },

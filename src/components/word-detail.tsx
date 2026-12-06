@@ -57,8 +57,8 @@ function ExampleBlock({ example, word }: { example: ExampleDTO; word: Detail }) 
   );
 }
 
-export function WordDetail({ word, characters, related, saved, signedIn, contributions }: {
-  word: Detail; characters: WordSummary[]; related: WordSummary[]; saved: boolean; signedIn: boolean;
+export function WordDetail({ word, characters, related, alternates, saved, signedIn, contributions }: {
+  word: Detail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; saved: boolean; signedIn: boolean;
   contributions?: ReactNode;
 }) {
   const t = useTranslations("word");
@@ -93,6 +93,7 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
 
   const sections: { id: string; label: string }[] = [
     { id: "meanings", label: t("meanings") },
+    ...(alternates.length ? [{ id: "alternates", label: t("alternates") }] : []),
     ...(showExamplesCard ? [{ id: "examples", label: t("examples") }] : []),
     ...(word.synonyms.length ? [{ id: "synonyms", label: t("synonyms") }] : []),
     ...(word.antonyms.length ? [{ id: "antonyms", label: t("antonyms") }] : []),
@@ -132,6 +133,13 @@ export function WordDetail({ word, characters, related, saved, signedIn, contrib
       <nav className="flex flex-wrap gap-2" aria-label={t("jumpTo")}>
         {sections.map((s) => <a key={s.id} href={`#${s.id}`} className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-brand hover:border-brand">{s.label}</a>)}
       </nav>
+
+      {alternates.length > 0 && (
+        <section id="alternates" tabIndex={-1} className="space-y-2" aria-label={t("alternates")}>
+          <h2 className="font-bold">{t("alternates")}</h2>
+          <ul className="card divide-y divide-line">{alternates.map((w) => <li key={w.id}><WordRow word={w} locale={locale} prefetch={false} /></li>)}</ul>
+        </section>
+      )}
 
       <section id="meanings" tabIndex={-1} className="card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
         <h2 className="font-bold">{t("meanings")}</h2>

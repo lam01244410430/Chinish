@@ -15,10 +15,13 @@ export async function translateSentence(text: string, target: "vi" | "en"): Prom
   const key = process.env.GOOGLE_TRANSLATE_API_KEY?.trim();
   if (!key || !text.trim()) return null;
   try {
+    // Google Translate v2 authenticates the key as a query parameter or
+    // the `x-goog-api-key` header — never as a field of the JSON body, where
+    // it is ignored and the request fails with 403 ACCESS_DENIED.
     const res = await fetch(ENDPOINT, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ q: text, target, format: "text", key }),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ q: text, target, format: "text" }),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return null;
