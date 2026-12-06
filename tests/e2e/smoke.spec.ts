@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 
 /** Smoke flow: search -> word -> sign up -> lesson -> review. Needs a seeded database. */
+const db = new PrismaClient();
+test.afterAll(() => db.$disconnect());
+
 test("search, word detail, lesson and review", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -37,10 +41,12 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page).toHaveURL(/\/login/);
   await page.getByRole("link", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/signup/);
-  await page.getByLabel("Email").fill(`e2e-${Date.now()}@example.com`);
+  const email = `e2e-${Date.now()}@example.com`;
+  await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu").fill("password123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
+  const user = await db.user.findUniqueOrThrow({ where: { email } });
   await page.getByRole("button", { name: "Lưu để ôn" }).click();
   await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
 
@@ -57,7 +63,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
 
   // Fail the lesson: next stays locked, car stays on the first stop.
   await nodes.first().getByRole("link").click();
-  await playLesson(page, 4);
+  await playLesson(page, 4, user.id);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "false");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
@@ -65,7 +71,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
 
   // Pass it: next unlocks, car moves to the second stop, first is completed with 3 stars.
   await nodes.first().getByRole("link").click();
-  await playLesson(page, 0);
+  await playLesson(page, 0, user.id);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "true");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.first()).toHaveAttribute("data-status", "completed");
@@ -121,7 +127,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
 });
 
 /** Answers every question; the first `wrongCount` first-pass questions get a wrong answer. */
-async function playLesson(page: Page, wrongCount: number) {
+async function playLesson(page: Page, wrongCount: number, userId: string) {
   await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
   const seen = new Set<string>();
   let wrong = 0;
@@ -136,7 +142,7 @@ async function playLesson(page: Page, wrongCount: number) {
     seen.add(index);
     const answerWrong = firstPass && wrong < wrongCount;
     if (answerWrong) wrong++;
-    const key = await correctAnswer(page, index);
+    const key = await correctAnswer(page, index, userId);
     if (type === "matching") {
       const pairs = key as Record<string, string>;
       const lefts = Object.keys(pairs);
@@ -158,16 +164,10 @@ async function playLesson(page: Page, wrongCount: number) {
 }
 
 /** The answer key never reaches the browser, so the test reads it from the database. */
-async function correctAnswer(page: Page, index: string): Promise<string | Record<string, string>> {
-  const { PrismaClient } = await import("@prisma/client");
-  const db = new PrismaClient();
-  try {
-    const url = new URL(page.url());
-    const lessonId = url.pathname.split("/").pop()!;
-    const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { lessonId }, orderBy: { startedAt: "desc" } });
-    const key = (attempt.exercises as { keys: ({ correct?: string; pairs?: Record<string, string> })[] }).keys[Number(index)]!;
-    return key.correct ?? key.pairs!;
-  } finally {
-    await db.$disconnect();
-  }
+async function correctAnswer(page: Page, index: string, userId: string): Promise<string | Record<string, string>> {
+  const url = new URL(page.url());
+  const lessonId = url.pathname.split("/").pop()!;
+  const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { lessonId, userId }, orderBy: { startedAt: "desc" } });
+  const key = (attempt.exercises as { keys: ({ correct?: string; pairs?: Record<string, string> })[] }).keys[Number(index)]!;
+  return key.correct ?? key.pairs!;
 }
