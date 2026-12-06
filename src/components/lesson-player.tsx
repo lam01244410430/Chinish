@@ -8,13 +8,13 @@ import { pickMeaning } from "@/i18n/locales";
 import { api, ClientApiError } from "@/lib/api";
 import { sfx } from "@/lib/sfx";
 import { requestLesson } from "@/lib/lesson-stream";
-import { speak, voicesReady } from "@/lib/speech";
+import { SLOW_SPEECH_RATE, speak, voicesReady } from "@/lib/speech";
 import type { Answer, Exercise, Label, MatchingExercise, LessonAnswerFeedback } from "@/server/types";
 import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
 import { LessonFeedback } from "./lesson-feedback";
-import { SpeechSpeed, useSpeechRate } from "./speech-speed";
 import { LessonExplanation } from "./lesson-explanation";
+import { SpeakButton } from "./speak-button";
 
 type LessonWord = { id: string; simplified: string; pinyin: string; meaningEn: string | null; meaningVi: string | null };
 type Started = { attemptId: string; words: LessonWord[]; exercises: Exercise[] };
@@ -57,7 +57,6 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   const jobs = useRef(new Map<string, { run: () => Promise<void>; running: boolean }>());
   const storageKey = `chinish-lesson:${userId}:${lessonId}`;
   const [hasVoice, setHasVoice] = useState(true);
-  const [speechRate, selectSpeechRate] = useSpeechRate();
   const firstHeard = useRef(new Set<string>());
   const keys = useRef(new Map<number, Feedback>());
   const wrongOnce = useRef<number[]>([]);
@@ -161,7 +160,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     void voicesReady().then((ready) => {
       if (cancelled || firstHeard.current.has(key)) return;
       firstHeard.current.add(key);
-      setHasVoice(ready && speak(introWord.simplified, 0.6));
+      setHasVoice(ready && speak(introWord.simplified, SLOW_SPEECH_RATE));
     });
     return () => { cancelled = true; };
   }, [phase, introWord]);
@@ -173,7 +172,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     void voicesReady().then((ready) => {
       if (cancelled || firstHeard.current.has(key)) return;
       firstHeard.current.add(key);
-      setHasVoice(ready && speak(current.prompt.audioText!, 0.6));
+      setHasVoice(ready && speak(current.prompt.audioText!, SLOW_SPEECH_RATE));
     });
     return () => { cancelled = true; };
   }, [phase, current]);
@@ -412,8 +411,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
           <p className="hanzi text-6xl font-medium" lang="zh-Hans">{introWord.simplified}</p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-semibold text-brand">
             {introWord.pinyin}
-            <button type="button" aria-label={t("play")} onClick={() => setHasVoice(speak(introWord.simplified, speechRate))} className="rounded-full bg-brand-soft p-2 text-brand hover:bg-brand hover:text-white"><Volume2 size={18} /></button>
-            <SpeechSpeed rate={speechRate} onChange={selectSpeechRate} />
+            <SpeakButton text={introWord.simplified} label={t("play")} onPlaybackResult={setHasVoice} />
           </div>
           {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} {introWord.pinyin}</p>}
           <p className="text-lg">{pickMeaning(locale, introWord.meaningEn, introWord.meaningVi)}</p>
@@ -464,8 +462,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
             {current.prompt.audioText ? (
               <>
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button type="button" aria-label={t("play")} onClick={() => setHasVoice(speak(current.prompt.audioText!, speechRate))} className="flex h-20 w-20 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] active:translate-y-1 active:shadow-none"><Volume2 size={36} /></button>
-                  <SpeechSpeed rate={speechRate} onChange={selectSpeechRate} />
+                  <SpeakButton text={current.prompt.audioText!} size={36} large label={t("play")} onPlaybackResult={setHasVoice} />
                 </div>
                 {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand">{current.prompt.pinyin}</span></p>}
               </>
@@ -504,7 +501,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
                 {retrying && <p className="text-xs text-muted">{t("retryNote")}</p>}
               </div>
             </div>
-          <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs : (choice ?? "")} rate={speechRate} />
+          <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs : (choice ?? "")} />
         </LessonFeedback>
       ) : (
         <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">

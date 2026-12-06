@@ -6,8 +6,38 @@ import { hasHan } from "@/lib/pinyin";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
-export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; saved: boolean }> {
-  const w = await db.word.findUnique({ where: { id }, include: { examples: true } });
+/** Same shape as toSummary, for a full Prisma Word model instead of a raw row. */
+function toSummaryFromWord(w: {
+  id: string; simplified: string; traditional: string; pinyinMarks: string;
+  meaningEn: string[]; meaningVi: string[]; hskLevel: number | null;
+}): WordSummary {
+  return {
+    id: w.id,
+    simplified: w.simplified,
+    traditional: w.traditional,
+    pinyin: w.pinyinMarks,
+    meaningEn: w.meaningEn[0] ?? null,
+    meaningVi: w.meaningVi[0] ?? null,
+    hskLevel: w.hskLevel,
+  };
+}
+
+export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean }> {
+  const w = await db.word.findUnique({
+    where: { id },
+    include: {
+      examples: { orderBy: { id: "asc" } },
+      senses: { orderBy: [{ ordinal: "asc" }, { id: "asc" }] },
+      outgoingRelations: {
+        include: { relatedWord: true },
+        orderBy: [
+          { relatedWord: { hskLevel: { sort: "asc", nulls: "last" } } },
+          { relatedWord: { simplified: "asc" } },
+          { relatedWordId: "asc" },
+        ],
+      },
+    },
+  });
   if (!w) throw notFound("Word");
 
   const simplifiedPositions = [...w.simplified].filter(hasHan);
@@ -21,6 +51,26 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         ORDER BY hsk_level NULLS LAST, char_length(simplified), id
         LIMIT 12`
     : [];
+  // Other entries with the same spelling (polyphonic readings such as
+  // 好 hǎo/hào). Related words exclude same-spelling entries, so without
+  // this an exact-match lookup gives the learner no route to the alternate
+  // reading. Same-spelling entries split two ways: a different reading is
+  // another reading, while the same reading is a variant written form
+  // (你/妳 are both nǐ) — it must not be labelled "another reading", but
+  // it must stay reachable, because same-reading entries can be distinct
+  // words (后 'empress' vs 後 'after', both hòu), and the row gloss tells
+  // them apart.
+  const alternateRows = await db.$queryRaw<RelatedRow[]>`
+    SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+    FROM word
+    WHERE id <> ${id} AND (simplified = ${w.simplified} OR traditional = ${w.traditional})
+    ORDER BY hsk_level NULLS LAST, id`;
+  const reading = w.pinyinMarks.trim().toLowerCase().replace(/\s+/g, " ");
+  const isSameReading = (r: RelatedRow) =>
+    r.pinyin_marks.trim().toLowerCase().replace(/\s+/g, " ") === reading;
+  const alternates = alternateRows.filter((r) => !isSameReading(r));
+  const sameSpelling = alternateRows.filter(isSameReading);
+
   // One dictionary entry per character of a multi-character word.
   const traditionalChars = [...new Set(traditionalPositions)];
   const charRows = simplifiedPositions.length > 1 || traditionalPositions.length > 1
@@ -42,6 +92,11 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   });
   const characters = [...new Map(selected.map((entry) => [entry.id, entry])).values()];
   const saved = userId ? (await db.reviewCard.count({ where: { userId, wordId: id } })) > 0 : false;
+  const toRelation = (r: (typeof w.outgoingRelations)[number]) => ({
+    word: toSummaryFromWord(r.relatedWord),
+    source: r.source,
+    sourceRef: r.sourceRef,
+  });
 
   return {
     word: {
@@ -54,6 +109,17 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       meaningEn: w.meaningEn,
       meaningVi: w.meaningVi,
       hskLevel: w.hskLevel,
+      senses: w.senses.map((s) => ({
+        id: s.id,
+        ordinal: s.ordinal,
+        pos: s.pos,
+        meaningVi: s.meaningVi,
+        meaningEn: s.meaningEn,
+        source: s.source,
+        sourceRef: s.sourceRef,
+      })),
+      synonyms: w.outgoingRelations.filter((r) => r.kind === "SYNONYM").map(toRelation),
+      antonyms: w.outgoingRelations.filter((r) => r.kind === "ANTONYM").map(toRelation),
       examples: w.examples.map((e) => ({
         id: e.id,
         textZh: e.textZh,
@@ -61,10 +127,14 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         translationEn: e.translationEn,
         translationVi: e.translationVi,
         source: e.source,
+        senseId: e.senseId,
+        sourceRef: e.sourceRef,
       })),
     },
     characters,
     related: related.map(toSummary),
+    alternates: alternates.map(toSummary),
+    sameSpelling: sameSpelling.map(toSummary),
     saved,
   };
 }

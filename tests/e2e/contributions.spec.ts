@@ -1,0 +1,372 @@
+import bcrypt from "bcryptjs";
+import { PrismaClient } from "@prisma/client";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { createUser } from "../../src/server/users";
+
+const db = new PrismaClient();
+test.afterAll(() => db.$disconnect());
+
+const stamp = Date.now().toString(36);
+const authorEmail = `contrib-author-${stamp}@example.com`;
+const observerEmail = `contrib-observer-${stamp}@example.com`;
+const mobileEmail = `contrib-mobile-${stamp}@example.com`;
+const moderatorEmail = `contrib-moderator-${stamp}@example.com`;
+const PASSWORD = "password123";
+
+let wordId = "";
+let authorId = "";
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+}
+
+async function submitContribution(page: Page, kind: "Bình luận" | "Nghĩa" | "Ví dụ", body: string, sourceNote?: string) {
+  await page.getByRole("button", { name: "Thêm đóng góp" }).click();
+  await page.getByRole("radio", { name: kind, exact: true }).check({ force: true });
+  await page.locator("#contribution-body").fill(body);
+  if (sourceNote !== undefined) await page.locator("#contribution-source").fill(sourceNote);
+  await page.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  await expect(page.locator("#contributions").getByRole("status")).toHaveText("Đã gửi để duyệt.");
+}
+
+test.beforeAll(async () => {
+  // A crashed run can leave decided contributions behind; the moderation queue is global,
+  // so stale rows would pollute this file's queue views. Start from an empty queue for
+  // the words this spec uses (scoped to these words, not a global wipe, so other
+  // suites' fixtures are never touched).
+  wordId = (await db.word.findFirstOrThrow({ where: { simplified: "学习" } })).id;
+  const helloId = (await db.word.findFirstOrThrow({ where: { simplified: "你好" } })).id;
+  await db.wordContribution.deleteMany({ where: { wordId: { in: [wordId, helloId] } } });
+  authorId = (await createUser({ email: authorEmail, password: PASSWORD })).id;
+  await createUser({ email: observerEmail, password: PASSWORD });
+  await createUser({ email: mobileEmail, password: PASSWORD });
+  // Upsert: a crashed run can leave this fixed ID behind; the next run must not throw on duplicate ID.
+  await db.user.upsert({
+    where: { id: "e2e-moderator" },
+    update: { email: moderatorEmail },
+    create: {
+      id: "e2e-moderator", email: moderatorEmail,
+      passwordHash: await bcrypt.hash(PASSWORD, 10),
+      progress: { create: {} },
+    },
+  });
+});
+
+test.afterAll(async () => {
+  await db.wordContribution.deleteMany({ where: { wordId } });
+  await db.user.deleteMany({ where: { email: { in: [authorEmail, observerEmail, mobileEmail, moderatorEmail] } } });
+});
+
+test("contributions: pending is private, approval goes public, reject and hide never do", async ({ browser }) => {
+  const authorCtx = await browser.newContext({ locale: "vi-VN" });
+  const observerCtx = await browser.newContext({ locale: "vi-VN" });
+  const moderatorCtx = await browser.newContext({ locale: "vi-VN" });
+  const author = await authorCtx.newPage();
+  const observer = await observerCtx.newPage();
+  const moderator = await moderatorCtx.newPage();
+  const errors: string[] = [];
+  for (const page of [author, observer, moderator]) page.on("pageerror", (e) => errors.push(e.message));
+
+  const wordUrl = `/dictionary/${wordId}`;
+  const meaningsBefore = await (async () => {
+    await observer.goto(wordUrl);
+    // textContent, so the later toHaveText comparison uses the same normalization.
+    return (await observer.locator("#meanings").textContent()) ?? "";
+  })();
+
+  // Unauthenticated writes are rejected, and the moderation page is 404 for non-moderators.
+  const unauth = await author.request.post(`/api/words/${wordId}/contributions`, {
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "no auth" },
+  });
+  expect(unauth.status()).toBe(401);
+  await signIn(observer, observerEmail);
+  const forbidden = await observer.goto("/moderation/contributions");
+  expect(forbidden?.status()).toBe(404);
+
+  // Author submits a comment containing markup; it must be escaped, never rendered as HTML.
+  // The pending body is not shown to the author either — only its status in "Your submissions".
+  await signIn(author, authorEmail);
+  await author.goto(wordUrl);
+  await submitContribution(author, "Bình luận", '<b>không in đậm</b> & "quotes"');
+  await expect(author.getByText("Đang chờ duyệt").first()).toBeVisible();
+  await expect(author.locator("#contributions").locator("b")).toHaveCount(0);
+  await expect(author.locator("#contributions").getByText('<b>không in đậm</b> & "quotes"')).toHaveCount(0);
+
+  // The observer cannot see the pending comment.
+  await observer.goto(wordUrl);
+  await expect(observer.getByText('<b>không in đậm</b> & "quotes"')).toHaveCount(0);
+  await expect(observer.getByText("Chưa có đóng góp nào được duyệt.")).toBeVisible();
+  const html = await observer.content();
+  expect(html).not.toContain(authorEmail);
+  expect(html).not.toContain(authorId);
+
+  // The reviewer approves it; the item leaves the pending queue, and the observer sees it after refresh.
+  await signIn(moderator, moderatorEmail);
+  await moderator.goto("/moderation/contributions");
+  await expect(moderator.getByText('<b>không in đậm</b> & "quotes"')).toBeVisible();
+  await moderator.locator("article", { hasText: '<b>không in đậm</b> & "quotes"' })
+    .getByRole("button", { name: "Duyệt", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: '<b>không in đậm</b> & "quotes"' })).toHaveCount(0);
+  await moderator.goto("/moderation/contributions?status=approved");
+  await expect(moderator.getByText('<b>không in đậm</b> & "quotes"')).toBeVisible();
+  await observer.goto(wordUrl);
+  await expect(observer.getByText('<b>không in đậm</b> & "quotes"')).toBeVisible();
+  await expect(observer.locator("#contributions").locator("b")).toHaveCount(0);
+
+  // A rejected comment never goes public; the author sees the rejection.
+  await author.goto(wordUrl);
+  await submitContribution(author, "Bình luận", "Bình luận sẽ bị từ chối.");
+  await moderator.goto("/moderation/contributions");
+  await expect(moderator.getByText("Bình luận sẽ bị từ chối.")).toBeVisible();
+  await moderator.locator("article", { hasText: "Bình luận sẽ bị từ chối." })
+    .getByRole("button", { name: "Từ chối", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: "Bình luận sẽ bị từ chối." })).toHaveCount(0);
+  await observer.goto(wordUrl);
+  await expect(observer.getByText("Bình luận sẽ bị từ chối.")).toHaveCount(0);
+  await author.goto(wordUrl);
+  await expect(author.getByText("Đã từ chối").first()).toBeVisible();
+
+  // An approved meaning with a source note is public; hiding it removes it again.
+  await author.goto(wordUrl);
+  await submitContribution(author, "Nghĩa", "học hành", "từ điển của tôi");
+  await moderator.goto("/moderation/contributions");
+  await expect(moderator.getByText("học hành")).toBeVisible();
+  await moderator.locator("article", { hasText: "học hành" })
+    .getByRole("button", { name: "Duyệt", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: "học hành" })).toHaveCount(0);
+  await observer.goto(wordUrl);
+  await expect(observer.getByText("học hành")).toBeVisible();
+  await moderator.goto("/moderation/contributions?status=approved");
+  await expect(moderator.getByText("học hành")).toBeVisible();
+  await moderator.locator("article", { hasText: "học hành" })
+    .getByRole("button", { name: "Ẩn", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: "học hành" })).toHaveCount(0);
+  await observer.goto(wordUrl);
+  await expect(observer.getByText("học hành")).toHaveCount(0);
+
+  // Base dictionary content is unchanged by every submission and decision.
+  await expect(observer.locator("#meanings")).toHaveText(meaningsBefore);
+  expect(errors).toEqual([]);
+  await authorCtx.close();
+  await observerCtx.close();
+  await moderatorCtx.close();
+});
+
+test("contributions: pagination and the mobile form", async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: "vi-VN", viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const wordUrl = `/dictionary/${wordId}`;
+  const marker = `Mục phân trang ${stamp}`;
+
+  // 21 approved contributions, seeded directly, so the public list paginates.
+  const rows = Array.from({ length: 21 }, (_, i) => ({
+    wordId, authorId, requestId: crypto.randomUUID(),
+    kind: "COMMENT" as const, status: "APPROVED" as const,
+    body: `${marker} ${String(i + 1).padStart(2, "0")}`,
+    createdAt: new Date(Date.now() - i * 1000),
+    reviewedAt: new Date(), reviewerId: "e2e-moderator",
+  }));
+  await db.wordContribution.createMany({ data: rows });
+
+  await page.goto(wordUrl);
+  await expect(page.getByText(`${marker} 01`)).toBeVisible();
+  await expect(page.getByText(`${marker} 21`)).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByText(`${marker} 21`)).toBeVisible();
+
+  // Mobile form: submitting empty focuses the body field and keeps the draft.
+  // A separate author, so this test never shares the 5-per-day quota with the first test.
+  await signIn(page, mobileEmail);
+  await page.goto(wordUrl);
+  await page.getByRole("button", { name: "Thêm đóng góp" }).click();
+  await page.locator("#contribution-body").fill("bản nháp giữ lại");
+  await page.locator("#contribution-body").fill("");
+  await page.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  await expect(page.locator("#contribution-body")).toBeFocused();
+  await page.locator("#contribution-body").fill("bản nháp giữ lại");
+  await page.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  await expect(page.locator("#contributions").getByRole("status")).toHaveText("Đã gửi để duyệt.");
+  await ctx.close();
+});
+
+test("contributions HTTP details and English meanings", async ({ browser }) => {
+  const quotaEmail = `contrib-http-${stamp}@example.com`;
+  const quotaId = (await createUser({ email: quotaEmail, password: PASSWORD })).id;
+  const ctx = await browser.newContext({ locale: "vi-VN" });
+  const page = await ctx.newPage();
+  await signIn(page, quotaEmail);
+
+  // 201 on first POST, 200 on idempotent replay, Cache-Control private no-store on GET.
+  const requestId = crypto.randomUUID();
+  const first = await page.request.post(`/api/words/${wordId}/contributions`, {
+    data: { requestId, kind: "COMMENT", body: "HTTP check." },
+  });
+  expect(first.status()).toBe(201);
+  const replay = await page.request.post(`/api/words/${wordId}/contributions`, {
+    data: { requestId, kind: "COMMENT", body: "HTTP check." },
+  });
+  expect(replay.status()).toBe(200);
+  const get = await page.request.get(`/api/words/${wordId}/contributions`);
+  expect(get.headers()["cache-control"]).toContain("private, no-store");
+
+  // Unknown word 404s on GET and POST; malformed cursors 400.
+  expect((await page.request.get(`/api/words/no-such-word/contributions`)).status()).toBe(404);
+  expect((await page.request.post(`/api/words/no-such-word/contributions`, {
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "x" },
+  })).status()).toBe(404);
+  for (const bad of ["garbage", "2026-01-01|", "not-a-date|id"]) {
+    expect((await page.request.get(`/api/words/${wordId}/contributions?cursor=${encodeURIComponent(bad)}`)).status()).toBe(400);
+  }
+  // Malformed or untrusted Origin 400s; non-JSON 400s.
+  expect((await page.request.post(`/api/words/${wordId}/contributions`, {
+    headers: { Origin: "https://evil.example" },
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "x" },
+  })).status()).toBe(400);
+  expect((await page.request.post(`/api/words/${wordId}/contributions`, {
+    headers: { Origin: "not a url" },
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "x" },
+  })).status()).toBe(400);
+  expect((await page.request.post(`/api/words/${wordId}/contributions`, {
+    headers: { "Content-Type": "text/plain" }, data: "hello",
+  })).status()).toBe(400);
+
+  // Quota at the HTTP layer: 4 more posts succeed (5 total), the 6th is 429.
+  for (let i = 0; i < 4; i++) {
+    const r = await page.request.post(`/api/words/${wordId}/contributions`, {
+      data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: `quota ${i}` },
+    });
+    expect(r.status()).toBe(201);
+  }
+  const over = await page.request.post(`/api/words/${wordId}/contributions`, {
+    data: { requestId: crypto.randomUUID(), kind: "COMMENT", body: "over quota" },
+  });
+  expect(over.status()).toBe(429);
+
+  // Exactly-20 boundary: 20 approved rows return 20 items and no cursor; the 21st adds one.
+  // Clear leftovers first: a previous run may have seeded this word already.
+  const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" } });
+  await db.wordContribution.deleteMany({ where: { wordId: hello.id } });
+  const boundaryRows = Array.from({ length: 20 }, (_, i) => ({
+    wordId: hello.id, authorId: quotaId, requestId: crypto.randomUUID(),
+    kind: "COMMENT" as const, status: "APPROVED" as const, body: `boundary ${i}`,
+    createdAt: new Date(Date.now() - i * 1000),
+    reviewedAt: new Date(), reviewerId: "e2e-moderator",
+  }));
+  await db.wordContribution.createMany({ data: boundaryRows });
+  const twenty = await (await page.request.get(`/api/words/${hello.id}/contributions`)).json();
+  expect(twenty.items).toHaveLength(20);
+  expect(twenty.nextCursor).toBeNull();
+  await db.wordContribution.create({
+    data: {
+      wordId: hello.id, authorId: quotaId, requestId: crypto.randomUUID(),
+      kind: "COMMENT", status: "APPROVED", body: "boundary 20",
+      createdAt: new Date(Date.now() - 20 * 1000),
+      reviewedAt: new Date(), reviewerId: "e2e-moderator",
+    },
+  });
+  const twentyOne = await (await page.request.get(`/api/words/${hello.id}/contributions`)).json();
+  expect(twentyOne.items).toHaveLength(20);
+  expect(twentyOne.nextCursor).not.toBeNull();
+
+  // Guest view of the contributions card shows the login action, and no reviewer or author email leaks.
+  const guestCtx = await browser.newContext({ locale: "vi-VN" });
+  const guest = await guestCtx.newPage();
+  await guest.goto(`/dictionary/${wordId}`);
+  await expect(guest.locator('#contributions a[href^="/login?next="]')).toBeVisible();
+  const html = await guest.content();
+  expect(html).not.toContain(moderatorEmail);
+  expect(html).not.toContain(quotaEmail);
+
+  // An English meaning submitted through the form is approved and shown with its language label.
+  // A fresh author: the main author already carries the pagination test's 21 seeded rows
+  // toward the 5-per-24h quota, so reusing it here would hit 429.
+  const enEmail = `contrib-en-${stamp}@example.com`;
+  const enId = (await createUser({ email: enEmail, password: PASSWORD })).id;
+  const authorCtx = await browser.newContext({ locale: "vi-VN" });
+  const observerCtx = await browser.newContext({ locale: "vi-VN" });
+  const moderatorCtx = await browser.newContext({ locale: "vi-VN" });
+  const author = await authorCtx.newPage();
+  const observer = await observerCtx.newPage();
+  const moderator = await moderatorCtx.newPage();
+  await signIn(author, enEmail);
+  await author.goto(`/dictionary/${wordId}`);
+  await author.getByRole("button", { name: "Thêm đóng góp" }).click();
+  await author.getByRole("radio", { name: "Nghĩa", exact: true }).check({ force: true });
+  await author.locator("#contribution-language").selectOption("en");
+  await author.locator("#contribution-body").fill("to study hard");
+  await author.locator("#contribution-source").fill("test dictionary");
+  await author.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  await expect(author.locator("#contributions").getByRole("status")).toHaveText("Đã gửi để duyệt.");
+  await signIn(moderator, moderatorEmail);
+  await moderator.goto("/moderation/contributions");
+  await expect(moderator.getByText("to study hard")).toBeVisible();
+  await moderator.locator("article", { hasText: "to study hard" })
+    .getByRole("button", { name: "Duyệt", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: "to study hard" })).toHaveCount(0);
+  await observer.goto(`/dictionary/${wordId}`);
+  const enMeaning = observer.locator("#contributions", { hasText: "to study hard" });
+  await expect(enMeaning.getByText("to study hard")).toBeVisible();
+  await expect(enMeaning.getByText("English")).toBeVisible();
+
+  await ctx.close();
+  await guestCtx.close();
+  await authorCtx.close();
+  await observerCtx.close();
+  await moderatorCtx.close();
+  await db.wordContribution.deleteMany({ where: { wordId: hello.id } });
+  await db.wordContribution.deleteMany({ where: { authorId: quotaId } });
+  await db.wordContribution.deleteMany({ where: { authorId: enId } });
+  await db.user.delete({ where: { id: quotaId } });
+  await db.user.delete({ where: { id: enId } });
+});
+
+test("contributions: guest moderation page 404s; example with optional fields goes through the form", async ({ browser }) => {
+  // A guest (not signed in) gets a 404 on the moderation page, like a signed-in non-moderator.
+  const guestCtx = await browser.newContext({ locale: "vi-VN" });
+  const guest = await guestCtx.newPage();
+  const res = await guest.goto("/moderation/contributions");
+  expect(res?.status()).toBe(404);
+  await guestCtx.close();
+
+  // An example with optional pinyin and translations, submitted through the form.
+  const exEmail = `contrib-ex-${stamp}@example.com`;
+  const exId = (await createUser({ email: exEmail, password: PASSWORD })).id;
+  const authorCtx = await browser.newContext({ locale: "vi-VN" });
+  const observerCtx = await browser.newContext({ locale: "vi-VN" });
+  const moderatorCtx = await browser.newContext({ locale: "vi-VN" });
+  const author = await authorCtx.newPage();
+  const observer = await observerCtx.newPage();
+  const moderator = await moderatorCtx.newPage();
+  await signIn(author, exEmail);
+  await author.goto(`/dictionary/${wordId}`);
+  await author.getByRole("button", { name: "Thêm đóng góp" }).click();
+  await author.getByRole("radio", { name: "Ví dụ", exact: true }).check({ force: true });
+  await author.locator("#contribution-body").fill("我在学习中文。");
+  await author.locator("#contribution-source").fill("original work");
+  await author.locator("#contribution-pinyin").fill("wǒ zài xué zhōngwén.");
+  await author.locator("#contribution-translation-vi").fill("Tôi đang học tiếng Trung.");
+  await author.locator("#contribution-translation-en").fill("I am learning Chinese.");
+  await author.getByRole("button", { name: "Gửi để duyệt", exact: true }).click();
+  await expect(author.locator("#contributions").getByRole("status")).toHaveText("Đã gửi để duyệt.");
+  await signIn(moderator, moderatorEmail);
+  await moderator.goto("/moderation/contributions");
+  await expect(moderator.getByText("我在学习中文。")).toBeVisible();
+  await moderator.locator("article", { hasText: "我在学习中文。" })
+    .getByRole("button", { name: "Duyệt", exact: true }).click();
+  await expect(moderator.locator("article", { hasText: "我在学习中文。" })).toHaveCount(0);
+  await observer.goto(`/dictionary/${wordId}`);
+  await expect(observer.getByText("我在学习中文。")).toBeVisible();
+  // The optional fields render publicly with the example, not just on submit.
+  await expect(observer.getByText("wǒ zài xué zhōngwén.")).toBeVisible();
+  await expect(observer.getByText("Tôi đang học tiếng Trung.")).toBeVisible();
+  await expect(observer.getByText("I am learning Chinese.")).toBeVisible();
+  await authorCtx.close();
+  await observerCtx.close();
+  await moderatorCtx.close();
+  await db.wordContribution.deleteMany({ where: { authorId: exId } });
+  await db.user.delete({ where: { id: exId } });
+});

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { toneOf } from "@/lib/pinyin";
-import { segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { buildSentenceView, filterLegacyMeanings, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
-const word = (id: string, simplified: string, pinyin: string): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn: null, meaningVi: null, hskLevel: null });
+const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, meaningEn, meaningVi, hskLevel: null });
 
 describe("dictionary presentation", () => {
   it("recognizes all five tones including uppercase and umlauts", () => {
@@ -22,6 +22,118 @@ describe("dictionary presentation", () => {
     expect(searchGroup(word("a", "学习", "xué xí"), "学")).toBe("contains");
     expect(searchGroup(word("a", "学习", "xué xí"), "xuexi")).toBe("pinyin");
     expect(searchGroup(word("a", "学习", "xué xí"), "study")).toBe("meaning");
+  });
+  it("normalizes queries: trims, NFC, caps at 100 units without splitting a surrogate pair", () => {
+    expect(normalizeDictionaryQuery("  你好 ")).toBe("你好");
+    expect(normalizeDictionaryQuery("é")).toBe("é");
+    const long = "学".repeat(60) + "𠀀" + "学".repeat(60);
+    const capped = normalizeDictionaryQuery(long);
+    expect([...capped].length).toBeLessThanOrEqual(100);
+    expect(capped).not.toMatch(/\uD800$/);
+    expect(capped.length).toBeLessThanOrEqual(100);
+  });
+  it("builds a word-by-word gloss only from stored meanings", () => {
+    const hello = word("a", "你好", "nǐ hǎo", "xin chào", "hello");
+    const study = word("b", "学习", "xué xí", "học tập", "to study");
+    const view = buildSentenceView("你好，学习", [
+      { text: "你好", word: hello }, { text: "，" }, { text: "学习", word: study },
+    ], "vi");
+    expect(view.gloss).toBe("xin chào · học tập");
+    expect(view.pinyinLine).toBe("nǐ hǎo xué xí");
+    expect(view.partial).toBe(false);
+    expect(view.hasKnownWords).toBe(true);
+  });
+  it("marks unknown Han and missing target glosses as untranslated", () => {
+    const noVi = word("a", "你好", "nǐ hǎo", null, "hello");
+    const view = buildSentenceView("你好未知", [
+      { text: "你好", word: noVi }, { text: "未知" },
+    ], "vi");
+    expect(view.gloss).toBeNull();
+    expect(view.partial).toBe(true);
+    expect(view.glossSegments).toEqual([
+      { text: "你好", translated: false },
+      { text: "未知", translated: false },
+    ]);
+    expect(view.pinyinIncomplete).toBe(true);
+    const partial = buildSentenceView("你好学习", [
+      { text: "你好", word: noVi },
+      { text: "学习", word: word("b", "学习", "xué xí", "học tập", "to study") },
+    ], "vi");
+    expect(partial.gloss).toBe("học tập");
+    expect(partial.partial).toBe(true);
+    expect(partial.glossSegments).toEqual([
+      { text: "你好", translated: false },
+      { text: "học tập", translated: true },
+    ]);
+  });
+  it("keeps digits and Latin text as untranslated spans, drops only separators", () => {
+    const you = word("a", "有", "yǒu", "có", "to have");
+    const book = word("b", "书", "shū", "sách", "book");
+    const view = buildSentenceView("我有3本书", [
+      { text: "我" }, { text: "有", word: you }, { text: "3" }, { text: "本" }, { text: "书", word: book },
+    ], "vi");
+    expect(view.partial).toBe(true);
+    expect(view.glossSegments).toEqual([
+      { text: "我", translated: false },
+      { text: "có", translated: true },
+      { text: "3", translated: false },
+      { text: "本", translated: false },
+      { text: "sách", translated: true },
+    ]);
+    // Digits/Latin do not mark the pinyin line incomplete; unknown Han does.
+    expect(view.pinyinIncomplete).toBe(true);
+    const digitsOnly = buildSentenceView("3 books", [{ text: "3 books" }], "vi");
+    expect(digitsOnly.glossSegments).toEqual([{ text: "3 books", translated: false }]);
+    expect(digitsOnly.partial).toBe(true);
+    expect(digitsOnly.pinyinIncomplete).toBe(false);
+    const punct = buildSentenceView("你好，学习", [
+      { text: "你好", word: word("c", "你好", "nǐ hǎo", "xin chào", "hello") }, { text: "，" }, { text: "学习", word: word("d", "学习", "xué xí", "học tập", "to study") },
+    ], "vi");
+    expect(punct.glossSegments).toEqual([
+      { text: "xin chào", translated: true },
+      { text: "học tập", translated: true },
+    ]);
+    expect(punct.partial).toBe(false);
+  });
+  it("hides legacy meanings only where the exact text is already a curated sense, per language", () => {
+    const senses = [
+      { meaningVi: "sự kiểm tra", meaningEn: "test" },
+      { meaningVi: null, meaningEn: "to test" },
+    ];
+    expect(filterLegacyMeanings(senses, ["sự kiểm tra", "bài kiểm tra"], ["test", "bài thi"])).toEqual({
+      vi: ["bài kiểm tra"],
+      en: ["bài thi"],
+    });
+    // A VI-only curated sense must not hide the same text in EN, and vice versa.
+    expect(filterLegacyMeanings([{ meaningVi: "kiểm tra", meaningEn: null }], ["kiểm tra"], ["kiểm tra"])).toEqual({
+      vi: [],
+      en: ["kiểm tra"],
+    });
+    expect(filterLegacyMeanings([], ["a"], ["b"])).toEqual({ vi: ["a"], en: ["b"] });
+  });
+  it("highlights literal occurrences of either spelling, longer first", () => {
+    expect(highlightWordInExample("我在学习中文", "学习", "學習")).toEqual([
+      { text: "我在", highlighted: false },
+      { text: "学习", highlighted: true },
+      { text: "中文", highlighted: false },
+    ]);
+    expect(highlightWordInExample("我在學習中文", "学习", "學習")).toEqual([
+      { text: "我在", highlighted: false },
+      { text: "學習", highlighted: true },
+      { text: "中文", highlighted: false },
+    ]);
+    expect(highlightWordInExample("学习学习", "学习", "學習")).toEqual([
+      { text: "学习", highlighted: true },
+      { text: "学习", highlighted: true },
+    ]);
+    // Longer spelling wins when one is a prefix of the other.
+    expect(highlightWordInExample("xABCy", "AB", "ABC")).toEqual([
+      { text: "x", highlighted: false },
+      { text: "ABC", highlighted: true },
+      { text: "y", highlighted: false },
+    ]);
+    expect(highlightWordInExample("你好", "学习", "學習")).toEqual([{ text: "你好", highlighted: false }]);
+    expect(highlightWordInExample("", "学习", "學習")).toEqual([]);
   });
 });
 

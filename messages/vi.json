@@ -37,7 +37,9 @@
     "group_contains": "Từ bắt đầu / chứa từ",
     "group_pinyin": "Khớp pinyin",
     "group_meaning": "Khớp nghĩa",
-    "pagination": "Trang kết quả"
+    "pagination": "Trang kết quả",
+    "pageOutOfRange": "Trang này vượt quá trang cuối ({page}).",
+    "backToLastPage": "Về trang cuối"
   },
   "word": {
     "meaningVi": "Nghĩa tiếng Việt",
@@ -49,7 +51,7 @@
     "noStroke": "Chưa có dữ liệu nét cho chữ này.",
     "practiceHint": "Vẽ từng nét theo đúng thứ tự.",
     "practiceDone": "Viết đúng! Sai {n} nét.",
-    "related": "Từ liên quan",
+    "related": "Từ liên quan", "alternates": "Cách đọc khác", "sameSpelling": "Dạng chữ khác",
     "chars": "Từng chữ",
     "save": "Lưu để ôn",
     "saved": "Đã lưu",
@@ -58,18 +60,24 @@
     "traditional": "Phồn thể",
     "notHsk": "Ngoài HSK",
     "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi.",
-    "details": "Thông tin từ",
-    "tab_word": "Từ",
-    "tab_character": "Chữ",
-    "tab_sentence": "Câu ví dụ",
-    "tab_grammar": "Ngữ pháp",
     "copy": "Copy",
     "copied": "Đã copy",
     "copyError": "Không copy được. Hãy chọn chữ để copy.",
     "simplified": "Giản thể",
     "noExamples": "Chưa có ví dụ",
     "strokeCount": "{n} nét",
-    "radicalHighlight": "Nét bộ thủ được tô đỏ"
+    "radicalHighlight": "Nét bộ thủ được tô đỏ",
+    "meanings": "Nghĩa",
+    "examples": "Ví dụ",
+    "synonyms": "Từ đồng nghĩa",
+    "antonyms": "Từ trái nghĩa",
+    "characters": "Chữ Hán",
+    "usageNotes": "Cách dùng",
+    "noMeanings": "Chưa có nghĩa.",
+    "unassigned": "Chưa phân loại",
+    "legacyMeanings": "Nghĩa gốc",
+    "contributions": "Đóng góp",
+    "jumpTo": "Chuyển tới mục"
   },
   "learn": {
     "title": "Lộ trình học",
@@ -78,7 +86,10 @@
     "unit": "Chương {n}",
     "lesson": "Bài {n}",
     "start": "Bắt đầu",
-    "done": "{done}/{total} bài"
+    "done": "{done}/{total} bài",
+    "locked": "Đã khóa",
+    "resume": "Tiếp tục",
+    "replay": "Ôn lại"
   },
   "lesson": {
     "introTitle": "Từ mới",
@@ -257,8 +268,8 @@
     "recording": "Audio gốc"
   },
   "audio": {
-    "speed": "Tốc độ đọc",
-    "slow": "0.5x Chậm"
+    "listenNormal": "Nghe bình thường",
+    "listenSlow": "Nghe chậm 0.5x"
   },
   "leaderboard": {
     "title": "Xếp hạng",
@@ -281,5 +292,63 @@
     "empty": "Chưa có người học công khai trên bảng này.",
     "rankingNote": "Ngày tính theo UTC. Chuỗi ngày là chuỗi hiện tại còn hiệu lực. Hạng tính giữa người công khai; khi ẩn, bạn thấy vị trí của mình nếu tham gia. Bằng điểm xếp theo mã tài khoản.",
     "privacySettings": "Cài đặt quyền riêng tư"
+  },
+  "sentence": {
+    "source": "Câu gốc",
+    "target": "Bản dịch",
+    "wordByWord": "Nghĩa từng từ",
+    "partial": "Một phần",
+    "unavailable": "Chưa có bản dịch cho câu này",
+    "pinyinIncomplete": "Chưa đủ pinyin",
+    "wordsInPhrase": "Từ trong cụm",
+    "browseRelated": "Xem kết quả liên quan",
+    "googleTitle": "Bản dịch Google Translate",
+    "googleNote": "Bản dịch máy, chưa qua kiểm chứng.",
+    "untranslated": "Chưa dịch"
+  },
+  "contributions": {
+    "title": "Đóng góp cộng đồng",
+    "communityNote": "Nội dung cộng đồng được duyệt bởi quản trị viên trước khi hiển thị.",
+    "empty": "Chưa có đóng góp nào được duyệt.",
+    "loadOlder": "Xem thêm",
+    "byline": "Người đóng góp Chinish",
+    "yourSubmissions": "Đóng góp của bạn",
+    "kind": "Loại đóng góp",
+    "kind_comment": "Bình luận",
+    "kind_meaning": "Nghĩa",
+    "kind_example": "Ví dụ",
+    "bodyComment": "Bình luận",
+    "bodyMeaning": "Nghĩa",
+    "bodyExample": "Ví dụ (tiếng Trung)",
+    "language": "Ngôn ngữ",
+    "sourceNote": "Nguồn tham khảo",
+    "sourceNoteHelp": "Ghi nguồn, hoặc ghi chú đây là nội dung gốc của bạn.",
+    "pinyin": "Pinyin",
+    "translationVi": "Dịch tiếng Việt",
+    "translationEn": "Dịch tiếng Anh",
+    "addContribution": "Thêm đóng góp",
+    "submit": "Gửi để duyệt",
+    "sending": "Đang gửi…",
+    "sentForReview": "Đã gửi để duyệt.",
+    "loginToContribute": "Đăng nhập để đóng góp",
+    "quota": "Bạn đã gửi tối đa 5 đóng góp trong 24 giờ qua.",
+    "conflict": "Yêu cầu này đã được gửi với nội dung khác.",
+    "invalid": "Kiểm tra lại nội dung đã nhập.",
+    "status_pending": "Đang chờ duyệt",
+    "status_approved": "Đã duyệt",
+    "status_rejected": "Đã từ chối",
+    "status_hidden": "Đã ẩn"
+  },
+  "moderation": {
+    "title": "Duyệt đóng góp",
+    "pending": "Đang chờ",
+    "approved": "Đã duyệt",
+    "empty": "Không có mục nào.",
+    "loadOlder": "Xem thêm",
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "hide": "Ẩn",
+    "conflict": "Mục này đã được duyệt bởi người khác.",
+    "forbidden": "Bạn không có quyền duyệt đóng góp."
   }
 }

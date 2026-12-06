@@ -26,6 +26,10 @@ model Word {
   hskTerms       HskTerm[]
   examples       Example[]
   reviewCards    ReviewCard[]
+  senses         WordSense[]
+  outgoingRelations WordRelation[] @relation("OutgoingWordRelations")
+  incomingRelations WordRelation[] @relation("IncomingWordRelations")
+  contributions  WordContribution[]
 
   @@unique([simplified, traditional, pinyinNumbered])
   @@index([simplified])
@@ -33,6 +37,89 @@ model Word {
   @@index([pinyinPlain])
   @@index([hskLevel])
   @@map("word")
+}
+
+enum WordRelationKind {
+  SYNONYM
+  ANTONYM
+
+  @@map("word_relation_kind")
+}
+
+model WordSense {
+  id        String    @id @default(cuid())
+  wordId    String    @map("word_id")
+  word      Word      @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  ordinal   Int
+  pos       String?
+  meaningVi String?   @map("meaning_vi")
+  meaningEn String?   @map("meaning_en")
+  source    String
+  sourceRef String    @map("source_ref")
+  examples  Example[]
+
+  @@unique([wordId, ordinal], map: "word_sense_word_id_ordinal_key")
+  @@unique([wordId, id], map: "word_sense_word_id_id_key")
+  @@map("word_sense")
+}
+
+model WordRelation {
+  wordId        String           @map("word_id")
+  relatedWordId String           @map("related_word_id")
+  kind          WordRelationKind
+  word          Word             @relation("OutgoingWordRelations", fields: [wordId], references: [id], onDelete: Cascade)
+  relatedWord   Word             @relation("IncomingWordRelations", fields: [relatedWordId], references: [id], onDelete: Cascade)
+  source        String
+  sourceRef     String           @map("source_ref")
+
+  @@id([wordId, kind, relatedWordId])
+  @@index([relatedWordId], map: "word_relation_related_word_id_idx")
+  @@map("word_relation")
+}
+
+enum ContributionKind {
+  COMMENT
+  MEANING
+  EXAMPLE
+
+  @@map("contribution_kind")
+}
+
+enum ContributionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  HIDDEN
+
+  @@map("contribution_status")
+}
+
+model WordContribution {
+  id            String             @id @default(cuid())
+  wordId        String             @map("word_id")
+  word          Word               @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  authorId      String             @map("author_id")
+  author        User               @relation("ContributionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reviewerId    String?            @map("reviewer_id")
+  reviewer      User?              @relation("ContributionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  requestId     String             @map("request_id") @db.Uuid
+  kind          ContributionKind
+  status        ContributionStatus @default(PENDING)
+  body          String
+  language      String?
+  pinyin        String?
+  translationVi String?            @map("translation_vi")
+  translationEn String?            @map("translation_en")
+  sourceNote    String?            @map("source_note")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  reviewedAt    DateTime?          @map("reviewed_at")
+
+  @@unique([authorId, requestId], map: "word_contribution_author_id_request_id_key")
+  @@index([wordId, status, createdAt, id], map: "word_contribution_public_idx")
+  @@index([status, createdAt, id], map: "word_contribution_queue_idx")
+  @@index([authorId, createdAt], map: "word_contribution_author_created_idx")
+  @@index([reviewerId], map: "word_contribution_reviewer_id_idx")
+  @@map("word_contribution")
 }
 
 model HskTerm {
@@ -66,8 +153,11 @@ model Example {
   translationVi String? @map("translation_vi")
   source        String
   sourceRef     String? @map("source_ref")
+  senseId       String? @map("sense_id")
+  sense         WordSense? @relation(fields: [wordId, senseId], references: [wordId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([wordId])
+  @@index([wordId, senseId], map: "example_word_id_sense_id_idx")
   @@map("example")
 }
 
@@ -101,6 +191,8 @@ model User {
   reviewCards    ReviewCard[]
   reviewLogs     ReviewLog[]
   examAttempts   ExamAttempt[]
+  contributions  WordContribution[] @relation("ContributionAuthor")
+  reviewedContributions WordContribution[] @relation("ContributionReviewer")
 
   @@map("user")
 }

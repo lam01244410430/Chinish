@@ -1,0 +1,198 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+
+const db = new PrismaClient();
+test.afterAll(() => db.$disconnect());
+
+const stamp = Date.now().toString(36);
+let cardWordId = "";
+let synonymId = "";
+let antonymId = "";
+let attachedOnlyId = "";
+let bareId = "";
+let usageId = "";
+
+test.beforeAll(async () => {
+  const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
+    db.word.create({
+      data: {
+        id: `card-${stamp}-${suffix}`, simplified, traditional: simplified,
+        pinyinNumbered, pinyinMarks, pinyinPlain: pinyinNumbered.replace(/[0-9 ]/g, ""),
+        pos: [], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [],
+        searchEn: "", searchVi: "", source: "test",
+      },
+    });
+  const main = await mk("main", "测戊", "ce4 wu4", "cè wù");
+  const syn = await mk("syn", "测辛", "ce4 xin1", "cè xīn");
+  const ant = await mk("ant", "测壬", "ce4 ren2", "cè rén");
+  synonymId = syn.id;
+  antonymId = ant.id;
+  const noun = await db.wordSense.create({
+    data: { id: `card-${stamp}-noun`, wordId: main.id, ordinal: 1, pos: "noun", meaningVi: "sự kiểm tra", meaningEn: "test", source: "test", sourceRef: "noun-1" },
+  });
+  await db.wordSense.create({
+    data: { id: `card-${stamp}-verb`, wordId: main.id, ordinal: 2, pos: "verb", meaningVi: "kiểm tra", meaningEn: "to test", source: "test", sourceRef: "verb-1" },
+  });
+  await db.example.create({
+    data: {
+      id: `card-${stamp}-ex-attached`, wordId: main.id, senseId: noun.id, textZh: "这是一个测戊。",
+      pinyin: "zhè shì yí gè cè wù。", translationVi: "Đây là một bài kiểm tra.",
+      translationEn: "This is a test.", source: "test", sourceRef: null,
+    },
+  });
+  await db.example.create({
+    data: {
+      id: `card-${stamp}-ex-word`, wordId: main.id, senseId: null, textZh: "测戊很难。",
+      pinyin: "cè wù hěn nán。", translationVi: "Bài kiểm tra rất khó.",
+      translationEn: "The test is hard.", source: "test", sourceRef: null,
+    },
+  });
+  await db.wordRelation.createMany({
+    data: [
+      { wordId: main.id, relatedWordId: syn.id, kind: "SYNONYM", source: "test", sourceRef: "syn-1" },
+      { wordId: main.id, relatedWordId: ant.id, kind: "ANTONYM", source: "test", sourceRef: "ant-1" },
+    ],
+  });
+  cardWordId = main.id;
+
+  // All examples sense-attached: no separate examples card.
+  const attachedOnly = await mk("attached", "测癸", "ce4 gui3", "cè guǐ");
+  const attachedNoun = await db.wordSense.create({
+    data: { id: `card-${stamp}-attached-noun`, wordId: attachedOnly.id, ordinal: 1, pos: "noun", meaningVi: "sự đo lường", meaningEn: "measurement", source: "test", sourceRef: "noun-1" },
+  });
+  await db.wordSense.create({
+    data: { id: `card-${stamp}-attached-bare`, wordId: attachedOnly.id, ordinal: 2, pos: null, meaningVi: "thử", meaningEn: null, source: "test", sourceRef: "bare-1" },
+  });
+  await db.example.create({
+    data: {
+      id: `card-${stamp}-ex-attached-only`, wordId: attachedOnly.id, senseId: attachedNoun.id, textZh: "这是一个测癸。",
+      pinyin: "zhè shì yí gè cè guǐ。", translationVi: "Đây là một phép đo.",
+      translationEn: "This is a measurement.", source: "test", sourceRef: null,
+    },
+  });
+  attachedOnlyId = attachedOnly.id;
+
+  // No senses and no legacy meanings: the empty-meanings state.
+  const bare = await mk("bare", "测子", "ce4 zi3", "cè zǐ");
+  bareId = bare.id;
+
+  // A classifier note in the legacy meanings: usage card, then related.
+  const usage = await db.word.create({
+    data: {
+      id: `card-${stamp}-usage`, simplified: "测丑", traditional: "测丑",
+      pinyinNumbered: "ce4 chou3", pinyinMarks: "cè chǒu", pinyinPlain: "cechou",
+      pos: [], meaningEn: ["used as a noun"], meaningVi: ["CL: 个"], glossEn: [], glossVi: [],
+      searchEn: "", searchVi: "", source: "test",
+    },
+  });
+  usageId = usage.id;
+});
+test.afterAll(async () => {
+  await db.word.deleteMany({ where: { id: { startsWith: `card-${stamp}-` } } });
+});
+
+/** Word detail cards (plan §4): section order, sense numbering, relation rows,
+ *  highlighted examples, mobile overflow, copy. Needs a seeded database. */
+test("detail cards render in order with numbered senses, relations and highlights", async ({ page }) => {
+  await page.goto(`/dictionary/${cardWordId}`);
+
+  // Card order: meanings, examples, synonyms, antonyms, characters.
+  const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
+  expect(order.slice(0, 5)).toEqual(["meanings", "examples", "synonyms", "antonyms", "characters"]);
+
+  // Senses are numbered within each POS group, with visible language labels.
+  const meanings = page.locator("#meanings");
+  const senseItems = meanings.locator("ol li");
+  await expect(senseItems).toHaveCount(2);
+  await expect(senseItems.nth(0).locator('p[lang="vi"]').first()).toContainText("sự kiểm tra");
+  await expect(senseItems.nth(1).locator('p[lang="vi"]').first()).toContainText("kiểm tra");
+  await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(2);
+  await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(2);
+  await expect(meanings.getByText("1.", { exact: true })).toHaveCount(2);
+
+  // POS groups are headed in order: noun first, verb second.
+  await expect(meanings.locator("h3")).toHaveText(["Danh từ", "Động từ"]);
+
+  // Synonym and antonym rows link to their words.
+  await expect(page.locator("#synonyms").locator(`a[href="/dictionary/${synonymId}"]`)).toBeVisible();
+  await expect(page.locator("#antonyms").locator(`a[href="/dictionary/${antonymId}"]`)).toBeVisible();
+
+  // The word is highlighted inside its examples, once per example.
+  await expect(page.locator("#examples mark")).toHaveCount(1);
+  await expect(page.locator("#examples mark").first()).toHaveText("测戊");
+  await expect(page.locator("#meanings mark")).toHaveCount(1);
+
+  // Narrow viewport: no horizontal overflow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
+  // All examples sense-attached: the meanings card shows the example, and no separate examples card exists.
+  await page.goto(`/dictionary/${attachedOnlyId}`);
+  await expect(page.locator("#meanings")).toBeVisible();
+  await expect(page.locator("#examples")).toHaveCount(0);
+  await expect(page.locator("#meanings mark")).toHaveCount(1);
+  await expect(page.locator("#meanings mark").first()).toHaveText("测癸");
+  // Null-POS sense renders last, under "Chưa phân loại", after the noun group.
+  await expect(page.locator("#meanings h3")).toHaveText(["Danh từ", "Chưa phân loại"]);
+
+  // No senses and no legacy meanings: the empty-meanings state.
+  await page.goto(`/dictionary/${bareId}`);
+  await expect(page.locator("#meanings").getByText("Chưa có nghĩa.")).toBeVisible();
+
+  // A classifier note produces the usage card, before the related-words card.
+  await page.goto(`/dictionary/${usageId}`);
+  await expect(page.locator("#usage")).toBeVisible();
+  await expect(page.locator("#usage").getByText("CL: 个")).toBeVisible();
+  await expect(page.locator("#related")).toBeVisible();
+  const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
+  expect(order.indexOf("usage")).toBeLessThan(order.indexOf("related"));
+});
+
+test("copy button copies the word", async ({ browser }) => {
+  const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  const page = await ctx.newPage();
+  await page.goto(`/dictionary/${cardWordId}`);
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByRole("button", { name: "Đã copy" })).toBeVisible();
+  await ctx.close();
+});
+
+test("shows alternate readings of the same spelling", async ({ page }) => {
+  const hao = await db.word.findMany({ where: { simplified: "好" }, orderBy: { pinyinNumbered: "asc" } });
+  expect(hao).toHaveLength(2);
+  const hao3 = hao.find((w) => w.pinyinNumbered === "hao3")!;
+  const hao4 = hao.find((w) => w.pinyinNumbered === "hao4")!;
+  await page.goto(`/dictionary/${hao3.id}`);
+  const altLink = page.locator(`#alternates a[href="/dictionary/${hao4.id}"]`);
+  await expect(altLink).toBeVisible();
+  await altLink.click();
+  await expect(page).toHaveURL(new RegExp(`/dictionary/${hao4.id}`));
+  // Form submission takes the same exact-match flow and still shows the link back.
+  await page.goto(`/dictionary?q=${encodeURIComponent("好")}`);
+  await expect(page).toHaveURL(new RegExp(`/dictionary/${hao3.id}`));
+  await expect(page.locator(`#alternates a[href="/dictionary/${hao4.id}"]`)).toBeVisible();
+  // Same reading, distinct words stay reachable: 後 'after' lists 后
+  // 'empress' under same-spelling, not under other readings.
+  const hou = await db.word.findMany({ where: { simplified: "后" }, orderBy: { pinyinNumbered: "asc" } });
+  const houAfter = hou.find((w) => w.traditional === "後")!;
+  const houEmpress = hou.find((w) => w.traditional === "后" && w.pinyinMarks === "hòu")!;
+  await page.goto(`/dictionary/${houAfter.id}`);
+  await expect(page.locator(`#same-spelling a[href="/dictionary/${houEmpress.id}"]`)).toBeVisible();
+  await expect(page.locator("#alternates")).toHaveCount(0);
+  // Variant written forms are distinguishable: 碗 lists 㼝, 椀 and 盌 with
+  // their traditional form visible, each linking to its own entry.
+  const wan = await db.word.findMany({ where: { simplified: "碗" }, orderBy: { pinyinNumbered: "asc" } });
+  const wanBowl = wan.find((w) => w.traditional === "碗")!;
+  await page.goto(`/dictionary/${wanBowl.id}`);
+  for (const traditional of ["㼝", "椀", "盌"]) {
+    const variant = wan.find((w) => w.traditional === traditional)!;
+    const link = page.locator(`#same-spelling a[href="/dictionary/${variant.id}"]`);
+    await expect(link).toContainText(traditional);
+    await expect(link).toBeVisible();
+  }
+  const wanVariant = wan.find((w) => w.traditional === "椀")!;
+  await page.locator(`#same-spelling a[href="/dictionary/${wanVariant.id}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`/dictionary/${wanVariant.id}`));
+});

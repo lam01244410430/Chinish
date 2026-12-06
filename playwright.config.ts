@@ -25,6 +25,6 @@ export default defineConfig({
     command: `pnpm start --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    env: { AUTH_URL: `http://localhost:${PORT}`, OFFICIAL_PAPERS_DIR: officialDir },
+    env: { AUTH_URL: `http://localhost:${PORT}`, OFFICIAL_PAPERS_DIR: officialDir, CHINISH_MODERATOR_USER_IDS: "e2e-moderator" },
   },
 });

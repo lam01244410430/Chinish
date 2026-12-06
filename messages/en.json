@@ -37,7 +37,9 @@
     "group_contains": "Starts with / contains",
     "group_pinyin": "Pinyin matches",
     "group_meaning": "Meaning matches",
-    "pagination": "Result pages"
+    "pagination": "Result pages",
+    "pageOutOfRange": "This page is past the last page ({page}).",
+    "backToLastPage": "Back to last page"
   },
   "word": {
     "meaningVi": "Vietnamese",
@@ -49,7 +51,7 @@
     "noStroke": "No stroke data for this character.",
     "practiceHint": "Draw each stroke in order.",
     "practiceDone": "Done! {n} stroke mistakes.",
-    "related": "Related words",
+    "related": "Related words", "alternates": "Other readings", "sameSpelling": "Other written forms",
     "chars": "Characters",
     "save": "Save to review",
     "saved": "Saved",
@@ -58,18 +60,24 @@
     "traditional": "Traditional",
     "notHsk": "Not in HSK",
     "source": "Sources: CC-CEDICT, CVDICT (CC BY-SA 4.0). Vietnamese meanings are translated from CC-CEDICT and may contain errors.",
-    "details": "Word details",
-    "tab_word": "Word",
-    "tab_character": "Character",
-    "tab_sentence": "Sentence",
-    "tab_grammar": "Grammar",
     "copy": "Copy",
     "copied": "Copied",
     "copyError": "Could not copy. Select the text to copy it.",
     "simplified": "Simplified",
     "noExamples": "No examples yet",
     "strokeCount": "{n} strokes",
-    "radicalHighlight": "Radical strokes are highlighted in red"
+    "radicalHighlight": "Radical strokes are highlighted in red",
+    "meanings": "Meanings",
+    "examples": "Examples",
+    "synonyms": "Synonyms",
+    "antonyms": "Antonyms",
+    "characters": "Characters",
+    "usageNotes": "Usage notes",
+    "noMeanings": "No meanings yet.",
+    "unassigned": "Unclassified",
+    "legacyMeanings": "Dictionary meanings",
+    "contributions": "Contributions",
+    "jumpTo": "Jump to section"
   },
   "learn": {
     "title": "Learning path",
@@ -78,7 +86,10 @@
     "unit": "Unit {n}",
     "lesson": "Lesson {n}",
     "start": "Start",
-    "done": "{done}/{total} lessons"
+    "done": "{done}/{total} lessons",
+    "locked": "Locked",
+    "resume": "Resume",
+    "replay": "Replay"
   },
   "lesson": {
     "introTitle": "New words",
@@ -257,8 +268,8 @@
     "recording": "Original recording"
   },
   "audio": {
-    "speed": "Speech speed",
-    "slow": "0.5x Slow"
+    "listenNormal": "Listen at normal speed",
+    "listenSlow": "Listen slowly (0.5x)"
   },
   "leaderboard": {
     "title": "Leaderboard",
@@ -281,5 +292,63 @@
     "empty": "No public learners on this board yet.",
     "rankingNote": "Days use UTC. Streaks show the current active streak. Ranks compare public learners; when hidden, you see where you would place. Ties use account ID order.",
     "privacySettings": "Privacy settings"
+  },
+  "sentence": {
+    "source": "Original sentence",
+    "target": "Translation",
+    "wordByWord": "Word-by-word meaning",
+    "partial": "Partial",
+    "unavailable": "No translation available for this sentence",
+    "pinyinIncomplete": "Pinyin incomplete",
+    "wordsInPhrase": "Words in the phrase",
+    "browseRelated": "Browse related results",
+    "googleTitle": "Google Translate",
+    "googleNote": "Machine translation, not verified.",
+    "untranslated": "Untranslated"
+  },
+  "contributions": {
+    "title": "Community contributions",
+    "communityNote": "Community content is reviewed by a moderator before it appears.",
+    "empty": "No approved contributions yet.",
+    "loadOlder": "Load older",
+    "byline": "Chinish contributor",
+    "yourSubmissions": "Your submissions",
+    "kind": "Contribution type",
+    "kind_comment": "Comment",
+    "kind_meaning": "Meaning",
+    "kind_example": "Example",
+    "bodyComment": "Comment",
+    "bodyMeaning": "Meaning",
+    "bodyExample": "Example (Chinese)",
+    "language": "Language",
+    "sourceNote": "Source reference",
+    "sourceNoteHelp": "Cite the source, or note that this is your own original work.",
+    "pinyin": "Pinyin",
+    "translationVi": "Vietnamese translation",
+    "translationEn": "English translation",
+    "addContribution": "Add a contribution",
+    "submit": "Send for review",
+    "sending": "Sending…",
+    "sentForReview": "Sent for review.",
+    "loginToContribute": "Sign in to contribute",
+    "quota": "You have reached 5 submissions in the last 24 hours.",
+    "conflict": "This request was already sent with different content.",
+    "invalid": "Check the content you entered.",
+    "status_pending": "Pending review",
+    "status_approved": "Approved",
+    "status_rejected": "Rejected",
+    "status_hidden": "Hidden"
+  },
+  "moderation": {
+    "title": "Review contributions",
+    "pending": "Pending",
+    "approved": "Approved",
+    "empty": "Nothing here.",
+    "loadOlder": "Load older",
+    "approve": "Approve",
+    "reject": "Reject",
+    "hide": "Hide",
+    "conflict": "This item was already reviewed.",
+    "forbidden": "You do not have permission to review contributions."
   }
 }

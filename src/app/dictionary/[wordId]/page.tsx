@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { SearchBox } from "@/components/search-box";
 import { WordDetail } from "@/components/word-detail";
+import { WordContributions } from "@/components/word-contributions";
 import { currentUserId } from "@/server/auth";
+import { listApprovedContributions, listOwnContributionStatuses } from "@/server/contributions";
 import { ApiError } from "@/server/errors";
 import { getWord } from "@/server/words";
 
@@ -12,10 +14,24 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
+  const approved = await listApprovedContributions(wordId);
+  const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <SearchBox />
-      <WordDetail {...data} signedIn={Boolean(userId)} />
+      <WordDetail
+        {...data}
+        signedIn={Boolean(userId)}
+        contributions={
+          <WordContributions
+            wordId={wordId}
+            initialItems={approved.items}
+            initialCursor={approved.nextCursor}
+            ownStatuses={ownStatuses}
+            signedIn={Boolean(userId)}
+          />
+        }
+      />
     </div>
   );
 }

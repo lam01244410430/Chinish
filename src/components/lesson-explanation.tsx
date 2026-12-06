@@ -13,8 +13,8 @@ function WordMeaning({ word }: { word: ExplanationWord }) {
   </>;
 }
 
-export function LessonExplanation({ exercise, feedback, answer, rate }: {
-  exercise: Exercise; feedback: LessonAnswerFeedback; answer: Answer; rate: number;
+export function LessonExplanation({ exercise, feedback, answer }: {
+  exercise: Exercise; feedback: LessonAnswerFeedback; answer: Answer;
 }) {
   const t = useTranslations("lesson");
   const locale = useLocale();
@@ -35,7 +35,7 @@ export function LessonExplanation({ exercise, feedback, answer, rate }: {
           hanzi: word.simplified, pinyin: word.pinyin,
           meaning: pickMeaning(locale, word.meaningEn.join("; ") || null, word.meaningVi.join("; ") || null),
         })}</p>
-        <div className="flex items-center gap-2 text-sm"><SpeakButton text={word.simplified} rate={rate} /><span>{t("replayCorrect")}</span></div>
+        <div className="flex items-center gap-2 text-sm"><SpeakButton text={word.simplified} /><span>{t("replayCorrect")}</span></div>
       </div>)}
       {exercise.type === "matching" && typeof feedback.correctAnswer === "object" && <>
         <h3 className="font-bold">{t("correctPairs")}</h3>

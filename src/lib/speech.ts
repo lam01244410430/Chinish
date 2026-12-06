@@ -17,8 +17,12 @@ export function zhVoice(): SpeechSynthesisVoice | null {
   return voices.find((v) => lang(v) === "zh-cn") ?? voices.find(mandarin) ?? null;
 }
 
+/** Slow practice rate (0.5x, as Duolingo's turtle button) and normal rate (1x). */
+export const SLOW_SPEECH_RATE = 0.5;
+export const NORMAL_SPEECH_RATE = 1;
+
 /** Speaks Chinese text with the browser voice. Returns false when no Chinese voice exists. `onStart` runs once sound begins. */
-export function speak(text: string, rate = 0.85, onStart?: () => void): boolean {
+export function speak(text: string, rate = NORMAL_SPEECH_RATE, onStart?: () => void): boolean {
   const voice = zhVoice();
   if (!voice) return false;
   const u = new SpeechSynthesisUtterance(text);

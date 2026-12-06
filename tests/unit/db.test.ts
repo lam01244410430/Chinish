@@ -1,12 +1,12 @@
 /** Integration tests against the seeded database (`pnpm db:setup`). */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createUser } from "@/server/users";
 import { db } from "@/server/db";
 import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords, segmentSentence } from "@/server/search";
+import { searchWords, segmentSentence, findExactWord, _exactCacheForTests } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
@@ -30,7 +30,9 @@ describe("import", () => {
     });
   });
   it("stores no example sentences (no approved source has any)", async () => {
-    expect(await db.example.count()).toBe(0);
+    // Scoped to non-test rows: sense/relation fixtures in this file create
+    // examples with source "test", so a global count would be order-sensitive.
+    expect(await db.example.count({ where: { source: { not: "test" } } })).toBe(0);
   });
 });
 
@@ -39,8 +41,28 @@ describe("search", () => {
     const parts = await segmentSentence("书呢");
     expect(parts.map((part) => part.text)).toEqual(["书", "呢"]);
     expect(parts.map((part) => part.word?.simplified)).toEqual(["书", "呢"]);
-    expect(await segmentSentence("书")).toEqual([]);
-    expect(await segmentSentence("ab")).toEqual([]);
+    const single = await segmentSentence("书");
+    expect(single).toHaveLength(1);
+    expect(single[0]!.word?.simplified).toBe("书");
+    expect(await segmentSentence("ab")).toEqual([{ text: "ab" }]);
+    expect(await segmentSentence("")).toEqual([]);
+  });
+  it("resolves exact words for Han, pinyin and glosses", async () => {
+    expect((await findExactWord("你好"))?.simplified).toBe("你好");
+    expect((await findExactWord("學習"))?.traditional).toBe("學習");
+    expect((await findExactWord("nihao"))?.simplified).toBe("你好");
+    expect((await findExactWord("ni3 hao3"))?.simplified).toBe("你好");
+    expect((await findExactWord("nǐ hǎo"))?.simplified).toBe("你好");
+    expect((await findExactWord("hello"))?.simplified).toBe("你好");
+    expect((await findExactWord("xin chào"))?.simplified).toBe("你好");
+    expect(await findExactWord("ni3 hao2")).toBeNull();
+    expect(await findExactWord("学习你好")).toBeNull();
+    expect(await findExactWord("  ")).toBeNull();
+  });
+  it("keeps the total on out-of-range pages", async () => {
+    const out = await searchWords("好", 9999);
+    expect(out.total).toBeGreaterThan(20);
+    expect(out.items).toEqual([]);
   });
   const top = async (q: string) => (await searchWords(q)).items.slice(0, 5).map((w) => w.simplified);
   it.each(["你好", "nihao", "ni3 hao3", "nǐ hǎo", "hello", "xin chào", "xin chao"])("finds 你好 for %s", async (q) => {
@@ -58,6 +80,155 @@ describe("search", () => {
   });
   it("is safe with LIKE wildcards", async () => {
     expect((await searchWords("%")).total).toBe(0);
+    expect((await searchWords("%_")).total).toBe(0);
+    expect((await searchWords("学%")).total).toBe(0);
+    expect((await searchWords("_")).total).toBe(0);
+    expect(await findExactWord("%")).toBeNull();
+  });
+  it("clamps non-finite and non-positive pages to page 1", async () => {
+    expect((await searchWords("好", Infinity)).page).toBe(1);
+    expect((await searchWords("好", Infinity)).items.length).toBeGreaterThan(0);
+    expect((await searchWords("好", Number.NaN)).page).toBe(1);
+    expect((await searchWords("好", -3)).page).toBe(1);
+    expect((await searchWords("好", 0)).page).toBe(1);
+  });
+});
+
+describe("exact cache", () => {
+  it("serves exact hits and misses from cache without a second query", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("你好");
+      await findExactWord("你好");
+      await findExactWord("zzzzqqqqxxxx");
+      await findExactWord("zzzzqqqqxxxx");
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+  it("expires positive entries after 60s and negative entries after 15s", async () => {
+    _exactCacheForTests.clear();
+    const hit = await findExactWord("你好");
+    expect(hit?.simplified).toBe("你好");
+    _exactCacheForTests.set("你好", hit, Date.now() - _exactCacheForTests.positiveTtl - 1000);
+    const agedPositive = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("你好");
+      expect(agedPositive).toHaveBeenCalled();
+    } finally {
+      agedPositive.mockRestore();
+    }
+    await findExactWord("zzzzqqqqxxxx");
+    _exactCacheForTests.set("zzzzqqqqxxxx", null, Date.now() - 10_000);
+    const freshNegative = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("zzzzqqqqxxxx");
+      expect(freshNegative).not.toHaveBeenCalled();
+    } finally {
+      freshNegative.mockRestore();
+    }
+    _exactCacheForTests.set("zzzzqqqqxxxx", null, Date.now() - _exactCacheForTests.negativeTtl - 1000);
+    const agedNegative = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("zzzzqqqqxxxx");
+      expect(agedNegative).toHaveBeenCalled();
+    } finally {
+      agedNegative.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+  it("evicts the oldest entry past 512 keys", async () => {
+    _exactCacheForTests.clear();
+    for (let i = 0; i < _exactCacheForTests.max; i++) {
+      _exactCacheForTests.set(`lru-${i}`, null);
+    }
+    expect(_exactCacheForTests.size()).toBe(512);
+    await findExactWord("你好");
+    expect(_exactCacheForTests.size()).toBe(512);
+    expect(_exactCacheForTests.has("lru-0")).toBe(false);
+    expect(_exactCacheForTests.has("你好")).toBe(true);
+    _exactCacheForTests.clear();
+  });
+});
+
+describe("search parity", () => {
+  it("Han totals match a direct count and pages do not overlap", async () => {
+    const first = await searchWords("好");
+    const counted = await db.$queryRaw<{ total: bigint }[]>`SELECT count(*)::bigint AS total FROM word WHERE simplified LIKE '%好%' OR traditional LIKE '%好%'`;
+    expect(first.total).toBe(Number(counted[0]!.total));
+    const second = await searchWords("好", 2);
+    const firstIds = new Set(first.items.map((w) => w.id));
+    expect(second.items.every((w) => !firstIds.has(w.id))).toBe(true);
+    expect(first.items.length + second.items.length).toBe(Math.min(first.total, 40));
+  });
+  it("Latin totals match a direct count of the same predicates", async () => {
+    const result = await searchWords("hello");
+    const counted = await db.$queryRaw<{ total: bigint }[]>`
+      SELECT count(*)::bigint AS total FROM word
+      WHERE pinyin_plain = 'hello' OR pinyin_plain LIKE 'hello%'
+        OR gloss_en @> ARRAY['hello'] OR gloss_vi @> ARRAY['hello']
+        OR search_en LIKE '%hello%' OR search_vi LIKE '%hello%'`;
+    expect(result.total).toBe(Number(counted[0]!.total));
+    expect(result.items[0]!.simplified).toBe("你好");
+  });
+  it("resolves a literal gloss despite extra internal whitespace", async () => {
+    expect((await findExactWord("xin  chào"))?.simplified).toBe("你好");
+  });
+  it("routes supplementary-plane Han through the Han path", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      await findExactWord("𠀀");
+      await segmentSentence("𠀀");
+      expect(spy).toHaveBeenCalled();
+      const sql = spy.mock.calls.map((c) => String(c[0]));
+      expect(sql.some((s) => s.includes("simplified =") || s.includes("simplified = ANY"))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+});
+
+describe("resolver budgets", () => {
+  // The dictionary resolver (src/app/dictionary/page.tsx) calls exactly
+  // findExactWord, then segmentSentence only on a miss; buildSentenceView is
+  // pure and translateSentence returns null without a key, so the resolver's
+  // whole DB budget is the two calls counted here. The composition itself
+  // (that the resolver calls exactly these, in this order, with no
+  // searchWords/count) is verified by code review of page.tsx, not by this test.
+  it("resolves an exact hit with one lookup and no segmentation or count", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      const exact = await findExactWord("你好");
+      expect(exact?.simplified).toBe("你好");
+      expect(spy).toHaveBeenCalledTimes(1);
+      const sql = spy.mock.calls.map((c) => String(c[0])).join(" ");
+      expect(sql).not.toMatch(/count\(\*\)/i);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
+  });
+  it("resolves a Han miss with one lookup plus one segmentation query", async () => {
+    _exactCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      const exact = await findExactWord("你好𠀀");
+      expect(exact).toBeNull();
+      const tokens = await segmentSentence("你好𠀀");
+      expect(tokens.map((t) => t.text)).toEqual(["你好", "𠀀"]);
+      expect(spy).toHaveBeenCalledTimes(2);
+      const sql = spy.mock.calls.map((c) => String(c[0])).join(" ");
+      expect(sql).not.toMatch(/count\(\*\)/i);
+    } finally {
+      spy.mockRestore();
+      _exactCacheForTests.clear();
+    }
   });
 });
 
@@ -102,6 +273,77 @@ describe("word detail", () => {
     expect(d.related.length).toBeGreaterThan(0);
     expect(d.characters.map((c) => c.simplified)).toEqual(["学", "习"]);
     expect(d.saved).toBe(false);
+  });
+});
+
+describe("word detail senses and relations", () => {
+  const stamp = `t${Date.now().toString(36)}`;
+  let mainId = "";
+  let nounSenseId = "";
+  let synId = "";
+  let antId = "";
+  beforeAll(async () => {
+    const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
+      db.word.create({
+        data: {
+          id: `sense-${stamp}-${suffix}`, simplified, traditional: simplified,
+          pinyinNumbered, pinyinMarks, pinyinPlain: pinyinNumbered.replace(/[0-9 ]/g, ""),
+          pos: [], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [],
+          searchEn: "", searchVi: "", source: "test",
+        },
+      });
+    const main = await mk("main", "测甲", "ce4 jia3", "cè jiǎ");
+    const syn = await mk("syn", "测乙", "ce4 yi3", "cè yǐ");
+    const ant = await mk("ant", "测丙", "ce4 bing3", "cè bǐng");
+    mainId = main.id;
+    synId = syn.id;
+    antId = ant.id;
+    const noun = await db.wordSense.create({ data: { id: `sense-${stamp}-noun`, wordId: main.id, ordinal: 1, pos: "noun", meaningVi: "sự kiểm tra", meaningEn: "test", source: "test", sourceRef: "noun-1" } });
+    await db.wordSense.create({ data: { id: `sense-${stamp}-verb`, wordId: main.id, ordinal: 2, pos: "verb", meaningVi: "kiểm tra", meaningEn: "to test", source: "test", sourceRef: "verb-1" } });
+    await db.wordSense.create({ data: { id: `sense-${stamp}-bare`, wordId: main.id, ordinal: 3, pos: null, meaningVi: "thử", meaningEn: null, source: "test", sourceRef: "bare-1" } });
+    nounSenseId = noun.id;
+    await db.example.create({ data: { id: `sense-${stamp}-ex-attached`, wordId: main.id, senseId: noun.id, textZh: "这是一个测甲。", pinyin: "zhè shì yí gè cè jiǎ。", translationVi: "Đây là một bài kiểm tra.", translationEn: "This is a test.", source: "test", sourceRef: null } });
+    await db.example.create({ data: { id: `sense-${stamp}-ex-word`, wordId: main.id, senseId: null, textZh: "测甲很难。", pinyin: "cè jiǎ hěn nán。", translationVi: "Bài kiểm tra rất khó.", translationEn: "The test is hard.", source: "test", sourceRef: null } });
+    await db.wordRelation.createMany({
+      data: [
+        { wordId: main.id, relatedWordId: syn.id, kind: "SYNONYM", source: "test", sourceRef: "syn-1" },
+        { wordId: main.id, relatedWordId: ant.id, kind: "ANTONYM", source: "test", sourceRef: "ant-1" },
+      ],
+    });
+  });
+  afterAll(async () => {
+    await db.word.deleteMany({ where: { id: { startsWith: `sense-${stamp}-` } } });
+  });
+
+  it("returns senses in ordinal order with POS and both languages", async () => {
+    const d = await getWord(mainId, null);
+    expect(d.word.senses.map((s) => s.ordinal)).toEqual([1, 2, 3]);
+    expect(d.word.senses[0]).toMatchObject({ pos: "noun", meaningVi: "sự kiểm tra", meaningEn: "test", source: "test", sourceRef: "noun-1" });
+    expect(d.word.senses[1]).toMatchObject({ pos: "verb", meaningVi: "kiểm tra", meaningEn: "to test" });
+    expect(d.word.senses[2]).toMatchObject({ pos: null, meaningVi: "thử", meaningEn: null });
+  });
+  it("attaches examples to their sense and keeps word-level examples", async () => {
+    const d = await getWord(mainId, null);
+    expect(d.word.examples).toHaveLength(2);
+    expect(d.word.examples.find((e) => e.textZh === "这是一个测甲。")?.senseId).toBe(nounSenseId);
+    expect(d.word.examples.find((e) => e.textZh === "测甲很难。")?.senseId).toBeNull();
+  });
+  it("returns synonyms and antonyms with their target words", async () => {
+    const d = await getWord(mainId, null);
+    expect(d.word.synonyms.map((r) => r.word.id)).toEqual([synId]);
+    expect(d.word.synonyms[0]).toMatchObject({ source: "test", sourceRef: "syn-1" });
+    expect(d.word.antonyms.map((r) => r.word.id)).toEqual([antId]);
+    expect(d.word.antonyms[0]).toMatchObject({ source: "test", sourceRef: "ant-1" });
+  });
+  it("rejects an example linked to a sense of another word", async () => {
+    const foreign = await db.wordSense.create({ data: { id: `sense-${stamp}-foreign`, wordId: synId, ordinal: 1, pos: "noun", meaningVi: "khác", meaningEn: "other", source: "test", sourceRef: "foreign-1" } });
+    try {
+      await expect(db.example.create({
+        data: { id: `sense-${stamp}-ex-bad`, wordId: mainId, senseId: foreign.id, textZh: "错。", source: "test" },
+      })).rejects.toThrow();
+    } finally {
+      await db.wordSense.delete({ where: { id: foreign.id } });
+    }
   });
 });
 
@@ -179,5 +421,43 @@ describe("review", () => {
     const after = await getQueue(userId, now);
     expect(after.dueCount).toBe(before.dueCount - 1);
     expect((await getProgress(userId, now)).reviewsToday).toBe(1);
+  });
+});
+
+describe("exact resolver tone and gloss ranking (Devin Review PR #10)", () => {
+  it("matches explicit tones ignoring spaces and case", async () => {
+    // dōngxī (unspaced, marked) is "east and west", not the neutral-tone "thing".
+    const eastWest = await findExactWord("dōngxī");
+    expect(eastWest?.simplified).toBe("东西");
+    expect(eastWest?.meaningEn).toBe("east and west");
+    // Stored "Ou1 yang2" starts with a capital letter.
+    expect((await findExactWord("ou1yang2"))?.simplified).toBe("欧阳");
+    expect((await findExactWord("Ou1Yang2"))?.simplified).toBe("欧阳");
+  });
+  it("ranks a first-position gloss ahead of a later-position one", async () => {
+    // "thing" is the first gloss of 东西 but only the second of 事.
+    expect((await findExactWord("thing"))?.simplified).toBe("东西");
+  });
+  it("exposes alternate readings of the same spelling", async () => {
+    const hao = await findExactWord("好");
+    expect(hao?.pinyin).toBe("hǎo");
+    const detail = await getWord(hao!.id, null);
+    expect(detail.alternates.map((w) => w.pinyin)).toContain("hào");
+    // Same spelling and same reading is a variant written form, not
+    // another reading: 你 must not list 妳 (both nǐ) under alternates, but
+    // 妳 stays reachable under sameSpelling.
+    const ni = await findExactWord("你");
+    expect(ni?.pinyin).toBe("nǐ");
+    const niDetail = await getWord(ni!.id, null);
+    expect(niDetail.alternates).toHaveLength(0);
+    expect(niDetail.sameSpelling.map((w) => w.traditional)).toContain("妳");
+    // Same reading, distinct words: 后 'empress' and the surname Hou must
+    // stay reachable from 後 'after' (all hòu), under sameSpelling.
+    const hou = await findExactWord("后");
+    expect(hou?.traditional).toBe("後");
+    const houDetail = await getWord(hou!.id, null);
+    expect(houDetail.alternates).toHaveLength(0);
+    expect(houDetail.sameSpelling.map((w) => w.meaningEn)).toContain("empress");
+    expect(houDetail.sameSpelling.map((w) => w.meaningEn)).toContain("surname Hou");
   });
 });

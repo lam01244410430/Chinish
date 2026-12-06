@@ -6,21 +6,27 @@ test("search, word detail, lesson and review", async ({ page }) => {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
 
-  // Dictionary: each query form finds 你好.
+  // Dictionary: each query form finds 你好 in browse mode; the default
+  // resolver redirects exact matches straight to the detail page.
   for (const q of ["你好", "nihao", "hello", "xin chào"]) {
-    await page.goto(`/dictionary?q=${encodeURIComponent(q)}`);
+    await page.goto(`/dictionary?q=${encodeURIComponent(q)}&mode=results`);
     await expect(page.getByTestId("search-results").getByText("你好", { exact: true }).first()).toBeVisible();
   }
-  await page.goto("/dictionary?q=zzzzqqqqxxxx");
+  await page.goto(`/dictionary?q=${encodeURIComponent("你好")}`);
+  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
+  await page.goto("/dictionary?q=zzzzqqqqxxxx&mode=results");
   await expect(page.getByTestId("search-empty")).toBeVisible();
+  await page.goto("/dictionary?q=zzzzqqqqxxxx");
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
 
   // Search from the landing page, open the word.
   await page.goto("/");
-  await page.getByRole("searchbox").fill("你好");
-  await page.getByRole("searchbox").press("Enter");
+  await page.getByRole("combobox", { name: "Nhập chữ Hán" }).fill("你好");
+  await page.getByRole("combobox", { name: "Nhập chữ Hán" }).press("Enter");
   // A click that lands before hydration finishes can be dropped, so wait for the page to settle.
   await page.waitForLoadState("networkidle");
-  await page.getByTestId("search-results").getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await expect(page.getByTestId("pinyin")).toHaveText("nǐ hǎo");
   await expect(page.getByText("xin chào").first()).toBeVisible();
@@ -38,27 +44,61 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.getByRole("button", { name: "Lưu để ôn" }).click();
   await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
 
-  // Path: only the first lesson is unlocked.
+  // Path: only the first lesson is unlocked, with the car on that stop.
   await page.goto("/learn");
   const nodes = page.getByTestId("lesson-node");
   await expect(nodes).toHaveCount(50);
   await expect(page.locator('[data-testid="lesson-node"][data-status="unlocked"]')).toHaveCount(1);
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
+  await expect(page.getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.nth(1).getByRole("link")).toHaveCount(0);
+  await expect(nodes.first().getByRole("link", { name: "Bài 1" })).toHaveAttribute("aria-current", "step");
 
-  // Fail the lesson: next stays locked.
+  // Fail the lesson: next stays locked, car stays on the first stop.
   await nodes.first().getByRole("link").click();
   await playLesson(page, 4);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "false");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
+  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
 
-  // Pass it: next unlocks.
+  // Pass it: next unlocks, car moves to the second stop, first is completed with 3 stars.
   await nodes.first().getByRole("link").click();
   await playLesson(page, 0);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "true");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.first()).toHaveAttribute("data-status", "completed");
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "unlocked");
+  await expect(nodes.nth(1).getByTestId("learn-car")).toHaveCount(1);
+  await expect(page.getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.first().getByRole("img", { name: "3/3" })).toBeVisible();
+  // The completed stop is jade (plan §6); only its stars are gold.
+  await expect(nodes.first().getByRole("link")).toHaveClass(/bg-jade/);
+
+  // The completed stop can be replayed.
+  await nodes.first().getByRole("link").click();
+  await expect(page.getByText("Từ mới")).toBeVisible();
+  await page.goto("/learn");
+
+  // The route guard rejects a direct locked start.
+  await page.goto("/learn/lesson/hsk1-u1-l3");
+  await expect(page.getByText("Không mở được bài học.")).toBeVisible();
+  await expect(page.getByTestId("lesson-quiz")).toHaveCount(0);
+  await page.goto("/learn");
+
+  // A coming-soon level has no road or linked stops.
+  await page.goto("/learn?level=7");
+  await expect(page.getByText("Sắp ra mắt")).toBeVisible();
+  await expect(page.getByTestId("lesson-node")).toHaveCount(0);
+  await expect(page.getByTestId("learn-car")).toHaveCount(0);
+
+  // Guests are redirected to login.
+  const guestCtx = await page.context().browser()!.newContext();
+  const guest = await guestCtx.newPage();
+  await guest.goto("/learn");
+  await expect(guest).toHaveURL(/\/login/);
+  await guestCtx.close();
 
   // Review: saved word + missed words are due; rate until done.
   await page.goto("/review");
@@ -76,7 +116,8 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("stat-streak")).toContainText("1");
   await expect(page.getByTestId("stat-due")).toContainText("0");
 
-  expect(errors).toEqual([]);
+  // The locked-lesson guard intentionally answers 403 to a direct locked start.
+  expect(errors.filter((e) => !e.includes("403 (Forbidden)"))).toEqual([]);
 });
 
 /** Answers every question; the first `wrongCount` first-pass questions get a wrong answer. */

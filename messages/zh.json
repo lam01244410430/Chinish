@@ -37,7 +37,9 @@
     "group_contains": "开头或包含",
     "group_pinyin": "拼音匹配",
     "group_meaning": "释义匹配",
-    "pagination": "结果分页"
+    "pagination": "结果分页",
+    "pageOutOfRange": "该页已超过最后一页（{page}）。",
+    "backToLastPage": "回到最后一页"
   },
   "word": {
     "meaningVi": "越南语释义",
@@ -49,7 +51,7 @@
     "noStroke": "该字暂无笔顺数据。",
     "practiceHint": "按顺序书写每一笔。",
     "practiceDone": "完成！错了 {n} 笔。",
-    "related": "相关词语",
+    "related": "相关词语", "alternates": "其他读音", "sameSpelling": "其他写法",
     "chars": "单字",
     "save": "加入复习",
     "saved": "已保存",
@@ -58,18 +60,24 @@
     "traditional": "繁体",
     "notHsk": "非HSK",
     "source": "来源：CC-CEDICT、CVDICT（CC BY-SA 4.0）。越南语释义译自 CC-CEDICT，可能有误。",
-    "details": "词语详情",
-    "tab_word": "词语",
-    "tab_character": "汉字",
-    "tab_sentence": "例句",
-    "tab_grammar": "语法",
     "copy": "复制",
     "copied": "已复制",
     "copyError": "无法复制，请选择文字后复制。",
     "simplified": "简体",
     "noExamples": "暂无例句",
     "strokeCount": "{n} 画",
-    "radicalHighlight": "部首笔画以红色显示"
+    "radicalHighlight": "部首笔画以红色显示",
+    "meanings": "释义",
+    "examples": "例句",
+    "synonyms": "同义词",
+    "antonyms": "反义词",
+    "characters": "汉字",
+    "usageNotes": "用法",
+    "noMeanings": "暂无释义。",
+    "unassigned": "未分类",
+    "legacyMeanings": "词典释义",
+    "contributions": "贡献",
+    "jumpTo": "跳转到"
   },
   "learn": {
     "title": "学习路径",
@@ -78,7 +86,10 @@
     "unit": "第 {n} 单元",
     "lesson": "第 {n} 课",
     "start": "开始",
-    "done": "{done}/{total} 课"
+    "done": "{done}/{total} 课",
+    "locked": "已锁定",
+    "resume": "继续",
+    "replay": "重练"
   },
   "lesson": {
     "introTitle": "生词",
@@ -255,8 +266,8 @@
     "recording": "原始录音"
   },
   "audio": {
-    "speed": "朗读速度",
-    "slow": "0.5x 慢速"
+    "listenNormal": "正常速度听",
+    "listenSlow": "慢速听 (0.5x)"
   },
   "leaderboard": {
     "title": "排行榜",
@@ -279,5 +290,63 @@
     "empty": "此榜暂无公开的学习者。",
     "rankingNote": "按UTC计算日期，连续天数为当前有效的连续学习天数。仅对公开用户排名；隐藏时显示你参加后的名次。同分按账号ID排序。",
     "privacySettings": "隐私设置"
+  },
+  "sentence": {
+    "source": "原句",
+    "target": "翻译",
+    "wordByWord": "逐词释义",
+    "partial": "部分",
+    "unavailable": "暂无此句翻译",
+    "pinyinIncomplete": "拼音不完整",
+    "wordsInPhrase": "短语中的词",
+    "browseRelated": "查看相关结果",
+    "googleTitle": "谷歌翻译",
+    "googleNote": "机器翻译，未经核对。",
+    "untranslated": "未翻译"
+  },
+  "contributions": {
+    "title": "社区贡献",
+    "communityNote": "社区内容需经管理员审核后才会显示。",
+    "empty": "暂无已通过的贡献。",
+    "loadOlder": "加载更多",
+    "byline": "Chinish 贡献者",
+    "yourSubmissions": "我的提交",
+    "kind": "贡献类型",
+    "kind_comment": "评论",
+    "kind_meaning": "释义",
+    "kind_example": "例句",
+    "bodyComment": "评论",
+    "bodyMeaning": "释义",
+    "bodyExample": "例句（中文）",
+    "language": "语言",
+    "sourceNote": "来源",
+    "sourceNoteHelp": "请注明来源，或说明这是您的原创内容。",
+    "pinyin": "拼音",
+    "translationVi": "越南语翻译",
+    "translationEn": "英语翻译",
+    "addContribution": "添加贡献",
+    "submit": "提交审核",
+    "sending": "提交中…",
+    "sentForReview": "已提交审核。",
+    "loginToContribute": "登录后参与贡献",
+    "quota": "您在过去 24 小时内已提交 5 条贡献。",
+    "conflict": "该请求已用不同内容提交过。",
+    "invalid": "请检查您输入的内容。",
+    "status_pending": "待审核",
+    "status_approved": "已通过",
+    "status_rejected": "已拒绝",
+    "status_hidden": "已隐藏"
+  },
+  "moderation": {
+    "title": "审核贡献",
+    "pending": "待审核",
+    "approved": "已通过",
+    "empty": "暂无内容。",
+    "loadOlder": "加载更多",
+    "approve": "通过",
+    "reject": "拒绝",
+    "hide": "隐藏",
+    "conflict": "该条目已被他人审核。",
+    "forbidden": "您无权审核贡献。"
   }
 }

@@ -1,10 +1,106 @@
 import { hasHan, pinyinPlain } from "./pinyin";
 import type { WordSummary } from "@/server/types";
 
+/** Shared query normalization: trim, NFC, cap at 100 UTF-16 units without splitting a surrogate pair. */
+export function normalizeDictionaryQuery(raw: string): string {
+  let q = raw.trim().normalize("NFC");
+  if (q.length > 100) {
+    q = q.slice(0, 100);
+    const last = q.charCodeAt(q.length - 1);
+    if (last >= 0xd800 && last <= 0xdbff) q = q.slice(0, -1);
+  }
+  return q;
+}
+
+export type SentenceToken = { text: string; word?: WordSummary };
+
+/** One word-by-word gloss segment: a stored translation, or the raw token
+ *  text when nothing is stored for it (never guessed). */
+export type GlossSegment = { text: string; translated: boolean };
+
+export type SentenceView = {
+  source: string;
+  /** Pinyin of known segments in source order; unknown Han slots stay empty. */
+  pinyinLine: string;
+  pinyinIncomplete: boolean;
+  /** Translated glosses joined with " · ", or null when no target gloss exists. */
+  gloss: string | null;
+  /** Per-token gloss segments in source order, including untranslated spans. */
+  glossSegments: GlossSegment[];
+  partial: boolean;
+  hasKnownWords: boolean;
+  hasKnownReadings: boolean;
+  tokens: SentenceToken[];
+};
+
+/**
+ * Builds the dictionary-backed word-by-word gloss view for a sentence.
+ * Uses only stored glosses; nothing is guessed. Unknown Han and known words
+ * without a target-language gloss stay untranslated in the output, as
+ * visibly untranslated spans; `partial` is true whenever any token is
+ * untranslated.
+ */
+export function buildSentenceView(text: string, tokens: SentenceToken[], target: "vi" | "en"): SentenceView {
+  const glossSegments: GlossSegment[] = [];
+  const pinyinParts: string[] = [];
+  let pinyinIncomplete = false;
+  let hasKnownWords = false;
+  let hasKnownReadings = false;
+  for (const token of tokens) {
+    if (!token.word) {
+      // Separator-only spans (punctuation/whitespace) carry no reading or
+      // gloss. Any other unmatched span — digits, Latin text, unknown Han —
+      // stays visible as untranslated; only unknown Han marks the pinyin
+      // line incomplete.
+      if (/^[\s\p{P}]+$/u.test(token.text)) continue;
+      if (/[\p{Script=Han}]/u.test(token.text)) {
+        pinyinParts.push("");
+        pinyinIncomplete = true;
+      }
+      glossSegments.push({ text: token.text, translated: false });
+      continue;
+    }
+    hasKnownWords = true;
+    hasKnownReadings = true;
+    pinyinParts.push(token.word.pinyin);
+    const gloss = target === "vi" ? token.word.meaningVi : token.word.meaningEn;
+    glossSegments.push(gloss != null ? { text: gloss, translated: true } : { text: token.text, translated: false });
+  }
+  const translated = glossSegments.filter((g) => g.translated);
+  return {
+    source: text,
+    pinyinLine: pinyinParts.join(" ").replace(/\s+/g, " ").trim(),
+    pinyinIncomplete,
+    gloss: translated.length ? translated.map((g) => g.text).join(" · ") : null,
+    glossSegments,
+    partial: glossSegments.some((g) => !g.translated),
+    hasKnownWords,
+    hasKnownReadings,
+    tokens,
+  };
+}
+
+/**
+ * Legacy meanings hidden only where the exact stored text is already shown
+ * in a curated sense for that language; VI/EN lists are never zipped.
+ */
+export function filterLegacyMeanings(
+  senses: { meaningVi: string | null; meaningEn: string | null }[],
+  meaningVi: string[],
+  meaningEn: string[],
+): { vi: string[]; en: string[] } {
+  const shownVi = new Set(senses.map((s) => s.meaningVi).filter((m): m is string => m != null));
+  const shownEn = new Set(senses.map((s) => s.meaningEn).filter((m): m is string => m != null));
+  return {
+    vi: meaningVi.filter((m) => !shownVi.has(m)),
+    en: meaningEn.filter((m) => !shownEn.has(m)),
+  };
+}
+
 export function searchGroup(word: WordSummary, query: string) {
   if (word.simplified === query || word.traditional === query) return "exact";
-  if (hasHan(query) && (word.simplified.includes(query) || word.traditional.includes(query))) return "contains";
-  if (!hasHan(query) && pinyinPlain(word.pinyin).startsWith(pinyinPlain(query))) return "pinyin";
+  if (/\p{Script=Han}/u.test(query) && (word.simplified.includes(query) || word.traditional.includes(query))) return "contains";
+  if (!/\p{Script=Han}/u.test(query) && pinyinPlain(word.pinyin).startsWith(pinyinPlain(query))) return "pinyin";
   return "meaning";
 }
 
@@ -35,6 +131,29 @@ export function segmentKnownWords(text: string, words: WordSummary[]) {
     at++;
   }
   return tokens;
+}
+
+/** Splits stored example text into literal matches of either spelling of the word. Longer spelling first; every character preserved. */
+export function highlightWordInExample(text: string, simplified: string, traditional: string): { text: string; highlighted: boolean }[] {
+  const candidates = [simplified, traditional].filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!candidates.length) return [{ text, highlighted: false }];
+  const parts: { text: string; highlighted: boolean }[] = [];
+  let rest = text;
+  while (rest) {
+    let found: { at: number; len: number } | null = null;
+    for (const c of candidates) {
+      const at = rest.indexOf(c);
+      if (at >= 0 && (!found || at < found.at)) found = { at, len: c.length };
+    }
+    if (!found) {
+      parts.push({ text: rest, highlighted: false });
+      break;
+    }
+    if (found.at > 0) parts.push({ text: rest.slice(0, found.at), highlighted: false });
+    parts.push({ text: rest.slice(found.at, found.at + found.len), highlighted: true });
+    rest = rest.slice(found.at + found.len);
+  }
+  return parts;
 }
 
 /** Character links and readings follow the selected script and existing dictionary data. */
