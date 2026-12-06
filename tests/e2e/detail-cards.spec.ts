@@ -392,10 +392,11 @@ test("word detail header aligns actions and displays both scripts with its radic
     await page.goto(`/dictionary/${learning.id}`);
     const heading = page.locator("h1").first();
     await expect(heading).toContainText("学习");
-    await expect(heading).toContainText("學習");
+    await expect(page.locator('[data-testid="traditional-word"]')).toHaveText("學習");
     await expect(page.locator('[data-testid="hanviet"]')).toHaveText("[HỌC TẬP]");
     await expect(page.locator("#meanings")).not.toContainText("Chưa phân loại");
-    await expect(page.locator('[data-testid="hanzi-tree-radical"]')).toContainText("子");
+    await expect(page.locator('.hanzi-tree-node a[href="/dictionary?q=%E5%AD%90"]')).toHaveClass(/ring-2 ring-brand/);
+    await expect(page.locator('[data-testid="hanzi-tree-radical"]').first()).toHaveText("Bộ");
     const tops = await page.evaluate(() => ({
       word: document.querySelector("h1")!.getBoundingClientRect().top,
       speak: document.querySelector('h1')!.closest("section")!.querySelector(".speak-button")!.getBoundingClientRect().top,

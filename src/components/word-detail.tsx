@@ -476,12 +476,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           <div className="flex shrink-0 items-center gap-1">
             <SpeakButton text={text} size={18} compact onPlaybackState={setHeaderPlayback} />
             <SaveButton wordId={word.id} initialSaved={saved} signedIn={signedIn} compact />
-            <button type="button" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")} className="btn btn-ghost h-9 min-h-9 w-9 p-0" onClick={async () => {
+            <button type="button" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")} className="btn btn-ghost h-9 min-h-9 w-9 !p-0" onClick={async () => {
               try { await navigator.clipboard.writeText(text); setCopied(true); setCopyError(false); }
               catch { setCopyError(true); }
             }}>{copied ? <Check size={16} /> : <Copy size={16} />}<span className="sr-only">{copied ? t("copied") : t("copy")}</span></button>
             {word.traditional !== word.simplified && (
-              <button type="button" className="btn btn-ghost h-9 min-h-9 gap-1 px-2 py-1 text-xs" aria-label={traditional ? t("simplified") : t("traditional")} title={traditional ? t("simplified") : t("traditional")} aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>
+              <button type="button" className="btn btn-ghost h-9 min-h-9 gap-1 !px-2 !py-1 text-xs" aria-label={traditional ? t("simplified") : t("traditional")} title={traditional ? t("simplified") : t("traditional")} aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>
                 <Languages size={14} /><span>{traditional ? t("simplified") : t("traditional")}</span>
               </button>
             )}
