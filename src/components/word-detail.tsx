@@ -183,7 +183,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       if (!section) return;
       if (sideBesideMain && section.closest(".word-detail-side")) return;
       const top = section.getBoundingClientRect().top;
-      if (top <= stickyOffsetRef.current) passed.push(index);
+      if (top <= stickyOffsetRef.current + 1) passed.push(index);
     });
     setActiveSection(passed.at(-1) ?? 0);
   }, []);

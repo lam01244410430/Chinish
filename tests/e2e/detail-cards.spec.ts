@@ -269,9 +269,11 @@ test("scroll spy uses the passed main section instead of the sticky Characters r
     const meanings = document.querySelector("#meanings")!;
     const examples = document.querySelector("#examples")!;
     const nav = document.querySelector(".word-detail-nav-sticky")!;
-    const offset = nav.getBoundingClientRect().bottom;
+    const header = document.querySelector("header.sticky")!;
+    const navHeight = nav.querySelector("nav")!.getBoundingClientRect().height;
+    const offset = header.getBoundingClientRect().height + navHeight;
     const top = meanings.getBoundingClientRect().top + window.scrollY - (offset - 60);
-    window.scrollTo({ top, behavior: "auto" });
+    window.scrollTo({ top, behavior: "instant" });
     return {
       meaningsTop: meanings.getBoundingClientRect().top,
       examplesTop: examples.getBoundingClientRect().top,
