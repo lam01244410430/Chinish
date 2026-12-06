@@ -282,6 +282,22 @@ test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px
   expect(activeLinkIsVisible).toBe(true);
 });
 
+test("search input remains clickable beneath the Gooey navigation padding", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${learning.id}`);
+  const search = page.locator('input[type="search"]').first();
+
+  for (const [width, height] of [[1440, 900], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    const box = await search.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) throw new Error("Search input is not visible");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(search).toBeFocused();
+    expect(await search.evaluate((input) => document.activeElement === input)).toBe(true);
+  }
+});
+
 test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
   // All examples sense-attached: the meanings card shows the example, and no separate examples card exists.
   await page.goto(`/dictionary/${attachedOnlyId}`);

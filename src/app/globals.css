@@ -123,6 +123,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   overflow-y: hidden;
   margin: -72px;
   padding: 72px;
+  pointer-events: none;
   scroll-padding-inline: 72px;
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
@@ -130,6 +131,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .word-detail-nav-gooey {
   width: max-content;
   max-width: none;
+  pointer-events: auto;
 }
 .word-detail-nav-gooey > div > ul {
   width: max-content;
