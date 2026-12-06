@@ -115,7 +115,7 @@ for (const [key, group] of baseGroups) {
 
 const char: Record<string, string> = {};
 for (const [key, group] of charGroups) {
-  if (group.size === 1) char[key] = [...group][0]!;
+  char[key] = group.size === 1 ? [...group][0]! : "";
 }
 
 const variantRows = gunzipSync(readFileSync(path.join(__dirname, "..", "data", "sources", "cedict.txt.gz"))).toString("utf8");

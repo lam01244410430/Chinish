@@ -140,8 +140,9 @@ export function hanVietReading(traditional: string, pinyinNumbered: string): str
 }
 
 export function hanVietCharReading(char: string): string | null {
-  const candidate = readingIndex.char[char]
-    ? char
-    : readingIndex.traditional[char];
-  return candidate ? readingIndex.char[candidate] ?? null : null;
+  if (Object.prototype.hasOwnProperty.call(readingIndex.char, char)) {
+    return readingIndex.char[char] || null;
+  }
+  const traditional = readingIndex.traditional[char];
+  return traditional ? readingIndex.char[traditional] || null : null;
 }

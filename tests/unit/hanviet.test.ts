@@ -36,13 +36,19 @@ describe("hanVietReading", () => {
   });
 
   it("returns a character reading only when all source rows agree", () => {
+    expect(hanVietCharReading("分")).toBeNull();
     expect(hanVietCharReading("行")).toBeNull();
     expect(hanVietCharReading("子")).toBe("tử");
     expect(hanVietCharReading("学")).toBe("học");
+    expect(hanVietCharReading("习")).toBe("tập");
   });
 
-  it("contains no empty strings in the generated index", () => {
-    const values = Object.values(readings).flatMap((record) => Object.values(record));
+  it("uses empty markers for ambiguous character readings", () => {
+    expect(readings.char["分"]).toBe("");
+    expect(readings.char["行"]).toBe("");
+    const values = Object.entries(readings)
+      .filter(([name]) => name !== "char")
+      .flatMap(([, record]) => Object.values(record));
     expect(values.length).toBeGreaterThan(0);
     expect(values.every((value) => value.length > 0)).toBe(true);
   });
