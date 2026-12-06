@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Copy, Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
+import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { HskBadge } from "./hsk-badge";
@@ -41,15 +42,28 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
   const parts = highlightWordInExample(example.textZh, word.simplified, word.traditional);
   const translation = dictionaryGloss(locale, example.translationEn, example.translationVi);
   const translationLanguage = dictionaryMeaningLanguage(locale);
+  const [playbackState, setPlaybackState] = useState<PlaybackState>({ status: "idle" });
+  let offset = 0;
+  const highlightedParts = parts.map((part, i) => {
+    const partOffset = offset;
+    offset += part.text.length;
+    const state = playbackState.status === "playing" && playbackState.range
+      ? { status: "playing" as const, range: { start: playbackState.range.start - partOffset, end: playbackState.range.end - partOffset } }
+      : playbackState;
+    const glyphs = glyphHighlight(part.text, state).map((glyph, j) =>
+      <span key={j} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>,
+    );
+    return part.highlighted
+      ? <mark key={i} className="rounded bg-brand-soft font-bold text-brand-dark">{glyphs}</mark>
+      : <span key={i}>{glyphs}</span>;
+  });
   return (
     <div className="rounded-xl border border-line bg-jade-soft p-4">
       <div className="flex items-start justify-between gap-3">
         <p className="hanzi text-xl break-words" lang="zh-Hans">
-          {parts.map((part, i) => part.highlighted
-            ? <mark key={i} className="rounded bg-brand-soft font-bold text-brand-dark">{part.text}</mark>
-            : <span key={i}>{part.text}</span>)}
+          {highlightedParts}
         </p>
-        <SpeakButton text={example.textZh} />
+        <SpeakButton text={example.textZh} onPlaybackState={setPlaybackState} />
       </div>
       {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
       {translation && <p className={`mt-3 break-words ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
@@ -65,6 +79,8 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   const t = useTranslations("word");
   const locale = useLocale();
   const [traditional, setTraditional] = useState(false);
+  const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
+  const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const text = traditional ? word.traditional : word.simplified;
@@ -119,11 +135,15 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
     <div className="flex flex-col gap-5">
       <section className="card flex flex-wrap items-center gap-5 p-4 sm:p-6">
         <h1 className="hanzi flex flex-wrap gap-1 text-5xl font-medium sm:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
-          {[...text].map((char, i) => <span key={i} className="practice-square flex h-20 w-20 items-center justify-center border border-line">{char}</span>)}
+          {glyphHighlight(text, headerPlayback).map((glyph, i) => (
+            <span key={i} className="practice-square flex h-20 w-20 items-center justify-center border border-line">
+              <span className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
+            </span>
+          ))}
         </h1>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="text-2xl font-semibold" data-testid="pinyin"><TonePinyin text={word.pinyin} /></div>
-          <SpeakButton text={text} />
+          <SpeakButton text={text} onPlaybackState={setHeaderPlayback} />
           <div className="flex flex-wrap gap-2">
             <HskBadge level={word.hskLevel} />
             {word.pos.map((pos, i) => <span key={pos} className={`rounded-full px-2 py-1 text-xs font-semibold ${POS_COLORS[i % POS_COLORS.length]}`}>{posLabel(pos, locale)}</span>)}
@@ -210,16 +230,19 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
           <ul className="divide-y divide-line">
             {word.synonyms.map((rel) => {
               const gloss = dictionaryGloss(locale, rel.word.meaningEn, rel.word.meaningVi);
+              const playbackKey = `synonym:${rel.word.id}`;
               return (
               <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
+                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">
+                  {glyphHighlight(rel.word.simplified, relationPlayback[playbackKey] ?? { status: "idle" }).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+                </Link>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
                   {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
                   <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
-                <SpeakButton text={rel.word.simplified} />
+                <SpeakButton text={rel.word.simplified} onPlaybackState={(state) => setRelationPlayback((states) => ({ ...states, [playbackKey]: state }))} />
               </li>
               );
             })}
@@ -233,16 +256,19 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
           <ul className="divide-y divide-line">
             {word.antonyms.map((rel) => {
               const gloss = dictionaryGloss(locale, rel.word.meaningEn, rel.word.meaningVi);
+              const playbackKey = `antonym:${rel.word.id}`;
               return (
               <li key={rel.word.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">{rel.word.simplified}</Link>
+                <Link href={`/dictionary/${rel.word.id}`} prefetch={false} className="hanzi min-w-16 text-2xl font-medium text-brand-dark underline underline-offset-4">
+                  {glyphHighlight(rel.word.simplified, relationPlayback[playbackKey] ?? { status: "idle" }).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+                </Link>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
                   {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
                   <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
-                <SpeakButton text={rel.word.simplified} />
+                <SpeakButton text={rel.word.simplified} onPlaybackState={(state) => setRelationPlayback((states) => ({ ...states, [playbackKey]: state }))} />
               </li>
               );
             })}

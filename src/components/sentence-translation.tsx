@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import { dictionaryGloss, type SentenceView } from "@/lib/dictionary";
 import type { SentenceTranslation as GoogleSentenceTranslation } from "@/server/translate";
 import { HskBadge } from "./hsk-badge";
@@ -25,15 +27,18 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
   // Script property, not the BMP-only shared hasHan: a supplementary-plane
   // Han query is routed as Han by the search entry points and gets audio too.
   const han = /\p{Script=Han}/u.test(view.source);
+  const [playbackState, setPlaybackState] = useState<PlaybackState>({ status: "idle" });
   return (
     <div className="space-y-5">
       <div className="grid gap-5 md:grid-cols-2">
         <section className="card p-5">
           <h2 className="mb-3 font-bold">{t("source")}</h2>
-          <p className="hanzi text-2xl break-words" lang="zh-Hans">{view.source}</p>
+          <p className="hanzi text-2xl break-words" lang="zh-Hans">
+            {glyphHighlight(view.source, playbackState).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+          </p>
           {view.hasKnownReadings && <p className="mt-3 text-sm text-muted"><TonePinyin text={view.pinyinLine} /></p>}
           {view.pinyinIncomplete && <p className="mt-2 text-xs font-semibold text-amber-800" role="status">{t("pinyinIncomplete")}</p>}
-          {han && <div className="mt-4"><SpeakButton text={view.source} /></div>}
+          {han && <div className="mt-4"><SpeakButton text={view.source} onPlaybackState={setPlaybackState} /></div>}
         </section>
         <section className="card p-5">
           <h2 className="mb-3 font-bold">{t("target")}</h2>

@@ -39,20 +39,31 @@ test.afterAll(async () => {
 async function stubSpeech(page: Page, voices: { lang: string; name: string }[] = [{ lang: "zh-CN", name: "Mandarin test voice" }]) {
   await page.addInitScript((vs) => {
     const played: { text: string; rate: number }[] = [];
-    Object.assign(window, { __played: played });
+    const utterances: {
+      text: string; rate: number;
+      onstart: (() => void) | null;
+      onboundary: ((event: { charIndex: number; charLength: number }) => void) | null;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+    }[] = [];
+    Object.assign(window, { __played: played, __utterances: utterances });
     Object.defineProperty(window, "SpeechSynthesisUtterance", {
       value: class {
         text: string;
         rate = 1;
         onstart: (() => void) | null = null;
+        onboundary: ((event: { charIndex: number; charLength: number }) => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
         constructor(text: string) { this.text = text; }
       },
     });
     Object.defineProperty(window, "speechSynthesis", {
       value: {
         getVoices: () => vs,
-        speak: (u: { text: string; rate: number; onstart?: (() => void) | null }) => {
+        speak: (u: (typeof utterances)[number]) => {
           played.push({ text: u.text, rate: u.rate });
+          utterances.push(u);
           u.onstart?.();
         },
         cancel: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined,
@@ -64,98 +75,114 @@ async function stubSpeech(page: Page, voices: { lang: string; name: string }[] =
 const played = (page: Page) =>
   page.evaluate(() => (window as unknown as { __played: { text: string; rate: number }[] }).__played);
 
-test("detail audio surfaces: header, example, relation, keyboard, focus-leave", async ({ page }) => {
-  await stubSpeech(page);
-  await page.goto(`/dictionary/${audioWordId}`);
-  // The old speed selector is gone: no 0.85x option anywhere on the page.
-  await expect(page.locator("select option[value='0.85']")).toHaveCount(0);
-  await expect(page.getByText("0.85x")).toHaveCount(0);
-  const headerSection = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
-  const headerListen = headerSection.getByRole("button", { name: "Nghe" });
-
-  // Header listen: slow then normal.
-  await headerListen.click();
-  await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
-  expect((await played(page)).at(-1)?.rate).toBe(0.5);
-  await headerListen.click();
-  await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
-  expect((await played(page)).at(-1)?.rate).toBe(1);
-
-  // Example listen.
-  await page.locator("#examples").getByRole("button", { name: "Nghe" }).first().click();
-  await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
-  expect((await played(page)).at(-1)?.rate).toBe(0.5);
-
-  // Relation listen.
-  await page.locator("#synonyms").getByRole("button", { name: "Nghe" }).first().click();
-  await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
-  expect((await played(page)).at(-1)?.rate).toBe(1);
-
-  // Keyboard: Enter opens, first action focused, Tab moves, Escape returns focus to the trigger.
-  await headerListen.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Nghe bình thường", exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(headerListen).toBeFocused();
-  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toHaveCount(0);
-
-  // Focus-leave: tabbing past the last action closes the menu.
-  await headerListen.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Nghe bình thường", exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toHaveCount(0);
-});
-
-test("missing Mandarin voice shows the no-voice status and plays nothing", async ({ page }) => {
-  await stubSpeech(page, []);
-  await page.goto(`/dictionary/${audioWordId}`);
-  const headerSection = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
-  await headerSection.getByRole("button", { name: "Nghe" }).click();
-  await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
-  await expect(headerSection.getByRole("status")).toContainText("Trình duyệt này không có giọng đọc tiếng Trung.");
-  expect(await played(page)).toHaveLength(0);
-});
-
-test("listening question replay uses slow then normal", async ({ page }) => {
-  await stubSpeech(page);
-  const email = `audio-listen-${Date.now()}@example.com`;
+async function signup(page: Page, prefix: string) {
+  const email = `audio-${prefix}-${Date.now()}@example.com`;
   createdEmails.push(email);
   await page.goto("/signup");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Mật khẩu").fill("password123");
   await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
   await page.waitForURL(/\/learn/);
+  return db.user.findUniqueOrThrow({ where: { email } });
+}
+
+test("dictionary title, example, and relation use one-click normal playback", async ({ page }) => {
+  await stubSpeech(page);
+  await page.goto(`/dictionary/${audioWordId}`);
+  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toHaveCount(0);
+  const header = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
+  await header.getByRole("button", { name: "Nghe" }).click();
+  expect((await played(page)).at(-1)?.rate).toBe(1);
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 1 });
+  });
+  await expect(header.locator("h1 .speech-glyph[data-active='true']")).toHaveCount(1);
+  await page.locator("#examples").getByRole("button", { name: "Nghe" }).click();
+  expect((await played(page)).at(-1)?.rate).toBe(1);
+  const exampleHan = page.locator("#examples .hanzi").first();
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 4, charLength: 1 });
+  });
+  await expect(exampleHan.locator("mark .speech-glyph[data-active='true']")).toHaveCount(1);
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 2, charLength: 1 });
+  });
+  await expect(exampleHan.locator("> span .speech-glyph[data-active='true']")).toHaveCount(1);
+  await page.locator("#synonyms").getByRole("button", { name: "Nghe" }).click();
+  expect((await played(page)).at(-1)?.rate).toBe(1);
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 1 });
+  });
+  await expect(page.locator("#synonyms a .speech-glyph[data-active='true']")).toHaveCount(1);
+});
+
+test("missing Mandarin voice shows the no-voice status and plays nothing", async ({ page }) => {
+  await stubSpeech(page, []);
+  await page.goto(`/dictionary/${audioWordId}`);
+  const header = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
+  await header.getByRole("button", { name: "Nghe" }).click();
+  await expect(header.getByRole("status")).toContainText("Trình duyệt này không có giọng đọc tiếng Trung.");
+  expect(await played(page)).toHaveLength(0);
+});
+
+test("sentence source uses direct normal playback only", async ({ page }) => {
+  await stubSpeech(page);
+  await page.goto(`/dictionary?q=${encodeURIComponent("你好𠀀")}`);
+  const source = page.locator("section", { has: page.getByRole("heading", { name: "Câu gốc" }) });
+  await source.getByRole("button", { name: "Nghe" }).click();
+  expect((await played(page)).at(-1)?.rate).toBe(1);
+  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x" })).toHaveCount(0);
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 2 });
+  });
+  await expect(source.locator(".speech-glyph[data-active='true']")).toHaveCount(2);
+});
+
+test("lesson intro and listening replay expose direct normal and slow actions without revealing audio text", async ({ page }) => {
+  await stubSpeech(page);
+  const user = await signup(page, "listen");
   await page.goto("/learn/lesson/hsk1-u1-l1");
   await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 1 });
+  });
+  await expect(page.getByTestId("lesson-intro").locator(".speech-glyph[data-active='true']")).toHaveCount(1);
+  const introGroup = page.getByTestId("lesson-intro").getByRole("group", { name: "Nghe lại" });
+  await introGroup.getByRole("button", { name: "Nghe bình thường" }).click();
+  expect((await played(page)).at(-1)?.rate).toBe(1);
+  await introGroup.getByRole("button", { name: "Nghe chậm 0.5x" }).click();
+  expect((await played(page)).at(-1)?.rate).toBe(0.5);
+
   await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
-  const user = await db.user.findUniqueOrThrow({ where: { email } });
   const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
   const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
-  // Answer until a listening question appears, then replay it slow and normal.
   for (let step = 0; step < 12; step++) {
     const quiz = page.getByTestId("lesson-quiz");
     await expect(quiz).toBeVisible();
     const index = Number(await quiz.getAttribute("data-index"));
     const key = keys[index]!;
     if (key.type === "listening") {
-      const replay = quiz.getByRole("button", { name: "Nghe lại" });
-      await replay.click();
-      await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
+      const prompt = quiz.locator(".card.mb-5");
+      await expect(prompt).not.toContainText(/\p{Script=Han}/u);
+      const group = quiz.getByRole("group", { name: "Nghe lại" });
+      await group.getByRole("button", { name: "Nghe chậm 0.5x" }).click();
       expect((await played(page)).at(-1)?.rate).toBe(0.5);
-      await replay.click();
-      await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
+      await group.getByRole("button", { name: "Nghe bình thường" }).click();
       expect((await played(page)).at(-1)?.rate).toBe(1);
+      await expect(quiz.locator("button[data-playing='true']")).toHaveCount(1);
       return;
     }
     if (key.type === "matching") {
       const left = Object.keys(key.pairs);
-      for (let i = 0; i < left.length; i++) {
-        await page.locator(`[data-left="${left[i]}"]`).click();
-        await page.locator(`[data-right="${key.pairs[left[i]!]}"]`).click();
+      for (const id of left) {
+        await page.locator(`[data-left="${id}"]`).click();
+        await page.locator(`[data-right="${key.pairs[id]}"]`).click();
       }
     } else {
       await page.locator(`[data-option="${key.correct}"]`).click();
@@ -168,81 +195,108 @@ test("listening question replay uses slow then normal", async ({ page }) => {
   throw new Error("no listening question found in hsk1-u1-l1");
 });
 
-test("lesson without a Mandarin voice shows the fallback text", async ({ page }) => {
+test("lesson without a Mandarin voice shows the pinyin fallback", async ({ page }) => {
   await stubSpeech(page, []);
-  const email = `audio-novoice-${Date.now()}@example.com`;
-  createdEmails.push(email);
-  await page.goto("/signup");
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Mật khẩu").fill("password123");
-  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await page.waitForURL(/\/learn/);
+  await signup(page, "novoice");
   await page.goto("/learn/lesson/hsk1-u1-l1");
   await expect(page.getByTestId("lesson-intro")).toBeVisible();
-  // The intro cannot play: the fallback text with the pinyin shows instead, and nothing plays.
   await expect(page.getByTestId("lesson-intro").getByText("Không có giọng đọc, hãy đọc pinyin:")).toBeVisible();
   expect(await played(page)).toHaveLength(0);
 });
-test("explanation replay and review listen use the listen menu", async ({ page }) => {
-  await stubSpeech(page);
-  const email = `audio-${Date.now()}@example.com`;
-  createdEmails.push(email);
-  await page.goto("/signup");
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Mật khẩu").fill("password123");
-  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await page.waitForURL(/\/learn/);
 
-  // Review: save a word, then listen from the review card.
+test("explanation replay is slow-capable while review stays normal-only", async ({ page }) => {
+  await stubSpeech(page);
+  const user = await signup(page, "explanation");
   const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" } });
   await page.goto(`/dictionary/${hello.id}`);
   await page.getByRole("button", { name: "Lưu để ôn" }).click();
-  await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
   await page.goto("/review");
   await expect(page.getByTestId("review-card")).toBeVisible();
   await page.getByTestId("review-show").click();
-  await expect(page.getByTestId("review-answer")).toBeVisible();
-  await page.getByTestId("review-answer").getByRole("button", { name: "Nghe" }).click();
-  await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
+  const review = page.getByTestId("review-answer");
+  await review.getByRole("button", { name: "Nghe" }).click();
   expect((await played(page)).at(-1)?.rate).toBe(1);
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 1 });
+  });
+  await expect(page.getByTestId("review-card").locator(".speech-glyph[data-active='true']")).toHaveCount(1);
+  await expect(review.getByRole("button", { name: "Nghe chậm 0.5x" })).toHaveCount(0);
 
-  // Lesson: answer the first question, then replay from the explanation — the feedback stays in place.
   await page.goto("/learn/lesson/hsk1-u1-l1");
   await expect(page.getByTestId("lesson-intro")).toBeVisible();
-  // No speed selector on the lesson either.
-  await expect(page.locator("select option[value='0.85']")).toHaveCount(0);
-  await expect(page.getByText("0.85x")).toHaveCount(0);
   await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
-  const user = await db.user.findUniqueOrThrow({ where: { email } });
   const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
   const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
-  const quiz = page.getByTestId("lesson-quiz");
-  await expect(quiz).toBeVisible();
   const key = keys[0]!;
   if (key.type === "matching") {
-    const left = Object.keys(key.pairs);
-    for (let i = 0; i < left.length; i++) {
-      await page.locator(`[data-left="${left[i]}"]`).click();
-      await page.locator(`[data-right="${key.pairs[left[i]!]}"]`).click();
+    for (const id of Object.keys(key.pairs)) {
+      await page.locator(`[data-left="${id}"]`).click();
+      await page.locator(`[data-right="${key.pairs[id]}"]`).click();
     }
   } else {
     await page.locator(`[data-option="${key.correct}"]`).click();
   }
   await page.getByTestId("check").click();
-  await expect(page.getByTestId("feedback")).toBeVisible();
+  const feedback = page.getByTestId("feedback");
+  await expect(feedback).toBeVisible();
+  await expect(page.getByTestId("continue")).toBeFocused();
   const explanation = page.getByTestId("lesson-explanation");
-  await expect(explanation).toBeVisible();
-  await explanation.getByRole("button", { name: "Nghe" }).click();
-  await page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true }).click();
+  const slow = explanation.getByRole("button", { name: "Nghe chậm 0.5x" });
+  await slow.click();
   expect((await played(page)).at(-1)?.rate).toBe(0.5);
-  // The exercise is still in place after dismissing audio inside the feedback.
-  await expect(page.getByTestId("feedback")).toBeVisible();
-  await expect(page.getByTestId("lesson-quiz")).toBeVisible();
-  // Escape with the menu open inside the feedback closes the menu only: the feedback stays.
-  await explanation.getByRole("button", { name: "Nghe" }).click();
-  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Nghe chậm 0.5x", exact: true })).toHaveCount(0);
-  await expect(page.getByTestId("feedback")).toBeVisible();
-  await expect(page.getByTestId("lesson-quiz")).toBeVisible();
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 1 });
+  });
+  await expect(explanation.locator(".speech-glyph[data-active='true']")).toHaveCount(1);
+  await explanation.getByRole("button", { name: "Nghe bình thường" }).click();
+  expect((await played(page)).at(-1)?.rate).toBe(1);
+});
+
+test("Learn Path has a separate practice row with direct controls and boundary highlighting", async ({ page }) => {
+  await stubSpeech(page);
+  await signup(page, "path");
+  await page.goto("/learn");
+  const row = page.locator("li").filter({ hasText: "Luyện phát âm" });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Luyện phát âm")).toBeVisible();
+  await expect(row.getByTestId("lesson-node")).toHaveCount(0);
+  expect(await played(page)).toHaveLength(0);
+  const normal = row.getByRole("button", { name: "Nghe bình thường" });
+  const slow = row.getByRole("button", { name: "Nghe chậm 0.5x" });
+  await normal.click();
+  expect((await played(page)).at(-1)?.rate).toBe(1);
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 1 });
+  });
+  await expect(row.locator(".speech-glyph[data-active='true']")).toHaveCount(1);
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 99, charLength: 1 });
+  });
+  await expect(row.locator(".speech-glyph[data-active='true']")).toHaveCount(await row.locator(".speech-glyph").count());
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
+    u.onboundary?.({ charIndex: 0, charLength: 0 });
+  });
+  await expect(row.locator(".speech-glyph[data-active='true']")).toHaveCount(await row.locator(".speech-glyph").count());
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onend: (() => void) | null }[] }).__utterances.at(-1)!;
+    u.onend?.();
+  });
+  await expect(row.locator(".speech-glyph[data-active='true']")).toHaveCount(0);
+  await slow.click();
+  expect((await played(page)).at(-1)?.rate).toBe(0.5);
+  await page.evaluate(() => {
+    const us = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances;
+    us[0]!.onboundary?.({ charIndex: 0, charLength: 1 });
+  });
+  await expect(row.locator(".speech-glyph[data-active='true']")).toHaveCount(await row.locator(".speech-glyph").count());
+  await page.evaluate(() => {
+    const u = (window as unknown as { __utterances: { onerror: (() => void) | null }[] }).__utterances.at(-1)!;
+    u.onerror?.();
+  });
+  await expect(row.locator(".speech-glyph[data-active='true']")).toHaveCount(0);
 });

@@ -21,18 +21,77 @@ export function zhVoice(): SpeechSynthesisVoice | null {
 export const SLOW_SPEECH_RATE = 0.5;
 export const NORMAL_SPEECH_RATE = 1;
 
-/** Speaks Chinese text with the browser voice. Returns false when no Chinese voice exists. `onStart` runs once sound begins. */
-export function speak(text: string, rate = NORMAL_SPEECH_RATE, onStart?: () => void): boolean {
+export type PlaybackState =
+  | { status: "idle" }
+  | { status: "playing"; range: { start: number; end: number } | null };
+export type PlaybackHandle = { stop(): void };
+
+let active: { onState: (state: PlaybackState) => void } | null = null;
+
+export function playSpeech(text: string, rate: number, onState: (state: PlaybackState) => void): PlaybackHandle | null {
   const voice = zhVoice();
-  if (!voice) return false;
+  if (!voice) return null;
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;
   u.rate = rate;
-  if (onStart) u.onstart = onStart;
-  window.speechSynthesis.cancel();
+  if (active) {
+    const previous = active;
+    active = null;
+    previous.onState({ status: "idle" });
+    window.speechSynthesis.cancel();
+  }
+  const owner = { onState };
+  const handle: PlaybackHandle = {
+    stop() {
+      if (active !== owner) return;
+      active = null;
+      onState({ status: "idle" });
+      window.speechSynthesis.cancel();
+    },
+  };
+  active = owner;
+  u.onstart = () => {
+    if (active === owner) onState({ status: "playing", range: null });
+  };
+  u.onboundary = (event) => {
+    if (active !== owner) return;
+    const { charIndex, charLength } = event;
+    const valid = Number.isInteger(charIndex) && charIndex >= 0 && charIndex < text.length
+      && Number.isInteger(charLength) && charLength > 0 && charIndex + charLength <= text.length;
+    onState({ status: "playing", range: valid ? { start: charIndex, end: charIndex + charLength } : null });
+  };
+  const finish = () => {
+    if (active !== owner) return;
+    active = null;
+    onState({ status: "idle" });
+  };
+  u.onend = finish;
+  u.onerror = finish;
   window.speechSynthesis.speak(u);
-  return true;
+  return handle;
+}
+
+/** Speaks Chinese text with the browser voice. Returns false when no Chinese voice exists. */
+export function speak(text: string, rate = NORMAL_SPEECH_RATE, onStart?: () => void): boolean {
+  let started = false;
+  return Boolean(playSpeech(text, rate, (state) => {
+    if (state.status === "playing" && !started) {
+      started = true;
+      onStart?.();
+    }
+  }));
+}
+
+export function glyphHighlight(text: string, state: PlaybackState): { text: string; active: boolean }[] {
+  let offset = 0;
+  return Array.from(text, (glyph) => {
+    const start = offset;
+    offset += glyph.length;
+    const active = state.status === "playing"
+      && (state.range === null || (start < state.range.end && offset > state.range.start));
+    return { text: glyph, active };
+  });
 }
 
 /** Voices load asynchronously in some browsers; resolves once the list is known. */

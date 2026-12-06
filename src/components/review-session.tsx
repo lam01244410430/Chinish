@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import { sfx } from "@/lib/sfx";
 import { HskBadge } from "./hsk-badge";
 import { SpeakButton } from "./speak-button";
@@ -31,6 +32,7 @@ export function ReviewSession() {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [doneCount, setDoneCount] = useState(0);
+  const [playbackState, setPlaybackState] = useState<PlaybackState>({ status: "idle" });
 
   const load = useCallback(() => {
     setError(false);
@@ -124,10 +126,12 @@ export function ReviewSession() {
       </div>
       <div key={card.id} className="card animate-rise flex min-h-72 flex-col items-center justify-center gap-4 p-8 text-center" data-testid="review-card">
         <HskBadge level={w.hskLevel} />
-        <p className="hanzi text-7xl font-medium" lang="zh-Hans">{w.simplified}</p>
+        <p className="hanzi text-7xl font-medium" lang="zh-Hans">
+          {glyphHighlight(w.simplified, playbackState).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+        </p>
         {shown && (
           <div className="animate-rise flex flex-col items-center gap-2" data-testid="review-answer">
-            <p className="flex items-center gap-2 text-2xl font-semibold text-brand">{w.pinyin}<SpeakButton text={w.simplified} /></p>
+            <p className="flex items-center gap-2 text-2xl font-semibold text-brand">{w.pinyin}<SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} /></p>
             <ul className="space-y-1">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
             <Link href={`/dictionary/${w.id}`} className="text-sm font-semibold text-brand">{tc("more")}</Link>
           </div>

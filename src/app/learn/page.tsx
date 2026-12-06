@@ -2,7 +2,7 @@ import { Lock } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { requireUserPage } from "@/lib/session";
-import { getPath } from "@/server/path";
+import { getPath, getPracticeWord } from "@/server/path";
 import { LearnPath } from "@/components/learn-path";
 
 export default async function LearnPage({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
@@ -12,6 +12,8 @@ export default async function LearnPage({ searchParams }: { searchParams: Promis
   const wanted = Number((await searchParams).level);
   const current = path.levels.find((l) => l.units.some((u) => u.status === "unlocked")) ?? path.levels[0]!;
   const level = path.levels.find((l) => l.level === wanted) ?? current;
+  const firstUnlockedId = level.units.flatMap((u) => u.lessons).find((l) => l.status === "unlocked")?.id;
+  const practiceWord = level.playable && firstUnlockedId ? await getPracticeWord(firstUnlockedId) : null;
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
@@ -36,7 +38,7 @@ export default async function LearnPage({ searchParams }: { searchParams: Promis
           <p className="text-sm text-muted">{t("comingSoonDesc")}</p>
         </div>
       ) : (
-        <LearnPath level={level} />
+        <LearnPath level={level} practiceWord={practiceWord} />
       )}
     </div>
   );
