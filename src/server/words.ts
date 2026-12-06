@@ -4,6 +4,7 @@ import { toSummary } from "./search";
 import type { WordDetail, WordSummary } from "./types";
 import { hanVietReading } from "@/lib/hanviet";
 import { hasHan } from "@/lib/pinyin";
+import { hanziRadical, hanziTree } from "./hanzi-tree";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
@@ -107,6 +108,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       pinyin: w.pinyinMarks,
       pinyinNumbered: w.pinyinNumbered,
       hanViet: hanVietReading(w.traditional, w.pinyinNumbered),
+      trees: [...w.simplified].map((char) => ({ char, radical: hanziRadical(char), tree: hanziTree(char) })),
       pos: w.pos,
       meaningEn: w.meaningEn,
       meaningVi: w.meaningVi,
