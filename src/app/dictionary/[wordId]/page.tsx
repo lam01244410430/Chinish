@@ -16,7 +16,7 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
-  const approved = await listApprovedContributions(wordId, locale);
+  const approved = await listApprovedContributions(wordId, locale, { viewerId: userId });
   const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
     <div data-dictionary-wide className="flex w-full flex-col gap-4">
@@ -29,6 +29,7 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
             wordId={wordId}
             initialItems={approved.items}
             initialCursor={approved.nextCursor}
+            initialTotal={approved.total}
             ownStatuses={ownStatuses}
             signedIn={Boolean(userId)}
           />

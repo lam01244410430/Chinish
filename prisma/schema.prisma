@@ -1,41 +1,49 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pg_trgm]
 }
 
 model Word {
-  id             String       @id
-  simplified     String
-  traditional    String
-  pinyinNumbered String       @map("pinyin_numbered")
-  pinyinMarks    String       @map("pinyin_marks")
-  pinyinPlain    String       @map("pinyin_plain")
-  pos            String[]
-  meaningEn      String[]     @map("meaning_en")
-  meaningVi      String[]     @map("meaning_vi")
-  glossEn        String[]     @map("gloss_en")
-  glossVi        String[]     @map("gloss_vi")
-  searchEn       String       @default("") @map("search_en")
-  searchVi       String       @default("") @map("search_vi")
-  hskLevel       Int?         @map("hsk_level") @db.SmallInt
-  source         String
-  hskTerms       HskTerm[]
-  examples       Example[]
-  reviewCards    ReviewCard[]
-  senses         WordSense[]
-  outgoingRelations WordRelation[] @relation("OutgoingWordRelations")
-  incomingRelations WordRelation[] @relation("IncomingWordRelations")
-  contributions  WordContribution[]
+  id                String             @id
+  simplified        String
+  traditional       String
+  pinyinNumbered    String             @map("pinyin_numbered")
+  pinyinMarks       String             @map("pinyin_marks")
+  pinyinPlain       String             @map("pinyin_plain")
+  pos               String[]
+  meaningEn         String[]           @map("meaning_en")
+  meaningVi         String[]           @map("meaning_vi")
+  glossEn           String[]           @map("gloss_en")
+  glossVi           String[]           @map("gloss_vi")
+  searchEn          String             @default("") @map("search_en")
+  searchVi          String             @default("") @map("search_vi")
+  hskLevel          Int?               @map("hsk_level") @db.SmallInt
+  source            String
+  hskTerms          HskTerm[]
+  examples          Example[]
+  reviewCards       ReviewCard[]
+  senses            WordSense[]
+  outgoingRelations WordRelation[]     @relation("OutgoingWordRelations")
+  incomingRelations WordRelation[]     @relation("IncomingWordRelations")
+  contributions     WordContribution[]
 
   @@unique([simplified, traditional, pinyinNumbered])
   @@index([simplified])
   @@index([traditional])
   @@index([pinyinPlain])
   @@index([hskLevel])
+  @@index([searchEn(ops: raw("gin_trgm_ops"))], type: Gin, map: "word_search_en_trgm")
+  @@index([searchVi(ops: raw("gin_trgm_ops"))], type: Gin, map: "word_search_vi_trgm")
+  @@index([simplified(ops: raw("gin_trgm_ops"))], type: Gin, map: "word_simplified_trgm")
+  @@index([traditional(ops: raw("gin_trgm_ops"))], type: Gin, map: "word_traditional_trgm")
+  @@index([glossEn], type: Gin, map: "word_gloss_en_gin")
+  @@index([glossVi], type: Gin, map: "word_gloss_vi_gin")
   @@map("word")
 }
 
@@ -94,32 +102,58 @@ enum ContributionStatus {
   @@map("contribution_status")
 }
 
+enum ContributionReaction {
+  LIKE
+  DISLIKE
+
+  @@map("contribution_reaction")
+}
+
 model WordContribution {
-  id            String             @id @default(cuid())
-  wordId        String             @map("word_id")
-  word          Word               @relation(fields: [wordId], references: [id], onDelete: Cascade)
-  authorId      String             @map("author_id")
-  author        User               @relation("ContributionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  reviewerId    String?            @map("reviewer_id")
-  reviewer      User?              @relation("ContributionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-  requestId     String             @map("request_id") @db.Uuid
+  id            String                     @id @default(cuid())
+  wordId        String                     @map("word_id")
+  word          Word                       @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  /// The composite self-FK and parent-kind check are enforced in SQL because Prisma cannot model this optional composite self-relation over the required wordId.
+  parentId      String?                    @map("parent_id")
+  authorId      String                     @map("author_id")
+  author        User                       @relation("ContributionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reviewerId    String?                    @map("reviewer_id")
+  reviewer      User?                      @relation("ContributionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  requestId     String                     @map("request_id") @db.Uuid
   kind          ContributionKind
-  status        ContributionStatus @default(PENDING)
+  status        ContributionStatus         @default(PENDING)
   body          String
   language      String?
   pinyin        String?
-  translationVi String?            @map("translation_vi")
-  translationEn String?            @map("translation_en")
-  sourceNote    String?            @map("source_note")
-  createdAt     DateTime           @default(now()) @map("created_at")
-  reviewedAt    DateTime?          @map("reviewed_at")
+  translationVi String?                    @map("translation_vi")
+  translationEn String?                    @map("translation_en")
+  sourceNote    String?                    @map("source_note")
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  reviewedAt    DateTime?                  @map("reviewed_at")
+  reactions     WordContributionReaction[]
 
   @@unique([authorId, requestId], map: "word_contribution_author_id_request_id_key")
+  @@unique([wordId, id], map: "word_contribution_word_id_id_key")
   @@index([wordId, status, createdAt, id], map: "word_contribution_public_idx")
+  @@index([wordId, parentId, status, createdAt, id], map: "word_contribution_thread_idx")
   @@index([status, createdAt, id], map: "word_contribution_queue_idx")
   @@index([authorId, createdAt], map: "word_contribution_author_created_idx")
   @@index([reviewerId], map: "word_contribution_reviewer_id_idx")
   @@map("word_contribution")
+}
+
+model WordContributionReaction {
+  contributionId String               @map("contribution_id")
+  contribution   WordContribution     @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  userId         String               @map("user_id")
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           ContributionReaction
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  @@id([contributionId, userId])
+  @@index([userId])
+  @@map("word_contribution_reaction")
 }
 
 model HskTerm {
@@ -144,16 +178,16 @@ model HskTerm {
 }
 
 model Example {
-  id            String  @id @default(cuid())
-  wordId        String  @map("word_id")
-  word          Word    @relation(fields: [wordId], references: [id], onDelete: Cascade)
-  textZh        String  @map("text_zh")
+  id            String     @id @default(cuid())
+  wordId        String     @map("word_id")
+  word          Word       @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  textZh        String     @map("text_zh")
   pinyin        String?
-  translationEn String? @map("translation_en")
-  translationVi String? @map("translation_vi")
+  translationEn String?    @map("translation_en")
+  translationVi String?    @map("translation_vi")
   source        String
-  sourceRef     String? @map("source_ref")
-  senseId       String? @map("sense_id")
+  sourceRef     String?    @map("source_ref")
+  senseId       String?    @map("sense_id")
   sense         WordSense? @relation(fields: [wordId, senseId], references: [wordId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([wordId])
@@ -174,25 +208,26 @@ model ImportRun {
 }
 
 model User {
-  id             String           @id @default(cuid())
-  email          String           @unique
-  emailVerified  DateTime?        @map("email_verified")
-  name           String?
-  showOnLeaderboard Boolean        @default(false) @map("show_on_leaderboard")
-  image          String?
-  locale         String           @default("vi")
-  passwordHash   String?          @map("password_hash")
-  createdAt      DateTime         @default(now()) @map("created_at")
-  accounts       Account[]
-  sessions       Session[]
-  progress       UserProgress?
-  attempts       LessonAttempt[]
-  lessonProgress LessonProgress[]
-  reviewCards    ReviewCard[]
-  reviewLogs     ReviewLog[]
-  examAttempts   ExamAttempt[]
-  contributions  WordContribution[] @relation("ContributionAuthor")
-  reviewedContributions WordContribution[] @relation("ContributionReviewer")
+  id                    String                     @id @default(cuid())
+  email                 String                     @unique
+  emailVerified         DateTime?                  @map("email_verified")
+  name                  String?
+  showOnLeaderboard     Boolean                    @default(false) @map("show_on_leaderboard")
+  image                 String?
+  locale                String                     @default("vi")
+  passwordHash          String?                    @map("password_hash")
+  createdAt             DateTime                   @default(now()) @map("created_at")
+  accounts              Account[]
+  sessions              Session[]
+  progress              UserProgress?
+  attempts              LessonAttempt[]
+  lessonProgress        LessonProgress[]
+  reviewCards           ReviewCard[]
+  reviewLogs            ReviewLog[]
+  examAttempts          ExamAttempt[]
+  contributions         WordContribution[]         @relation("ContributionAuthor")
+  reviewedContributions WordContribution[]         @relation("ContributionReviewer")
+  contributionReactions WordContributionReaction[]
 
   @@map("user")
 }

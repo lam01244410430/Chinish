@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { moderateContributionAction } from "@/app/moderation/contributions/actions";
 import type { ModerationDecision, PublicContribution } from "@/server/contributions";
 import { TonePinyin } from "@/components/tone-pinyin";
@@ -10,6 +10,7 @@ import { TonePinyin } from "@/components/tone-pinyin";
 export type QueueItem = PublicContribution & {
   status: "PENDING" | "APPROVED";
   word: { id: string; simplified: string; traditional: string; pinyinMarks: string };
+  parent: { body: string; kind: string } | null;
 };
 
 const KIND_LABEL: Record<string, { vi: string; en: string; zh: string }> = {
@@ -23,6 +24,7 @@ export function ModerationQueue({ items, decisions }: {
   decisions: { approve: string; reject: string; hide: string; conflict: string; forbidden: string };
 }) {
   const locale = useLocale();
+  const t = useTranslations("moderation");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
@@ -50,6 +52,7 @@ export function ModerationQueue({ items, decisions }: {
               <span className="text-sm text-muted"><TonePinyin text={item.word.pinyinMarks} /></span>
               <span className="ml-auto text-xs text-muted">{new Date(item.createdAt).toLocaleString(locale === "zh" ? "zh-CN" : locale === "en" ? "en-US" : "vi-VN")}</span>
             </div>
+            {item.parent && <p className="wrap-anywhere rounded-lg bg-paper p-3 text-sm"><strong>{t("replyingTo")}</strong> {item.parent.body}</p>}
             <p className="wrap-anywhere max-w-[75ch] whitespace-pre-wrap">{item.body}</p>
             {item.language && <p className="text-sm text-muted">{item.language === "vi" ? "Tiếng Việt" : "English"}</p>}
             {item.pinyin && <p className="text-sm"><TonePinyin text={item.pinyin} /></p>}
