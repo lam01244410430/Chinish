@@ -24,7 +24,7 @@ export default async function LearnPage({ searchParams }: { searchParams: Promis
             key={l.level}
             href={`/learn?level=${l.level}`}
             aria-current={l.level === level.level ? "page" : undefined}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-bold ${l.level === level.level ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand"} ${l.playable ? "" : "opacity-60"}`}
+            className={`min-h-11 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-bold ${l.level === level.level ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand"} ${l.playable ? "" : "opacity-60"}`}
           >
             HSK {l.label}{l.playable ? ` · ${l.progressPct}%` : ""}
           </Link>

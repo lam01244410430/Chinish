@@ -19,7 +19,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
   // Blank input: introductory state.
   if (!query) {
     return (
-      <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <div data-dictionary-wide className="flex w-full flex-col gap-5">
         <SearchBox defaultValue={query} autoFocus />
         <p className="py-16 text-center text-muted">{t("start")}</p>
       </div>
@@ -38,7 +38,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
     const view = buildSentenceView(query, tokens, target);
     const google = target ? await translateSentence(query, target) : null;
     return (
-      <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <div data-dictionary-wide className="flex w-full flex-col gap-5">
         <SearchBox defaultValue={query} />
         <SentenceTranslation view={view} google={google} targetLang={target} browseHref={`/dictionary?q=${encodeURIComponent(query)}&mode=results`} />
       </div>
@@ -49,7 +49,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
   const pages = Math.ceil(result.total / result.pageSize);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+    <div data-dictionary-wide className="flex w-full flex-col gap-5">
       <SearchBox defaultValue={query} />
       {result.total === 0 && (
         <div className="card flex flex-col items-center gap-2 px-6 py-14 text-center" data-testid="search-empty">
@@ -79,9 +79,9 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
           </ul>
           {pages > 1 && (
             <nav className="flex items-center justify-between text-sm" aria-label={t("pagination")}>
-              {result.page > 1 ? <Link className="btn btn-ghost" href={pageHref(result.page - 1)}>{t("prev")}</Link> : <span />}
+              {result.page > 1 ? <Link className="btn btn-ghost min-h-11 min-w-11" href={pageHref(result.page - 1)}>{t("prev")}</Link> : <span />}
               <span className="text-muted">{result.page} / {pages}</span>
-              {result.page < pages ? <Link className="btn btn-ghost" href={pageHref(result.page + 1)}>{t("next")}</Link> : <span />}
+              {result.page < pages ? <Link className="btn btn-ghost min-h-11 min-w-11" href={pageHref(result.page + 1)}>{t("next")}</Link> : <span />}
             </nav>
           )}
         </>

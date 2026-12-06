@@ -131,7 +131,10 @@ export function ReviewSession() {
         </p>
         {shown && (
           <div className="animate-rise flex flex-col items-center gap-2" data-testid="review-answer">
-            <p className="flex items-center gap-2 text-2xl font-semibold text-brand">{w.pinyin}<SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} /></p>
+            <p className="flex flex-wrap items-center justify-center gap-2 text-2xl font-semibold text-brand">
+              <span className="wrap-anywhere min-w-0">{w.pinyin}</span>
+              <SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} />
+            </p>
             <ul className="space-y-1">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
             <Link href={`/dictionary/${w.id}`} className="text-sm font-semibold text-brand">{tc("more")}</Link>
           </div>
@@ -148,7 +151,7 @@ export function ReviewSession() {
           ))}
         </div>
       ) : (
-        <button type="button" className="btn btn-primary py-3.5 text-base" onClick={() => setShown(true)} data-testid="review-show">{t("show")}</button>
+        <button type="button" className="btn btn-primary min-h-11 py-3.5 text-base" onClick={() => setShown(true)} data-testid="review-show">{t("show")}</button>
       )}
     </div>
   );

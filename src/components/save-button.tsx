@@ -30,7 +30,7 @@ export function SaveButton({ wordId, initialSaved, signedIn }: { wordId: string;
 
   return (
     <span className="inline-flex items-center gap-2">
-      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} className={`btn ${saved ? "btn-jade" : "btn-ghost"}`}>
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} className={`btn min-h-11 ${saved ? "btn-jade" : "btn-ghost"}`}>
         {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
         {saved ? t("word.saved") : t("word.save")}
       </button>

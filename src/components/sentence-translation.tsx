@@ -29,23 +29,23 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
   const han = /\p{Script=Han}/u.test(view.source);
   const [playbackState, setPlaybackState] = useState<PlaybackState>({ status: "idle" });
   return (
-    <div className="space-y-5">
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="card p-5">
+    <div className="min-w-0 space-y-5">
+      <div className="grid min-w-0 gap-5 md:grid-cols-2">
+        <section className="card min-w-0 p-5">
           <h2 className="mb-3 font-bold">{t("source")}</h2>
-          <p className="hanzi text-2xl break-words" lang="zh-Hans">
+          <p className="hanzi wrap-anywhere text-2xl" lang="zh-Hans">
             {glyphHighlight(view.source, playbackState).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
           </p>
           {view.hasKnownReadings && <p className="mt-3 text-sm text-muted"><TonePinyin text={view.pinyinLine} /></p>}
           {view.pinyinIncomplete && <p className="mt-2 text-xs font-semibold text-amber-800" role="status">{t("pinyinIncomplete")}</p>}
           {han && <div className="mt-4"><SpeakButton text={view.source} onPlaybackState={setPlaybackState} /></div>}
         </section>
-        <section className="card p-5">
+        <section className="card min-w-0 p-5">
           <h2 className="mb-3 font-bold">{t("target")}</h2>
           {targetLang && view.gloss ? (
             <>
               <p className="text-sm font-semibold text-muted">{t("wordByWord")}{view.partial ? ` · ${t("partial")}` : ""}</p>
-              <p className="mt-2 leading-relaxed" lang={targetLang}>
+              <p className="wrap-anywhere mt-2 leading-relaxed" lang={targetLang}>
                 {view.glossSegments.map((segment, i) => (
                   <span key={i}>
                     {i > 0 && " · "}
@@ -67,26 +67,26 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
           {targetLang && google && (
             <div className="mt-4 border-t border-line pt-4">
               <p className="text-sm font-semibold text-muted">{t("googleTitle")}</p>
-              <p className="mt-2 leading-relaxed" lang={targetLang}>{google.text}</p>
+              <p className="wrap-anywhere mt-2 leading-relaxed" lang={targetLang}>{google.text}</p>
               <p className="mt-2 text-xs text-muted">{t("googleNote")}</p>
             </div>
           )}
         </section>
       </div>
       {view.hasKnownWords && (
-        <section className="card p-5">
+        <section className="card min-w-0 p-5">
           <h2 className="mb-3 font-bold">{t("wordsInPhrase")}</h2>
           <ul className="divide-y divide-line">
             {view.tokens.filter((token) => token.word).map((token, i) => {
               const gloss = dictionaryGloss(targetLang ?? "", token.word!.meaningEn, token.word!.meaningVi);
               return <li key={`${token.word!.id}-${i}`} className="py-3 first:pt-0 last:pb-0">
-                <Link href={`/dictionary/${token.word!.id}`} prefetch={false} className="flex items-center gap-4 hover:bg-paper">
-                  <span className="hanzi min-w-16 text-2xl font-medium text-ink">{token.text}</span>
+                <Link href={`/dictionary/${token.word!.id}`} prefetch={false} className="grid grid-cols-[minmax(4rem,max-content)_minmax(0,1fr)_auto] items-center gap-4 hover:bg-paper">
+                  <span className="hanzi min-w-0 text-2xl font-medium text-ink [overflow-wrap:anywhere]">{token.text}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-brand"><TonePinyin text={token.word!.pinyin} /></span>
-                    {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
+                    {gloss && <span className="dictionary-row-gloss block text-sm text-muted">{gloss}</span>}
                   </span>
-                  <HskBadge level={token.word!.hskLevel} />
+                  <HskBadge level={token.word!.hskLevel} className="shrink-0" />
                 </Link>
               </li>;
             })}

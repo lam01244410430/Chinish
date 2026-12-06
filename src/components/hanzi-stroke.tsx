@@ -111,8 +111,8 @@ export function HanziStroke({ char, size = 160, autoAnimate = false, showMetadat
       </div>
       {state === "ready" && (
         <div className="flex gap-2">
-          <button type="button" onClick={animate} className="btn btn-ghost px-2.5 py-1.5 text-xs"><Play size={14} />{t("animate")}</button>
-          <button type="button" onClick={practice} className={`btn px-2.5 py-1.5 text-xs ${mode === "practice" ? "btn-jade" : "btn-ghost"}`}><Pencil size={14} />{t("practice")}</button>
+          <button type="button" onClick={animate} className="btn btn-ghost min-h-11 px-2.5 text-xs"><Play size={14} />{t("animate")}</button>
+          <button type="button" onClick={practice} className={`btn min-h-11 px-2.5 text-xs ${mode === "practice" ? "btn-jade" : "btn-ghost"}`}><Pencil size={14} />{t("practice")}</button>
         </div>
       )}
       <p className="min-h-4 text-xs text-muted" role="status">

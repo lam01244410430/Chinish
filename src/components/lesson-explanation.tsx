@@ -31,10 +31,10 @@ export function LessonExplanation({ exercise, feedback, answer }: {
     <div className="space-y-4 border-t border-current/15 pt-4" data-testid="lesson-explanation">
       <h2 className="font-bold">{t("correctWord")}</h2>
       {correctWords.map((word) => <div key={word.id} className="space-y-1">
-        <p className="hanzi text-4xl font-medium" lang="zh-Hans">
+        <p className="hanzi wrap-anywhere text-4xl font-medium" lang="zh-Hans">
           {glyphHighlight(word.simplified, playbackStates[word.id] ?? { status: "idle" }).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
         </p>
-        <p className="text-lg"><TonePinyin text={word.pinyin} /></p>
+        <p className="wrap-anywhere text-lg"><TonePinyin text={word.pinyin} /></p>
         <WordMeaning word={word} />
         <p className="py-2 text-sm font-semibold">{t(`explain_${exercise.type}`, {
           hanzi: word.simplified, pinyin: word.pinyin,

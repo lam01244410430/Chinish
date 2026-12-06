@@ -4,6 +4,34 @@ import { PrismaClient } from "@prisma/client";
 /** Smoke flow: search -> word -> sign up -> lesson -> review. Needs a seeded database. */
 const db = new PrismaClient();
 test.afterAll(() => db.$disconnect());
+const screenshotDir = process.env.WIDE_SCREENSHOT_DIR;
+
+async function capture(page: Page, filename: string) {
+  if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/${filename}` });
+}
+
+async function captureHeader(page: Page, filename: string) {
+  if (screenshotDir) await page.locator("header").screenshot({ path: `${screenshotDir}/${filename}` });
+}
+
+async function expectMobileHeader(page: Page) {
+  const header = page.locator("header");
+  const box = await header.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.height).toBeLessThanOrEqual(112);
+  const links = await header.getByRole("link").all();
+  expect(links.length).toBeGreaterThan(0);
+  for (const link of links) {
+    await expect(link).toBeVisible();
+    await expect(link).toBeEnabled();
+    const linkBox = await link.boundingBox();
+    expect(linkBox).not.toBeNull();
+    expect(linkBox!.x).toBeGreaterThanOrEqual(0);
+    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(320);
+    expect(linkBox!.y + linkBox!.height).toBeLessThanOrEqual(112);
+    await link.click({ trial: true });
+  }
+}
 
 test("search, word detail, lesson and review", async ({ page }) => {
   const errors: string[] = [];
@@ -51,9 +79,14 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
 
   // Path: only the first lesson is unlocked, with the car on that stop.
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/learn");
   const nodes = page.getByTestId("lesson-node");
   await expect(nodes).toHaveCount(50);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectMobileHeader(page);
+  await capture(page, "learn-signed-in-320x568.png");
+  await captureHeader(page, "header-signed-in-320x568.png");
   await expect(page.locator('[data-testid="lesson-node"][data-status="unlocked"]')).toHaveCount(1);
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
   await expect(page.getByTestId("learn-car")).toHaveCount(1);
@@ -63,7 +96,16 @@ test("search, word detail, lesson and review", async ({ page }) => {
 
   // Fail the lesson: next stays locked, car stays on the first stop.
   await nodes.first().getByRole("link").click();
-  await playLesson(page, 4, user.id);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+  await expect(page.getByTestId("lesson-quiz")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const checkBox = await page.getByTestId("check").boundingBox();
+  expect(checkBox).not.toBeNull();
+  expect(checkBox!.y + checkBox!.height).toBeLessThanOrEqual(568);
+  await capture(page, "lesson-quiz-320x568.png");
+  await playLesson(page, 4, user.id, false);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "false");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
@@ -100,8 +142,12 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("learn-car")).toHaveCount(0);
 
   // Guests are redirected to login.
-  const guestCtx = await page.context().browser()!.newContext();
+  const guestCtx = await page.context().browser()!.newContext({ viewport: { width: 320, height: 568 } });
   const guest = await guestCtx.newPage();
+  await guest.goto("/dictionary");
+  await expectMobileHeader(guest);
+  await captureHeader(guest, "header-signed-out-320x568.png");
+  expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await guest.goto("/learn");
   await expect(guest).toHaveURL(/\/login/);
   await guestCtx.close();
@@ -127,8 +173,8 @@ test("search, word detail, lesson and review", async ({ page }) => {
 });
 
 /** Answers every question; the first `wrongCount` first-pass questions get a wrong answer. */
-async function playLesson(page: Page, wrongCount: number, userId: string) {
-  await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
+async function playLesson(page: Page, wrongCount: number, userId: string, skipIntro = true) {
+  if (skipIntro) await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
   const seen = new Set<string>();
   let wrong = 0;
   for (let step = 0; step < 60; step++) {
@@ -158,6 +204,12 @@ async function playLesson(page: Page, wrongCount: number, userId: string) {
     }
     await page.getByTestId("check").click();
     await expect(page.getByTestId("feedback")).toHaveAttribute("data-correct", String(!answerWrong));
+    if (await page.evaluate(() => innerWidth <= 360)) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const continueBox = await page.getByTestId("continue").boundingBox();
+      expect(continueBox).not.toBeNull();
+      expect(continueBox!.y + continueBox!.height).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+    }
     await page.getByTestId("continue").click();
   }
   throw new Error("lesson did not finish");
