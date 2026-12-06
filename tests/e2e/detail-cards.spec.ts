@@ -81,7 +81,7 @@ test.beforeAll(async () => {
     data: {
       id: `card-${stamp}-usage`, simplified: "测丑", traditional: "测丑",
       pinyinNumbered: "ce4 chou3", pinyinMarks: "cè chǒu", pinyinPlain: "cechou",
-      pos: [], meaningEn: ["used as a noun"], meaningVi: ["CL: 个"], glossEn: [], glossVi: [],
+      pos: [], meaningEn: ["used as a noun"], meaningVi: ["lượng từ: 个"], glossEn: [], glossVi: [],
       searchEn: "", searchVi: "", source: "test",
     },
   });
@@ -144,7 +144,7 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   // A classifier note produces the usage card, before the related-words card.
   await page.goto(`/dictionary/${usageId}`);
   await expect(page.locator("#usage")).toBeVisible();
-  await expect(page.locator("#usage").getByText("CL: 个")).toBeVisible();
+  await expect(page.locator("#usage").getByText("lượng từ: 个")).toBeVisible();
   await expect(page.locator("#related")).toBeVisible();
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
   expect(order.indexOf("usage")).toBeLessThan(order.indexOf("related"));

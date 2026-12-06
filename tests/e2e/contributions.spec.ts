@@ -81,6 +81,44 @@ test("contribution composer blocks sending during IME composition", async ({ pag
   await expect(body).toHaveValue("我正在学习");
 });
 
+test("locale switch preserves an open contribution draft and filters approved meanings", async ({ page }) => {
+  const viMeaning = `VI locale-filtered meaning ${stamp}`;
+  const contribution = await db.wordContribution.create({
+    data: {
+      wordId,
+      authorId,
+      requestId: crypto.randomUUID(),
+      kind: "MEANING",
+      status: "APPROVED",
+      body: viMeaning,
+      language: "vi",
+      sourceNote: "locale switch test",
+      reviewedAt: new Date(),
+      reviewerId: "e2e-moderator",
+    },
+  });
+
+  try {
+    await signIn(page, mobileEmail);
+    await page.goto(`/dictionary/${wordId}`);
+    const contributions = page.locator("#contributions");
+    await expect(contributions).toContainText(viMeaning);
+    await contributions.getByRole("button", { name: "Thêm đóng góp" }).click();
+    const draft = `Draft preserved across locale switch ${stamp}`;
+    await page.locator("#contribution-body").fill(draft);
+
+    const localeSwitch = page.locator("header select");
+    await expect(localeSwitch).toHaveValue("vi");
+    await localeSwitch.selectOption("en");
+
+    await expect(contributions).not.toContainText(viMeaning);
+    await expect(contributions.locator("form")).toBeVisible();
+    await expect(page.locator("#contribution-body")).toHaveValue(draft);
+  } finally {
+    await db.wordContribution.deleteMany({ where: { id: contribution.id } });
+  }
+});
+
 test("contributions: pending is private, approval goes public, reject and hide never do", async ({ browser }) => {
   const authorCtx = await browser.newContext({ locale: "vi-VN" });
   const observerCtx = await browser.newContext({ locale: "vi-VN" });
