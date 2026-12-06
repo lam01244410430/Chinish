@@ -186,6 +186,24 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   min-width: 140px;
   scroll-snap-align: start;
 }
+[data-flash="true"] {
+  animation: word-detail-flash 900ms ease-out;
+}
+@keyframes word-detail-flash {
+  0% {
+    background-color: var(--color-brand-soft);
+    box-shadow: 0 0 0 3px var(--color-brand);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flash="true"] {
+    animation: none;
+  }
+}
 .wrap-anywhere { overflow-wrap: anywhere; }
 .dictionary-row-gloss {
   display: -webkit-box;

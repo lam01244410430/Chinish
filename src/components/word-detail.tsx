@@ -387,6 +387,17 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setActiveSection(index);
     const scroll = () => {
+      if (!reducedMotion) {
+        target.removeAttribute("data-flash");
+        void target.offsetWidth;
+        const clearFlash = (event: AnimationEvent) => {
+          if (event.target !== target) return;
+          target.removeAttribute("data-flash");
+          target.removeEventListener("animationend", clearFlash);
+        };
+        target.addEventListener("animationend", clearFlash);
+        target.setAttribute("data-flash", "true");
+      }
       target.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
       target.focus({ preventScroll: true });
       if (window.location.hash !== `#${section.id}`) window.history.pushState(null, "", `#${section.id}`);
