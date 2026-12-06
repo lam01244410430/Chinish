@@ -18,7 +18,7 @@ const toneByMark: Record<string, string> = {
   "\u0300": "4",
 };
 const candidatesByChar = new Map<string, Set<string>>();
-const allCandidates = new Set<string>(["r"]);
+const allCandidates = new Set<string>(["r", "diu"]);
 
 function addCandidate(char: string, syllable: string) {
   if (!syllable) return;

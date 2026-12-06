@@ -48,7 +48,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   const chars = [...new Set(simplifiedPositions)];
   const related = chars.length
     ? await db.$queryRaw<RelatedRow[]>`
-        SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
         FROM word
         WHERE id <> ${id} AND simplified <> ${w.simplified} AND simplified LIKE ANY (${chars.map((c) => `%${c}%`)})
         ORDER BY hsk_level NULLS LAST, char_length(simplified), id
@@ -71,7 +71,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   // words (后 'empress' vs 後 'after', both hòu), and the row gloss tells
   // them apart.
   const alternateRows = await db.$queryRaw<RelatedRow[]>`
-    SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
     FROM word
     WHERE id <> ${id} AND (simplified = ${w.simplified} OR traditional = ${w.traditional})
     ORDER BY hsk_level NULLS LAST, id`;
@@ -85,7 +85,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   const traditionalChars = [...new Set(traditionalPositions)];
   const charRows = simplifiedPositions.length > 1 || traditionalPositions.length > 1
     ? await db.$queryRaw<(RelatedRow & { ord: number })[]>`
-        SELECT id, simplified, traditional, pinyin_marks, meaning_en, meaning_vi, hsk_level
+        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
         FROM word WHERE simplified = ANY (${chars}) OR traditional = ANY (${traditionalChars})
         ORDER BY hsk_level NULLS LAST, id`
     : [];

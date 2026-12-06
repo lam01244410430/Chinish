@@ -6,6 +6,8 @@ describe("hanVietReading", () => {
   it.each([
     ["陶醉", "tao2 zui4", "đào tuý"],
     ["學習", "xue2 xi2", "học tập"],
+    ["丟失", "diū shī", "đâu thất"],
+    ["丟失", "diūshī", "đâu thất"],
     ["中國", "Zhong1 guo2", "trung quốc"],
     ["東西", "dong1 xi5", "đông tây"],
     ["覺得", "jue2 de5", "giác đắc"],

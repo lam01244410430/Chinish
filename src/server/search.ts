@@ -39,6 +39,7 @@ export function toSummary(w: {
   simplified: string;
   traditional: string;
   pinyin_marks: string;
+  pinyin_numbered?: string;
   meaning_en: string[];
   meaning_vi: string[];
   hsk_level: number | null;
@@ -48,7 +49,7 @@ export function toSummary(w: {
     simplified: w.simplified,
     traditional: w.traditional,
     pinyin: w.pinyin_marks,
-    hanViet: hanVietReading(w.traditional, w.pinyin_marks),
+    hanViet: hanVietReading(w.traditional, w.pinyin_numbered ?? w.pinyin_marks),
     meaningEn: w.meaning_en[0] ?? null,
     meaningVi: w.meaning_vi[0] ?? null,
     hskLevel: w.hsk_level,
