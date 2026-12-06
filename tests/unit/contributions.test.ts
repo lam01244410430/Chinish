@@ -5,6 +5,7 @@ import { createUser } from "@/server/users";
 import { db } from "@/server/db";
 import {
   isModerator,
+  contributionInputSchema,
   listApprovedContributions,
   listModerationQueue,
   listOwnContributionStatuses,
@@ -81,6 +82,36 @@ describe("submitContribution", () => {
       .rejects.toThrow();
     // Unknown word.
     await expect(submitContribution("no-such-word", authorId, comment())).rejects.toThrowError(/not found/);
+  });
+
+  it("accepts parentId only on strict COMMENT payloads", () => {
+    expect(contributionInputSchema.safeParse({ ...comment(), parentId: "contribution-parent" }).success).toBe(true);
+    expect(contributionInputSchema.safeParse({
+      requestId: randomUUID(), kind: "MEANING", body: "meaning", language: "vi", sourceNote: "source", parentId: "parent",
+    }).success).toBe(false);
+    expect(contributionInputSchema.safeParse({ ...comment(), parentId: "parent", extra: true }).success).toBe(false);
+  });
+
+  it("includes parentId in request replay matching", async () => {
+    const rootAuthorId = await freshAuthor();
+    const replyAuthorId = await freshAuthor();
+    const createRoot = (body: string) => db.wordContribution.create({
+      data: {
+        wordId,
+        authorId: rootAuthorId,
+        requestId: randomUUID(),
+        kind: "COMMENT",
+        status: "APPROVED",
+        body,
+        reviewedAt: new Date(),
+      },
+    });
+    const firstRoot = await createRoot("Root one");
+    const secondRoot = await createRoot("Root two");
+    const requestId = randomUUID();
+    await submitContribution(wordId, replyAuthorId, { requestId, kind: "COMMENT", body: "Reply", parentId: firstRoot.id }, "vi");
+    await expect(submitContribution(wordId, replyAuthorId, { requestId, kind: "COMMENT", body: "Reply", parentId: secondRoot.id }, "vi"))
+      .rejects.toThrowError(/already used/);
   });
 
   it("accepts an example whose only Han character is supplementary-plane", async () => {
