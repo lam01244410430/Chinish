@@ -60,14 +60,14 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
   return (
     <div className="rounded-xl border border-line bg-jade-soft p-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="hanzi text-xl break-words" lang="zh-Hans">
+        <p className="hanzi wrap-anywhere max-w-[75ch] text-xl" lang="zh-Hans">
           {highlightedParts}
         </p>
         <SpeakButton text={example.textZh} onPlaybackState={setPlaybackState} />
       </div>
       {example.pinyin && <p className="mt-2"><TonePinyin text={example.pinyin} /></p>}
-      {translation && <p className={`mt-3 break-words ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
-      <p className="mt-3 text-xs break-words text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
+      {translation && <p className={`wrap-anywhere mt-3 max-w-[75ch] ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
+      <p className="wrap-anywhere mt-3 max-w-[75ch] text-xs text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
     </div>
   );
 }
@@ -132,17 +132,34 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
   ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="word-detail-grid">
+      <nav className="word-detail-nav card flex flex-nowrap gap-2 overflow-x-auto p-2" aria-label={t("jumpTo")}>
+        {sections.map((s) => <a
+          key={s.id}
+          href={`#${s.id}`}
+          className="flex min-h-11 shrink-0 items-center rounded-full border border-line bg-white px-3 text-sm font-semibold text-brand hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
+          onClick={(e) => {
+            e.preventDefault();
+            const target = document.getElementById(s.id);
+            if (!target) return;
+            target.scrollIntoView({ block: "start" });
+            target.focus({ preventScroll: true });
+            history.replaceState(null, "", `#${s.id}`);
+          }}
+        >{s.label}</a>)}
+      </nav>
+      <div className="word-detail-main flex min-w-0 flex-col gap-5">
       <section className="card flex flex-wrap items-center gap-5 p-4 sm:p-6">
-        <h1 className="hanzi flex flex-wrap gap-1 text-5xl font-medium sm:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
+        <h1 className="hanzi flex flex-wrap gap-1 text-4xl font-medium leading-none sm:text-5xl lg:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
           {glyphHighlight(text, headerPlayback).map((glyph, i) => (
-            <span key={i} className="practice-square flex h-20 w-20 items-center justify-center border border-line">
+            <span key={i} className="practice-square flex h-14 w-14 items-center justify-center border border-line sm:h-16 sm:w-16 lg:h-20 lg:w-20">
               <span className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
             </span>
           ))}
         </h1>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="text-2xl font-semibold" data-testid="pinyin"><TonePinyin text={word.pinyin} /></div>
+          <div className="wrap-anywhere text-2xl font-semibold" data-testid="pinyin"><TonePinyin text={word.pinyin} /></div>
           <SpeakButton text={text} onPlaybackState={setHeaderPlayback} />
           <div className="flex flex-wrap gap-2">
             <HskBadge level={word.hskLevel} />
@@ -151,18 +168,14 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
         </div>
         <div className="flex w-full flex-wrap items-center gap-2">
           <SaveButton wordId={word.id} initialSaved={saved} signedIn={signedIn} />
-          <button type="button" className="btn btn-ghost" onClick={async () => {
+          <button type="button" className="btn btn-ghost min-h-11" onClick={async () => {
             try { await navigator.clipboard.writeText(text); setCopied(true); setCopyError(false); }
             catch { setCopyError(true); }
           }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t("copied") : t("copy")}</button>
-          {word.traditional !== word.simplified && <button type="button" className="btn btn-ghost" aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>{traditional ? t("simplified") : t("traditional")}</button>}
+          {word.traditional !== word.simplified && <button type="button" className="btn btn-ghost min-h-11" aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>{traditional ? t("simplified") : t("traditional")}</button>}
           {copyError && <span role="status" className="text-sm text-brand-dark">{t("copyError")}</span>}
         </div>
       </section>
-
-      <nav className="flex flex-wrap gap-2" aria-label={t("jumpTo")}>
-        {sections.map((s) => <a key={s.id} href={`#${s.id}`} className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-brand hover:border-brand">{s.label}</a>)}
-      </nav>
 
       {alternates.length > 0 && (
         <section id="alternates" tabIndex={-1} className="space-y-2" aria-label={t("alternates")}>
@@ -190,12 +203,12 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
                   <span className="font-bold text-brand-dark">{i + 1}.</span>
                   <div className="min-w-0 flex-1 space-y-1">
                     {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) && (
-                      <p lang={meaningLanguage ?? undefined} className="break-words font-semibold">
+                      <p lang={meaningLanguage ?? undefined} className="wrap-anywhere max-w-[75ch] font-semibold">
                         <span className="mr-2 text-xs font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</span>
                         {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi)}
                       </p>
                     )}
-                    <p className="text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
+                    <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
                     {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
                   </div>
                 </li>
@@ -209,7 +222,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
             <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
             <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
               <span className="font-bold text-brand-dark">{i + 1}.</span>
-              <span className={i === 0 ? "font-semibold break-words" : "break-words text-muted"}>{sense}</span>
+              <span className={`wrap-anywhere max-w-[75ch] ${i === 0 ? "font-semibold" : "text-muted"}`}>{sense}</span>
             </li>)}</ol>
           </div>
         )}
@@ -239,7 +252,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
                   {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
-                  <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
+                  <span className="wrap-anywhere block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
                 <SpeakButton text={rel.word.simplified} onPlaybackState={(state) => setRelationPlayback((states) => ({ ...states, [playbackKey]: state }))} />
@@ -265,7 +278,7 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-brand"><TonePinyin text={rel.word.pinyin} /></span>
                   {gloss && <span className="block truncate text-sm text-muted">{gloss}</span>}
-                  <span className="block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
+                  <span className="wrap-anywhere block text-xs text-muted">{rel.source}{rel.sourceRef ? ` · ${rel.sourceRef}` : ""}</span>
                 </span>
                 <HskBadge level={rel.word.hskLevel} />
                 <SpeakButton text={rel.word.simplified} onPlaybackState={(state) => setRelationPlayback((states) => ({ ...states, [playbackKey]: state }))} />
@@ -276,23 +289,10 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
         </section>
       )}
 
-      <section id="characters" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
-        <h2 className="font-bold">{t("characters")}</h2>
-        <div className="grid gap-5 sm:grid-cols-2">
-          {chars.map(({ char, entry, pinyin }, i) => (
-            <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-5">
-              {entry ? <Link href={`/dictionary/${entry.id}`} className="hanzi text-3xl text-brand-dark underline underline-offset-4">{char}</Link> : <span className="hanzi text-3xl">{char}</span>}
-              {pinyin && <TonePinyin text={pinyin} />}
-              <HanziStroke char={char} showMetadata />
-            </div>
-          ))}
-        </div>
-      </section>
-
       {grammar.length > 0 && (
         <section id="usage" tabIndex={-1} className="card p-4 sm:p-6" aria-label={t("usageNotes")}>
           <h2 className="mb-3 font-bold">{t("usageNotes")}</h2>
-          <ul className="list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="break-words">{note}</li>)}</ul>
+          <ul className="max-w-[75ch] list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="wrap-anywhere">{note}</li>)}</ul>
         </section>
       )}
 
@@ -304,7 +304,20 @@ export function WordDetail({ word, characters, related, alternates, sameSpelling
       )}
 
       {contributions}
-      <p className="text-xs text-muted">{t("source")}</p>
+      <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{t("source")}</p>
+      </div>
+      <section id="characters" tabIndex={-1} className="word-detail-side card space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
+        <h2 className="font-bold">{t("characters")}</h2>
+        <div className="grid grid-cols-1 gap-5">
+          {chars.map(({ char, entry, pinyin }, i) => (
+            <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-5">
+              {entry ? <Link href={`/dictionary/${entry.id}`} className="hanzi flex min-h-11 min-w-11 items-center justify-center text-3xl text-brand-dark underline underline-offset-4">{char}</Link> : <span className="hanzi text-3xl">{char}</span>}
+              {pinyin && <TonePinyin text={pinyin} />}
+              <HanziStroke char={char} showMetadata />
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

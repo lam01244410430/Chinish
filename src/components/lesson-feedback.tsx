@@ -41,7 +41,7 @@ export function LessonFeedback({ correct, busy, onContinue, children }: {
         }}>
         <div className="min-h-0 overflow-y-auto">{children}</div>
         <button ref={nextButton} type="button" disabled={busy} onClick={onContinue}
-          className={`btn w-full shrink-0 py-3 text-base ${correct ? "btn-jade" : "btn-primary"}`} data-testid="continue">{t("continue")}</button>
+          className={`btn min-h-11 w-full shrink-0 py-3 text-base ${correct ? "btn-jade" : "btn-primary"}`} data-testid="continue">{t("continue")}</button>
       </div>
     </div>
   );

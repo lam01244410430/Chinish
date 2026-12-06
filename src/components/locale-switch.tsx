@@ -9,7 +9,7 @@ export function LocaleSwitch({ label }: { label: string }) {
   const locale = useLocale();
   const router = useRouter();
   return (
-    <label className="inline-flex items-center gap-1 text-sm text-muted">
+    <label className="inline-flex min-h-11 min-w-11 items-center gap-1 text-sm text-muted">
       <Globe size={16} aria-hidden />
       <span className="sr-only">{label}</span>
       <select
@@ -19,7 +19,7 @@ export function LocaleSwitch({ label }: { label: string }) {
           document.cookie = `${LOCALE_COOKIE}=${e.target.value}; path=/; max-age=31536000; samesite=lax`;
           router.refresh();
         }}
-        className="rounded-lg bg-transparent py-1 text-sm text-ink outline-none"
+        className="min-h-11 rounded-lg bg-transparent py-1 text-base! text-ink outline-none"
       >
         {LOCALES.map((l) => <option key={l} value={l}>{LOCALE_NAMES[l]}</option>)}
       </select>

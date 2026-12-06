@@ -32,6 +32,20 @@
 
 body { background: var(--color-paper); color: var(--color-ink); }
 
+/* Dictionary routes mark their wrapper; a body-level :has() also reaches header/footer, which sit outside <main>. */
+.site-main, .site-container { max-width: 64rem; }
+@media (min-width: 1024px) {
+  body:has(main > [data-dictionary-wide]) :is(.site-main, .site-container) {
+    max-width: none;
+    padding-inline: 24px;
+  }
+}
+@media (min-width: 1280px) {
+  body:has(main > [data-dictionary-wide]) :is(.site-main, .site-container) {
+    padding-inline: 32px;
+  }
+}
+
 /* Learn path road: a dashed center spine with zig-zag stops. The node lane
  * is max-w-xl, so the 72 px offsets at sm+ and 24 px below it stay inside
  * the page; below 360 px the lane runs straight. */
@@ -86,3 +100,62 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .btn-ghost { @apply border border-line bg-white text-ink hover:bg-paper; }
 .card { @apply rounded-2xl border border-line bg-white; }
 .input { @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20; }
+
+.word-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "nav" "main" "side";
+  gap: 24px;
+  min-width: 0;
+}
+.word-detail-nav { grid-area: nav; }
+.word-detail-main { grid-area: main; min-width: 0; }
+.word-detail-side { grid-area: side; min-width: 0; }
+.word-detail-grid [id] { scroll-margin-top: 80px; }
+.wrap-anywhere { overflow-wrap: anywhere; }
+.dictionary-row-gloss {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.lesson-check-reserved { padding-bottom: calc(5.125rem + env(safe-area-inset-bottom)); }
+.lesson-check-bar { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+
+@media (min-width: 640px) {
+  .dictionary-row-gloss {
+    display: block;
+    -webkit-line-clamp: unset;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .word-detail-grid {
+    grid-template-columns: minmax(0, 1fr) 264px;
+    grid-template-areas: "nav nav" "main side";
+  }
+}
+@media (min-width: 1280px) {
+  .word-detail-grid {
+    grid-template-columns: clamp(176px, 16vw, 224px) minmax(0, 1fr) clamp(260px, 20vw, 320px);
+    grid-template-areas: "nav main side";
+  }
+  .word-detail-nav {
+    align-self: start;
+    position: sticky;
+    top: 72px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 88px);
+    overflow: auto;
+  }
+  .word-detail-side {
+    align-self: start;
+    position: sticky;
+    top: 72px;
+    max-height: calc(100vh - 88px);
+    overflow: auto;
+  }
+}

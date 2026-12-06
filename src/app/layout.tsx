@@ -17,8 +17,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-screen flex-col antialiased">
         <NextIntlClientProvider>
           <Header />
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
-          <footer className="border-t border-line bg-white px-4 py-4 text-center text-xs text-muted">{t("footer")}</footer>
+          <main className="site-main mx-auto w-full flex-1 px-4 py-6">{children}</main>
+          <footer className="border-t border-line bg-white">
+            <div className="site-container mx-auto px-4 py-4 text-center text-xs text-muted">{t("footer")}</div>
+          </footer>
         </NextIntlClientProvider>
       </body>
     </html>

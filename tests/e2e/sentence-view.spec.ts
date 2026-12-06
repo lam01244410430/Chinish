@@ -1,4 +1,46 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const screenshotDir = process.env.WIDE_SCREENSHOT_DIR;
+
+async function capture(page: Page, filename: string) {
+  if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/${filename}` });
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+test("dictionary routes fit small phones and capture wide layouts", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dictionary");
+  await capture(page, "dictionary-blank-1440x900.png");
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/dictionary");
+  await expectNoHorizontalOverflow(page);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dictionary?q=xue&mode=results");
+  await expect(page.getByTestId("search-results")).toBeVisible();
+  await capture(page, "dictionary-browse-1440x900.png");
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/dictionary?q=xue&mode=results");
+  await expect(page.getByTestId("search-results")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "dictionary-browse-320x568.png");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary?q=${encodeURIComponent("我想学习中文")}`);
+  await expect(page.getByRole("heading", { name: "Câu gốc" })).toBeVisible();
+  await capture(page, "dictionary-sentence-1440x900.png");
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/dictionary?q=${encodeURIComponent("我想学习中文")}`);
+  await expect(page.getByRole("heading", { name: "Câu gốc" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "dictionary-sentence-320x568.png");
+});
 
 /** Sentence view (plan §2): untranslated spans, partial states, browse link, blank intro. */
 test("sentence view: untranslated spans, partial states, browse link, blank intro", async ({ page }) => {

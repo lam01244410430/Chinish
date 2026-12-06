@@ -403,7 +403,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
 
   const top = (
     <div className="relative z-[60] mb-6 flex items-center gap-3 rounded-xl bg-paper">
-      <Link href="/learn" aria-label={t("quit")} className="text-muted hover:text-ink"><X size={24} /></Link>
+      <Link href="/learn" aria-label={t("quit")} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-muted hover:text-ink"><X size={24} /></Link>
       <div className="h-3 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full rounded-full bg-jade transition-all duration-300" style={{ width: `${progressPct}%` }} />
       </div>
@@ -422,16 +422,16 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
       <div className="mx-auto max-w-xl" data-testid="lesson-intro">
         {top}
         {saveStatus}
-        <div className="mb-4 flex items-baseline justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-extrabold">{t("introTitle")} <span className="text-sm font-semibold text-muted">{introAt + 1}/{data.words.length}</span></h1>
-          <button type="button" className="text-sm font-semibold text-brand" onClick={() => setPhase("quiz")}>{t("skip")}</button>
+          <button type="button" className="min-h-11 text-sm font-semibold text-brand" onClick={() => setPhase("quiz")}>{t("skip")}</button>
         </div>
         <div key={introWord.id} className="card animate-rise flex flex-col items-center gap-3 p-6 text-center">
-          <p className="hanzi text-6xl font-medium" lang="zh-Hans">
+          <p className="hanzi wrap-anywhere text-6xl font-medium" lang="zh-Hans">
             {glyphHighlight(introWord.simplified, introPlayback).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-semibold text-brand">
-            {introWord.pinyin}
+            <span className="wrap-anywhere min-w-0">{introWord.pinyin}</span>
             <SpeakButton text={introWord.simplified} label={t("play")} allowSlow onPlaybackState={setIntroPlayback}
               onPlaybackResult={(ok) => { manuallyPlayed.current.add(`intro:${introWord.id}`); setHasVoice(ok); }} />
           </div>
@@ -458,7 +458,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   const correctLabel = correctId && current.type !== "matching" ? current.options.find((o) => o.id === correctId) : null;
 
   return (
-    <div className="mx-auto max-w-xl pb-40" data-testid="lesson-quiz" data-type={current.type} data-index={current.index}>
+    <div className="lesson-check-reserved mx-auto max-w-xl" data-testid="lesson-quiz" data-type={current.type} data-index={current.index}>
       {top}
       {saveStatus}
       <div className="mb-1 flex items-center gap-2">
@@ -487,12 +487,12 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
                   <SpeakButton text={current.prompt.audioText!} size={36} large label={t("play")} allowSlow onPlaybackState={setQuestionPlayback}
                     onPlaybackResult={(ok) => { manuallyPlayed.current.add(`question:${current.index}`); setHasVoice(ok); }} />
                 </div>
-                {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand">{current.prompt.pinyin}</span></p>}
+                {!hasVoice && <p className="wrap-anywhere text-sm text-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand">{current.prompt.pinyin}</span></p>}
               </>
             ) : (
               <>
-                {current.prompt.hanzi && <p className="hanzi text-6xl font-medium" lang="zh-Hans">{current.prompt.hanzi}</p>}
-                {current.prompt.pinyin && <p className={current.prompt.hanzi ? "text-lg text-brand" : "text-4xl font-semibold text-brand"}>{current.prompt.pinyin}</p>}
+                {current.prompt.hanzi && <p className="hanzi wrap-anywhere text-6xl font-medium" lang="zh-Hans">{current.prompt.hanzi}</p>}
+                {current.prompt.pinyin && <p className={`wrap-anywhere ${current.prompt.hanzi ? "text-lg text-brand" : "text-4xl font-semibold text-brand"}`}>{current.prompt.pinyin}</p>}
               </>
             )}
           </div>
@@ -506,7 +506,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
                   onClick={() => { sfx("tap"); setChoice(o.id); }}
                   className={`flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-3 text-left font-semibold transition ${state}`}>
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line text-xs text-muted">{i + 1}</span>
-                  <span className={o.label.zh && current.type !== "hanzi_to_pinyin" ? "hanzi text-2xl" : "text-base"}>{labelText(o.label)}</span>
+                  <span className={`wrap-anywhere min-w-0 ${o.label.zh && current.type !== "hanzi_to_pinyin" ? "hanzi text-2xl" : "text-base"}`}>{labelText(o.label)}</span>
                 </button>
               );
             })}
@@ -527,9 +527,9 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
           <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs : (choice ?? "")} />
         </LessonFeedback>
       ) : (
-        <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">
+        <div className="lesson-check-bar fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">
           <div className="mx-auto flex max-w-xl justify-end">
-            <button type="button" disabled={!canCheck || busy || requestError} onClick={check} className="btn btn-jade px-8 py-3 text-base" data-testid="check">{t("check")}</button>
+            <button type="button" disabled={!canCheck || busy || requestError} onClick={check} className="btn btn-jade min-h-11 px-8 py-3 text-base" data-testid="check">{t("check")}</button>
           </div>
         </div>
       )}

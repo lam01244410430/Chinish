@@ -19,7 +19,7 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
   const approved = await listApprovedContributions(wordId, locale);
   const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+    <div data-dictionary-wide className="flex w-full flex-col gap-4">
       <SearchBox />
       <WordDetail
         {...data}

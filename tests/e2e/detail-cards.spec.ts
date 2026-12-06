@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
 const db = new PrismaClient();
@@ -11,6 +11,15 @@ let antonymId = "";
 let attachedOnlyId = "";
 let bareId = "";
 let usageId = "";
+const screenshotDir = process.env.WIDE_SCREENSHOT_DIR;
+
+async function capture(page: Page, filename: string, fullPage = false) {
+  if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/${filename}`, fullPage });
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
 
 test.beforeAll(async () => {
   const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
@@ -96,9 +105,11 @@ test.afterAll(async () => {
 test("detail cards render in order with numbered senses, relations and highlights", async ({ page }) => {
   await page.goto(`/dictionary/${cardWordId}`);
 
-  // Card order: meanings, examples, synonyms, antonyms, characters.
+  // Main-column order; the characters card is the final side-rail section.
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
-  expect(order.slice(0, 5)).toEqual(["meanings", "examples", "synonyms", "antonyms", "characters"]);
+  expect(order.slice(0, 4)).toEqual(["meanings", "examples", "synonyms", "antonyms"]);
+  expect(order.at(-1)).toBe("characters");
+  await expect(page.locator("#characters")).toHaveCount(1);
 
   // Senses are numbered within each POS group and show only the selected language.
   const meanings = page.locator("#meanings");
@@ -122,9 +133,96 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(page.locator("#examples mark").first()).toHaveText("测戊");
   await expect(page.locator("#meanings mark")).toHaveCount(1);
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await capture(page, "detail-1440x900.png", true);
+  const wide = await page.evaluate(() => {
+    const rect = (selector: string) => {
+      const element = document.querySelector(selector)!;
+      const { left, right, top, bottom, width } = element.getBoundingClientRect();
+      return { left, right, top, bottom, width };
+    };
+    return {
+      nav: rect(".word-detail-nav"),
+      meanings: rect("#meanings"),
+      characters: rect("#characters"),
+      wrapper: rect("[data-dictionary-wide]"),
+    };
+  });
+  expect(wide.nav.right).toBeLessThanOrEqual(wide.meanings.left);
+  expect(wide.characters.left).toBeGreaterThanOrEqual(wide.meanings.right);
+  expect(wide.wrapper.width).toBeGreaterThanOrEqual(1440 - 64 - 2);
+
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await capture(page, "detail-1100x800.png", true);
+  const medium = await page.evaluate(() => {
+    const nav = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
+    const meanings = document.querySelector("#meanings")!.getBoundingClientRect();
+    const characters = document.querySelector("#characters")!.getBoundingClientRect();
+    return { navBottom: nav.bottom, meaningsTop: meanings.top, charactersLeft: characters.left, meaningsRight: meanings.right };
+  });
+  expect(medium.navBottom).toBeLessThanOrEqual(medium.meaningsTop);
+  expect(medium.charactersLeft).toBeGreaterThanOrEqual(medium.meaningsRight);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture(page, "detail-390x844.png", true);
+  const phone = await page.evaluate(() => {
+    const nav = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
+    const header = document.querySelector(".word-detail-main > section")!.getBoundingClientRect();
+    const meanings = document.querySelector("#meanings")!.getBoundingClientRect();
+    const characters = document.querySelector("#characters")!.getBoundingClientRect();
+    return { navBottom: nav.bottom, headerTop: header.top, charactersTop: characters.top, meaningsBottom: meanings.bottom };
+  });
+  expect(phone.navBottom).toBeLessThanOrEqual(phone.headerTop);
+  expect(phone.charactersTop).toBeGreaterThanOrEqual(phone.meaningsBottom);
+
+  for (const size of [
+    { width: 1024, height: 800 },
+    { width: 1279, height: 800 },
+    { width: 1280, height: 800 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(size);
+    const boxes = await page.evaluate(() => {
+      const box = (selector: string) => {
+        const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      return { nav: box(".word-detail-nav"), meanings: box("#meanings"), characters: box("#characters") };
+    });
+    if (size.width < 1280) {
+      expect(boxes.nav.bottom).toBeLessThanOrEqual(boxes.meanings.top);
+      expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
+    } else {
+      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.meanings.left);
+      expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
+    }
+  }
+
+  for (const size of [
+    { width: 360, height: 640 },
+    { width: 844, height: 390 },
+    { width: 720, height: 450 },
+  ]) {
+    await page.setViewportSize(size);
+    await expectNoHorizontalOverflow(page);
+  }
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await capture(page, "detail-320x568.png", true);
+  await expectNoHorizontalOverflow(page);
+
   // Narrow viewport: no horizontal overflow.
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("keyboard jump activates and focuses a detail section", async ({ page }) => {
+  await page.goto(`/dictionary/${cardWordId}`);
+  const link = page.locator('.word-detail-nav a[href="#examples"]');
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#examples")).toBeFocused();
+  await expect(page).toHaveURL(/#examples$/);
 });
 
 test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
