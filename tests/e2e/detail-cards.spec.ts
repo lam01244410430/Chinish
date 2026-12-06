@@ -435,8 +435,12 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
 test("clicking a section link flashes its target card", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${learning.id}`);
+  const examples = page.locator("#examples");
   await page.getByRole("link", { name: "Ví dụ", exact: true }).click();
-  await expect(page.locator("#examples")).toHaveAttribute("data-flash", "true");
+  await expect(examples).not.toHaveAttribute("data-flash", "true");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("link", { name: "Ví dụ", exact: true }).click();
+  await expect(examples).toHaveAttribute("data-flash", "true");
 });
 
 test("search input remains clickable beneath the Gooey navigation padding", async ({ page }) => {
