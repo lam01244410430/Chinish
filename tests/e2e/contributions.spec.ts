@@ -15,6 +15,9 @@ const PASSWORD = "password123";
 
 let wordId = "";
 let authorId = "";
+let observerId = "";
+let mobileId = "";
+const fixtureAuthorIds: string[] = [];
 
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
@@ -34,16 +37,11 @@ async function submitContribution(page: Page, kind: "Bình luận" | "Nghĩa" | 
 }
 
 test.beforeAll(async () => {
-  // A crashed run can leave decided contributions behind; the moderation queue is global,
-  // so stale rows would pollute this file's queue views. Start from an empty queue for
-  // the words this spec uses (scoped to these words, not a global wipe, so other
-  // suites' fixtures are never touched).
   wordId = (await db.word.findFirstOrThrow({ where: { simplified: "学习" } })).id;
-  const helloId = (await db.word.findFirstOrThrow({ where: { simplified: "你好" } })).id;
-  await db.wordContribution.deleteMany({ where: { wordId: { in: [wordId, helloId] } } });
   authorId = (await createUser({ email: authorEmail, password: PASSWORD })).id;
-  await createUser({ email: observerEmail, password: PASSWORD });
-  await createUser({ email: mobileEmail, password: PASSWORD });
+  observerId = (await createUser({ email: observerEmail, password: PASSWORD })).id;
+  mobileId = (await createUser({ email: mobileEmail, password: PASSWORD })).id;
+  fixtureAuthorIds.push(authorId, observerId, mobileId);
   // Upsert: a crashed run can leave this fixed ID behind; the next run must not throw on duplicate ID.
   await db.user.upsert({
     where: { id: "e2e-moderator" },
@@ -57,8 +55,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await db.wordContribution.deleteMany({ where: { wordId } });
+  await db.wordContribution.deleteMany({ where: { authorId: { in: fixtureAuthorIds } } });
   await db.user.deleteMany({ where: { email: { in: [authorEmail, observerEmail, mobileEmail, moderatorEmail] } } });
+  await db.user.deleteMany({ where: { id: { in: fixtureAuthorIds } } });
 });
 
 test("contribution composer blocks sending during IME composition", async ({ page }) => {
@@ -254,6 +253,7 @@ test("contributions: pagination and the mobile form", async ({ browser }) => {
 test("contributions HTTP details and English meanings", async ({ browser }) => {
   const quotaEmail = `contrib-http-${stamp}@example.com`;
   const quotaId = (await createUser({ email: quotaEmail, password: PASSWORD })).id;
+  fixtureAuthorIds.push(quotaId);
   const ctx = await browser.newContext({ locale: "vi-VN" });
   const page = await ctx.newPage();
   await signIn(page, quotaEmail);
@@ -334,7 +334,7 @@ test("contributions HTTP details and English meanings", async ({ browser }) => {
   const guestCtx = await browser.newContext({ locale: "vi-VN" });
   const guest = await guestCtx.newPage();
   await guest.goto(`/dictionary/${wordId}`);
-  await expect(guest.locator('#contributions a[href^="/login?next="]')).toBeVisible();
+  await expect(guest.locator('#contributions a[href^="/login?next="]').first()).toBeVisible();
   const html = await guest.content();
   expect(html).not.toContain(moderatorEmail);
   expect(html).not.toContain(quotaEmail);
@@ -397,6 +397,7 @@ test("contributions: guest moderation page 404s; example with optional fields go
   // An example with optional pinyin and translations, submitted through the form.
   const exEmail = `contrib-ex-${stamp}@example.com`;
   const exId = (await createUser({ email: exEmail, password: PASSWORD })).id;
+  fixtureAuthorIds.push(exId);
   const authorCtx = await browser.newContext({ locale: "vi-VN" });
   const observerCtx = await browser.newContext({ locale: "vi-VN" });
   const moderatorCtx = await browser.newContext({ locale: "vi-VN" });
@@ -436,4 +437,154 @@ test("contributions: guest moderation page 404s; example with optional fields go
   await moderatorCtx.close();
   await db.wordContribution.deleteMany({ where: { authorId: exId } });
   await db.user.delete({ where: { id: exId } });
+});
+
+test("reactions persist and approved replies stay within a visible root thread", async ({ browser }, testInfo) => {
+  const rootBody = `Thread root ${stamp}`;
+  const maskedBody = `Masked root ${stamp}`;
+  const imageBody = `Image root ${stamp}`;
+  const threadAuthorEmail = `xxx-contrib-thread-${stamp}@masked.invalid`;
+  const imageAuthorEmail = `avatar-contrib-${stamp}@masked.invalid`;
+  const avatarImage = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+  const threadAuthorId = (await createUser({ email: threadAuthorEmail, password: PASSWORD })).id;
+  const imageAuthorId = (await createUser({ email: imageAuthorEmail, password: PASSWORD })).id;
+  fixtureAuthorIds.push(threadAuthorId, imageAuthorId);
+  await db.user.update({ where: { id: threadAuthorId }, data: { name: null, showOnLeaderboard: false } });
+  await db.user.update({ where: { id: mobileId }, data: { name: "Visible Contributor", showOnLeaderboard: false } });
+  await db.user.update({ where: { id: imageAuthorId }, data: { name: "Avatar Contributor", image: avatarImage, showOnLeaderboard: false } });
+  const root = await db.wordContribution.create({
+    data: { wordId, authorId: mobileId, requestId: crypto.randomUUID(), kind: "COMMENT", status: "APPROVED", body: rootBody, reviewedAt: new Date(), reviewerId: "e2e-moderator" },
+  });
+  const maskedRoot = await db.wordContribution.create({
+    data: { wordId, authorId: threadAuthorId, requestId: crypto.randomUUID(), kind: "COMMENT", status: "APPROVED", body: maskedBody, reviewedAt: new Date(), reviewerId: "e2e-moderator" },
+  });
+  const imageRoot = await db.wordContribution.create({
+    data: { wordId, authorId: imageAuthorId, requestId: crypto.randomUUID(), kind: "COMMENT", status: "APPROVED", body: imageBody, reviewedAt: new Date(), reviewerId: "e2e-moderator" },
+  });
+  const contexts = await Promise.all([browser.newContext({ locale: "vi-VN" }), browser.newContext({ locale: "vi-VN" }), browser.newContext({ locale: "vi-VN" }), browser.newContext({ locale: "vi-VN" })]);
+  const author = await contexts[0]!.newPage();
+  const voter = await contexts[1]!.newPage();
+  const secondVoter = await contexts[2]!.newPage();
+  const moderator = await contexts[3]!.newPage();
+  const apiCall = (page: Page, method: string, path: string, body?: unknown) => page.evaluate(async ({ method, path, body }) => {
+    const response = await fetch(path, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, data: await response.json().catch(() => null) };
+  }, { method, path, body });
+  try {
+    await Promise.all([signIn(author, threadAuthorEmail), signIn(voter, observerEmail), signIn(secondVoter, mobileEmail), signIn(moderator, moderatorEmail)]);
+    await Promise.all([author, voter, secondVoter].map((page) => page.goto(`/dictionary/${wordId}`)));
+    const voteResults = await Promise.all([
+      apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: "LIKE" }),
+      apiCall(secondVoter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: "LIKE" }),
+    ]);
+    expect(voteResults.every((result) => result.status === 200)).toBe(true);
+    await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: "LIKE" });
+    const switched = await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: "DISLIKE" });
+    expect(switched.data).toMatchObject({ likeCount: 1, dislikeCount: 1, viewerReaction: "DISLIKE" });
+    await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: null });
+    await voter.reload();
+    const publicBeforeReply = await apiCall(voter, "GET", `/api/words/${wordId}/contributions`);
+    const publicItems = publicBeforeReply.data.items as Array<{ id: string; author: { name: string; image: string | null } | null }>;
+    expect(publicItems.find((item) => item.id === root.id)).toMatchObject({
+      likeCount: 1, dislikeCount: 0, viewerReaction: null, replyCount: 0, author: { name: "Visible Contributor", image: null },
+    });
+    expect(publicItems.find((item) => item.id === maskedRoot.id)?.author).toEqual({ name: "xxx***", image: null });
+    expect(publicItems.find((item) => item.id === imageRoot.id)?.author).toEqual({ name: "Avatar Contributor", image: avatarImage });
+    const publicJson = JSON.stringify(publicBeforeReply.data);
+    const publicHtml = await voter.locator("#contributions").innerHTML();
+    for (const privateValue of [
+      authorEmail, authorId, mobileEmail, mobileId, threadAuthorEmail, threadAuthorId,
+      imageAuthorEmail, imageAuthorId, "masked.invalid",
+    ]) {
+      expect(publicJson).not.toContain(privateValue);
+      expect(publicHtml).not.toContain(privateValue);
+    }
+    const contributionList = voter.locator("#contributions ul > li");
+    await expect(contributionList.filter({ hasText: rootBody }).getByText("Visible Contributor", { exact: true })).toBeVisible();
+    await expect(contributionList.filter({ hasText: maskedBody }).getByText("xxx***", { exact: true })).toBeVisible();
+    const imageCard = contributionList.filter({ hasText: imageBody });
+    await expect(imageCard.locator("img")).toBeVisible();
+    await expect(imageCard.locator("img")).toHaveAttribute("src", avatarImage);
+
+    const replyBody = `Pending reply ${stamp}`;
+    const replyResponse = await apiCall(author, "POST", `/api/words/${wordId}/contributions`, { requestId: crypto.randomUUID(), kind: "COMMENT", body: replyBody, parentId: root.id });
+    expect(replyResponse.status).toBe(201);
+    let thread = await apiCall(voter, "GET", `/api/words/${wordId}/contributions?parentId=${root.id}`);
+    expect(thread.data.items).toHaveLength(0);
+    await moderator.goto("/moderation/contributions");
+    const pendingCard = moderator.locator("article", { hasText: replyBody });
+    await expect(pendingCard).toContainText(rootBody);
+    await pendingCard.getByRole("button", { name: "Duyệt", exact: true }).click();
+    await expect(moderator.locator("article", { hasText: replyBody })).toHaveCount(0);
+    thread = await apiCall(voter, "GET", `/api/words/${wordId}/contributions?parentId=${root.id}`);
+    expect(thread.data.items.map((item: { body: string }) => item.body)).toContain(replyBody);
+    const nested = await apiCall(author, "POST", `/api/words/${wordId}/contributions`, { requestId: crypto.randomUUID(), kind: "COMMENT", body: "Nested", parentId: thread.data.items[0].id });
+    expect(nested.status).toBe(400);
+
+    const replyRows = Array.from({ length: 21 }, (_, index) => ({
+      wordId, parentId: root.id, authorId: index === 0 ? threadAuthorId : mobileId, requestId: crypto.randomUUID(),
+      kind: "COMMENT" as const, status: "APPROVED" as const, body: `Paginated reply ${index}`,
+      createdAt: new Date(Date.now() - index * 1000), reviewedAt: new Date(), reviewerId: "e2e-moderator",
+    }));
+    await db.wordContribution.createMany({ data: replyRows });
+    thread = await apiCall(voter, "GET", `/api/words/${wordId}/contributions?parentId=${root.id}`);
+    expect(thread.data.items).toHaveLength(20);
+    expect(thread.data.nextCursor).toBeTruthy();
+    const older = await apiCall(voter, "GET", `/api/words/${wordId}/contributions?parentId=${root.id}&cursor=${encodeURIComponent(thread.data.nextCursor)}`);
+    expect(older.data.items.length).toBeGreaterThan(0);
+
+    await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: "LIKE" });
+    await voter.setViewportSize({ width: 1440, height: 900 });
+    await voter.reload();
+    const contributions = voter.locator("#contributions");
+    const rootCard = contributions.locator("ul > li").filter({ hasText: rootBody });
+    await rootCard.getByRole("button", { name: /Xem \d+ trả lời/ }).click();
+    await expect(rootCard.getByRole("button", { name: "Thích", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+    await contributions.evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await voter.screenshot({ path: testInfo.outputPath("detail-1440x900.png") });
+    await voter.setViewportSize({ width: 320, height: 568 });
+    await rootCard.evaluate((element) => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 120));
+    expect(await voter.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await voter.screenshot({ path: testInfo.outputPath("detail-320x568.png") });
+    await rootCard.getByRole("button", { name: "Trả lời", exact: true }).click();
+    const replyTextarea = voter.locator(`#reply-body-${root.id}`);
+    await replyTextarea.scrollIntoViewIfNeeded();
+    await expect(replyTextarea).toBeFocused();
+    await expect(voter.getByRole("button", { name: "Gửi để duyệt", exact: true })).toBeInViewport();
+    expect(await voter.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await voter.screenshot({ path: testInfo.outputPath("reply-composer-320x568.png") });
+    const replyDraft = `Reply draft ${stamp}`;
+    await replyTextarea.fill(replyDraft);
+    await rootCard.getByRole("button", { name: "Trả lời", exact: true }).click();
+    await expect(replyTextarea).toHaveValue(replyDraft);
+    await expect(replyTextarea).toBeFocused();
+
+    const pendingUnderRoot = await apiCall(author, "POST", `/api/words/${wordId}/contributions`, { requestId: crypto.randomUUID(), kind: "COMMENT", body: `Conflict reply ${stamp}`, parentId: root.id });
+    expect(pendingUnderRoot.status).toBe(201);
+    await moderator.setViewportSize({ width: 1440, height: 900 });
+    await moderator.goto("/moderation/contributions");
+    const pendingReplyCard = moderator.locator("article", { hasText: `Conflict reply ${stamp}` });
+    await expect(pendingReplyCard).toContainText(rootBody);
+    await pendingReplyCard.scrollIntoViewIfNeeded();
+    await moderator.screenshot({ path: testInfo.outputPath("moderation-pending-reply-1440x900.png") });
+    await moderator.goto(`/moderation/contributions?status=approved`);
+    await moderator.locator("article").filter({ has: moderator.getByText(rootBody, { exact: true }) }).getByRole("button", { name: "Ẩn", exact: true }).click();
+    await moderator.goto("/moderation/contributions");
+    const conflictCard = moderator.locator("article", { hasText: `Conflict reply ${stamp}` });
+    await conflictCard.getByRole("button", { name: "Duyệt", exact: true }).click();
+    await expect(moderator.locator('p[role="alert"]')).toContainText("Mục này đã được duyệt");
+    expect((await apiCall(voter, "GET", `/api/words/${wordId}/contributions?parentId=${root.id}`)).status).toBe(404);
+    expect((await apiCall(author, "POST", `/api/words/${wordId}/contributions`, { requestId: crypto.randomUUID(), kind: "COMMENT", body: "Hidden", parentId: root.id })).status).toBe(404);
+    expect((await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: replyResponse.data.id, reaction: "LIKE" })).status).toBe(404);
+    expect((await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: "missing-contribution", reaction: "LIKE" })).status).toBe(404);
+    expect((await apiCall(voter, "PATCH", `/api/words/${wordId}/contributions`, { contributionId: root.id, reaction: "BAD" })).status).toBe(400);
+    const otherWord = await db.word.findFirstOrThrow({ where: { id: { not: wordId } }, select: { id: true } });
+    expect((await apiCall(voter, "PATCH", `/api/words/${otherWord.id}/contributions`, { contributionId: root.id, reaction: "LIKE" })).status).toBe(404);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
 });

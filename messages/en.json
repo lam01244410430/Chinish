@@ -308,10 +308,20 @@
   },
   "contributions": {
     "title": "Community contributions",
+    "titleCount": "Community contributions ({count})",
     "communityNote": "Community content is reviewed by a moderator before it appears.",
     "empty": "No approved contributions yet.",
     "loadOlder": "Load older",
     "byline": "Chinish contributor",
+    "anonymous": "Anonymous",
+    "like": "Like",
+    "dislike": "Dislike",
+    "reply": "Reply",
+    "viewReplies": "View {count} replies",
+    "hideReplies": "Hide replies",
+    "retry": "Retry",
+    "reactionError": "Could not save your reaction.",
+    "replyingTo": "Replying to",
     "yourSubmissions": "Your submissions",
     "kind": "Contribution type",
     "kind_comment": "Comment",
@@ -335,6 +345,7 @@
     "conflict": "This request was already sent with different content.",
     "invalid": "Check the content you entered.",
     "status_pending": "Pending review",
+    "status_pending_reply": "Reply pending review",
     "status_approved": "Approved",
     "status_rejected": "Rejected",
     "status_hidden": "Hidden"
@@ -348,6 +359,7 @@
     "approve": "Approve",
     "reject": "Reject",
     "hide": "Hide",
+    "replyingTo": "Replying to:",
     "conflict": "This item was already reviewed.",
     "forbidden": "You do not have permission to review contributions."
   }

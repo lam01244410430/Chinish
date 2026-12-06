@@ -308,10 +308,20 @@
   },
   "contributions": {
     "title": "Đóng góp cộng đồng",
+    "titleCount": "Đóng góp cộng đồng ({count})",
     "communityNote": "Nội dung cộng đồng được duyệt bởi quản trị viên trước khi hiển thị.",
     "empty": "Chưa có đóng góp nào được duyệt.",
     "loadOlder": "Xem thêm",
     "byline": "Người đóng góp Chinish",
+    "anonymous": "Ẩn danh",
+    "like": "Thích",
+    "dislike": "Không thích",
+    "reply": "Trả lời",
+    "viewReplies": "Xem {count} trả lời",
+    "hideReplies": "Ẩn trả lời",
+    "retry": "Thử lại",
+    "reactionError": "Không thể lưu phản ứng.",
+    "replyingTo": "Trả lời cho",
     "yourSubmissions": "Đóng góp của bạn",
     "kind": "Loại đóng góp",
     "kind_comment": "Bình luận",
@@ -335,6 +345,7 @@
     "conflict": "Yêu cầu này đã được gửi với nội dung khác.",
     "invalid": "Kiểm tra lại nội dung đã nhập.",
     "status_pending": "Đang chờ duyệt",
+    "status_pending_reply": "Trả lời đang chờ duyệt",
     "status_approved": "Đã duyệt",
     "status_rejected": "Đã từ chối",
     "status_hidden": "Đã ẩn"
@@ -348,6 +359,7 @@
     "approve": "Duyệt",
     "reject": "Từ chối",
     "hide": "Ẩn",
+    "replyingTo": "Trả lời cho:",
     "conflict": "Mục này đã được duyệt bởi người khác.",
     "forbidden": "Bạn không có quyền duyệt đóng góp."
   }
