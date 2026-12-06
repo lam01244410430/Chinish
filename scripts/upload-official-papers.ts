@@ -10,7 +10,7 @@ const sourceDir = path.resolve(process.env.OFFICIAL_PAPERS_DIR ?? path.join(proc
 const concurrency = 4;
 
 async function installedIds(token: string): Promise<Set<string>> {
-  const result = await get("official/installed.json", { access: "private", token });
+  const result = await get("official/installed.json", { access: "private", token, useCache: false });
   if (!result) return new Set();
   const marker = JSON.parse(await new Response(result.stream).text()) as { ids?: unknown };
   return new Set(Array.isArray(marker.ids) ? marker.ids.filter((id): id is string => typeof id === "string") : []);
