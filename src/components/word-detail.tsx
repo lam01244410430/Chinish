@@ -76,24 +76,24 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
 function HanziTreeNodeView({ node, radicalLabel }: { node: NonNullable<Detail["trees"][number]["tree"]>; radicalLabel: string }) {
   const leaf = !node.children?.length;
   return (
-    <div className="hanzi-tree-node flex min-w-0 flex-col items-center">
+    <div className="hanzi-tree-node" data-char={node.char || undefined}>
       {node.char && (
-        <div className="relative flex flex-col items-center">
+        <div className="hanzi-tree-value">
           {leaf && node.char !== "?"
-            ? <Link href={`/dictionary?q=${encodeURIComponent(node.char)}`} className={`hanzi text-lg leading-none ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</Link>
-            : <span className={`hanzi text-lg leading-none ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</span>}
-          {node.hanViet && <span className="mt-1 whitespace-nowrap text-[10px] font-semibold text-muted" lang="vi">{node.hanViet.toLocaleUpperCase("vi")}</span>}
-          {node.isRadical && <span data-testid="hanzi-tree-radical" className="absolute -right-3 -top-3 rounded-full bg-brand px-1.5 py-0.5 text-[9px] font-bold leading-none text-white">{radicalLabel}</span>}
+            ? <Link href={`/dictionary?q=${encodeURIComponent(node.char)}`} className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</Link>
+            : <span className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</span>}
+          {node.hanViet && <span className="hanzi-tree-reading" lang="vi">{node.hanViet.toLocaleUpperCase("vi")}</span>}
+          {node.isRadical && <span data-testid="hanzi-tree-radical" className="hanzi-tree-radical">{radicalLabel}</span>}
         </div>
       )}
       {node.children && node.children.length > 0 && (
-        <div className="hanzi-tree-children flex items-start justify-center">
+        <ul className="hanzi-tree-children">
           {node.children.map((child, index) => (
-            <div key={`${child.char}-${index}`} className="hanzi-tree-child flex min-w-0 flex-col items-center">
+            <li key={`${child.char}-${index}`} className="hanzi-tree-child">
               <HanziTreeNodeView node={child} radicalLabel={radicalLabel} />
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
@@ -462,7 +462,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       <section className="card space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 min-[360px]:flex-nowrap">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-            <h1 className="hanzi wrap-anywhere text-4xl font-medium leading-none sm:text-5xl lg:text-6xl" lang={traditional ? "zh-Hant" : "zh-Hans"}>
+            <h1 className={`hanzi whitespace-nowrap font-medium leading-none sm:text-5xl lg:text-6xl ${[...word.simplified].length > 2 ? "text-[clamp(1.25rem,6.5vw,1.875rem)]" : "text-3xl"}`} lang={traditional ? "zh-Hant" : "zh-Hans"}>
               {glyphHighlight(text, headerPlayback).map((glyph, i) => (
                 <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
               ))}
@@ -481,8 +481,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               catch { setCopyError(true); }
             }}>{copied ? <Check size={16} /> : <Copy size={16} />}<span className="sr-only">{copied ? t("copied") : t("copy")}</span></button>
             {word.traditional !== word.simplified && (
-              <button type="button" className="btn btn-ghost h-9 min-h-9 gap-1 !px-2 !py-1 text-xs" aria-label={traditional ? t("simplified") : t("traditional")} title={traditional ? t("simplified") : t("traditional")} aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>
-                <Languages size={14} /><span>{traditional ? t("simplified") : t("traditional")}</span>
+              <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 !p-0 sm:w-auto sm:!px-2 sm:!py-1" aria-label={traditional ? t("simplified") : t("traditional")} title={traditional ? t("simplified") : t("traditional")} aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>
+                <Languages size={14} /><span className="hidden sm:inline">{traditional ? t("simplified") : t("traditional")}</span>
               </button>
             )}
           </div>
@@ -504,7 +504,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 <span key={`${radical.char}-${index}`}>{index > 0 ? ", " : ""}<span className="hanzi" lang="zh-Hans">{radical.char}</span>{radical.hanViet && ` ${radical.hanViet.toLocaleUpperCase("vi")}`}</span>
               ))}
             </p>
-            <div className="hanzi-tree-scroller mt-3 flex min-w-0 flex-wrap items-start gap-6">
+            <div className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
               {word.trees.map(({ char, tree }, index) => tree
                 ? <HanziTreeNodeView key={`${char}-${index}`} node={tree} radicalLabel={t("radicalMark")} />
                 : <span key={`${char}-${index}`} className="hanzi text-lg">{char}</span>)}

@@ -146,32 +146,62 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
+  padding: 12px 10px 8px;
 }
+.hanzi-tree-node { display: flex; flex: none; flex-direction: column; align-items: center; }
+.hanzi-tree-value { display: flex; flex-direction: column; align-items: center; }
+.hanzi-tree-glyph { font-size: 22px; line-height: 1.1; }
+.hanzi-tree-scroller > .hanzi-tree-node > .hanzi-tree-value > .hanzi-tree-glyph { font-size: 28px; }
+.hanzi-tree-reading { margin-top: 3px; white-space: nowrap; font-size: 10px; font-weight: 600; color: var(--color-muted); }
+.hanzi-tree-radical { margin-top: 3px; border-radius: 9999px; background: var(--color-brand); padding: 2px 6px; color: white; font-size: 9px; font-weight: 700; line-height: 1; }
 .hanzi-tree-children {
   position: relative;
-  gap: 0.25rem;
-  padding-top: 0.5rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  list-style: none;
+  margin: 0;
+  padding: 14px 0 0;
+  gap: 0;
 }
 .hanzi-tree-children::before {
   content: "";
   position: absolute;
   top: 0;
   left: 50%;
-  height: 0.5rem;
+  height: 8px;
   border-left: 1px solid var(--color-line);
 }
 .hanzi-tree-child {
   position: relative;
-  border-top: 1px solid var(--color-line);
-  padding: 0.5rem 0.125rem 0;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 8px 0;
 }
-.hanzi-tree-child::before {
+.hanzi-tree-child::before, .hanzi-tree-child::after {
   content: "";
   position: absolute;
-  top: 0;
+  top: 8px;
+  right: 50%;
+  width: 50%;
+  height: 6px;
+  border-top: 1px solid var(--color-line);
+}
+.hanzi-tree-child::after {
+  right: auto;
   left: 50%;
-  height: 0.5rem;
   border-left: 1px solid var(--color-line);
+}
+.hanzi-tree-child:first-child::before { border: 0; }
+.hanzi-tree-child:last-child::after { border: 0; }
+.hanzi-tree-child:last-child::before { border-right: 1px solid var(--color-line); }
+.hanzi-tree-child:only-child::before, .hanzi-tree-child:only-child::after { display: none; }
+.hanzi-tree-children:has(> .hanzi-tree-child:only-child)::before { height: 14px; }
+@media (max-width: 639px) {
+  .word-detail-nav { width: 100%; box-sizing: content-box; }
+  .word-detail-nav-gooey { width: 100%; min-width: 100%; }
 }
 .word-card-snap-row {
   display: flex;

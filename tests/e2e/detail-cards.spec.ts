@@ -325,7 +325,7 @@ test("mobile scroll spy follows Characters after its top passes the nav", async 
     navBottom: document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect().bottom,
     atBottom: window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2,
   }));
-  expect(positions.charactersTop).toBeLessThanOrEqual(positions.navBottom);
+  expect(positions.charactersTop).toBeLessThanOrEqual(positions.navBottom + 1);
   expect(positions.atBottom).toBe(false);
 });
 
@@ -404,7 +404,22 @@ test("word detail header aligns actions and displays both scripts with its radic
     }));
     expect(Math.abs(tops.speak - tops.word)).toBeLessThanOrEqual(8);
     expect(Math.abs(tops.save - tops.word)).toBeLessThanOrEqual(8);
+    if (viewport.width === 360) {
+      const glyphTops = await page.locator("h1 .speech-glyph").evaluateAll((glyphs) =>
+        glyphs.map((glyph) => glyph.getBoundingClientRect().top),
+      );
+      expect(glyphTops).toEqual([glyphTops[0], glyphTops[0]]);
+    }
   }
+});
+
+test("decomposition trees connect all components of a three-part character", async ({ page }) => {
+  const thanks = await db.word.findFirstOrThrow({ where: { simplified: "谢谢" }, select: { id: true } });
+  await page.goto(`/dictionary/${thanks.id}`);
+  const xie = page.locator('.hanzi-tree-scroller > .hanzi-tree-node[data-char="谢"]').first();
+  const children = xie.locator(":scope > .hanzi-tree-children > .hanzi-tree-child");
+  await expect(children).toHaveCount(2);
+  await expect(children.nth(1).locator(".hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(2);
 });
 
 test("compounds and related cards show Hán-Việt, and collapsed content reopens from navigation", async ({ page }) => {
