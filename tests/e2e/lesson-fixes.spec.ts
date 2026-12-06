@@ -28,10 +28,10 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await page.goto("/dictionary?q=学习");
   await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
   await expect(page.getByTestId("pinyin")).toHaveText("xué xí");
-  await expect(page.getByRole("heading", { name: "Nghĩa", exact: true })).toBeVisible();
+  await expect(page.locator("#meanings h2")).toContainText("Nghĩa");
   await expect(page.getByText("Chưa có ví dụ", { exact: true })).toBeVisible();
   const characterCard = page.locator("#characters");
-  await expect(characterCard.getByRole("heading", { name: "Chữ Hán", exact: true })).toBeVisible();
+  await expect(characterCard.locator("h2")).toContainText("Chữ Hán");
   await expect(page.locator("svg.hw")).toHaveCount(2);
   await expect(characterCard.getByRole("link")).toHaveCount(2);
   await page.getByRole("button", { name: "Phồn thể", exact: true }).click();

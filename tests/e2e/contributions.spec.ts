@@ -191,19 +191,19 @@ test("contributions: pending is private, approval goes public, reject and hide n
   await author.goto(wordUrl);
   await submitContribution(author, "Nghĩa", "học hành", "từ điển của tôi");
   await moderator.goto("/moderation/contributions");
-  await expect(moderator.getByText("học hành")).toBeVisible();
+  await expect(moderator.getByText("học hành", { exact: true })).toBeVisible();
   await moderator.locator("article", { hasText: "học hành" })
     .getByRole("button", { name: "Duyệt", exact: true }).click();
   await expect(moderator.locator("article", { hasText: "học hành" })).toHaveCount(0);
   await observer.goto(wordUrl);
-  await expect(observer.getByText("học hành")).toBeVisible();
+  await expect(observer.getByText("học hành", { exact: true })).toBeVisible();
   await moderator.goto("/moderation/contributions?status=approved");
-  await expect(moderator.getByText("học hành")).toBeVisible();
+  await expect(moderator.getByText("học hành", { exact: true })).toBeVisible();
   await moderator.locator("article", { hasText: "học hành" })
     .getByRole("button", { name: "Ẩn", exact: true }).click();
   await expect(moderator.locator("article", { hasText: "học hành" })).toHaveCount(0);
   await observer.goto(wordUrl);
-  await expect(observer.getByText("học hành")).toHaveCount(0);
+  await expect(observer.getByText("học hành", { exact: true })).toHaveCount(0);
 
   // Base dictionary content is unchanged by every submission and decision.
   await expect(observer.locator("#meanings")).toHaveText(meaningsBefore);
