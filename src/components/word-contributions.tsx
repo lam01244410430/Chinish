@@ -308,7 +308,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
     <section id="contributions" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("title")}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-bold">{t("titleCount", { count: total })}</h2>
-        <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 p-0" aria-expanded={!collapsed} aria-controls="contributions-content"
+        <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 !p-0" aria-expanded={!collapsed} aria-controls="contributions-content"
           aria-label={collapsed ? expandLabel : collapseLabel} title={collapsed ? expandLabel : collapseLabel} onClick={onToggleCollapse}>
           <ChevronDown size={18} className={`transition-transform ${collapsed ? "" : "rotate-180"}`} />
         </button>

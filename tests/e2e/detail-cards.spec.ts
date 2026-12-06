@@ -378,7 +378,7 @@ test("small wheel scrolls activate examples and related sections", async ({ page
   }
 
   expect(activeSections.has("#examples")).toBe(true);
-  expect(activeSections.has("#related")).toBe(true);
+  await expect(page.locator('.word-detail-nav a[href="#related"]')).toHaveAttribute("aria-current", "true");
 });
 
 test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px", async ({ page }) => {
@@ -453,6 +453,23 @@ test("long headwords wrap before header actions on narrow screens", async ({ pag
       };
     });
     expect(boxes.wordRight).toBeLessThanOrEqual(boxes.actionsLeft);
+  }
+});
+
+test("section collapse toggles keep their chevrons visible at mobile and desktop widths", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  for (const viewport of [{ width: 360, height: 780 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/dictionary/${learning.id}`);
+    const widths = await page.locator('button[aria-controls$="-content"][aria-expanded]').evaluateAll((buttons) =>
+      buttons.map((button) => button.querySelector("svg")?.getBoundingClientRect().width ?? 0),
+    );
+    expect(widths.length).toBeGreaterThan(0);
+    expect(widths.every((width) => width >= 12)).toBe(true);
+    const contributionToggle = page.locator('#contributions button[aria-controls="contributions-content"]');
+    await expect(contributionToggle).toBeVisible();
+    await contributionToggle.scrollIntoViewIfNeeded();
+    await capture(page, `section-toggles-${viewport.width}.png`);
   }
 });
 
