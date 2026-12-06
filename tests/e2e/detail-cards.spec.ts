@@ -343,7 +343,7 @@ test("search input remains clickable beneath the Gooey navigation padding", asyn
   await page.goto(`/dictionary/${learning.id}`);
   const search = page.locator('input[type="search"]').first();
 
-  for (const [width, height] of [[1440, 900], [320, 568]]) {
+  for (const { width, height } of [{ width: 1440, height: 900 }, { width: 320, height: 568 }]) {
     await page.setViewportSize({ width, height });
     const box = await search.boundingBox();
     expect(box).not.toBeNull();
