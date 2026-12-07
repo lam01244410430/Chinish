@@ -7,7 +7,8 @@ import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, 
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { assignExamplesToMeanings, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
-import { normalizeWordPos, posSectionId, posTranslationKey } from "@/lib/pos";
+import { browseTypeForPos, normalizeWordPos, posSectionId, posTranslationKey } from "@/lib/pos";
+import type { BrowseWordType } from "@/lib/word-types";
 import { isTatoebaSource, TATOEBA_LICENSE_URL, tatoebaAuthors, tatoebaSentenceId, tatoebaSentenceUrl } from "@/lib/tatoeba-display";
 import { buildWordTocEntries, wordTocHref, type WordTocEntry } from "@/lib/word-toc";
 import { HskBadge } from "./hsk-badge";
@@ -131,8 +132,8 @@ function HanziTreeNodeView({
   );
 }
 
-function SectionHeading({ id, label, count, expanded, onToggle }: {
-  id: string; label: string; count: number; expanded: boolean; onToggle: () => void;
+function SectionHeading({ id, label, count, expanded, onToggle, action }: {
+  id: string; label: string; count: number; expanded: boolean; onToggle: () => void; action?: ReactNode;
 }) {
   const t = useTranslations("word");
   return (
@@ -140,10 +141,13 @@ function SectionHeading({ id, label, count, expanded, onToggle }: {
       <h2 className="flex min-w-0 items-center gap-2 font-bold">
         <span>{label}</span>{" "}<span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>
       </h2>
-      <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 !p-0" aria-expanded={expanded} aria-controls={`${id}-content`}
-        aria-label={expanded ? t("collapseSection") : t("expandSection")} title={expanded ? t("collapseSection") : t("expandSection")} onClick={onToggle}>
-        <ChevronDown size={18} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
-      </button>
+      <div className="flex shrink-0 items-center gap-2">
+        {action}
+        <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 !p-0" aria-expanded={expanded} aria-controls={`${id}-content`}
+          aria-label={expanded ? t("collapseSection") : t("expandSection")} title={expanded ? t("collapseSection") : t("expandSection")} onClick={onToggle}>
+          <ChevronDown size={18} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -194,8 +198,9 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
   );
 }
 
-export function WordDetail({ word, characters, related, compounds, alternates, sameSpelling, saved, signedIn, contributions }: {
+export function WordDetail({ word, characters, related, compounds, alternates, sameSpelling, saved, signedIn, contributions, allowedBrowseTypes }: {
   word: Detail; characters: WordSummary[]; related: WordSummary[]; compounds: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean; signedIn: boolean;
+  allowedBrowseTypes: BrowseWordType[];
   contributions?: ReactNode;
 }) {
   const t = useTranslations("word");
@@ -208,6 +213,25 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const posLabel = (pos: string) => {
     const key = `pos.${posTranslationKey(pos)}`;
     return tDictionary.has(key) ? tDictionary(key) : pos;
+  };
+  const browseLinksForPos = (positions: string[]) => {
+    const types = [...new Set(positions
+      .map(browseTypeForPos)
+      .filter((type): type is BrowseWordType => type !== null && allowedBrowseTypes.includes(type)))];
+    if (!types.length) return null;
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-x-2">
+        {types.map((type) => (
+          <Link
+            key={type}
+            href={`/dictionary?mode=results&type=${type}`}
+            className="text-xs font-semibold text-brand underline underline-offset-2"
+          >
+            {t("viewAllType", { type: posLabel(type) })}
+          </Link>
+        ))}
+      </div>
+    );
   };
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
   const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
@@ -826,6 +850,14 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           <span className="text-xs font-semibold text-muted">{t("level")}:</span>
           <HskBadge level={word.hskLevel} />
         </div>
+        {[...word.simplified].length === 1 && (
+          <Link
+            href={`/dictionary?q=${encodeURIComponent(word.simplified)}&mode=results`}
+            className="text-sm font-semibold text-brand underline underline-offset-2"
+          >
+            {t("browseCharacter", { character: word.simplified })}
+          </Link>
+        )}
         {copyError && <span role="status" className="text-sm text-brand-dark">{t("copyError")}</span>}
       </section>
 
@@ -852,7 +884,14 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         const includesLegacyMeanings = group === inferredSenseGroup && legacyMeanings.length > 0 && !legacyPosGroup;
         return (
           <section key={id} id={id} tabIndex={-1} className="word-meanings-card card space-y-5 p-4 sm:p-6">
-            <SectionHeading id={id} label={group.label ?? posLabel(group.pos)} count={group.senses.length} expanded={!isCollapsed(id)} onToggle={() => toggleSection(id)} />
+            <SectionHeading
+              id={id}
+              label={group.label ?? posLabel(group.pos)}
+              count={group.senses.length}
+              expanded={!isCollapsed(id)}
+              onToggle={() => toggleSection(id)}
+              action={browseLinksForPos(group === inferredSenseGroup ? inferredWordPos : [group.pos])}
+            />
             {id === firstMeaningTargetId && meaningsAlias}
             {posAliases(id)}
             <div id={`${id}-content`} hidden={isCollapsed(id)}>
@@ -872,6 +911,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             count={legacyMeanings.length}
             expanded={!isCollapsed(posSectionId(legacyPosGroup.pos))}
             onToggle={() => toggleSection(posSectionId(legacyPosGroup.pos))}
+            action={browseLinksForPos(inferredWordPos)}
           />
           {posSectionId(legacyPosGroup.pos) === firstMeaningTargetId && meaningsAlias}
           {posAliases(posSectionId(legacyPosGroup.pos))}
