@@ -29,10 +29,10 @@ describe("import", () => {
       "1": 500, "2": 772, "3": 973, "4": 1000, "5": 1071, "6": 1140, "7-9": 5636,
     });
   });
-  it("stores no example sentences (no approved source has any)", async () => {
-    // Scoped to non-test rows: sense/relation fixtures in this file create
-    // examples with source "test", so a global count would be order-sensitive.
-    expect(await db.example.count({ where: { source: { not: "test" } } })).toBe(0);
+  it("stores the approved Tatoeba sentence sources", async () => {
+    expect(await db.example.count({ where: { source: "tatoeba" } })).toBeGreaterThan(0);
+    expect(await db.example.count({ where: { source: "tatoeba-via-en" } })).toBeGreaterThan(0);
+    expect(await db.example.count({ where: { source: { notIn: ["test", "tatoeba", "tatoeba-via-en"] } } })).toBe(0);
   });
 });
 
