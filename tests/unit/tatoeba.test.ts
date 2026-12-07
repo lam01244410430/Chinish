@@ -83,6 +83,17 @@ describe("Tatoeba import", () => {
     expect(result.fallbackSentences).toBe(1);
   });
 
+  it("matches tone-marked dictionary readings against aligned numbered syllables", () => {
+    const result = buildTatoebaExamples([
+      { id: "bu-tai", simplified: "不太", pinyinNumbered: "bù tài", hskLevel: 2 },
+    ], [sentence("75", {
+      cmnText: "我不太饿",
+      hans: "我不太饿",
+      latn: "Wo3 bu4 tai4 e4",
+    })]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["bu-tai"]);
+  });
+
   it("falls back to lowercase readings and retains the specified direct-first cap order", () => {
     const result = buildTatoebaExamples([
       { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },

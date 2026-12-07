@@ -1,4 +1,4 @@
-import { numberedToMarks } from "./pinyin";
+import { numberedToMarks, pinyinToNumbered } from "./pinyin";
 import { isTatoebaSource, tatoebaSentenceId } from "./tatoeba-display";
 
 export type TatoebaSentence = {
@@ -245,17 +245,19 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
           : null;
 
         const pinyinMatches = candidates.filter((word) => {
+          const numbered = pinyinToNumbered(word.pinyinNumbered).replace(/ /g, "");
           if (positionalSyllables) {
-            return sameSyllables(pinyinSyllables(word.pinyinNumbered.replace(/ /g, "")), positionalSyllables, false);
+            return sameSyllables(pinyinSyllables(numbered), positionalSyllables, false);
           }
-          const reading = normalizeTatoebaPinyin(word.pinyinNumbered.replace(/ /g, ""));
+          const reading = normalizeTatoebaPinyin(numbered);
           return runs.lower.has(reading.toLowerCase());
         });
         const exactMatches = pinyinMatches.filter((word) => {
+          const numbered = pinyinToNumbered(word.pinyinNumbered).replace(/ /g, "");
           if (positionalSyllables) {
-            return sameSyllables(pinyinSyllables(word.pinyinNumbered.replace(/ /g, "")), positionalSyllables, true);
+            return sameSyllables(pinyinSyllables(numbered), positionalSyllables, true);
           }
-          return runs.exact.has(normalizeTatoebaPinyin(word.pinyinNumbered.replace(/ /g, "")));
+          return runs.exact.has(normalizeTatoebaPinyin(numbered));
         });
         let selected = exactMatches.length
           ? exactMatches
