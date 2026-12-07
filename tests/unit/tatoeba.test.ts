@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTatoebaExamples, normalizeTatoebaPinyin, parseTatoebaSubset, sortTatoebaExamples, tatoebaPinyinMarks, type TatoebaSentence } from "@/lib/tatoeba";
-import { TATOEBA_LICENSE_URL, tatoebaSentenceUrl } from "@/lib/tatoeba-display";
+import { TATOEBA_LICENSE_URL, tatoebaAuthors, tatoebaSentenceUrl } from "@/lib/tatoeba-display";
 
 const sentence = (cmnId: string, overrides: Partial<TatoebaSentence> = {}): TatoebaSentence => ({
   cmnId,
@@ -40,6 +40,37 @@ describe("Tatoeba import", () => {
   it("builds the Tatoeba sentence and licence URLs", () => {
     expect(tatoebaSentenceUrl("42")).toBe("https://tatoeba.org/sentences/show/42");
     expect(TATOEBA_LICENSE_URL).toBe("https://creativecommons.org/licenses/by/2.0/fr/");
+  });
+
+  it("includes the English translator once in direct and via-English attribution", () => {
+    const [direct] = buildTatoebaExamples([
+      { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },
+    ], [sentence("76", {
+      cmnText: "学",
+      hans: "学",
+      latn: "xue2",
+      vieId: "5678",
+      engId: "123",
+      engText: "study",
+      engAuthor: "EnglishAuthor",
+    })]).rows;
+    expect(direct?.translationEn).toBe("study");
+    expect(direct?.sourceRef).toContain("eng#123 EnglishAuthor");
+    expect(tatoebaAuthors(direct?.sourceRef ?? null)).toContain("EnglishAuthor");
+
+    const [viaEnglish] = buildTatoebaExamples([
+      { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },
+    ], [sentence("77", {
+      cmnText: "学",
+      hans: "学",
+      latn: "xue2",
+      vieId: "5679",
+      viaEngId: "456",
+      engId: "456",
+      engAuthor: "EnglishAuthor",
+    })]).rows;
+    expect(viaEnglish?.sourceRef.match(/eng#456/g)).toHaveLength(1);
+    expect(tatoebaAuthors(viaEnglish?.sourceRef ?? null)).toEqual(["author", "translator", "EnglishAuthor"]);
   });
 
   it("sorts ambiguous candidates by id and prefers HSK-levelled words", () => {

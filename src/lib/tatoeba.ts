@@ -180,10 +180,11 @@ function startsLowercase(value: string): boolean {
 
 function exampleSourceRef(sentence: TatoebaSentence): string {
   const ref = (language: string, id: string, author: string) => `${language}#${id}${author ? ` ${author}` : ""}`;
+  const englishId = sentence.viaEngId || sentence.engId;
   return [
     ref("cmn", sentence.cmnId, sentence.cmnAuthor),
     ref("vie", sentence.vieId, sentence.vieAuthor),
-    ...(sentence.viaEngId ? [ref("eng", sentence.viaEngId, sentence.engAuthor)] : []),
+    ...(englishId ? [ref("eng", englishId, sentence.engAuthor)] : []),
   ].join("; ");
 }
 

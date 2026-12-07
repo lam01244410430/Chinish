@@ -70,6 +70,7 @@ test("学习 examples appear under a matching Vietnamese meaning with pinyin and
   await expect(example.getByRole("link", { name: "#4673805" })).toHaveAttribute("href", tatoebaSentenceUrl("4673805"));
   await expect(example).toContainText("Tatoeba");
   await expect(example).toContainText("McMeao");
+  await expect(example).toContainText("CK");
   await expect(example.getByRole("link", { name: "CC BY 2.0 FR" })).toHaveAttribute("href", TATOEBA_LICENSE_URL);
   await example.scrollIntoViewIfNeeded();
   await capture(page, "learning-1440x900.png");
