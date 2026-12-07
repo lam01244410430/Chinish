@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldText, hasHan, numberedToMarks, pinyinPlain, pinyinToNumbered, toGlosses } from "@/lib/pinyin";
+import { foldText, hasHan, numberedToMarks, pinyinPlain, toGlosses } from "@/lib/pinyin";
 import { generateExercises, isCorrect, seededRng, type LessonWordData } from "@/server/exercises";
 import { lessonStatuses, planLevel } from "@/server/path-plan";
 import { newCard, rate } from "@/server/srs";
@@ -13,11 +13,6 @@ describe("pinyin", () => {
     expect(numberedToMarks("ba4 ba5")).toBe("bà ba");
     expect(numberedToMarks("liu2")).toBe("liú");
     expect(numberedToMarks("gui4")).toBe("guì");
-  });
-  it("converts marked and neutral syllables to numbered pinyin", () => {
-    expect(pinyinToNumbered("bù tài")).toBe("bu4 tai4");
-    expect(pinyinToNumbered("nǚ ma")).toBe("nü3 ma5");
-    expect(pinyinToNumbered("ma3")).toBe("ma3");
   });
   it("normalises pinyin and text for search", () => {
     expect(pinyinPlain("ni3 hao3")).toBe("nihao");

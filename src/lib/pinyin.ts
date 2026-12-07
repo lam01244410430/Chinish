@@ -48,18 +48,6 @@ export function numberedToMarks(numbered: string): string {
   return numbered.split(" ").map(markSyllable).join(" ");
 }
 
-/** Convert tone-marked or neutral pinyin syllables to numbered form, preserving existing tone numbers. */
-export function pinyinToNumbered(pinyin: string): string {
-  return pinyin.normalize("NFC").replace(/[\p{Script=Latin}:]+[1-5]?/gu, (syllable) => {
-    if (/[1-5]$/.test(syllable)) return syllable;
-    const body = syllable
-      .normalize("NFD")
-      .replace(/[\u0304\u0301\u030c\u0300]/g, "")
-      .normalize("NFC");
-    return `${body}${toneOf(syllable)}`;
-  });
-}
-
 /** Lowercase, no tones, no spaces, `ü` -> `v`. Works for numbered and marked pinyin. */
 export function pinyinPlain(pinyin: string): string {
   return pinyin

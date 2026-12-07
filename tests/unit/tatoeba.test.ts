@@ -156,6 +156,31 @@ describe("Tatoeba import", () => {
     expect(result.rows.map(({ wordId }) => wordId)).toEqual(["bu-tai", "bu-tai"]);
   });
 
+  it("matches joined marked readings by letters and non-neutral tones", () => {
+    const result = buildTatoebaExamples([
+      { id: "fei-wang", simplified: "飞往", pinyinNumbered: "fēiwǎng", hskLevel: 2 },
+    ], [
+      sentence("78", { cmnText: "飞往", hans: "飞往", latn: "fei1wang3" }),
+      sentence("79", { cmnText: "飞往", hans: "飞往", latn: "fei1 wang3" }),
+      sentence("80", { cmnText: "飞往", hans: "飞往", latn: "fei1wang2" }),
+      sentence("81", { cmnText: "飞往", hans: "飞往", latn: "Fei1 Wang3 Taro1" }),
+    ]);
+    expect(result.rows.map(({ id }) => id)).toEqual([
+      "tatoeba-78-fei-wang",
+      "tatoeba-79-fei-wang",
+      "tatoeba-81-fei-wang",
+    ]);
+    expect(result.alignedSentences).toBe(3);
+    expect(result.fallbackSentences).toBe(1);
+  });
+
+  it("ignores neutral tones when matching marked dictionary readings", () => {
+    const result = buildTatoebaExamples([
+      { id: "dong-xi", simplified: "东西", pinyinNumbered: "dōngxi", hskLevel: 1 },
+    ], [sentence("82", { cmnText: "东西", hans: "东西", latn: "dong1xi5" })]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["dong-xi"]);
+  });
+
   it("falls back to lowercase readings and retains the specified direct-first cap order", () => {
     const result = buildTatoebaExamples([
       { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },

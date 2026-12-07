@@ -1,4 +1,4 @@
-import { numberedToMarks, pinyinToNumbered } from "./pinyin";
+import { numberedToMarks } from "./pinyin";
 import { isTatoebaSource, tatoebaSentenceId } from "./tatoeba-display";
 
 export type TatoebaSentence = {
@@ -166,6 +166,55 @@ function pinyinSyllables(value: string): string[] {
   return (value.match(/[A-Za-zü:]+[1-5]/g) ?? []).map(normalizeTatoebaPinyin);
 }
 
+type PinyinSignature = { letters: string; tones: number[] };
+
+const PINYIN_TONE_MARKS: Record<string, number> = {
+  "\u0304": 1,
+  "\u0301": 2,
+  "\u030c": 3,
+  "\u0300": 4,
+};
+
+function pinyinLetters(value: string): string {
+  const characters = Array.from(value.normalize("NFD"));
+  let letters = "";
+  for (let index = 0; index < characters.length; index++) {
+    const character = characters[index]!;
+    if (!/\p{Script=Latin}/u.test(character)) continue;
+    let next = index + 1;
+    let hasDiaeresis = false;
+    while (next < characters.length && /\p{M}/u.test(characters[next]!)) {
+      if (characters[next] === "\u0308") hasDiaeresis = true;
+      next++;
+    }
+    if (character.toLowerCase() === "u" && (hasDiaeresis || characters[next] === ":")) {
+      letters += character === character.toUpperCase() ? "V" : "v";
+      if (characters[next] === ":") next++;
+    } else {
+      letters += character;
+    }
+    index = next - 1;
+  }
+  return letters;
+}
+
+function pinyinSignature(value: string): PinyinSignature {
+  const tones = /[1-5]/.test(value)
+    ? [...value.matchAll(/[1-4]/g)].map((match) => Number(match[0]))
+    : [...value.normalize("NFD")].flatMap((character) =>
+      PINYIN_TONE_MARKS[character] ? [PINYIN_TONE_MARKS[character]!] : [],
+    );
+  return { letters: pinyinLetters(value), tones };
+}
+
+function samePinyinSignature(left: PinyinSignature, right: PinyinSignature, caseSensitive: boolean): boolean {
+  const leftLetters = caseSensitive ? left.letters : left.letters.toLowerCase();
+  const rightLetters = caseSensitive ? right.letters : right.letters.toLowerCase();
+  return leftLetters === rightLetters
+    && left.tones.length === right.tones.length
+    && left.tones.every((tone, index) => tone === right.tones[index]);
+}
+
 function pinyinSegmentBoundaries(latn: string): Set<number> {
   const boundaries = new Set([0]);
   let syllableCount = 0;
@@ -226,6 +275,7 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
     else bySimplified.set(word.simplified, [word]);
   }
   for (const candidates of bySimplified.values()) candidates.sort((left, right) => compareText(left.id, right.id));
+  const readings = new Map(words.map((word) => [word.id, pinyinSignature(word.pinyinNumbered)]));
 
   const attached = new Map<string, TatoebaSentence[]>();
   let attachmentsBeforeCap = 0;
@@ -233,6 +283,10 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
   let fallbackSentences = 0;
   for (const sentence of sentences) {
     const runs = pinyinRuns(sentence.latn);
+    const runSignatures = {
+      exact: [...runs.exact].map(pinyinSignature),
+      lower: [...runs.lower].map(pinyinSignature),
+    };
     const characters = Array.from(sentence.hans);
     const syllables = pinyinSyllables(sentence.latn);
     const hanPositions = characters.flatMap((character, index) =>
@@ -261,21 +315,19 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
         const positionalSyllables = isAligned
           ? syllables.slice(hanIndex!, hanIndex! + length).map(normalizeTatoebaPinyin)
           : null;
+        const positionalReading = positionalSyllables
+          ? pinyinSignature(positionalSyllables.join(""))
+          : null;
 
         const pinyinMatches = candidates.filter((word) => {
-          const numbered = pinyinToNumbered(word.pinyinNumbered).replace(/ /g, "");
-          if (positionalSyllables) {
-            return sameSyllables(pinyinSyllables(numbered), positionalSyllables, false);
-          }
-          const reading = normalizeTatoebaPinyin(numbered);
-          return runs.lower.has(reading.toLowerCase());
+          const reading = readings.get(word.id)!;
+          if (positionalReading) return samePinyinSignature(reading, positionalReading, false);
+          return runSignatures.lower.some((run) => samePinyinSignature(reading, run, false));
         });
         const exactMatches = pinyinMatches.filter((word) => {
-          const numbered = pinyinToNumbered(word.pinyinNumbered).replace(/ /g, "");
-          if (positionalSyllables) {
-            return sameSyllables(pinyinSyllables(numbered), positionalSyllables, true);
-          }
-          return runs.exact.has(normalizeTatoebaPinyin(numbered));
+          const reading = readings.get(word.id)!;
+          if (positionalReading) return samePinyinSignature(reading, positionalReading, true);
+          return runSignatures.exact.some((run) => samePinyinSignature(reading, run, true));
         });
         let selected = exactMatches.length
           ? exactMatches
