@@ -12,6 +12,8 @@ let attachedOnlyId = "";
 let bareId = "";
 let usageId = "";
 let multiPosWordId = "";
+let nullPosMultiWordId = "";
+let legacyMultiPosWordId = "";
 let multiPosSenseIds: string[] = [];
 const screenshotDir = process.env.WIDE_SCREENSHOT_DIR;
 
@@ -38,12 +40,12 @@ function navLink(page: Page, href: string) {
 }
 
 test.beforeAll(async () => {
-  const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
+  const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string, pos: string[] = []) =>
     db.word.create({
       data: {
         id: `card-${stamp}-${suffix}`, simplified, traditional: simplified,
         pinyinNumbered, pinyinMarks, pinyinPlain: pinyinNumbered.replace(/[0-9 ]/g, ""),
-        pos: [], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [],
+        pos, meaningEn: [], meaningVi: [], glossEn: [], glossVi: [],
         searchEn: "", searchVi: "", source: "test",
       },
     });
@@ -101,6 +103,43 @@ test.beforeAll(async () => {
   const bare = await mk("bare", "测子", "ce4 zi3", "cè zǐ");
   bareId = bare.id;
 
+  const nullPosMulti = await mk("null-pos-multi", "测卯", "ce4 mao3", "cè mǎo", ["V", "N"]);
+  const nullPosSenseIds = [`card-${stamp}-null-pos-sense-1`, `card-${stamp}-null-pos-sense-2`];
+  await db.wordSense.createMany({
+    data: nullPosSenseIds.map((id, index) => ({
+      id,
+      wordId: nullPosMulti.id,
+      ordinal: index + 1,
+      pos: null,
+      meaningVi: `nghĩa thử ${index + 1}`,
+      meaningEn: `test meaning ${index + 1}`,
+      source: "detail-cards-e2e",
+      sourceRef: `null-pos-${index + 1}`,
+    })),
+  });
+  nullPosMultiWordId = nullPosMulti.id;
+  multiPosSenseIds.push(...nullPosSenseIds);
+
+  const legacyPosMulti = await db.word.create({
+    data: {
+      id: `card-${stamp}-legacy-pos-multi`,
+      simplified: "测辰",
+      traditional: "测辰",
+      pinyinNumbered: "ce4 chen2",
+      pinyinMarks: "cè chén",
+      pinyinPlain: "cechen",
+      pos: ["V", "N"],
+      meaningEn: ["legacy test meaning"],
+      meaningVi: ["nghĩa cũ"],
+      glossEn: [],
+      glossVi: [],
+      searchEn: "",
+      searchVi: "",
+      source: "test",
+    },
+  });
+  legacyMultiPosWordId = legacyPosMulti.id;
+
   // A classifier note in the legacy meanings: usage card, then related.
   const usage = await db.word.create({
     data: {
@@ -133,7 +172,7 @@ test.beforeAll(async () => {
     })),
   });
   multiPosWordId = development.id;
-  multiPosSenseIds = developmentSenses.map(({ id }) => id);
+  multiPosSenseIds.push(...developmentSenses.map(({ id }) => id));
 });
 test.afterAll(async () => {
   await db.wordSense.deleteMany({ where: { id: { in: multiPosSenseIds } } });
@@ -147,7 +186,7 @@ test("detail cards render in order with numbered senses, relations and highlight
 
   // Main-column order; the characters card is the final side-rail section.
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
-  expect(order.slice(0, 4)).toEqual(["meanings", "examples", "synonyms", "antonyms"]);
+  expect(order.slice(0, 5)).toEqual(["vocabulary", "meanings", "examples", "synonyms", "antonyms"]);
   expect(order.at(-1)).toBe("characters");
   await expect(page.locator("#characters")).toHaveCount(1);
 
@@ -278,6 +317,31 @@ test("keyboard jump activates and focuses a detail section", async ({ page }) =>
   await expect(page).toHaveURL(wordUrl);
 });
 
+test("vocabulary is first on desktop and mobile and returns the page to the header", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const desktopLinks = page.locator(".word-detail-nav-sidebar a[href]");
+  await expect(desktopLinks.first()).toHaveAttribute("href", "#vocabulary");
+  await expect(desktopLinks.first()).toHaveText("Từ vựng");
+
+  await page.evaluate(() => window.scrollTo({ top: 1500, behavior: "instant" }));
+  const vocabularyLink = navLink(page, "#vocabulary");
+  await vocabularyLink.click();
+  await expect(page.locator("#vocabulary")).toBeFocused();
+  await expect(page).toHaveURL(/#vocabulary$/);
+  await expect.poll(async () => page.evaluate(() => {
+    const vocabulary = document.querySelector("#vocabulary")!.getBoundingClientRect().top;
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(vocabulary - headerBottom);
+  })).toBeLessThanOrEqual(4);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const mobileLinks = page.locator(".word-detail-nav a[href]");
+  await expect(mobileLinks.first()).toHaveAttribute("href", "#vocabulary");
+  await expect(mobileLinks.first()).toHaveText("Từ vựng");
+});
+
 test("section navigation scrolls, tracks the active section, and restores the previous hash", async ({ page }) => {
   await page.goto(`/dictionary/${cardWordId}#pos-noun`);
   const examplesLink = navLink(page, "#examples");
@@ -314,6 +378,7 @@ test("section navigation scrolls, tracks the active section, and restores the pr
 test("multi-POS meanings have localized navigation anchors", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${multiPosWordId}`);
+  await expect(page.locator(".word-detail-nav-sidebar a[href]").first()).toHaveAttribute("href", "#vocabulary");
   const posLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
   await expect(posLinks).toHaveText(["Danh từ", "Động từ"]);
   await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
@@ -325,6 +390,35 @@ test("multi-POS meanings have localized navigation anchors", async ({ page }) =>
     const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
     return Math.abs(heading - headerBottom);
   })).toBeLessThanOrEqual(4);
+});
+
+test("null-POS multi-POS words link separately to one heading and share active state", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${nullPosMultiWordId}`);
+  const posLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await expect(posLinks).toHaveText(["Động từ", "Danh từ"]);
+  await expect(posLinks.nth(0)).toHaveAttribute("href", "#pos-verb");
+  await expect(posLinks.nth(1)).toHaveAttribute("href", "#pos-noun");
+  await expect(page.locator("#pos-verb")).toContainText("Động từ · Danh từ");
+  await expect(page.locator("#pos-noun")).toHaveCount(1);
+
+  await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
+  await posLinks.nth(1).click();
+  await expect(page).toHaveURL(/#pos-noun$/);
+  await expect(page.locator("#pos-verb")).toBeFocused();
+  await expect(posLinks.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(posLinks.nth(1)).toHaveAttribute("aria-current", "true");
+});
+
+test("legacy multi-POS headings provide aliases for each word type", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${legacyMultiPosWordId}`);
+  const posLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await expect(posLinks).toHaveText(["Động từ", "Danh từ"]);
+  await posLinks.nth(1).click();
+  await expect(page).toHaveURL(/#pos-noun$/);
+  await expect(posLinks.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(posLinks.nth(1)).toHaveAttribute("aria-current", "true");
 });
 
 test("word POS supplies a category when its senses have no POS", async ({ page }) => {
@@ -351,7 +445,7 @@ test("traditional practice cards retain repeated characters with distinct readin
   await expect(cards.nth(5).getByText("dīng", { exact: true })).toBeVisible();
 });
 
-test("desktop LineSidebar remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
+test("desktop Block TOC remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);
   const sidebar = page.locator(".word-detail-nav-sidebar");
@@ -374,7 +468,7 @@ test("desktop LineSidebar remains sticky and shares active state with mobile Goo
   await page.evaluate(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   });
-  await expect.poll(async () => navLink(page, "#pos-noun").getAttribute("aria-current")).toBe("true");
+  await expect.poll(async () => navLink(page, "#vocabulary").getAttribute("aria-current")).toBe("true");
   await page.evaluate(() => document.querySelector("#related")!.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect.poll(async () => relatedLink.getAttribute("aria-current")).toBe("true");
 
@@ -822,8 +916,13 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   // No senses and no legacy meanings: the empty-meanings state.
   await page.goto(`/dictionary/${bareId}`);
   await expect(page.locator("#meanings").getByText("Chưa có nghĩa.")).toBeVisible();
-  await expect(navLink(page, "#meanings")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
   await expect(page.locator(`${navSelector(page)} a[href^="#pos-"]`)).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(0);
+  await expect(page.locator('.word-detail-nav a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
 
   // A classifier note produces the usage card, before the related-words card.
   await page.goto(`/dictionary/${usageId}`);
@@ -846,16 +945,24 @@ test("capture requested word-detail layouts", async ({ page }) => {
   await page.goto(`/dictionary/${multiPosWordId}`);
   await expect(page.locator(".word-detail-nav-sidebar")).toBeVisible();
   await expect(page.locator(".word-detail-nav")).toBeHidden();
-  await page.screenshot({ path: `${screenshotDir}/multi-pos-1440x900.png` });
-  await page.evaluate(() => {
-    document.body.style.paddingBottom = "1200px";
-    window.scrollTo({ top: 1500, behavior: "instant" });
-  });
-  await page.waitForTimeout(150);
-  await page.screenshot({ path: `${screenshotDir}/multi-pos-mid-1440x900.png` });
+  const developmentPosLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await developmentPosLinks.nth(1).click();
+  await expect(developmentPosLinks.nth(1)).toHaveAttribute("aria-current", "true");
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/development-second-pos-1440x900.png` });
+
+  await page.goto(`/dictionary/${nullPosMultiWordId}`);
+  const nullPosLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await nullPosLinks.nth(1).click();
+  await expect(nullPosLinks.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(nullPosLinks.nth(1)).toHaveAttribute("aria-current", "true");
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/null-pos-multi-1440x900.png` });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${learning.id}`);
+  await expect(page.locator(".word-detail-nav-sidebar a[href]").first()).toHaveAttribute("href", "#vocabulary");
+  await expect(page.locator(".word-detail-nav-sidebar a[href]").first()).toHaveText("Từ vựng");
   await page.evaluate(async () => { await document.fonts.ready; });
   await page.screenshot({ path: `${screenshotDir}/learning-1440x900-collapsed.png` });
   await expandHanziTree(page);
@@ -864,6 +971,8 @@ test("capture requested word-detail layouts", async ({ page }) => {
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/dictionary/${learning.id}`);
+  await expect(page.locator(".word-detail-nav a[href]").first()).toHaveAttribute("href", "#vocabulary");
+  await expect(page.locator(".word-detail-nav a[href]").first()).toHaveText("Từ vựng");
   await page.evaluate(async () => { await document.fonts.ready; });
   await expectNoHorizontalOverflow(page);
   await page.screenshot({ path: `${screenshotDir}/learning-390x844-collapsed.png` });

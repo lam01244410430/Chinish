@@ -8,6 +8,7 @@ import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { normalizeWordPos, posSectionId, posTranslationKey } from "@/lib/pos";
+import { buildWordTocEntries, wordTocHref, type WordTocEntry } from "@/lib/word-toc";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
 import { SpeakButton } from "./speak-button";
@@ -15,7 +16,7 @@ import { TonePinyin } from "./tone-pinyin";
 import { HanziStroke } from "./hanzi-stroke";
 import { WordRow } from "./word-row";
 import GooeyNav from "./reactbits/gooey-nav";
-import LineSidebar from "./reactbits/line-sidebar";
+import { TOCItems } from "./fumadocs/toc-block";
 
 function useGooeyNavColors() {
   const [colors, setColors] = useState<{ brand?: string; white?: string }>({});
@@ -29,6 +30,7 @@ function useGooeyNavColors() {
 }
 
 type ExampleDTO = Detail["examples"][number];
+type WordTocLink = WordTocEntry & { href: string };
 
 function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: Detail; locale: string }) {
   const parts = highlightWordInExample(example.textZh, word.simplified, word.traditional);
@@ -201,7 +203,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const wordDetailGridRef = useRef<HTMLDivElement>(null);
   const stickyNavRef = useRef<HTMLDivElement>(null);
   const navScrollRef = useRef<HTMLDivElement>(null);
-  const sectionsRef = useRef<{ id: string; label: string }[]>([]);
+  const sectionsRef = useRef<WordTocLink[]>([]);
   const stickyOffsetRef = useRef(0);
   const scrollSpyPausedRef = useRef(false);
   const lastClickedSectionRef = useRef<number | null>(null);
@@ -280,27 +282,50 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     && !senseGroups.some((group) => group.pos === inferredWordPosGroup.pos)
     ? inferredWordPosGroup
     : null;
-  const posSections = [
-    ...senseGroups
-      .filter((group): group is { pos: string; label?: string; senses: WordSenseDetail[] } => group.pos !== null)
-      .map((group) => ({ id: posSectionId(group.pos), label: group.label ?? posLabel(group.pos) })),
-    ...(legacyPosGroup
-      ? [{ id: posSectionId(legacyPosGroup.pos), label: legacyPosGroup.label ?? posLabel(legacyPosGroup.pos) }]
-      : []),
+  const posEntries: WordTocEntry[] = senseGroups.flatMap((group) => {
+    if (group.pos === null) return [];
+    const targetId = posSectionId(group.pos);
+    if (inferredWordPosGroup?.pos === group.pos) {
+      return inferredWordPos.map((pos) => ({
+        key: posSectionId(pos),
+        targetId,
+        label: posLabel(pos),
+      }));
+    }
+    return [{ key: targetId, targetId, label: group.label ?? posLabel(group.pos) }];
+  });
+  if (legacyPosGroup) {
+    const targetId = posSectionId(legacyPosGroup.pos);
+    posEntries.push(...inferredWordPos.map((pos) => ({
+      key: posSectionId(pos),
+      targetId,
+      label: posLabel(pos),
+    })));
+  }
+  const remainingEntries: WordTocEntry[] = [
+    ...(alternates.length ? [{ key: "alternates", targetId: "alternates", label: t("alternates") }] : []),
+    ...(sameSpelling.length ? [{ key: "same-spelling", targetId: "same-spelling", label: t("sameSpelling") }] : []),
+    ...(showExamplesCard ? [{ key: "examples", targetId: "examples", label: t("examples") }] : []),
+    ...(word.synonyms.length ? [{ key: "synonyms", targetId: "synonyms", label: t("synonyms") }] : []),
+    ...(word.antonyms.length ? [{ key: "antonyms", targetId: "antonyms", label: t("antonyms") }] : []),
+    { key: "characters", targetId: "characters", label: t("characters") },
+    ...(grammar.length ? [{ key: "usage", targetId: "usage", label: t("usageNotes") }] : []),
+    ...(compounds.length ? [{ key: "compounds", targetId: "compounds", label: t("compounds") }] : []),
+    ...(related.length ? [{ key: "related", targetId: "related", label: t("related") }] : []),
+    ...(contributions ? [{ key: "contributions", targetId: "contributions", label: t("contributions") }] : []),
   ];
-  const sections = [
-    ...(posSections.length ? posSections : [{ id: "meanings", label: t("meanings") }]),
-    ...(alternates.length ? [{ id: "alternates", label: t("alternates") }] : []),
-    ...(sameSpelling.length ? [{ id: "same-spelling", label: t("sameSpelling") }] : []),
-    ...(showExamplesCard ? [{ id: "examples", label: t("examples") }] : []),
-    ...(word.synonyms.length ? [{ id: "synonyms", label: t("synonyms") }] : []),
-    ...(word.antonyms.length ? [{ id: "antonyms", label: t("antonyms") }] : []),
-    { id: "characters", label: t("characters") },
-    ...(grammar.length ? [{ id: "usage", label: t("usageNotes") }] : []),
-    ...(compounds.length ? [{ id: "compounds", label: t("compounds") }] : []),
-    ...(related.length ? [{ id: "related", label: t("related") }] : []),
-    ...(contributions ? [{ id: "contributions", label: t("contributions") }] : []),
-  ];
+  const tocEntries = buildWordTocEntries(t("vocabulary"), posEntries, remainingEntries);
+  const sections = tocEntries.map((entry) => ({ ...entry, href: wordTocHref(entry, tocEntries) }));
+  const activeSectionId = sections[activeSection]?.targetId;
+  const activeTocIds = activeSectionId
+    ? sections.filter((section) => section.targetId === activeSectionId).map((section) => section.key)
+    : [];
+  const activeNavIndex = activeSectionId
+    ? sections.findIndex((section) => section.targetId === activeSectionId)
+    : 0;
+  const posAliases = (targetId: string) => sections
+    .filter((section) => section.targetId === targetId && section.key !== targetId)
+    .map(({ key }) => <span key={key} id={key} aria-hidden="true" className="inline-block h-0 w-0 overflow-hidden" />);
 
   useEffect(() => {
     sectionsRef.current = sections;
@@ -333,7 +358,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       : false;
     const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
     const clickedIndex = lastClickedSectionRef.current;
-    const clickedId = clickedIndex === null ? undefined : sectionsRef.current[clickedIndex]?.id;
+    const clickedId = clickedIndex === null ? undefined : sectionsRef.current[clickedIndex]?.targetId;
     const clickedTop = clickedId ? document.getElementById(clickedId)?.getBoundingClientRect().top : undefined;
     if (atBottom && clickedIndex !== null && clickedTop !== undefined && clickedTop >= 0 && clickedTop <= window.innerHeight) {
       setActiveSection(clickedIndex);
@@ -344,8 +369,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       return;
     }
     if (atBottom) {
-      const lastVisible = sectionsRef.current.reduce((last, { id }, index) => {
-        const section = document.getElementById(id);
+      const lastVisible = sectionsRef.current.reduce((last, { targetId }, index) => {
+        const section = document.getElementById(targetId);
         if (sideBesideMain && section?.closest(".word-detail-side")) return last;
         return section && section.getBoundingClientRect().top < window.innerHeight ? index : last;
       }, 0);
@@ -357,8 +382,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       return;
     }
     const passed: { index: number; top: number }[] = [];
-    sectionsRef.current.forEach(({ id }, index) => {
-      const section = document.getElementById(id);
+    sectionsRef.current.forEach(({ targetId }, index) => {
+      const section = document.getElementById(targetId);
       if (!section) return;
       if (sideBesideMain && section.closest(".word-detail-side")) return;
       const top = section.getBoundingClientRect().top;
@@ -418,11 +443,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       scrollEndTimerRef.current = null;
       scrollSpyPausedRef.current = false;
       const id = window.location.hash.slice(1);
-      const index = sectionsRef.current.findIndex((section) => section.id === id);
+      const index = sectionsRef.current.findIndex((section) => section.href === `#${id}`);
       if (index >= 0) {
         lastClickedSectionRef.current = index;
         setActiveSection(index);
-        document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "auto" });
+        const targetId = sectionsRef.current[index]!.targetId;
+        document.getElementById(targetId)?.scrollIntoView({ block: "start", behavior: "auto" });
       } else {
         updateActiveFromScroll();
       }
@@ -493,7 +519,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
 
   const navigateToSection = (index: number) => {
     const section = sectionsRef.current[index];
-    const target = section ? document.getElementById(section.id) : null;
+    const target = section ? document.getElementById(section.targetId) : null;
     if (!section || !target) return;
     lastClickedSectionRef.current = index;
     const resume = pauseScrollSpy();
@@ -513,10 +539,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       }
       target.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
       target.focus({ preventScroll: true });
-      if (window.location.hash !== `#${section.id}`) window.history.pushState(null, "", `#${section.id}`);
+      if (window.location.hash !== section.href) window.history.pushState(null, "", section.href);
       if (reducedMotion) window.requestAnimationFrame(resume);
     };
-    const collapsedId = section.id.startsWith("pos-") ? "meanings" : section.id;
+    const collapsedId = section.targetId.startsWith("pos-") ? "meanings" : section.targetId;
     if (isCollapsed(collapsedId)) {
       setCollapsedSections((current) => ({ ...current, [collapsedId]: false }));
       window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
@@ -530,12 +556,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
     if (!link) return;
     event.preventDefault();
-    const id = link.getAttribute("href")?.slice(1);
-    const index = sectionsRef.current.findIndex((section) => section.id === id);
-    if (index === activeSection) navigateToSection(index);
+    const href = link.getAttribute("href");
+    if (!href) return;
+    const index = sectionsRef.current.findIndex((section) => section.href === href);
+    if (index === activeNavIndex) navigateToSection(index);
   };
 
-  const activeSectionId = sections[activeSection]?.id;
   const contributionSection = isValidElement(contributions)
     ? cloneElement(contributions as ReactElement<{
       collapsed?: boolean; onToggleCollapse?: () => void; collapseLabel?: string; expandLabel?: string;
@@ -557,24 +583,18 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   return (
     <div className="word-detail-grid" ref={wordDetailGridRef}>
       <div className="word-detail-nav-sticky" ref={stickyNavRef}>
-        <LineSidebar
+        <TOCItems
           ariaLabel={t("jumpTo")}
-          items={sections.map(({ id, label }) => ({ label, href: `#${id}` }))}
-          activeIndex={activeSection}
+          items={sections.map(({ key, label, href }) => ({ id: key, label, href }))}
+          activeIds={activeTocIds}
           onItemClick={(index) => navigateToSection(index)}
-          accentColor="var(--color-brand)"
-          textColor="var(--color-slate-600)"
-          markerColor="var(--color-line)"
-          showIndex={false}
-          fontSize={0.95}
-          itemGap={14}
           className="word-detail-nav-sidebar"
         />
         <div className="word-detail-nav" ref={navScrollRef} onClickCapture={handleNavClickCapture}>
           <GooeyNav
             ariaLabel={t("jumpTo")}
-            items={sections.map(({ id, label }) => ({ label, href: `#${id}` }))}
-            activeIndex={activeSection}
+            items={sections.map(({ label, href }) => ({ label, href }))}
+            activeIndex={activeNavIndex}
             onChange={(index) => navigateToSection(index)}
             theme="light"
             {...gooeyColorProps}
@@ -584,7 +604,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         </div>
       </div>
       <div className="word-detail-main flex min-w-0 flex-col gap-5">
-      <section className="card space-y-4 p-4 sm:p-6">
+      <section id="vocabulary" tabIndex={-1} className="card space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 min-[360px]:flex-nowrap">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
             <h1 className={`hanzi ${[...word.simplified].length <= 4 ? "whitespace-nowrap" : "wrap-anywhere"} font-medium leading-none sm:text-5xl lg:text-6xl ${[...word.simplified].length > 2 ? "text-[clamp(1.25rem,6.5vw,1.875rem)]" : "text-3xl"}`} lang="zh-Hans">
@@ -689,7 +709,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
           {senseGroups.map((group) => (
             <div key={group.pos ?? "unassigned"}>
-              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{group.label ?? posLabel(group.pos)}</h3>}
+              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{group.label ?? posLabel(group.pos)}{posAliases(posSectionId(group.pos))}</h3>}
               <ol className="space-y-4">
                 {group.senses.map((sense, i) => (
                   <li key={sense.id} className="flex items-baseline gap-3">
@@ -711,7 +731,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           ))}
           {legacyMeanings.length > 0 && (
             <div>
-              {legacyPosGroup && <h3 id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{legacyPosGroup.label ?? posLabel(legacyPosGroup.pos)}</h3>}
+              {legacyPosGroup && <h3 id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{legacyPosGroup.label ?? posLabel(legacyPosGroup.pos)}{posAliases(posSectionId(legacyPosGroup.pos))}</h3>}
               {word.senses.length > 0 && <h3 className="mb-3 font-bold text-brand-dark">{t("legacyMeanings")}</h3>}
               <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
               <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
