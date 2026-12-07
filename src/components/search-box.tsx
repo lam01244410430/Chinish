@@ -149,7 +149,7 @@ className={`cursor-pointer px-4 py-3 text-left hover:bg-paper ${active === 0? "b
 </li>
 </ul>}
 </div>
-<button type="submit" className={`btn btn-primary min-h-0 shrink-0 py-0 shadow-none active:translate-y-0 ${large? "h-14 px-6 text-base": "h-11"}`}>{t("button")}</button>
+<button type="submit" className={`btn btn-primary min-h-0! shrink-0 py-0! shadow-none! active:translate-y-0! ${large? "h-14 px-6 text-base": "h-11"}`}>{t("button")}</button>
 </form>
 );
 }

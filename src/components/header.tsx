@@ -41,13 +41,13 @@ export async function Header() {
         ) : null}
         <LocaleSwitch label={t("profile.language")} />
         {userId ? (
-          <Link href="/profile" aria-label={t("nav.profile")} className="btn btn-ghost min-h-11 min-w-11 px-0 sm:h-9 sm:min-h-9 sm:px-3 sm:py-0 sm:shadow-none">
+          <Link href="/profile" aria-label={t("nav.profile")} className="btn btn-ghost min-h-11 min-w-11 px-0 shadow-none! active:translate-y-0! sm:h-9 sm:min-h-9! sm:px-3 sm:py-0!">
             <UserRound size={18} className="sm:hidden" aria-hidden />
             <span className="hidden sm:inline">{t("nav.profile")}</span>
             <span className="sr-only sm:hidden">{t("nav.profile")}</span>
           </Link>
         ) : (
-          <Link href="/login" className="btn btn-primary min-h-11 min-w-11 shrink-0 px-2 sm:h-9 sm:min-h-9 sm:px-3 sm:py-0 sm:shadow-none">{t("nav.login")}</Link>
+          <Link href="/login" className="btn btn-primary min-h-11 min-w-11 shrink-0 px-2 shadow-none! active:translate-y-0! sm:h-9 sm:min-h-9! sm:px-3 sm:py-0!">{t("nav.login")}</Link>
         )}
       </div>
     </header>

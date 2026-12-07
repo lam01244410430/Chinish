@@ -797,7 +797,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               ))}
             </h1>
             {word.traditional !== word.simplified && (
-              <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted sm:text-2xl" lang="zh-Hant">
+              <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted" lang="zh-Hant">
                 {word.traditional}
               </span>
             )}
