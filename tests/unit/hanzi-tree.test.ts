@@ -41,29 +41,31 @@ describe("hanziTree", () => {
 
     const oneCharacter = hanziWordTree("A经，");
     expect(oneCharacter?.char).toBe("经");
-    expect(oneCharacter?.children?.map(({ char }) => char)).toEqual(["纟", "𢀖"]);
+    expect(oneCharacter?.children?.map(({ char }) => char)).toEqual(["纟", "巠"]);
   });
 
   it("does not add a duplicate word node for a single character", () => {
     const tree = hanziWordTree("经");
     expect(tree?.char).toBe("经");
-    expect(tree?.children?.map(({ char }) => char)).toEqual(["纟", "𢀖"]);
+    expect(tree?.children?.map(({ char }) => char)).toEqual(["纟", "巠"]);
   });
 
   it("uses the hand-authored decomposition for 经", () => {
-    expect(hanziTree("经")?.children?.map(({ char }) => char)).toEqual(["纟", "𢀖"]);
+    expect(hanziTree("经")?.children?.map(({ char }) => char)).toEqual(["纟", "巠"]);
+    expect(hanziTree("巠")?.children).toBeDefined();
+    expect(hanziTree("睪")?.children).toBeDefined();
   });
 
   it("uses the reviewed IDS components and atomic entries", () => {
     const decompositions = {
-      "劲": ["𢀖", "力"],
-      "茎": ["艹", "𢀖"],
-      "颈": ["𢀖", "页"],
-      "泽": ["氵", "𠬤"],
-      "绎": ["纟", "𠬤"],
-      "译": ["讠", "𠬤"],
-      "择": ["扌", "𠬤"],
-      "释": ["釆", "𠬤"],
+      "劲": ["巠", "力"],
+      "茎": ["艹", "巠"],
+      "颈": ["巠", "页"],
+      "泽": ["氵", "睪"],
+      "绎": ["纟", "睪"],
+      "译": ["讠", "睪"],
+      "择": ["扌", "睪"],
+      "释": ["釆", "睪"],
       "探": ["扌", "罙"],
       "惠": ["叀", "心"],
     };

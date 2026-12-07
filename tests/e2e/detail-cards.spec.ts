@@ -591,16 +591,15 @@ test("decomposition trees connect all components of a three-part character", asy
   await expect(children.nth(1).locator(".hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(2);
 });
 
-test("Ext-B IDS components are atomic unlinked leaves", async ({ page }) => {
+test("BMP IDS components expand from their source decompositions", async ({ page }) => {
   const [jing, ze] = await Promise.all([
     db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } }),
     db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } }),
   ]);
-  for (const [wordId, character] of [[jing.id, "𢀖"], [ze.id, "𠬤"]] as const) {
+  for (const [wordId, character] of [[jing.id, "巠"], [ze.id, "睪"]] as const) {
     await page.goto(`/dictionary/${wordId}`);
     const component = page.locator(`.hanzi-tree-node[data-char="${character}"]`).first();
-    await expect(component).toContainText("chữ đơn");
-    await expect(component.locator("a")).toHaveCount(0);
+    await expect(component.locator(":scope > .hanzi-tree-children")).toBeVisible();
   }
 });
 
@@ -797,11 +796,11 @@ test("capture requested word-detail layouts", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${jing.id}`);
   await expect(page.locator('.hanzi-tree-node[data-char="经"] .hanzi-tree-children').first()).toBeVisible();
-  await page.screenshot({ path: `${screenshotDir}/jing-extb-1440x900.png` });
+  await page.screenshot({ path: `${screenshotDir}/jing-bmp-1440x900.png` });
 
   await page.goto(`/dictionary/${ze.id}`);
   await expect(page.locator('.hanzi-tree-node[data-char="泽"] .hanzi-tree-children').first()).toBeVisible();
-  await page.screenshot({ path: `${screenshotDir}/ze-extb-1440x900.png` });
+  await page.screenshot({ path: `${screenshotDir}/ze-bmp-1440x900.png` });
 
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(`/dictionary/${idiom.id}`);
