@@ -85,6 +85,12 @@ describe("hanziTree", () => {
     expect(hanziTree("年")?.children).toBeUndefined();
   });
 
+  it("keeps partial unknown decompositions atomic with their source radical", () => {
+    expect(hanziTree("姊")).toMatchObject({ char: "姊", atomic: true });
+    expect(hanziTree("姊")?.children).toBeUndefined();
+    expect(hanziRadical("姊")?.char).toBe("女");
+  });
+
   it("uses each missing HSK character as its own radical", () => {
     for (const char of [..."一乙人入八刁厂又士女寸已弓心戈手母氏牙牛瓦矛而身鸟"]) {
       expect(hanziTree(char)).toMatchObject({ char, atomic: true });

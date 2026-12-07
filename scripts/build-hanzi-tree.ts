@@ -28,7 +28,14 @@ async function main() {
     }
     sourceRadicals[row.character] = row.radical;
     if (row.decomposition.startsWith("？")) sourceJsonMissing.add(row.character);
-    if (/[?？]/u.test(row.decomposition)) continue;
+    if (/[?？]/u.test(row.decomposition)) {
+      entries[row.character] = {
+        d: row.character,
+        r: sourceJsonMissing.has(row.character) ? row.character : row.radical,
+        atomic: true,
+      };
+      continue;
+    }
     entries[row.character] = { d: row.decomposition, r: row.radical };
   }
 
