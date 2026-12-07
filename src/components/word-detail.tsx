@@ -232,10 +232,14 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const radicals = word.radicals;
   const simplifiedChars = wordCharacters(word, characters, false);
   const chars = [...simplifiedChars];
-  const seenCharacterCards = new Set(simplifiedChars.map(({ char }) => char));
+  const characterCardKey = ({ char, pinyin }: { char: string; pinyin?: string }) =>
+    `${char}:${pinyin?.toLowerCase() ?? ""}`;
+  const seenCharacterCards = new Set(simplifiedChars.map(characterCardKey));
   for (const [index, character] of wordCharacters(word, characters, true).entries()) {
-    if (character.char === simplifiedChars[index]?.char || seenCharacterCards.has(character.char)) continue;
-    seenCharacterCards.add(character.char);
+    if (character.char === simplifiedChars[index]?.char) continue;
+    const key = characterCardKey(character);
+    if (seenCharacterCards.has(key)) continue;
+    seenCharacterCards.add(key);
     chars.push(character);
   }
   const meaningLanguage = dictionaryMeaningLanguage(locale);

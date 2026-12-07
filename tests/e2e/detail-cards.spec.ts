@@ -336,6 +336,15 @@ test("character panel includes traditional character practice cards", async ({ p
   await expect(page.locator("#characters-content .card > a")).toHaveText(["学", "习", "學", "習"]);
 });
 
+test("traditional practice cards retain repeated characters with distinct readings", async ({ page }) => {
+  const word = await db.word.findFirstOrThrow({ where: { simplified: "板上钉钉" }, select: { id: true } });
+  await page.goto(`/dictionary/${word.id}`);
+  const cards = page.locator("#characters-content .card");
+  await expect(cards.locator("> a")).toHaveText(["板", "上", "钉", "钉", "釘", "釘"]);
+  await expect(cards.nth(4).getByText("dìng", { exact: true })).toBeVisible();
+  await expect(cards.nth(5).getByText("dīng", { exact: true })).toBeVisible();
+});
+
 test("desktop LineSidebar remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);
