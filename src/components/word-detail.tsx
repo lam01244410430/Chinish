@@ -7,6 +7,7 @@ import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, 
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
+import { normalizeWordPos, posSectionId, posTranslationKey } from "@/lib/pos";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
 import { SpeakButton } from "./speak-button";
@@ -16,49 +17,15 @@ import { WordRow } from "./word-row";
 import GooeyNav from "./reactbits/gooey-nav";
 import LineSidebar from "./reactbits/line-sidebar";
 
-const POS_LABELS: Record<string, { vi: string; en: string; zh: string }> = {
-  verb: { vi: "Động từ", en: "Verb", zh: "动词" },
-  noun: { vi: "Danh từ", en: "Noun", zh: "名词" },
-  adjective: { vi: "Tính từ", en: "Adjective", zh: "形容词" },
-  adverb: { vi: "Trạng từ", en: "Adverb", zh: "副词" },
-  pronoun: { vi: "Đại từ", en: "Pronoun", zh: "代词" },
-  preposition: { vi: "Giới từ", en: "Preposition", zh: "介词" },
-  conjunction: { vi: "Liên từ", en: "Conjunction", zh: "连词" },
-  interjection: { vi: "Thán từ", en: "Interjection", zh: "感叹词" },
-  "measure word": { vi: "Lượng từ", en: "Measure word", zh: "量词" },
-  classifier: { vi: "Lượng từ", en: "Classifier", zh: "量词" },
-  numeral: { vi: "Số từ", en: "Numeral", zh: "数词" },
-};
-
-const WORD_POS_CODES: Record<string, string> = {
-  V: "verb",
-  N: "noun",
-  A: "adjective",
-  ADJ: "adjective",
-  ADV: "adverb",
-  PRON: "pronoun",
-  PREP: "preposition",
-  CONJ: "conjunction",
-  INT: "interjection",
-  M: "measure word",
-  CL: "classifier",
-  NUM: "numeral",
-};
-
-function posLabel(pos: string, locale: string): string {
-  const known = POS_LABELS[pos.toLowerCase()];
-  if (!known) return pos;
-  return locale === "vi" ? known.vi : locale === "zh" ? known.zh : known.en;
-}
-
-function normalizeWordPos(pos: string): string {
-  const normalized = pos.trim();
-  return WORD_POS_CODES[normalized.toUpperCase()] ?? normalized.toLowerCase();
-}
-
-function posSectionId(pos: string): string {
-  const slug = pos.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `pos-${slug || "other"}`;
+function useGooeyNavColors() {
+  const [colors, setColors] = useState<{ brand?: string; white?: string }>({});
+  useEffect(() => {
+    const styles = getComputedStyle(document.documentElement);
+    const brand = styles.getPropertyValue("--color-brand").trim();
+    const white = styles.getPropertyValue("--color-white").trim();
+    setColors({ brand: brand || undefined, white: white || undefined });
+  }, []);
+  return colors;
 }
 
 type ExampleDTO = Detail["examples"][number];
@@ -214,7 +181,16 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   contributions?: ReactNode;
 }) {
   const t = useTranslations("word");
+  const tDictionary = useTranslations("dictionary");
   const locale = useLocale();
+  const navColors = useGooeyNavColors();
+  const gooeyColorProps = navColors.brand && navColors.white
+    ? { color: navColors.brand, activeTextColor: navColors.white }
+    : {};
+  const posLabel = (pos: string) => {
+    const key = `pos.${posTranslationKey(pos)}`;
+    return tDictionary.has(key) ? tDictionary(key) : pos;
+  };
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
   const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -286,7 +262,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     ? {
       pos: inferredWordPos[0]!,
       ...(inferredWordPos.length > 1
-        ? { label: inferredWordPos.map((pos) => posLabel(pos, locale)).join(" · ") }
+        ? { label: inferredWordPos.map(posLabel).join(" · ") }
         : {}),
     }
     : null;
@@ -307,9 +283,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const posSections = [
     ...senseGroups
       .filter((group): group is { pos: string; label?: string; senses: WordSenseDetail[] } => group.pos !== null)
-      .map((group) => ({ id: posSectionId(group.pos), label: group.label ?? posLabel(group.pos, locale) })),
+      .map((group) => ({ id: posSectionId(group.pos), label: group.label ?? posLabel(group.pos) })),
     ...(legacyPosGroup
-      ? [{ id: posSectionId(legacyPosGroup.pos), label: legacyPosGroup.label ?? posLabel(legacyPosGroup.pos, locale) }]
+      ? [{ id: posSectionId(legacyPosGroup.pos), label: legacyPosGroup.label ?? posLabel(legacyPosGroup.pos) }]
       : []),
   ];
   const sections = [
@@ -586,8 +562,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           items={sections.map(({ id, label }) => ({ label, href: `#${id}` }))}
           activeIndex={activeSection}
           onItemClick={(index) => navigateToSection(index)}
-          accentColor="#d9363e"
-          textColor="#475569"
+          accentColor="var(--color-brand)"
+          textColor="var(--color-slate-600)"
           markerColor="var(--color-line)"
           showIndex={false}
           fontSize={0.95}
@@ -601,8 +577,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             activeIndex={activeSection}
             onChange={(index) => navigateToSection(index)}
             theme="light"
-            color="#d9363e"
-            activeTextColor="#fff"
+            {...gooeyColorProps}
             size="sm"
             className="word-detail-nav-gooey"
           />
@@ -714,7 +689,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
           {senseGroups.map((group) => (
             <div key={group.pos ?? "unassigned"}>
-              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{group.label ?? posLabel(group.pos, locale)}</h3>}
+              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{group.label ?? posLabel(group.pos)}</h3>}
               <ol className="space-y-4">
                 {group.senses.map((sense, i) => (
                   <li key={sense.id} className="flex items-baseline gap-3">
@@ -736,7 +711,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           ))}
           {legacyMeanings.length > 0 && (
             <div>
-              {legacyPosGroup && <h3 id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{legacyPosGroup.label ?? posLabel(legacyPosGroup.pos, locale)}</h3>}
+              {legacyPosGroup && <h3 id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{legacyPosGroup.label ?? posLabel(legacyPosGroup.pos)}</h3>}
               {word.senses.length > 0 && <h3 className="mb-3 font-bold text-brand-dark">{t("legacyMeanings")}</h3>}
               <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
               <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">

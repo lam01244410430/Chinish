@@ -41,6 +41,21 @@
     "pageOutOfRange": "Trang này vượt quá trang cuối ({page}).",
     "backToLastPage": "Về trang cuối"
   },
+  "dictionary": {
+    "pos": {
+      "verb": "Động từ",
+      "noun": "Danh từ",
+      "adjective": "Tính từ",
+      "adverb": "Trạng từ",
+      "pronoun": "Đại từ",
+      "preposition": "Giới từ",
+      "conjunction": "Liên từ",
+      "interjection": "Thán từ",
+      "measureWord": "Lượng từ",
+      "classifier": "Lượng từ",
+      "numeral": "Số từ"
+    }
+  },
   "word": {
     "meaningVi": "Nghĩa tiếng Việt",
     "meaningEn": "Nghĩa tiếng Anh",

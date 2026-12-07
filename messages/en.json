@@ -41,6 +41,21 @@
     "pageOutOfRange": "This page is past the last page ({page}).",
     "backToLastPage": "Back to last page"
   },
+  "dictionary": {
+    "pos": {
+      "verb": "Verb",
+      "noun": "Noun",
+      "adjective": "Adjective",
+      "adverb": "Adverb",
+      "pronoun": "Pronoun",
+      "preposition": "Preposition",
+      "conjunction": "Conjunction",
+      "interjection": "Interjection",
+      "measureWord": "Measure word",
+      "classifier": "Classifier",
+      "numeral": "Numeral"
+    }
+  },
   "word": {
     "meaningVi": "Vietnamese",
     "meaningEn": "English",

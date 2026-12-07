@@ -41,6 +41,21 @@
     "pageOutOfRange": "该页已超过最后一页（{page}）。",
     "backToLastPage": "回到最后一页"
   },
+  "dictionary": {
+    "pos": {
+      "verb": "动词",
+      "noun": "名词",
+      "adjective": "形容词",
+      "adverb": "副词",
+      "pronoun": "代词",
+      "preposition": "介词",
+      "conjunction": "连词",
+      "interjection": "感叹词",
+      "measureWord": "量词",
+      "classifier": "量词",
+      "numeral": "数词"
+    }
+  },
   "word": {
     "meaningVi": "越南语释义",
     "meaningEn": "英语释义",
