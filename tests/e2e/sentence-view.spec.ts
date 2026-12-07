@@ -230,3 +230,56 @@ test("dictionary resolves without JavaScript", async ({ browser }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await ctx.close();
 });
+
+test("search bar: full content width, icon padding, dropdown alignment, no overflow", async ({ page }) => {
+  // Desktop: the input spans the content width (form width minus the submit
+  // button and gap) and carries the .input styling with icon padding.
+  await page.goto("/dictionary");
+  const search = page.getByRole("combobox", { name: "Nhập chữ Hán" });
+  const form = page.getByRole("search");
+  const button = page.getByRole("button", { name: "Tra từ" });
+  const inputBox = await search.boundingBox();
+  const formBox = await form.boundingBox();
+  const buttonBox = await button.boundingBox();
+  expect(inputBox).not.toBeNull();
+  expect(formBox).not.toBeNull();
+  expect(buttonBox).not.toBeNull();
+  // input + gap (8px) + button == form width
+  expect(Math.round(inputBox!.width + 8 + buttonBox!.width)).toBe(Math.round(formBox!.width));
+  // .input styling with the icon padding from pl-11!
+  const style = await search.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { paddingLeft: cs.paddingLeft, borderRadius: cs.borderRadius, borderWidth: cs.borderWidth };
+  });
+  expect(style.paddingLeft).toBe("44px");
+  expect(style.borderRadius).toBe("12px");
+  expect(style.borderWidth).toBe("1px");
+
+  // Suggestion dropdown aligns exactly with the input.
+  await search.fill("你好");
+  const listbox = page.getByRole("listbox", { name: "Gợi ý" });
+  await expect(listbox.getByRole("option")).toContainText("你好");
+  const listBox = await listbox.boundingBox();
+  expect(listBox).not.toBeNull();
+  expect(Math.round(listBox!.x)).toBe(Math.round(inputBox!.x));
+  expect(Math.round(listBox!.width)).toBe(Math.round(inputBox!.width));
+
+  // Phone: no horizontal overflow at 390px and at 320px.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/dictionary");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+
+  // Home hero (large variant): the large sizing wins over .input.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const homeSearch = page.getByRole("combobox", { name: "Nhập chữ Hán" });
+  const homeStyle = await homeSearch.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { fontSize: cs.fontSize, paddingTop: cs.paddingTop, paddingLeft: cs.paddingLeft };
+  });
+  expect(homeStyle.fontSize).toBe("18px");
+  expect(homeStyle.paddingTop).toBe("16px");
+  expect(homeStyle.paddingLeft).toBe("44px");
+});
