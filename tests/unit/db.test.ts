@@ -96,6 +96,18 @@ describe("search", () => {
 });
 
 describe("typed dictionary browse", () => {
+  it("does not categorize non-Han spellings as word types", async () => {
+    const nonHanEntries = await db.word.findMany({
+      where: {
+        simplified: { in: ["mua", "□"] },
+        hskLevel: null,
+        pos: { has: "onomatopoeia" },
+      },
+      select: { simplified: true },
+    });
+    expect(nonHanEntries).toEqual([]);
+  });
+
   it("caches allowed types from one grouped database query", async () => {
     _browseTypeCacheForTests.clear();
     const spy = vi.spyOn(db, "$queryRaw");

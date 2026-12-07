@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifySenses, EVIDENCE_RULE_KEYS } from "@/lib/word-type-evidence";
+import { classifySenses, EVIDENCE_RULE_KEYS, hasHanCharacter } from "@/lib/word-type-evidence";
 
 describe("dictionary word-type evidence", () => {
   it.each([
@@ -59,5 +59,12 @@ describe("dictionary word-type evidence", () => {
     expect(EVIDENCE_RULE_KEYS).toContain("cvdict.classifier");
     expect(EVIDENCE_RULE_KEYS).toContain("global.cl-lt-reference");
     expect(EVIDENCE_RULE_KEYS).toContain("wiktionary.adverb");
+  });
+
+  it("requires a Han character before applying type evidence", () => {
+    expect(hasHanCharacter("mua")).toBe(false);
+    expect(hasHanCharacter("□")).toBe(false);
+    expect(hasHanCharacter("㳘")).toBe(true);
+    expect(hasHanCharacter("甬")).toBe(true);
   });
 });

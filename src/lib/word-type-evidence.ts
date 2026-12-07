@@ -2,6 +2,10 @@ import { CANONICAL_WORD_TYPE_ORDER, type CanonicalWordType } from "./word-types"
 
 export type EvidenceSource = "cedict" | "cvdict";
 
+export function hasHanCharacter(simplified: string): boolean {
+  return /\p{Script=Han}/u.test(simplified);
+}
+
 type Rule = {
   key: string;
   type: CanonicalWordType;

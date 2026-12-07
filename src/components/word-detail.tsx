@@ -846,10 +846,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             </div>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-          <span className="text-xs font-semibold text-muted">{t("level")}:</span>
-          <HskBadge level={word.hskLevel} />
-        </div>
+        {word.hskLevel != null && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            <span className="text-xs font-semibold text-muted">{t("level")}:</span>
+            <HskBadge level={word.hskLevel} />
+          </div>
+        )}
         {[...word.simplified].length === 1 && (
           <Link
             href={`/dictionary?q=${encodeURIComponent(word.simplified)}&mode=results`}

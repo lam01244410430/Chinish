@@ -19,7 +19,7 @@ import {
   WORD_TYPE_THRESHOLD,
   type CanonicalWordType,
 } from "../src/lib/word-types";
-import { EVIDENCE_RULE_KEYS, classifySenses } from "../src/lib/word-type-evidence";
+import { EVIDENCE_RULE_KEYS, classifySenses, hasHanCharacter } from "../src/lib/word-type-evidence";
 
 const SRC = path.join(__dirname, "..", "data", "sources");
 const HSK_COMMIT = "4ff9e3915ce87baaecd7ebe263085573a4ea3192";
@@ -89,6 +89,8 @@ type WordTypeMetric = {
   distinctEligibleIds: number;
   skippedHskCandidates: number;
   skippedHskSampleKeys: string[];
+  skippedNonHanCandidates: number;
+  skippedNonHanSampleKeys: string[];
   skippedAmbiguousCandidates: number;
   skippedAmbiguousSampleKeys: string[];
   skippedCollisionCandidates: number;
@@ -333,6 +335,7 @@ async function main() {
     newWiktionaryIds: new Set<string>(),
     newWiktionaryKeys: new Set<string>(),
     skippedHskKeys: new Set<string>(),
+    skippedNonHanKeys: new Set<string>(),
     skippedAmbiguousKeys: new Set<string>(),
     skippedCollisionKeys: new Set<string>(),
     skippedRequirementsKeys: new Set<string>(),
@@ -349,6 +352,7 @@ async function main() {
     newWiktionaryIds: Set<string>;
     newWiktionaryKeys: Set<string>;
     skippedHskKeys: Set<string>;
+    skippedNonHanKeys: Set<string>;
     skippedAmbiguousKeys: Set<string>;
     skippedCollisionKeys: Set<string>;
     skippedRequirementsKeys: Set<string>;
@@ -369,6 +373,9 @@ async function main() {
       }
     }
   };
+  const skipNonHan = (types: CanonicalWordType[], key: string) => {
+    for (const type of types) typeStats[type]!.skippedNonHanKeys.add(key);
+  };
   const collisionKeys = (entry: Entry) => {
     const candidateSpellings = new Set([entry.trad, entry.simp]);
     const hits = new Set<string>();
@@ -386,6 +393,10 @@ async function main() {
     const evidence = classifySenses("cedict", entry.senses);
     recordRules([...evidence.ruleKeys, ...evidence.exclusions], key);
     if (!evidence.types.length) continue;
+    if (!hasHanCharacter(entry.simp)) {
+      skipNonHan(evidence.types, key);
+      continue;
+    }
     const word = words.get(key)!;
     for (const type of evidence.types) {
       typeStats[type]!.cedictKeys.add(key);
@@ -406,6 +417,10 @@ async function main() {
     const evidence = classifySenses("cvdict", entry.senses);
     recordRules([...evidence.ruleKeys, ...evidence.exclusions], key);
     if (!evidence.types.length) continue;
+    if (!hasHanCharacter(entry.simp)) {
+      skipNonHan(evidence.types, key);
+      continue;
+    }
 
     let targetKey = cedict.entries.has(key) ? key : null;
     let matchKind: "exact" | "fallback" | null = targetKey ? "exact" : null;
@@ -491,6 +506,10 @@ async function main() {
       continue;
     }
     for (const type of types) ruleHitKeys.get(`wiktionary.${type}`)?.add(fact.key);
+    if (!hasHanCharacter(fact.simplified)) {
+      skipNonHan(types, fact.key);
+      continue;
+    }
 
     let word = words.get(fact.key);
     if (fact.newEntry) {
@@ -778,6 +797,8 @@ async function main() {
       distinctEligibleIds: eligible,
       skippedHskCandidates: stats.skippedHskKeys.size,
       skippedHskSampleKeys: samples(stats.skippedHskKeys),
+      skippedNonHanCandidates: stats.skippedNonHanKeys.size,
+      skippedNonHanSampleKeys: samples(stats.skippedNonHanKeys),
       skippedAmbiguousCandidates: stats.skippedAmbiguousKeys.size,
       skippedAmbiguousSampleKeys: samples(stats.skippedAmbiguousKeys),
       skippedCollisionCandidates: stats.skippedCollisionKeys.size,
@@ -803,7 +824,7 @@ async function main() {
   const wordTypeLines = CANONICAL_WORD_TYPE_ORDER.map((type) => {
     const counts = wordTypeCounts[type]!;
     const tier2 = counts.tier === "tier-2" ? (counts.tier2TabEligible ? "yes" : "no") : "—";
-    return `| ${type} | ${counts.exactSourceCandidates} | ${counts.newlyCategorizedExistingNullLevelIds} | ${counts.newIds.cvdict} / ${counts.newIds.wiktionary} (${counts.newIds.total}) | ${counts.distinctEligibleIds} | ${counts.skippedHskCandidates} | ${counts.skippedAmbiguousCandidates} | ${counts.skippedCollisionCandidates} | ${tier2} |`;
+    return `| ${type} | ${counts.exactSourceCandidates} | ${counts.newlyCategorizedExistingNullLevelIds} | ${counts.newIds.cvdict} / ${counts.newIds.wiktionary} (${counts.newIds.total}) | ${counts.distinctEligibleIds} | ${counts.skippedHskCandidates} | ${counts.skippedNonHanCandidates} | ${counts.skippedAmbiguousCandidates} | ${counts.skippedCollisionCandidates} | ${tier2} |`;
   }).join("\n");
   const sourceCandidateLines = CANONICAL_WORD_TYPE_ORDER.map((type) => {
     const source = wordTypeCounts[type]!.sourceCandidates;
@@ -879,10 +900,11 @@ ${levelLines.join("\n")}
 - Null-level POS arrays use this order: \`${CANONICAL_WORD_TYPE_ORDER.join(", ")}\`.
 - Tier 1 tabs are always shown: ${TIER_ONE_WORD_TYPES.join(", ")}.
 - Tier 2 threshold: ${WORD_TYPE_THRESHOLD}; each tab is shown only when its eligible null-level count meets the threshold.
-- New CVDICT and Wiktionary IDs are counted by source; skipped candidates missing a required source reading or Vietnamese gloss are reported separately from HSK, ambiguity, and collision skips.
+- Type evidence and CVDICT-only insertions require at least one Han character; non-Han candidates are reported per type. Evidence-rule hit totals count raw predicate matches before this eligibility filter.
+- New CVDICT and Wiktionary IDs are counted by source; skipped candidates missing a required source reading or Vietnamese gloss are reported separately from HSK, non-Han, ambiguity, and collision skips.
 
-| Type | Exact-source candidates | Newly categorized existing null-level IDs | New IDs (CVDICT / Wiktionary / total) | Distinct eligible IDs | Skipped HSK | Skipped ambiguous | Skipped collisions | Tier 2 tab |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Type | Exact-source candidates | Newly categorized existing null-level IDs | New IDs (CVDICT / Wiktionary / total) | Distinct eligible IDs | Skipped HSK | Skipped non-Han | Skipped ambiguous | Skipped collisions | Tier 2 tab |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 ${wordTypeLines}
 
 ### Candidate source matches (count; up to three raw keys)

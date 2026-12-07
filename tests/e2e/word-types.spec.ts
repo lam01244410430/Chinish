@@ -124,6 +124,7 @@ test("Wiktionary additions and POS cards link to localized type inventories", as
   const allIdioms = page.getByRole("link", { name: "Xem tất cả Thành ngữ" });
   await expect(allIdioms).toBeVisible();
   await expect(allIdioms).toHaveAttribute("href", "/dictionary?mode=results&type=idiom");
+  await expect(page.getByText("Cấp độ:", { exact: true })).toHaveCount(0);
   await allIdioms.scrollIntoViewIfNeeded();
   await capture(page, "word-types-three-thoughts-detail.png");
   await page.goto(`/dictionary?q=${encodeURIComponent("三思而行")}`);
