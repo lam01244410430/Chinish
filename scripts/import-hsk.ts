@@ -323,6 +323,7 @@ ${levelLines.join("\n")}
 ## Tatoeba examples
 
 - Selected Mandarin sentences: ${tatoeba.sentences} (${tatoeba.direct} direct cmn→vie, ${tatoeba.viaEnglish} via cmn→eng→vie).
+- Pinyin alignment: ${tatoeba.alignedSentences} aligned; ${tatoeba.fallbackSentences} use run-based fallback.
 - Words with examples: ${tatoeba.wordsWithExamples}; HSK words with examples: ${hskWithExamples}.
 - Attachments: ${tatoeba.attachmentsBeforeCap} before the per-word cap, ${tatoeba.attachmentsAfterCap} after the cap of 10.
 - Matching-word ties use ascending word ID order for deterministic TypeScript results; source-file-order prototype assignments can differ.
@@ -359,6 +360,8 @@ ${discrepancies.map((l) => `- ${l}`).join("\n")}
           sentences: tatoeba.sentences,
           direct: tatoeba.direct,
           viaEnglish: tatoeba.viaEnglish,
+          alignedSentences: tatoeba.alignedSentences,
+          fallbackSentences: tatoeba.fallbackSentences,
           attachmentsBeforeCap: tatoeba.attachmentsBeforeCap,
           attachmentsAfterCap: tatoeba.attachmentsAfterCap,
           wordsWithExamples: tatoeba.wordsWithExamples,

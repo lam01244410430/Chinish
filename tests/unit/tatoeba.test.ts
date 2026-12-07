@@ -49,6 +49,38 @@ describe("Tatoeba import", () => {
     expect(result.rows[0]?.pinyin).toBe("xué xí");
   });
 
+  it("matches readings at their Han positions when the sentence is aligned", () => {
+    const result = buildTatoebaExamples([
+      { id: "shi", simplified: "似", pinyinNumbered: "shi4", hskLevel: null },
+      { id: "si-hu", simplified: "似乎", pinyinNumbered: "si4 hu1", hskLevel: null },
+    ], [sentence("71", {
+      cmnText: "喬治似乎是個好男孩",
+      hans: "喬治似乎是個好男孩",
+      latn: "Qiao2zhi4si4hu1shi4ge5hao3nan2hai2",
+    })]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["si-hu"]);
+    expect(result.alignedSentences).toBe(1);
+    expect(result.fallbackSentences).toBe(0);
+  });
+
+  it("selects the aligned pronunciation of 长 and retains run matching for misaligned text", () => {
+    const result = buildTatoebaExamples([
+      { id: "chang", simplified: "长", pinyinNumbered: "chang2", hskLevel: 1 },
+      { id: "zhang", simplified: "长", pinyinNumbered: "zhang3", hskLevel: 3 },
+    ], [
+      sentence("72", { cmnText: "长", hans: "长", latn: "Chang2" }),
+      sentence("73", { cmnText: "长", hans: "长", latn: "Zhang3" }),
+      sentence("74", { cmnText: "我长和", hans: "我长和", latn: "Wo3 Taro Chang2" }),
+    ]);
+    expect(result.rows.map(({ id }) => id)).toEqual([
+      "tatoeba-72-chang",
+      "tatoeba-74-chang",
+      "tatoeba-73-zhang",
+    ]);
+    expect(result.alignedSentences).toBe(2);
+    expect(result.fallbackSentences).toBe(1);
+  });
+
   it("falls back to lowercase readings and retains the specified direct-first cap order", () => {
     const result = buildTatoebaExamples([
       { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },

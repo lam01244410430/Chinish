@@ -40,6 +40,8 @@ export type TatoebaImportResult = {
   sentences: number;
   direct: number;
   viaEnglish: number;
+  alignedSentences: number;
+  fallbackSentences: number;
   attachmentsBeforeCap: number;
   attachmentsAfterCap: number;
   wordsWithExamples: number;
@@ -151,6 +153,18 @@ function pinyinRuns(latn: string): { exact: Set<string>; lower: Set<string> } {
   return { exact, lower: new Set([...exact].map((run) => run.toLowerCase())) };
 }
 
+function pinyinSyllables(value: string): string[] {
+  return (value.match(/[A-Za-zü:]+[1-5]/g) ?? []).map(normalizeTatoebaPinyin);
+}
+
+function sameSyllables(left: string[], right: string[], caseSensitive: boolean): boolean {
+  return left.length === right.length && left.every((syllable, index) =>
+    caseSensitive
+      ? syllable === right[index]
+      : syllable.toLowerCase() === right[index]?.toLowerCase(),
+  );
+}
+
 function startsLowercase(value: string): boolean {
   const first = value[0] ?? "";
   return first !== "" && first.toLowerCase() === first && first.toUpperCase() !== first;
@@ -195,24 +209,46 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
 
   const attached = new Map<string, TatoebaSentence[]>();
   let attachmentsBeforeCap = 0;
+  let alignedSentences = 0;
+  let fallbackSentences = 0;
   for (const sentence of sentences) {
     const runs = pinyinRuns(sentence.latn);
     const characters = Array.from(sentence.hans);
+    const syllables = pinyinSyllables(sentence.latn);
+    const hanPositions = characters.flatMap((character, index) =>
+      /\p{Script=Han}/u.test(character) ? [index] : [],
+    );
+    const isAligned = syllables.length === hanPositions.length;
+    if (isAligned) alignedSentences++;
+    else fallbackSentences++;
+    const hanIndexByPosition = new Map(hanPositions.map((position, index) => [position, index]));
     const seen = new Set<string>();
     for (let start = 0; start < characters.length; start++) {
       for (let length = 1; length <= 12 && start + length <= characters.length; length++) {
         const simplified = characters.slice(start, start + length).join("");
         const candidates = bySimplified.get(simplified);
         if (!candidates || seen.has(simplified)) continue;
-        seen.add(simplified);
+        const hanIndex = hanIndexByPosition.get(start);
+        const isHanSpan = characters.slice(start, start + length)
+          .every((character) => /\p{Script=Han}/u.test(character));
+        if (isAligned && (hanIndex === undefined || !isHanSpan)) continue;
+        const positionalSyllables = isAligned
+          ? syllables.slice(hanIndex!, hanIndex! + length).map(normalizeTatoebaPinyin)
+          : null;
 
         const pinyinMatches = candidates.filter((word) => {
+          if (positionalSyllables) {
+            return sameSyllables(pinyinSyllables(word.pinyinNumbered.replace(/ /g, "")), positionalSyllables, false);
+          }
           const reading = normalizeTatoebaPinyin(word.pinyinNumbered.replace(/ /g, ""));
           return runs.lower.has(reading.toLowerCase());
         });
-        const exactMatches = pinyinMatches.filter((word) =>
-          runs.exact.has(normalizeTatoebaPinyin(word.pinyinNumbered.replace(/ /g, ""))),
-        );
+        const exactMatches = pinyinMatches.filter((word) => {
+          if (positionalSyllables) {
+            return sameSyllables(pinyinSyllables(word.pinyinNumbered.replace(/ /g, "")), positionalSyllables, true);
+          }
+          return runs.exact.has(normalizeTatoebaPinyin(word.pinyinNumbered.replace(/ /g, "")));
+        });
         let selected = exactMatches.length
           ? exactMatches
           : pinyinMatches.filter((word) => startsLowercase(word.pinyinNumbered));
@@ -222,6 +258,7 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
         }
         const word = selected[0];
         if (!word) continue;
+        seen.add(simplified);
         const wordAttachments = attached.get(word.id);
         if (wordAttachments) wordAttachments.push(sentence);
         else attached.set(word.id, [sentence]);
@@ -255,6 +292,8 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
     sentences: sentences.length,
     direct,
     viaEnglish: sentences.length - direct,
+    alignedSentences,
+    fallbackSentences,
     attachmentsBeforeCap,
     attachmentsAfterCap,
     wordsWithExamples: attached.size,
