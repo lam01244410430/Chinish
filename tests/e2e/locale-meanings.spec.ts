@@ -239,7 +239,8 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
     await expect(header).toContainText("cè");
 
     if (locale === "vi") {
-      await expect(header).toContainText("Danh từ");
+      await expect(meanings.locator("#pos-noun")).toHaveText("Danh từ");
+      await expect(meanings.locator("#pos-verb")).toHaveText("Động từ");
       await expect(meanings).toContainText(text.curatedVi);
       await expect(meanings).toContainText(text.legacyVi);
       await expect(meanings).toContainText(text.attachedVi);
@@ -257,7 +258,8 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("#contributions")).toContainText(text.contributionExampleVi);
       await expect(page.locator("#contributions")).not.toContainText(text.contributionExampleEn);
     } else if (locale === "en") {
-      await expect(header).toContainText("Noun");
+      await expect(meanings.locator("#pos-noun")).toHaveText("Noun");
+      await expect(meanings.locator("#pos-verb")).toHaveText("Verb");
       await expect(meanings).toContainText(text.curatedEn);
       await expect(meanings).toContainText(text.legacyEn);
       await expect(meanings).toContainText(text.englishOnly);
@@ -276,7 +278,10 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("#contributions")).toContainText(text.contributionExampleEn);
       await expect(page.locator("#contributions")).not.toContainText(text.contributionExampleVi);
     } else {
-      await expect(header).toContainText("名词");
+      await expect(meanings.locator("#pos-noun")).toHaveCount(0);
+      await expect(meanings.locator("#pos-verb")).toHaveText("动词");
+      await expect(page.locator('.word-detail-nav-sidebar a[href="#pos-verb"]')).toBeVisible();
+      await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
       await expect(meanings.getByText("暂无释义。", { exact: true })).toBeVisible();
       await expect(meanings.getByText("英语释义", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("越南语释义", { exact: true })).toHaveCount(0);
@@ -372,12 +377,12 @@ test("usage notes follow the selected locale for 上衣", async ({ page }) => {
   });
 
   await visitLocale(page, "vi", `/dictionary/${upperGarment.id}`);
-  const viUsageJump = page.locator('a[href="#usage"]');
+  const viUsageJump = page.locator('.word-detail-nav-sidebar a[href="#usage"]');
   await expect(viUsageJump).toBeVisible();
   await expect(page.locator("#usage")).toContainText("lượng từ: 件");
 
   await visitLocale(page, "en", `/dictionary/${upperGarment.id}`);
-  const enUsageJump = page.locator('a[href="#usage"]');
+  const enUsageJump = page.locator('.word-detail-nav-sidebar a[href="#usage"]');
   await expect(enUsageJump).toBeVisible();
   await expect(page.locator("#usage")).toContainText("CL:");
 });

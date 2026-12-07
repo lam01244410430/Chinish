@@ -36,6 +36,11 @@ function posLabel(pos: string, locale: string): string {
   return locale === "vi" ? known.vi : locale === "zh" ? known.zh : known.en;
 }
 
+function posSectionId(pos: string): string {
+  const slug = pos.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `pos-${slug || "other"}`;
+}
+
 type ExampleDTO = Detail["examples"][number];
 
 function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: Detail; locale: string }) {
@@ -224,8 +229,11 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   });
   const hasMeanings = word.senses.some((sense) => dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null) || legacyMeanings.length > 0;
 
-  const sections = useMemo<{ id: string; label: string }[]>(() => [
-    { id: "meanings", label: t("meanings") },
+  const posSections = senseGroups
+    .filter((group): group is { pos: string; senses: WordSenseDetail[] } => group.pos !== null)
+    .map((group) => ({ id: posSectionId(group.pos), label: posLabel(group.pos, locale) }));
+  const sections = [
+    ...(posSections.length ? posSections : [{ id: "meanings", label: t("meanings") }]),
     ...(alternates.length ? [{ id: "alternates", label: t("alternates") }] : []),
     ...(sameSpelling.length ? [{ id: "same-spelling", label: t("sameSpelling") }] : []),
     ...(showExamplesCard ? [{ id: "examples", label: t("examples") }] : []),
@@ -236,11 +244,11 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     ...(compounds.length ? [{ id: "compounds", label: t("compounds") }] : []),
     ...(related.length ? [{ id: "related", label: t("related") }] : []),
     ...(contributions ? [{ id: "contributions", label: t("contributions") }] : []),
-  ], [alternates.length, sameSpelling.length, showExamplesCard, word.synonyms.length, word.antonyms.length, grammar.length, compounds.length, related.length, contributions, t]);
+  ];
 
   useEffect(() => {
     sectionsRef.current = sections;
-  }, [sections]);
+  });
 
   const updateActiveFromScroll = useCallback(() => {
     if (scrollSpyPausedRef.current) return;
@@ -435,8 +443,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       if (window.location.hash !== `#${section.id}`) window.history.pushState(null, "", `#${section.id}`);
       if (reducedMotion) window.requestAnimationFrame(resume);
     };
-    if (isCollapsed(section.id)) {
-      setCollapsedSections((current) => ({ ...current, [section.id]: false }));
+    const collapsedId = section.id.startsWith("pos-") ? "meanings" : section.id;
+    if (isCollapsed(collapsedId)) {
+      setCollapsedSections((current) => ({ ...current, [collapsedId]: false }));
       window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
     } else {
       scroll();
@@ -581,7 +590,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
           {senseGroups.map((group) => (
             <div key={group.pos ?? "unassigned"}>
-              {group.pos !== null && <h3 className="mb-3 font-bold text-brand-dark">{posLabel(group.pos, locale)}</h3>}
+              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{posLabel(group.pos, locale)}</h3>}
               <ol className="space-y-4">
                 {group.senses.map((sense, i) => (
                   <li key={sense.id} className="flex items-baseline gap-3">
