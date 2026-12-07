@@ -33,6 +33,8 @@ describe("Tatoeba import", () => {
   it("normalizes umlaut spellings and converts numbered syllables to tone marks", () => {
     expect(normalizeTatoebaPinyin("nü3 nu:3 Ü4 U:2")).toBe("nv3 nv3 V4 V2");
     expect(tatoebaPinyinMarks("Xue2 xi2, Nü3!")).toBe("Xué xí, Nǚ!");
+    expect(tatoebaPinyinMarks("lv3xing2")).toBe("lǚxíng");
+    expect(tatoebaPinyinMarks("nu:3er2")).toBe("nǚér");
   });
 
   it("builds the Tatoeba sentence and licence URLs", () => {

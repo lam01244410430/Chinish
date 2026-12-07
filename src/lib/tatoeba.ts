@@ -115,9 +115,17 @@ export function normalizeTatoebaPinyin(value: string): string {
   return value.replace(/u:/g, "v").replace(/U:/g, "V").replace(/ü/g, "v").replace(/Ü/g, "V");
 }
 
+function normalizeUmlautForMarks(syllable: string): string {
+  return syllable
+    .replace(/u:/g, "ü")
+    .replace(/U:/g, "Ü")
+    .replace(/v/g, "ü")
+    .replace(/V/g, "Ü");
+}
+
 export function tatoebaPinyinMarks(latn: string): string {
   return latn
-    .replace(/[A-Za-zü:]+?[1-5]/g, (syllable) => numberedToMarks(syllable))
+    .replace(/[A-Za-zü:]+?[1-5]/g, (syllable) => numberedToMarks(normalizeUmlautForMarks(syllable)))
     .replace(/\s+/g, " ")
     .trim()
     .replace(/\s+([,.?!;:])/g, "$1");
