@@ -236,7 +236,7 @@ test("detail cards render in order with numbered senses, relations and highlight
   });
   expect(wide.nav.right).toBeLessThanOrEqual(wide.main.left);
   expect(wide.characters.left).toBeGreaterThanOrEqual(wide.meanings.right);
-  expect(wide.wrapper.width).toBeGreaterThanOrEqual(1440 - 64 - 2);
+  expect(wide.wrapper.width).toBeGreaterThanOrEqual(Math.min(1440, 88 * 16) - 64 - 2);
 
   await page.setViewportSize({ width: 1100, height: 800 });
   await capture(page, "detail-1100x800.png", true);

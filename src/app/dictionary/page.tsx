@@ -39,7 +39,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
     const activeIndex = selected ? (availableTypes?.indexOf(selected) ?? -1) + 1 : 0;
     return (
       <div
-        className="w-full min-w-0 max-w-full overflow-x-auto"
+        className="w-full min-w-0 max-w-full overflow-x-auto sm:flex sm:justify-center"
         data-testid="word-type-navigation-scroll"
         tabIndex={0}
         aria-label={t("categoryNavigation")}

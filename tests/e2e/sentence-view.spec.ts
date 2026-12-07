@@ -234,9 +234,9 @@ test("dictionary resolves without JavaScript", async ({ browser }) => {
   await ctx.close();
 });
 
-test("search bar: full content width, icon padding, dropdown alignment, no overflow", async ({ page }) => {
-  // Desktop: the input spans the content width (form width minus the submit
-  // button and gap) and carries the .input styling with icon padding.
+test("search bar: centered max width, aligned controls, dropdown alignment, no overflow", async ({ page }) => {
+  // Desktop: the search form is centered and capped at 3xl; its input fills
+  // the space left after the submit button and gap.
   await page.goto("/dictionary");
   const search = page.getByRole("combobox", { name: "Nhập chữ Hán" });
   const form = page.getByRole("search");
@@ -247,8 +247,12 @@ test("search bar: full content width, icon padding, dropdown alignment, no overf
   expect(inputBox).not.toBeNull();
   expect(formBox).not.toBeNull();
   expect(buttonBox).not.toBeNull();
+  expect(Math.round(formBox!.width)).toBeLessThanOrEqual(768);
+  expect(Math.round(formBox!.x + formBox!.width / 2)).toBe(640);
   // input + gap (8px) + button == form width
   expect(Math.round(inputBox!.width + 8 + buttonBox!.width)).toBe(Math.round(formBox!.width));
+  expect(inputBox!.height).toBe(44);
+  expect(buttonBox!.height).toBe(44);
   // .input styling with the icon padding from pl-11!
   const style = await search.evaluate((el) => {
     const cs = getComputedStyle(el);
@@ -274,15 +278,20 @@ test("search bar: full content width, icon padding, dropdown alignment, no overf
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
-  // Home hero (large variant): the large sizing wins over .input.
+  // Home hero (large variant) keeps both controls the same height.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const homeSearch = page.getByRole("combobox", { name: "Nhập chữ Hán" });
+  const homeButton = page.getByRole("button", { name: "Tra từ" });
+  const homeInputBox = await homeSearch.boundingBox();
+  const homeButtonBox = await homeButton.boundingBox();
   const homeStyle = await homeSearch.evaluate((el) => {
     const cs = getComputedStyle(el);
     return { fontSize: cs.fontSize, paddingTop: cs.paddingTop, paddingLeft: cs.paddingLeft };
   });
+  expect(homeInputBox?.height).toBe(56);
+  expect(homeButtonBox?.height).toBe(56);
   expect(homeStyle.fontSize).toBe("18px");
-  expect(homeStyle.paddingTop).toBe("16px");
+  expect(homeStyle.paddingTop).toBe("0px");
   expect(homeStyle.paddingLeft).toBe("44px");
 });

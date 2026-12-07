@@ -54,6 +54,11 @@ test("word-type browse navigation is localized, query-preserving, and paginated"
   await expect(nav.getByRole("link").first()).toHaveText("Từ vựng");
   await expect(nav.getByRole("link", { name: "Thành ngữ" })).toHaveAttribute("aria-current", "true");
   await expect(page.getByTestId("search-results")).toBeVisible();
+  const navBox = await nav.boundingBox();
+  const navScrollBox = await page.getByTestId("word-type-navigation-scroll").boundingBox();
+  expect(navBox).not.toBeNull();
+  expect(navScrollBox).not.toBeNull();
+  expect(Math.abs(navBox!.x + navBox!.width / 2 - (navScrollBox!.x + navScrollBox!.width / 2))).toBeLessThanOrEqual(1);
   await capture(page, "word-types-idiom-1280x900.png");
 
   await page.setViewportSize({ width: 360, height: 800 });
