@@ -216,7 +216,10 @@ test("browse out-of-range page links back to the last page", async ({ page }) =>
   await back.click();
   // Wait for the target URL itself: the generic /page=\d+/ pattern also
   // matches the current page=9999 and would pass without any navigation.
-  await expect(page).toHaveURL(new RegExp(`mode=results&page=${last}(?:&|$)`));
+  await expect(page).toHaveURL(new RegExp(`[?&]page=${last}(?:&|$)`));
+  const lastPageUrl = new URL(page.url());
+  expect(lastPageUrl.searchParams.get("mode")).toBe("results");
+  expect(lastPageUrl.searchParams.get("q")).toBe("好");
   await expect(page.locator('[data-testid="search-results"] li')).not.toHaveCount(0);
 });
 

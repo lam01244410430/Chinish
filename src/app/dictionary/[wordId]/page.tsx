@@ -7,15 +7,19 @@ import { currentUserId } from "@/server/auth";
 import { listApprovedContributions, listOwnContributionStatuses } from "@/server/contributions";
 import { ApiError } from "@/server/errors";
 import { getWord } from "@/server/words";
+import { getAllowedBrowseTypes } from "@/server/search";
 
 export default async function WordPage({ params }: { params: Promise<{ wordId: string }> }) {
   const { wordId } = await params;
   const userId = await currentUserId();
   const locale = await getLocale();
-  const data = await getWord(wordId, userId).catch((e) => {
-    if (e instanceof ApiError && e.status === 404) notFound();
-    throw e;
-  });
+  const [data, allowedBrowseTypes] = await Promise.all([
+    getWord(wordId, userId).catch((e) => {
+      if (e instanceof ApiError && e.status === 404) notFound();
+      throw e;
+    }),
+    getAllowedBrowseTypes(),
+  ]);
   const approved = await listApprovedContributions(wordId, locale, { viewerId: userId });
   const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
@@ -24,6 +28,7 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
       <WordDetail
         key={data.word.id}
         {...data}
+        allowedBrowseTypes={allowedBrowseTypes}
         signedIn={Boolean(userId)}
         contributions={
           <WordContributions

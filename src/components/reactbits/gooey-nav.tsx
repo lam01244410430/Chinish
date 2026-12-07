@@ -44,6 +44,7 @@ interface GooeyNavProps {
   gooeyness?: number;
   wobble?: number;
   hoverEffect?: boolean;
+  noWrap?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -140,7 +141,9 @@ const FRAMED =
   'rounded-full p-[var(--gn-pad)] backdrop-blur-[20px] backdrop-saturate-[1.6] [background:var(--gn-frame)] [box-shadow:var(--gn-frame-shadow)]';
 const LIST_BASE = 'm-0 flex list-none flex-wrap gap-[var(--gn-gap)] p-0';
 const LIST = `relative ${LIST_BASE}`;
+const LIST_NOWRAP = 'relative m-0 flex w-max list-none flex-nowrap gap-[var(--gn-gap)] p-0';
 const OVERLAY = `${LIST_BASE} pointer-events-none invisible absolute inset-0 text-[var(--gn-active-ink)] [clip-path:inset(100%)]`;
+const OVERLAY_NOWRAP = 'pointer-events-none invisible absolute inset-0 m-0 flex w-max list-none flex-nowrap gap-[var(--gn-gap)] p-0 text-[var(--gn-active-ink)] [clip-path:inset(100%)]';
 const LINK_BASE =
   'inline-flex items-center gap-2 whitespace-nowrap rounded-full border-none bg-transparent px-[var(--gn-x)] py-[var(--gn-y)] [font-family:inherit] [font-size:inherit] [line-height:inherit] font-medium no-underline';
 const LINK = `${LINK_BASE} cursor-pointer text-[var(--gn-muted)] transition-colors duration-200 [-webkit-tap-highlight-color:transparent] group-data-[active]:text-[var(--gn-ink)] hover:text-[var(--gn-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gn-ink)]`;
@@ -338,10 +341,18 @@ const GooeyNav = ({
   gooeyness = 0.5,
   wobble = 0.5,
   hoverEffect = true,
+  noWrap = false,
   className = '',
   style
 }: GooeyNavProps) => {
   const [innerIndex, setInnerIndex] = useState(initialActiveIndex);
+  const [themeTokens, setThemeTokens] = useState<{ brand?: string; white?: string }>({});
+  useEffect(() => {
+    const styles = getComputedStyle(document.documentElement);
+    const brand = styles.getPropertyValue('--color-brand').trim();
+    const white = styles.getPropertyValue('--color-white').trim();
+    setThemeTokens({ brand: brand || undefined, white: white || undefined });
+  }, []);
   const current = Math.min(Math.max(0, activeIndex ?? innerIndex), Math.max(0, items.length - 1));
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -352,7 +363,7 @@ const GooeyNav = ({
   const indexRef = useRef(current);
   indexRef.current = current;
   const palette = theme === 'light' ? 'light' : 'dark';
-  const pillColor = color || PILLS[palette].color;
+  const pillColor = color || themeTokens.brand || PILLS[palette].color;
   const pillRgb = parse(pillColor);
   const settings = {
     animationTime,
@@ -866,7 +877,7 @@ const GooeyNav = ({
     engineRef.current?.refresh();
   }, [pillColor, palette, gooeyness, size, frame]);
 
-  const textColor = activeTextColor || contrastInk(pillRgb);
+  const textColor = activeTextColor || themeTokens.white || contrastInk(pillRgb);
 
   const labels = (interactive: boolean) =>
     items.map((item, index) => {
@@ -933,10 +944,10 @@ const GooeyNav = ({
           className="pointer-events-none absolute left-0 top-0 hidden rounded-full bg-[var(--gn-pill)]"
           aria-hidden="true"
         />
-        <ul ref={listRef} className={LIST}>
+        <ul ref={listRef} className={noWrap ? LIST_NOWRAP : LIST}>
           {labels(true)}
         </ul>
-        <ul ref={overlayRef} className={OVERLAY} aria-hidden="true">
+        <ul ref={overlayRef} className={noWrap ? OVERLAY_NOWRAP : OVERLAY} aria-hidden="true">
           {labels(false)}
         </ul>
       </div>

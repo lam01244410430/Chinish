@@ -20,7 +20,7 @@ type CacheEntry = { at: number; item: WordSummary | null};
 * goes through the server resolver to the sentence view. Plain form
 * submission always works before a suggestion fetch resolves.
 */
-export function SearchBox({ defaultValue = "", large = false, autoFocus = false}: { defaultValue?: string; large?: boolean; autoFocus?: boolean}) {
+export function SearchBox({ defaultValue = "", large = false, autoFocus = false, browseType }: { defaultValue?: string; large?: boolean; autoFocus?: boolean; browseType?: string }) {
 const t = useTranslations("search");
 const locale = useLocale();
 const router = useRouter();
@@ -105,6 +105,7 @@ goTo(visibleSuggestion);
 }
 setOpen(false);
 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}>
+{browseType && <input type="hidden" name="type" value={browseType} />}
 <div className="relative min-w-0 flex-1">
 <Search className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" size={large? 22: 18} />
 <input name="q" type="search" role="combobox" value={query} autoFocus={autoFocus} autoComplete="off" maxLength={100}

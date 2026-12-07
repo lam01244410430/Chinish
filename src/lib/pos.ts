@@ -1,3 +1,5 @@
+import { TIER_ONE_WORD_TYPES, TIER_TWO_WORD_TYPES, type BrowseWordType } from "./word-types";
+
 const WORD_POS_CODES: Record<string, string> = {
   V: "verb",
   N: "noun",
@@ -11,11 +13,24 @@ const WORD_POS_CODES: Record<string, string> = {
   M: "measure word",
   CL: "classifier",
   NUM: "numeral",
+  AUX: "particle",
+  INTJ: "interjection",
+  PHONETIC: "onomatopoeia",
+  PREFIX: "prefix",
+  SUFFIX: "suffix",
 };
 
 export function normalizeWordPos(pos: string): string {
   const normalized = pos.trim();
   return WORD_POS_CODES[normalized.toUpperCase()] ?? normalized.toLowerCase();
+}
+
+const BROWSE_WORD_TYPES = new Set<string>([...TIER_ONE_WORD_TYPES, ...TIER_TWO_WORD_TYPES]);
+
+export function browseTypeForPos(pos: string): BrowseWordType | null {
+  const normalized = normalizeWordPos(pos);
+  const browseType = normalized === "measure word" ? "classifier" : normalized;
+  return BROWSE_WORD_TYPES.has(browseType) ? browseType as BrowseWordType : null;
 }
 
 export function posSectionId(pos: string): string {
