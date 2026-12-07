@@ -573,11 +573,22 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
       markUserScrollIntent();
     };
+    let edgeState = "";
+    let spyFrame = 0;
     const onScroll = () => {
       const userInitiated = userScrollIntentRef.current;
       userScrollIntentRef.current = false;
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      if (!atBottom && userInitiated) lastClickedSectionRef.current = null;
+      const releasedClick = !atBottom && userInitiated && lastClickedSectionRef.current !== null;
+      if (releasedClick) lastClickedSectionRef.current = null;
+      const nextEdgeState = `${window.scrollY <= 0}:${atBottom}`;
+      if (!releasedClick && nextEdgeState === edgeState) return;
+      edgeState = nextEdgeState;
+      if (spyFrame) return;
+      spyFrame = window.requestAnimationFrame(() => {
+        spyFrame = 0;
+        updateActiveFromScroll();
+      });
     };
     window.addEventListener("wheel", onWheel, { passive: true });
     window.addEventListener("touchmove", markUserScrollIntent, { passive: true });
@@ -588,8 +599,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       window.removeEventListener("touchmove", markUserScrollIntent);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("scroll", onScroll);
+      if (spyFrame) window.cancelAnimationFrame(spyFrame);
     };
-  }, []);
+  }, [updateActiveFromScroll]);
 
   const pauseScrollSpy = () => {
     scrollSpyPausedRef.current = true;
