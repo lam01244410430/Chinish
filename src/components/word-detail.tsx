@@ -31,6 +31,8 @@ function useGooeyNavColors() {
 
 type ExampleDTO = Detail["examples"][number];
 type WordTocLink = WordTocEntry & { href: string };
+type WordSenseGroup = { pos: string | null; label?: string; senses: WordSenseDetail[] };
+type PosSenseGroup = WordSenseGroup & { pos: string };
 
 function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: Detail; locale: string }) {
   const parts = highlightWordInExample(example.textZh, word.simplified, word.traditional);
@@ -248,7 +250,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   });
 
   // Curated senses follow their source POS, or the word POS when all are missing.
-  const senseGroups: { pos: string | null; label?: string; senses: WordSenseDetail[] }[] = [];
+  const senseGroups: WordSenseGroup[] = [];
   const visibleSenses = word.senses.filter((sense) =>
     dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null || examplesForSense(sense.id).length > 0,
   );
@@ -282,6 +284,14 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     && !senseGroups.some((group) => group.pos === inferredWordPosGroup.pos)
     ? inferredWordPosGroup
     : null;
+  const posSenseGroups = senseGroups.filter((group): group is PosSenseGroup => group.pos !== null);
+  const unassignedSenseGroups = senseGroups.filter((group) => group.pos === null);
+  const inferredSenseGroup = inferredWordPosGroup
+    ? posSenseGroups.find((group) => group.pos === inferredWordPosGroup.pos)
+    : undefined;
+  const hasUnlabeledMeaningsCard = unassignedSenseGroups.length > 0
+    || (!posSenseGroups.length && !legacyPosGroup)
+    || (legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup);
   const posEntries: WordTocEntry[] = senseGroups.flatMap((group) => {
     if (group.pos === null) return [];
     const targetId = posSectionId(group.pos);
@@ -326,6 +336,33 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const posAliases = (targetId: string) => sections
     .filter((section) => section.targetId === targetId && section.key !== targetId)
     .map(({ key }) => <span key={key} id={key} aria-hidden="true" className="inline-block h-0 w-0 overflow-hidden" />);
+  const renderSenseGroup = ({ senses }: WordSenseGroup) => (
+    <ol className="space-y-4">
+      {senses.map((sense, i) => (
+        <li key={sense.id} className="flex items-baseline gap-3">
+          <span className="font-bold text-brand-dark">{i + 1}.</span>
+          <div className="min-w-0 flex-1 space-y-1">
+            {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) && (
+              <p lang={meaningLanguage ?? undefined} className="wrap-anywhere max-w-[75ch] font-semibold">
+                {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi)}
+              </p>
+            )}
+            <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
+            {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+  const renderLegacyMeanings = () => (
+    <>
+      {word.senses.length > 0 && <h3 className="mb-3 font-bold text-brand-dark">{t("legacyMeanings")}</h3>}
+      <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
+        <span className="font-bold text-brand-dark">{i + 1}.</span>
+        <span className={`wrap-anywhere max-w-[75ch] ${i === 0 ? "font-semibold" : "text-muted"}`}>{sense}</span>
+      </li>)}</ol>
+    </>
+  );
 
   useEffect(() => {
     sectionsRef.current = sections;
@@ -542,7 +579,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       if (window.location.hash !== section.href) window.history.pushState(null, "", section.href);
       if (reducedMotion) window.requestAnimationFrame(resume);
     };
-    const collapsedId = section.targetId.startsWith("pos-") ? "meanings" : section.targetId;
+    const collapsedId = section.targetId;
     if (isCollapsed(collapsedId)) {
       setCollapsedSections((current) => ({ ...current, [collapsedId]: false }));
       window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
@@ -703,45 +740,45 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         </section>
       )}
 
-      <section id="meanings" tabIndex={-1} className="card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
-        <SectionHeading id="meanings" label={t("meanings")} count={senseGroups.reduce((count, group) => count + group.senses.length, 0) + legacyMeanings.length} expanded={!isCollapsed("meanings")} onToggle={() => toggleSection("meanings")} />
-        <div id="meanings-content" hidden={isCollapsed("meanings")}>
+      {posSenseGroups.map((group, index) => {
+        const id = posSectionId(group.pos);
+        const includesLegacyMeanings = group === inferredSenseGroup && legacyMeanings.length > 0 && !legacyPosGroup;
+        return (
+          <section key={id} id={id} tabIndex={-1} className="word-meanings-card card space-y-5 p-4 sm:p-6">
+            <SectionHeading id={id} label={group.label ?? posLabel(group.pos)} count={group.senses.length} expanded={!isCollapsed(id)} onToggle={() => toggleSection(id)} />
+            {posAliases(id)}
+            <div id={`${id}-content`} hidden={isCollapsed(id)}>
+              {!hasMeanings && !hasUnlabeledMeaningsCard && index === 0 && <p className="text-sm text-muted">{t("noMeanings")}</p>}
+              {renderSenseGroup(group)}
+              {includesLegacyMeanings && renderLegacyMeanings()}
+            </div>
+          </section>
+        );
+      })}
+
+      {legacyPosGroup && (
+        <section id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="word-meanings-card card space-y-5 p-4 sm:p-6">
+          <SectionHeading
+            id={posSectionId(legacyPosGroup.pos)}
+            label={legacyPosGroup.label ?? posLabel(legacyPosGroup.pos)}
+            count={legacyMeanings.length}
+            expanded={!isCollapsed(posSectionId(legacyPosGroup.pos))}
+            onToggle={() => toggleSection(posSectionId(legacyPosGroup.pos))}
+          />
+          {posAliases(posSectionId(legacyPosGroup.pos))}
+          <div id={`${posSectionId(legacyPosGroup.pos)}-content`} hidden={isCollapsed(posSectionId(legacyPosGroup.pos))}>
+            {renderLegacyMeanings()}
+          </div>
+        </section>
+      )}
+
+      {hasUnlabeledMeaningsCard && (
+        <section id="meanings" tabIndex={-1} className="word-meanings-card card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
           {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
-          {senseGroups.map((group) => (
-            <div key={group.pos ?? "unassigned"}>
-              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{group.label ?? posLabel(group.pos)}{posAliases(posSectionId(group.pos))}</h3>}
-              <ol className="space-y-4">
-                {group.senses.map((sense, i) => (
-                  <li key={sense.id} className="flex items-baseline gap-3">
-                    <span className="font-bold text-brand-dark">{i + 1}.</span>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) && (
-                        <p lang={meaningLanguage ?? undefined} className="wrap-anywhere max-w-[75ch] font-semibold">
-                          <span className="mr-2 text-xs font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</span>
-                          {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi)}
-                        </p>
-                      )}
-                      <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
-                      {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ))}
-          {legacyMeanings.length > 0 && (
-            <div>
-              {legacyPosGroup && <h3 id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{legacyPosGroup.label ?? posLabel(legacyPosGroup.pos)}{posAliases(posSectionId(legacyPosGroup.pos))}</h3>}
-              {word.senses.length > 0 && <h3 className="mb-3 font-bold text-brand-dark">{t("legacyMeanings")}</h3>}
-              <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
-              <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
-                <span className="font-bold text-brand-dark">{i + 1}.</span>
-                <span className={`wrap-anywhere max-w-[75ch] ${i === 0 ? "font-semibold" : "text-muted"}`}>{sense}</span>
-              </li>)}</ol>
-            </div>
-          )}
-        </div>
-      </section>
+          {unassignedSenseGroups.map((group) => <div key="unassigned">{renderSenseGroup(group)}</div>)}
+          {legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup && renderLegacyMeanings()}
+        </section>
+      )}
 
       {showExamplesCard && (
         <section id="examples" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("examples")}>

@@ -131,8 +131,7 @@ test("contributions: pending is private, approval goes public, reject and hide n
   const wordUrl = `/dictionary/${wordId}`;
   const meaningsBefore = await (async () => {
     await observer.goto(wordUrl);
-    // textContent, so the later toHaveText comparison uses the same normalization.
-    return (await observer.locator("#meanings").textContent()) ?? "";
+    return (await observer.locator(".word-meanings-card").allTextContents()).join("");
   })();
 
   // Unauthenticated writes are rejected, and the moderation page is 404 for non-moderators.
@@ -206,7 +205,7 @@ test("contributions: pending is private, approval goes public, reject and hide n
   await expect(observer.getByText("học hành", { exact: true })).toHaveCount(0);
 
   // Base dictionary content is unchanged by every submission and decision.
-  await expect(observer.locator("#meanings")).toHaveText(meaningsBefore);
+  await expect.poll(async () => (await observer.locator(".word-meanings-card").allTextContents()).join("")).toBe(meaningsBefore);
   expect(errors).toEqual([]);
   await authorCtx.close();
   await observerCtx.close();

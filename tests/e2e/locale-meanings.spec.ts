@@ -234,18 +234,20 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
   for (const locale of ["vi", "en", "zh"] as const) {
     await visitLocale(page, locale, `/dictionary/${mainId}`);
     const header = page.locator("section").filter({ has: page.getByRole("heading", { level: 1 }) }).first();
-    const meanings = page.locator("#meanings");
+    const meanings = page.locator(".word-meanings-card");
     await expect(header).toContainText(mainHanzi);
     await expect(header).toContainText("cè");
 
     if (locale === "vi") {
-      await expect(meanings.locator("#pos-noun")).toHaveText("Danh từ");
-      await expect(meanings.locator("#pos-verb")).toHaveText("Động từ");
-      await expect(meanings).toContainText(text.curatedVi);
-      await expect(meanings).toContainText(text.legacyVi);
-      await expect(meanings).toContainText(text.attachedVi);
-      await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true }).first()).toBeVisible();
+      await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
+      await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
+      await expect(page.locator("#pos-noun")).toContainText(text.curatedVi);
+      await expect(page.locator("#meanings")).toContainText(text.legacyVi);
+      await expect(page.locator("#pos-verb")).toContainText(text.attachedVi);
+      await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(0);
+      await expect(page.locator("#meanings h3")).toHaveText("Nghĩa gốc");
+      await expect(page.locator("#meanings ol")).toHaveAttribute("lang", "vi");
       await expect(page.locator("#usage")).toContainText(text.usageVi);
       await expect(page.locator("#synonyms")).not.toContainText(text.relationEn);
       await expect(page.locator("#antonyms")).toContainText(text.relationVi);
@@ -258,13 +260,14 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("#contributions")).toContainText(text.contributionExampleVi);
       await expect(page.locator("#contributions")).not.toContainText(text.contributionExampleEn);
     } else if (locale === "en") {
-      await expect(meanings.locator("#pos-noun")).toHaveText("Noun");
-      await expect(meanings.locator("#pos-verb")).toHaveText("Verb");
-      await expect(meanings).toContainText(text.curatedEn);
-      await expect(meanings).toContainText(text.legacyEn);
-      await expect(meanings).toContainText(text.englishOnly);
-      await expect(meanings.getByText("English", { exact: true }).first()).toBeVisible();
+      await expect(page.locator("#pos-noun h2")).toContainText("Noun");
+      await expect(page.locator("#pos-verb h2")).toContainText("Verb");
+      await expect(page.locator("#pos-noun")).toContainText(text.curatedEn);
+      await expect(page.locator("#meanings")).toContainText(text.legacyEn);
+      await expect(page.locator("#pos-verb")).toContainText(text.englishOnly);
+      await expect(meanings.getByText("English", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("Vietnamese", { exact: true })).toHaveCount(0);
+      await expect(page.locator("#meanings ol")).toHaveAttribute("lang", "en");
       await expect(page.locator("#usage")).toContainText(text.usageEn);
       await expect(page.locator("#synonyms")).toContainText(text.relationEn);
       await expect(page.locator("#antonyms")).not.toContainText(text.relationVi);
@@ -278,8 +281,8 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("#contributions")).toContainText(text.contributionExampleEn);
       await expect(page.locator("#contributions")).not.toContainText(text.contributionExampleVi);
     } else {
-      await expect(meanings.locator("#pos-noun")).toHaveCount(0);
-      await expect(meanings.locator("#pos-verb")).toHaveText("动词");
+      await expect(page.locator("#pos-noun")).toHaveCount(0);
+      await expect(page.locator("#pos-verb h2")).toContainText("动词");
       await expect(page.locator('.word-detail-nav-sidebar a[href="#pos-verb"]')).toBeVisible();
       await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
       await expect(meanings.getByText("暂无释义。", { exact: true })).toBeVisible();
@@ -322,7 +325,7 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
     const meanings = page.locator("#meanings");
     if (locale === "en") {
       await expect(meanings).toContainText("Wa ethnic group");
-      await expect(meanings.getByText("English", { exact: true }).first()).toBeVisible();
+      await expect(meanings.getByText("English", { exact: true })).toHaveCount(0);
     } else {
       await expect(meanings).not.toContainText("Wa ethnic group");
       await expect(meanings.getByText("English", { exact: true })).toHaveCount(0);

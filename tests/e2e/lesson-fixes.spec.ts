@@ -28,7 +28,7 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await page.goto("/dictionary?q=学习");
   await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
   await expect(page.getByTestId("pinyin")).toHaveText("xué xí");
-  await expect(page.locator("#meanings h2")).toContainText("Nghĩa");
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
   await expect(page.getByText("Chưa có ví dụ", { exact: true })).toBeVisible();
   const characterCard = page.locator("#characters");
   await expect(characterCard.locator("h2")).toContainText("Chữ Hán");
