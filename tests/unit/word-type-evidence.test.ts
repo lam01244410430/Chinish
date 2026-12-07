@@ -49,6 +49,13 @@ describe("dictionary word-type evidence", () => {
     expect(classifySenses("cedict", ["question particle used to ask a question"]).types).toContain("particle");
   });
 
+  it("only treats a bare leading particle as a grammatical usage description", () => {
+    expect(classifySenses("cedict", ["particle board", "particle accelerator", "particle flow"]).types)
+      .not.toContain("particle");
+    expect(classifySenses("cedict", ["particle used between an adverb and a verb"]).types)
+      .toContain("particle");
+  });
+
   it("ends a CVDICT verb sense exactly with the supplied POS suffix", () => {
     expect(classifySenses("cvdict", ["làm (động từ) thêm"]).types).toEqual([]);
     expect(classifySenses("cvdict", ["làm (động từ)"]).types).toContain("verb");
