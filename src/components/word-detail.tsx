@@ -9,7 +9,7 @@ import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/serve
 import { assignExamplesToMeanings, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { browseTypeForPos, normalizeWordPos, posSectionId, posTranslationKey } from "@/lib/pos";
 import type { BrowseWordType } from "@/lib/word-types";
-import { isTatoebaSource, TATOEBA_LICENSE_URL, tatoebaAuthors, tatoebaSentenceId, tatoebaSentenceUrl } from "@/lib/tatoeba-display";
+import { isTatoebaSource } from "@/lib/tatoeba-display";
 import { buildWordTocEntries, wordTocHref, type WordTocEntry } from "@/lib/word-toc";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
@@ -38,12 +38,9 @@ type WordSenseGroup = { pos: string | null; label?: string; senses: WordSenseDet
 type PosSenseGroup = WordSenseGroup & { pos: string };
 
 function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: Detail; locale: string }) {
-  const t = useTranslations("word");
   const parts = highlightWordInExample(example.textZh, word.simplified, word.traditional);
   const translation = dictionaryGloss(locale, example.translationEn, example.translationVi);
   const translationLanguage = dictionaryMeaningLanguage(locale);
-  const sentenceId = tatoebaSentenceId(example.source, example.sourceRef, example.id);
-  const authors = tatoebaAuthors(example.sourceRef);
   const [playbackState, setPlaybackState] = useState<PlaybackState>({ status: "idle" });
   let offset = 0;
   const highlightedParts = parts.map((part, i) => {
@@ -69,16 +66,6 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
       </div>
       {example.pinyin && <p className="mt-2 text-muted opacity-75"><TonePinyin text={example.pinyin} /></p>}
       {translation && <p className={`wrap-anywhere mt-3 max-w-[75ch] ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
-      {isTatoebaSource(example.source) ? (
-        <p className="wrap-anywhere mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
-          <span>{t(example.source === "tatoeba-via-en" ? "exampleSources.tatoebaViaEn" : "exampleSources.tatoeba")}</span>
-          {sentenceId && <a href={tatoebaSentenceUrl(sentenceId)} target="_blank" rel="noreferrer" className="underline underline-offset-2">#{sentenceId}</a>}
-          {authors.map((author, index) => <span key={`${index}-${author}`}>{author}</span>)}
-          <a href={TATOEBA_LICENSE_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">{t("exampleSources.license")}</a>
-        </p>
-      ) : (
-        <p className="wrap-anywhere mt-3 max-w-[75ch] text-xs text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
-      )}
     </div>
   );
 }
@@ -245,6 +232,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
+  const [characterSelection, setCharacterSelection] = useState({ wordId: word.id, index: 0 });
+  const activeCharacterIndex = characterSelection.wordId === word.id ? characterSelection.index : 0;
   const wordDetailGridRef = useRef<HTMLDivElement>(null);
   const stickyNavRef = useRef<HTMLDivElement>(null);
   const navScrollRef = useRef<HTMLDivElement>(null);
@@ -272,6 +261,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     seenCharacterCards.add(key);
     chars.push(character);
   }
+  const selectedCharacterIndex = Math.min(activeCharacterIndex, Math.max(chars.length - 1, 0));
+  const selectedCharacter = chars[selectedCharacterIndex];
   const meaningLanguage = dictionaryMeaningLanguage(locale);
   const legacy = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
   const legacyMeanings = meaningLanguage === "vi" ? legacy.vi : meaningLanguage === "en" ? legacy.en : [];
@@ -1015,15 +1006,27 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       <section id="characters" tabIndex={-1} className="word-detail-side card min-w-0 space-y-4 p-4 sm:p-5" aria-label={t("characters")}>
         <SectionHeading id="characters" label={t("characters")} count={chars.length} expanded={!isCollapsed("characters")} onToggle={() => toggleSection("characters")} />
         <div id="characters-content" hidden={isCollapsed("characters")}>
-          <div className="grid grid-cols-1 gap-4">
-            {chars.map(({ char, entry, pinyin }, i) => (
-              <div key={`${char}-${i}`} className="card flex flex-col items-center gap-3 p-4">
-                {entry ? <Link href={`/dictionary/${entry.id}`} className="hanzi flex min-h-11 min-w-11 items-center justify-center text-3xl text-brand-dark underline underline-offset-4">{char}</Link> : <span className="hanzi text-3xl">{char}</span>}
-                {pinyin && <TonePinyin text={pinyin} />}
-                <HanziStroke char={char} showMetadata />
-              </div>
-            ))}
-          </div>
+          {chars.length > 1 && (
+            <GooeyNav
+              ariaLabel={t("characters")}
+              items={chars.map(({ char }) => ({ label: char }))}
+              activeIndex={selectedCharacterIndex}
+              onChange={(index) => setCharacterSelection({ wordId: word.id, index })}
+              theme="light"
+              {...gooeyColorProps}
+              className="w-full overflow-x-clip"
+              size="sm"
+            />
+          )}
+          {selectedCharacter && (
+            <div data-testid="selected-character" className="flex flex-col items-center gap-3 pt-2">
+              {selectedCharacter.entry
+                ? <Link href={`/dictionary/${selectedCharacter.entry.id}`} className="hanzi flex min-h-11 min-w-11 items-center justify-center text-3xl text-brand-dark underline underline-offset-4">{selectedCharacter.char}</Link>
+                : <span className="hanzi text-3xl">{selectedCharacter.char}</span>}
+              {selectedCharacter.pinyin && <TonePinyin text={selectedCharacter.pinyin} />}
+              <HanziStroke key={`${selectedCharacter.char}${selectedCharacterIndex}`} char={selectedCharacter.char} showMetadata />
+            </div>
+          )}
         </div>
       </section>
     </div>

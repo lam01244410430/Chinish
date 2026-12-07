@@ -217,6 +217,10 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(page.locator("#examples mark")).toHaveCount(1);
   await expect(page.locator("#examples mark").first()).toHaveText("测戊");
   await expect(page.locator(".word-meanings-card mark")).toHaveCount(1);
+  const generalExample = page.locator("#examples-content > ul > li > .rounded-xl").first();
+  await expect(generalExample).toBeVisible();
+  await expect(generalExample.locator("p.text-xs")).toHaveCount(0);
+  await expect(generalExample.locator("a")).toHaveCount(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await capture(page, "detail-1440x900.png", true);
@@ -494,19 +498,81 @@ test("history restoration expands a collapsed POS target", async ({ page }) => {
   })).toBeLessThanOrEqual(4);
 });
 
-test("character panel includes traditional character practice cards", async ({ page }) => {
+test("character panel switches between characters in one practice block", async ({ page }) => {
   const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.setViewportSize({ width: 1568, height: 880 });
   await page.goto(`/dictionary/${study.id}`);
-  await expect(page.locator("#characters-content .card > a")).toHaveText(["学", "习", "學", "習"]);
+  const characters = page.locator("#characters");
+  const switcher = characters.getByRole("navigation", { name: "Chữ Hán" });
+  await expect(switcher.getByRole("button")).toHaveText(["学", "习", "學", "習"]);
+  const selected = characters.getByTestId("selected-character");
+  await expect(selected.getByRole("link")).toHaveText("学");
+  await expect(characters.locator("#characters-content .card")).toHaveCount(0);
+
+  const secondCharacter = switcher.getByRole("button", { name: "习", exact: true });
+  await secondCharacter.click();
+  await expect(secondCharacter).toHaveAttribute("aria-current", "true");
+  await expect(selected.getByRole("link")).toHaveText("习");
+  await expect(selected.getByText("xí", { exact: true })).toBeVisible();
+  await expect(selected.getByRole("img", { name: "习", exact: true })).toBeVisible();
+  await expect(selected.getByText(/^\d+ nét$/)).toBeVisible();
+  await expect(selected.getByText("Nét bộ thủ được tô đỏ", { exact: true })).toHaveCount(0);
+  await selected.scrollIntoViewIfNeeded();
+  await capture(page, "learning-character-1568x880.png");
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await characters.scrollIntoViewIfNeeded();
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "learning-character-360x800.png");
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expectNoHorizontalOverflow(page);
+});
+
+test("HanziWriter outline paths render and its actions do not raise page errors", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("/dictionary/3f81c8bb2ca3acd4");
+
+  const selected = page.locator("#characters [data-testid='selected-character']");
+  const writer = selected.locator("svg.hw");
+  const outlineStroke = await page.evaluate(() => {
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--color-stroke-outline").trim();
+    const probe = document.createElement("span");
+    probe.style.color = color;
+    document.body.append(probe);
+    const computed = getComputedStyle(probe).color;
+    probe.remove();
+    const rgb = computed.match(/\d+/g)?.slice(0, 3);
+    if (!rgb) throw new Error("The stroke outline theme color is invalid");
+    return `rgba(${rgb.join(",")},1)`;
+  });
+  await expect(writer.locator(`path[stroke="${outlineStroke}"]`).first()).toBeAttached();
+
+  await selected.getByRole("button", { name: "Xem nét", exact: true }).click();
+  await selected.getByRole("button", { name: "Luyện viết", exact: true }).click();
+  await expect(selected.getByRole("status")).not.toBeEmpty();
+  expect(pageErrors).toEqual([]);
 });
 
 test("traditional practice cards retain repeated characters with distinct readings", async ({ page }) => {
   const word = await db.word.findFirstOrThrow({ where: { simplified: "板上钉钉" }, select: { id: true } });
   await page.goto(`/dictionary/${word.id}`);
-  const cards = page.locator("#characters-content .card");
-  await expect(cards.locator("> a")).toHaveText(["板", "上", "钉", "钉", "釘", "釘"]);
-  await expect(cards.nth(4).getByText("dìng", { exact: true })).toBeVisible();
-  await expect(cards.nth(5).getByText("dīng", { exact: true })).toBeVisible();
+  const characters = page.locator("#characters");
+  const buttons = characters.getByRole("navigation", { name: "Chữ Hán" }).getByRole("button");
+  await expect(buttons).toHaveText(["板", "上", "钉", "钉", "釘", "釘"]);
+  const selected = characters.getByTestId("selected-character");
+  await buttons.nth(4).click();
+  await expect(selected.getByText("dìng", { exact: true })).toBeVisible();
+  await buttons.nth(5).click();
+  await expect(selected.getByText("dīng", { exact: true })).toBeVisible();
+});
+
+test("single-character details do not render a character switcher", async ({ page }) => {
+  const word = await db.word.findFirstOrThrow({ where: { simplified: "博" }, select: { id: true } });
+  await page.goto(`/dictionary/${word.id}`);
+  const characters = page.locator("#characters");
+  await expect(characters.getByRole("navigation", { name: "Chữ Hán" })).toHaveCount(0);
+  await expect(characters.getByTestId("selected-character")).toContainText("博");
 });
 
 test("desktop Block TOC remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
@@ -582,8 +648,14 @@ test("scroll spy includes Characters below the main column at 1100px", async ({ 
   await page.goto(`/dictionary/${cardWordId}`);
   const charactersLink = navLink(page, "#characters");
   await page.evaluate(() => {
-    document.body.style.paddingBottom = "900px";
-    document.querySelector("#characters")!.scrollIntoView({ block: "start", behavior: "instant" });
+    const spacer = document.createElement("div");
+    spacer.setAttribute("aria-hidden", "true");
+    spacer.style.height = "900px";
+    document.body.append(spacer);
+    const characters = document.querySelector<HTMLElement>("#characters")!;
+    const header = document.querySelector<HTMLElement>("header.sticky")!;
+    const top = characters.getBoundingClientRect().top + window.scrollY - header.getBoundingClientRect().height - 1;
+    window.scrollTo({ top, behavior: "instant" });
   });
   await expect.poll(async () => charactersLink.getAttribute("aria-current")).toBe("true");
 });

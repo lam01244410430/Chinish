@@ -62,7 +62,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await expect(page.getByTestId("pinyin")).toHaveText("nǐ hǎo");
   await expect(page.getByText("xin chào").first()).toBeVisible();
-  await expect(page.locator("svg.hw")).toHaveCount(2);
+  await expect(page.locator("svg.hw")).toHaveCount(1);
 
   // Saving needs an account.
   await page.getByRole("button", { name: "Lưu để ôn" }).click();
