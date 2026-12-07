@@ -94,7 +94,7 @@ router.push(`/dictionary/${word.id}`);
 }
 
 return (
-<form action="/dictionary" role="search" className="flex w-full gap-2" onPointerDown={() => { imeConfirmRef.current = false;}} onSubmit={(e) => {
+<form action="/dictionary" role="search" className="mx-auto flex w-full max-w-3xl gap-2" onPointerDown={() => { imeConfirmRef.current = false;}} onSubmit={(e) => {
 if (composingRef.current || imeConfirmRef.current) {
 e.preventDefault();
 return;
@@ -135,7 +135,7 @@ setActive(0);
 }
 }} onKeyUp={() => {
 if (imeConfirmRef.current) window.setTimeout(() => { imeConfirmRef.current = false; }, 0);
-}} className={`input min-w-0 text-base pl-11! ${large? "py-4! text-lg! shadow-sm": ""}`} />
+}} className={`input min-w-0 text-base pl-11! ${large? "h-14 py-0! text-lg! shadow-sm": "h-11 py-0!"}`} />
 {visibleSuggestion && <ul id={id} role="listbox" aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg">
 <li key={visibleSuggestion.id} id={`${id}-0`} role="option" aria-selected={active === 0} onPointerDown={(e) => e.preventDefault()} onClick={() => goTo(visibleSuggestion)}
 className={`cursor-pointer px-4 py-3 text-left hover:bg-paper ${active === 0? "bg-brand-soft": ""}`}>
@@ -149,7 +149,7 @@ className={`cursor-pointer px-4 py-3 text-left hover:bg-paper ${active === 0? "b
 </li>
 </ul>}
 </div>
-<button type="submit" className={`btn btn-primary min-h-11 shrink-0 ${large? "px-6 text-base": ""}`}>{t("button")}</button>
+<button type="submit" className={`btn btn-primary min-h-0! shrink-0 py-0! shadow-none! active:translate-y-0! ${large? "h-14 px-6 text-base": "h-11"}`}>{t("button")}</button>
 </form>
 );
 }
