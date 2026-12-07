@@ -24,6 +24,7 @@ UI languages: Simplified Chinese (`zh`), Vietnamese (`vi`), English (`en`).
 ## Third-party component
 
 - [Fumadocs Block TOC](https://unpkg.com/fumadocs-ui@16.20.0/dist/components/toc/block.js) by Fuma is licensed under MIT (Copyright (c) 2023 Fuma).
+- [Magic UI Scroll Progress](https://magicui.design/docs/components/scroll-progress) by Magic UI is licensed under MIT (Copyright (c) Magic UI); adapted to a vertical track. Uses [motion](https://motion.dev) (MIT).
 - [React Bits GooeyNav](https://reactbits.dev/r/GooeyNav-TS-TW.json) by David Haz is licensed under MIT + Commons Clause. It may be used in apps, but the component itself must not be resold.
 
 ## 2. Screens
