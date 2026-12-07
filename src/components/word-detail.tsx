@@ -214,14 +214,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     const key = `pos.${posTranslationKey(pos)}`;
     return tDictionary.has(key) ? tDictionary(key) : pos;
   };
-  const browseLinksForPos = (positions: string[]) => {
-    const types = [...new Set(positions
-      .map(browseTypeForPos)
-      .filter((type): type is BrowseWordType => type !== null && allowedBrowseTypes.includes(type)))];
-    if (!types.length) return null;
+  const browseLinksForTypes = (types: BrowseWordType[]) => {
+    const allowedTypes = [...new Set(types.filter((type) => allowedBrowseTypes.includes(type)))];
+    if (!allowedTypes.length) return null;
     return (
       <div className="flex flex-wrap items-center justify-end gap-x-2">
-        {types.map((type) => (
+        {allowedTypes.map((type) => (
           <Link
             key={type}
             href={`/dictionary?mode=results&type=${type}`}
@@ -232,6 +230,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         ))}
       </div>
     );
+  };
+  const browseLinksForPos = (positions: string[]) => {
+    const types = positions
+      .map(browseTypeForPos)
+      .filter((type): type is BrowseWordType => type !== null);
+    return browseLinksForTypes(types);
   };
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
   const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
@@ -343,6 +347,18 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const inferredSenseGroup = inferredWordPosGroup
     ? posSenseGroups.find((group) => group.pos === inferredWordPosGroup.pos)
     : undefined;
+  const cardBrowseTypes = new Set<BrowseWordType>(
+    [
+      ...posSenseGroups.flatMap((group) => group === inferredSenseGroup ? inferredWordPos : [group.pos]),
+      ...(legacyPosGroup ? inferredWordPos : []),
+    ]
+      .map(browseTypeForPos)
+      .filter((type): type is BrowseWordType => type !== null && allowedBrowseTypes.includes(type)),
+  );
+  const headerBrowseTypes = [...new Set(word.pos
+    .map(browseTypeForPos)
+    .filter((type): type is BrowseWordType =>
+      type !== null && allowedBrowseTypes.includes(type) && !cardBrowseTypes.has(type)))];
   const firstMeaningTargetId = posSenseGroups.length
     ? posSectionId(posSenseGroups[0]!.pos)
     : legacyPosGroup
@@ -852,6 +868,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             <HskBadge level={word.hskLevel} />
           </div>
         )}
+        {browseLinksForTypes(headerBrowseTypes)}
         {[...word.simplified].length === 1 && (
           <Link
             href={`/dictionary?q=${encodeURIComponent(word.simplified)}&mode=results`}

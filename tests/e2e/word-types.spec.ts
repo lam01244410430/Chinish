@@ -120,8 +120,15 @@ test("Wiktionary additions and POS cards link to localized type inventories", as
   await expect(page.locator("p[lang='en']").getByText("(humble) my humble opinion")).toBeVisible();
   await expect(page.locator(".word-meanings-card p[lang='vi']")).toHaveCount(0);
 
+  await visitLocale(page, "vi", `/dictionary/${newIdiomId}`);
+  const newIdiomBrowseLinks = page.getByRole("link", { name: "Xem tất cả Thành ngữ" });
+  await expect(newIdiomBrowseLinks).toHaveCount(1);
+  await expect(newIdiomBrowseLinks).toBeVisible();
+  await expect(newIdiomBrowseLinks).toHaveAttribute("href", "/dictionary?mode=results&type=idiom");
+
   await visitLocale(page, "vi", `/dictionary/${idiomId}`);
   const allIdioms = page.getByRole("link", { name: "Xem tất cả Thành ngữ" });
+  await expect(allIdioms).toHaveCount(1);
   await expect(allIdioms).toBeVisible();
   await expect(allIdioms).toHaveAttribute("href", "/dictionary?mode=results&type=idiom");
   await expect(page.getByText("Cấp độ:", { exact: true })).toHaveCount(0);
