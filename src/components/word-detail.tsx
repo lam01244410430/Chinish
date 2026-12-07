@@ -17,6 +17,7 @@ import { HanziStroke } from "./hanzi-stroke";
 import { WordRow } from "./word-row";
 import GooeyNav from "./reactbits/gooey-nav";
 import { TOCItems } from "./fumadocs/toc-block";
+import { ScrollProgress } from "./magicui/scroll-progress";
 
 function useGooeyNavColors() {
   const [colors, setColors] = useState<{ brand?: string; white?: string }>({});
@@ -209,6 +210,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const sectionsRef = useRef<WordTocLink[]>([]);
   const stickyOffsetRef = useRef(0);
   const scrollSpyPausedRef = useRef(false);
+  const observeSectionsRef = useRef<() => void>(() => {});
   const lastClickedSectionRef = useRef<number | null>(null);
   const userScrollIntentRef = useRef(false);
   const scrollEndHandlerRef = useRef<(() => void) | null>(null);
@@ -467,29 +469,51 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       stickyOffsetRef.current = headerHeight + navHeight;
       grid.style.setProperty("--word-detail-header-height", `${headerHeight}px`);
       grid.style.setProperty("--word-detail-nav-height", `${navHeight}px`);
+      observeSections();
       updateActiveFromScroll();
     };
-    const onScroll = () => {
+    const onIntersect = () => {
       if (scrollFrame) return;
       scrollFrame = window.requestAnimationFrame(() => {
         scrollFrame = 0;
         updateActiveFromScroll();
       });
     };
+    let observers: IntersectionObserver[] = [];
+    const observeSections = () => {
+      observers.forEach((observer) => observer.disconnect());
+      const offset = Math.round(stickyOffsetRef.current);
+      const readingLine = new IntersectionObserver(onIntersect, {
+        rootMargin: `-${offset}px 0px -${Math.max(0, window.innerHeight - offset - 1)}px 0px`,
+      });
+      const viewport = new IntersectionObserver(onIntersect, { threshold: [0, 1] });
+      observers = [readingLine, viewport];
+      new Set(sectionsRef.current.map(({ targetId }) => targetId)).forEach((id) => {
+        const element = document.getElementById(id);
+        if (!element) return;
+        readingLine.observe(element);
+        viewport.observe(element);
+      });
+    };
+    observeSectionsRef.current = observeSections;
     const resizeObserver = new ResizeObserver(measure);
     if (header) resizeObserver.observe(header);
     resizeObserver.observe(stickyNav);
     resizeObserver.observe(mobileNav);
     window.addEventListener("resize", measure);
-    window.addEventListener("scroll", onScroll, { passive: true });
     measure();
     return () => {
       resizeObserver.disconnect();
+      observers.forEach((observer) => observer.disconnect());
       window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", onScroll);
       if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
     };
   }, [updateActiveFromScroll]);
+
+  const sectionTargetKey = sections.map(({ targetId }) => targetId).join(" ");
+  useEffect(() => {
+    observeSectionsRef.current();
+  }, [sectionTargetKey]);
 
   useEffect(() => {
     const syncHistory = () => {
@@ -646,13 +670,16 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   return (
     <div className="word-detail-grid" ref={wordDetailGridRef}>
       <div className="word-detail-nav-sticky" ref={stickyNavRef}>
-        <TOCItems
-          ariaLabel={t("jumpTo")}
-          items={sections.map(({ key, label, href }) => ({ id: key, label, href }))}
-          activeIds={activeTocIds}
-          onItemClick={(index) => navigateToSection(index)}
-          className="word-detail-nav-sidebar"
-        />
+        <div className="word-detail-nav-sidebar relative">
+          <ScrollProgress />
+          <TOCItems
+            ariaLabel={t("jumpTo")}
+            items={sections.map(({ key, label, href }) => ({ id: key, label, href }))}
+            activeIds={activeTocIds}
+            onItemClick={(index) => navigateToSection(index)}
+            className="min-w-0 flex-1 ps-2"
+          />
+        </div>
         <div className="word-detail-nav" ref={navScrollRef} onClickCapture={handleNavClickCapture}>
           <GooeyNav
             ariaLabel={t("jumpTo")}
