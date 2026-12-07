@@ -4,6 +4,12 @@ import { db } from "./db";
 import { normalizeDictionaryQuery, segmentKnownWords } from "@/lib/dictionary";
 import type { WordSummary } from "./types";
 import { hanVietReading } from "@/lib/hanviet";
+import {
+  TIER_ONE_WORD_TYPES,
+  TIER_TWO_WORD_TYPES,
+  WORD_TYPE_THRESHOLD,
+  type BrowseWordType,
+} from "@/lib/word-types";
 
 export const PAGE_SIZE = 20;
 
@@ -89,6 +95,41 @@ const EXACT_CACHE_NEGATIVE_TTL = 15_000;
 type ExactCacheEntry = { at: number; value: WordSummary | null };
 const exactCache = new Map<string, ExactCacheEntry>();
 const exactInflight = new Map<string, Promise<WordSummary | null>>();
+const BROWSE_TYPE_CACHE_TTL = 60_000;
+let browseTypeCache: { at: number; types: BrowseWordType[] } | null = null;
+let browseTypeInflight: Promise<BrowseWordType[]> | null = null;
+
+export async function getAllowedBrowseTypes(): Promise<BrowseWordType[]> {
+  if (browseTypeCache && Date.now() - browseTypeCache.at <= BROWSE_TYPE_CACHE_TTL) {
+    return browseTypeCache.types;
+  }
+  if (browseTypeInflight) return browseTypeInflight;
+  const pending = db.$queryRaw<Array<{ type: string; count: bigint }>>`
+    SELECT item.type, count(DISTINCT w.id) AS count
+    FROM word AS w
+    CROSS JOIN LATERAL unnest(w.pos) AS item(type)
+    WHERE w.hsk_level IS NULL
+    GROUP BY item.type
+  `.then((rows) => {
+    const counts = new Map(rows.map((row) => [row.type, Number(row.count)]));
+    const types = [
+      ...TIER_ONE_WORD_TYPES,
+      ...TIER_TWO_WORD_TYPES.filter((type) => (counts.get(type) ?? 0) >= WORD_TYPE_THRESHOLD),
+    ];
+    browseTypeCache = { at: Date.now(), types };
+    return types;
+  }).finally(() => {
+    if (browseTypeInflight === pending) browseTypeInflight = null;
+  });
+  browseTypeInflight = pending;
+  return pending;
+}
+
+export const _browseTypeCacheForTests = {
+  clear: () => { browseTypeCache = null; browseTypeInflight = null; },
+  types: () => browseTypeCache?.types ?? null,
+  ttl: BROWSE_TYPE_CACHE_TTL,
+};
 
 function exactCacheGet(key: string): WordSummary | null | undefined {
   const entry = exactCache.get(key);
@@ -224,12 +265,44 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
   return ranked[0] ? toSummary(ranked[0].w) : null;
 }
 
-export async function searchWords(rawQuery: string, page = 1): Promise<{ items: WordSummary[]; page: number; pageSize: number; total: number }> {
+export async function searchWords(rawQuery: string, page = 1, requestedType?: string): Promise<{ items: WordSummary[]; page: number; pageSize: number; total: number }> {
   const q = normalizeDictionaryQuery(rawQuery);
   const safePage = safePageNumber(page);
   const empty = { items: [], page: safePage, pageSize: PAGE_SIZE, total: 0 };
-  if (!q) return empty;
+  const allowedTypes = requestedType ? await getAllowedBrowseTypes() : [];
+  const type = requestedType && allowedTypes.includes(requestedType as BrowseWordType)
+    ? requestedType as BrowseWordType
+    : undefined;
+  if (!q && !type) return empty;
   const offset = (safePage - 1) * PAGE_SIZE;
+  const typePredicate = type
+    ? Prisma.sql`hsk_level IS NULL AND pos @> ARRAY[${type}]`
+    : Prisma.sql`TRUE`;
+
+  if (!q && type) {
+    const rows = await db.$queryRaw<Row[]>`
+      WITH candidates AS (
+        SELECT id, pinyin_plain, char_length(simplified) AS len
+        FROM word
+        WHERE ${typePredicate}
+      ), total AS (
+        SELECT count(*)::bigint AS total FROM candidates
+      ), page_ids AS (
+        SELECT id, row_number() OVER (ORDER BY pinyin_plain, len, id) AS rn
+        FROM candidates
+        ORDER BY pinyin_plain, len, id
+        LIMIT ${PAGE_SIZE} OFFSET ${offset}
+      )
+      SELECT w.id, w.simplified, w.traditional, w.pinyin_marks, w.pinyin_numbered, w.meaning_en, w.meaning_vi, w.hsk_level, t.total
+      FROM total t
+      LEFT JOIN page_ids p ON TRUE
+      LEFT JOIN word w ON w.id = p.id
+      ORDER BY p.rn NULLS LAST
+    `;
+    const total = Number(rows[0]?.total ?? 0);
+    const items = rows.filter((row) => row.id != null).map(toSummary);
+    return { items, page: safePage, pageSize: PAGE_SIZE, total };
+  }
 
   let rank: Prisma.Sql;
   let filter: Prisma.Sql;
@@ -295,7 +368,7 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
     // recover the real total.
     const rows = await db.$queryRaw<Row[]>`
       SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, count(*) OVER () AS total
-      FROM (SELECT *, ${rank} AS rank, ${sense} AS sense FROM word) ranked
+      FROM (SELECT *, ${rank} AS rank, ${sense} AS sense FROM word WHERE ${typePredicate}) ranked
       WHERE rank IS NOT NULL
       ORDER BY rank, sense NULLS LAST, hsk_level NULLS LAST, char_length(simplified), id
       LIMIT ${PAGE_SIZE} OFFSET ${offset}`;
@@ -305,7 +378,7 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
     if (items.length === 0 && total === 0) {
       // Empty page: distinguish "no matches at all" from "page past the end".
       const counted = await db.$queryRaw<{ total: bigint }[]>`
-        SELECT count(*)::bigint AS total FROM word WHERE ${filter}`;
+        SELECT count(*)::bigint AS total FROM word WHERE (${filter}) AND ${typePredicate}`;
       total = Number(counted[0]?.total ?? 0);
     }
     return { items, page: safePage, pageSize: PAGE_SIZE, total };
@@ -316,7 +389,7 @@ export async function searchWords(rawQuery: string, page = 1): Promise<{ items: 
   const rows = await db.$queryRaw<Row[]>`
     WITH candidates AS (
       SELECT id, ${rank} AS rank, ${sense} AS sense, hsk_level, char_length(simplified) AS len
-      FROM word WHERE ${filter}
+      FROM word WHERE (${filter}) AND ${typePredicate}
     ), total AS (
       SELECT count(*)::bigint AS total FROM candidates
     ), page_ids AS (
