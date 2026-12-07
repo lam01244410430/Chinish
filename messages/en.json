@@ -59,6 +59,8 @@
     "noVoice": "This browser has no Chinese voice.",
     "traditional": "Traditional",
     "source": "Sources: CC-CEDICT, CVDICT (CC BY-SA 4.0). Vietnamese meanings are translated from CC-CEDICT and may contain errors.",
+    "hanVietLabel": "Sino-Vietnamese reading",
+    "hanVietSource": "Sino-Vietnamese reading: ph0ngp/hanviet-pinyin-wordlist (MIT)",
     "copy": "Copy",
     "copied": "Copied",
     "copyError": "Could not copy. Select the text to copy it.",

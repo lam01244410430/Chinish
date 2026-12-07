@@ -26,6 +26,7 @@ export type WordDetail = {
   traditional: string;
   pinyin: string;
   pinyinNumbered: string;
+  hanViet: string | null;
   pos: string[];
   meaningEn: string[];
   meaningVi: string[];

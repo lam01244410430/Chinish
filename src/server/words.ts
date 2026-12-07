@@ -2,6 +2,7 @@ import { db } from "./db";
 import { notFound } from "./errors";
 import { toSummary } from "./search";
 import type { WordDetail, WordSummary } from "./types";
+import { hanVietReading } from "@/lib/hanviet";
 import { hasHan } from "@/lib/pinyin";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
@@ -105,6 +106,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       traditional: w.traditional,
       pinyin: w.pinyinMarks,
       pinyinNumbered: w.pinyinNumbered,
+      hanViet: hanVietReading(w.traditional, w.pinyinNumbered),
       pos: w.pos,
       meaningEn: w.meaningEn,
       meaningVi: w.meaningVi,
