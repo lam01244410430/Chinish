@@ -16,6 +16,6 @@ export function tatoebaSentenceId(source: string, sourceRef: string | null, id: 
 export function tatoebaAuthors(sourceRef: string | null): string[] {
   return (sourceRef ?? "")
     .split(";")
-    .map((part) => part.replace(/^[a-z]+#\d+\s*/i, "").trim())
+    .map((part) => part.trim().replace(/^[a-z]+#\d+\s*/i, "").trim())
     .filter(Boolean);
 }
