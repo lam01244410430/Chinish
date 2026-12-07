@@ -30,10 +30,30 @@ const POS_LABELS: Record<string, { vi: string; en: string; zh: string }> = {
   numeral: { vi: "Số từ", en: "Numeral", zh: "数词" },
 };
 
+const WORD_POS_CODES: Record<string, string> = {
+  V: "verb",
+  N: "noun",
+  A: "adjective",
+  ADJ: "adjective",
+  ADV: "adverb",
+  PRON: "pronoun",
+  PREP: "preposition",
+  CONJ: "conjunction",
+  INT: "interjection",
+  M: "measure word",
+  CL: "classifier",
+  NUM: "numeral",
+};
+
 function posLabel(pos: string, locale: string): string {
   const known = POS_LABELS[pos.toLowerCase()];
   if (!known) return pos;
   return locale === "vi" ? known.vi : locale === "zh" ? known.zh : known.en;
+}
+
+function normalizeWordPos(pos: string): string {
+  const normalized = pos.trim();
+  return WORD_POS_CODES[normalized.toUpperCase()] ?? normalized.toLowerCase();
 }
 
 function posSectionId(pos: string): string {
@@ -214,9 +234,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     onPlaybackState: (state: PlaybackState) => setRelationPlayback((current) => ({ ...current, [key]: state })),
   });
 
-  // Curated senses grouped by POS, ordered by first sense ordinal; senses
-  // without a POS go last with the legacy meanings.
-  const senseGroups: { pos: string | null; senses: WordSenseDetail[] }[] = [];
+  // Curated senses follow their source POS, or the word POS when all are missing.
+  const senseGroups: { pos: string | null; label?: string; senses: WordSenseDetail[] }[] = [];
   const visibleSenses = word.senses.filter((sense) =>
     dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null || examplesForSense(sense.id).length > 0,
   );
@@ -225,6 +244,20 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     if (group) group.senses.push(sense);
     else senseGroups.push({ pos: sense.pos, senses: [sense] });
   }
+  const inferredWordPos = word.senses.every((sense) => sense.pos === null)
+    ? [...new Set(word.pos.map(normalizeWordPos).filter(Boolean))]
+    : [];
+  const inferredWordPosGroup = inferredWordPos.length > 0
+    ? {
+      pos: inferredWordPos[0]!,
+      ...(inferredWordPos.length > 1
+        ? { label: inferredWordPos.map((pos) => posLabel(pos, locale)).join(" · ") }
+        : {}),
+    }
+    : null;
+  if (visibleSenses.length > 0 && inferredWordPosGroup) {
+    senseGroups.splice(0, senseGroups.length, { ...inferredWordPosGroup, senses: visibleSenses });
+  }
   senseGroups.sort((a, b) => {
     if (a.pos == null) return 1;
     if (b.pos == null) return -1;
@@ -232,9 +265,18 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   });
   const hasMeanings = word.senses.some((sense) => dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null) || legacyMeanings.length > 0;
 
-  const posSections = senseGroups
-    .filter((group): group is { pos: string; senses: WordSenseDetail[] } => group.pos !== null)
-    .map((group) => ({ id: posSectionId(group.pos), label: posLabel(group.pos, locale) }));
+  const legacyPosGroup = legacyMeanings.length > 0 && inferredWordPosGroup
+    && !senseGroups.some((group) => group.pos === inferredWordPosGroup.pos)
+    ? inferredWordPosGroup
+    : null;
+  const posSections = [
+    ...senseGroups
+      .filter((group): group is { pos: string; label?: string; senses: WordSenseDetail[] } => group.pos !== null)
+      .map((group) => ({ id: posSectionId(group.pos), label: group.label ?? posLabel(group.pos, locale) })),
+    ...(legacyPosGroup
+      ? [{ id: posSectionId(legacyPosGroup.pos), label: legacyPosGroup.label ?? posLabel(legacyPosGroup.pos, locale) }]
+      : []),
+  ];
   const sections = [
     ...(posSections.length ? posSections : [{ id: "meanings", label: t("meanings") }]),
     ...(alternates.length ? [{ id: "alternates", label: t("alternates") }] : []),
@@ -591,7 +633,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
           {senseGroups.map((group) => (
             <div key={group.pos ?? "unassigned"}>
-              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{posLabel(group.pos, locale)}</h3>}
+              {group.pos !== null && <h3 id={posSectionId(group.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{group.label ?? posLabel(group.pos, locale)}</h3>}
               <ol className="space-y-4">
                 {group.senses.map((sense, i) => (
                   <li key={sense.id} className="flex items-baseline gap-3">
@@ -613,6 +655,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           ))}
           {legacyMeanings.length > 0 && (
             <div>
+              {legacyPosGroup && <h3 id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="mb-3 font-bold text-brand-dark">{legacyPosGroup.label ?? posLabel(legacyPosGroup.pos, locale)}</h3>}
               {word.senses.length > 0 && <h3 className="mb-3 font-bold text-brand-dark">{t("legacyMeanings")}</h3>}
               <p className="mb-2 text-sm font-semibold text-muted">{t(meaningLanguage === "vi" ? "meaningVi" : "meaningEn")}</p>
               <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">

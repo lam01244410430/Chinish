@@ -321,6 +321,15 @@ test("multi-POS meanings have localized navigation anchors", async ({ page }) =>
   })).toBeLessThanOrEqual(4);
 });
 
+test("word POS supplies a category when its senses have no POS", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${study.id}`);
+  await expect(navLink(page, "#pos-verb")).toHaveText("Động từ");
+  await expect(navLink(page, "#meanings")).toHaveCount(0);
+  await expect(page.locator("#pos-verb")).toHaveText("Động từ");
+});
+
 test("desktop LineSidebar remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);
