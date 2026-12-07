@@ -1,11 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { toneOf } from "@/lib/pinyin";
-import { buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { assignExamplesToMeanings, buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, MAX_EXAMPLES_PER_MEANING, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
 const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, hanViet: null, meaningEn, meaningVi, hskLevel: null });
 
 describe("dictionary presentation", () => {
+  it("assigns examples to the first meaning using normalized Unicode word boundaries", () => {
+    const study = { id: "study", translationVi: "Học sinh đang đọc.", translationEn: null };
+    const table = { id: "table", translationVi: "Sách nằm trên bàn.", translationEn: null };
+    const result = assignExamplesToMeanings([study, table], ["học (ở trường), tập", "an"], "vi");
+    expect(result.byMeaning).toEqual([[study], []]);
+    expect(result.general).toEqual([table]);
+  });
+  it("matches NFC-equivalent meanings and selects the requested translation language", () => {
+    const example = { id: "cafe", translationVi: "café ngon", translationEn: "nice coffee" };
+    expect(assignExamplesToMeanings([example], ["cafe\u0301"], "vi").byMeaning).toEqual([[example]]);
+    expect(assignExamplesToMeanings([example], ["coffee"], "en").byMeaning).toEqual([[example]]);
+    expect(assignExamplesToMeanings([example], ["coffee"], null)).toEqual({ byMeaning: [[]], general: [example] });
+  });
+  it("ignores gloss parts shorter than two Unicode code points", () => {
+    const example = { id: "short", translationVi: "a", translationEn: null };
+    expect(assignExamplesToMeanings([example], ["a"], "vi")).toEqual({ byMeaning: [[]], general: [example] });
+  });
+  it("caps each meaning at the configured limit and sends overflow to the general pool", () => {
+    const examples = Array.from({ length: MAX_EXAMPLES_PER_MEANING + 1 }, (_, index) => ({
+      id: `study-${index}`,
+      translationVi: "học tập mỗi ngày",
+      translationEn: "study every day",
+    }));
+    const result = assignExamplesToMeanings(examples, ["học; tập", "tập"], "vi");
+    expect(result.byMeaning).toEqual([examples.slice(0, MAX_EXAMPLES_PER_MEANING), []]);
+    expect(result.general).toEqual(examples.slice(MAX_EXAMPLES_PER_MEANING));
+  });
   it("maps UI locales to the available dictionary meaning languages", () => {
     expect(["vi", "en", "zh", "fr"].map(dictionaryMeaningLanguage)).toEqual(["vi", "en", null, null]);
   });

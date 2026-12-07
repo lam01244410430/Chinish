@@ -91,6 +91,11 @@
     "copyError": "Could not copy. Select the text to copy it.",
     "simplified": "Simplified",
     "noExamples": "No examples yet",
+    "exampleSources": {
+      "tatoeba": "Tatoeba",
+      "tatoebaViaEn": "Tatoeba · translated via English",
+      "license": "CC BY 2.0 FR"
+    },
     "strokeCount": "{n} strokes",
     "radicalHighlight": "Radical strokes are highlighted in red",
     "meanings": "Meanings",

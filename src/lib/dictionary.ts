@@ -113,6 +113,47 @@ export function filterLegacyMeanings(
   };
 }
 
+type MeaningExample = { translationVi: string | null; translationEn: string | null };
+
+export const MAX_EXAMPLES_PER_MEANING = 3;
+
+function meaningParts(meaning: string): string[] {
+  return meaning
+    .replace(/\([^)]*\)/g, "")
+    .split(/[;,]/)
+    .map((part) => part.trim().toLowerCase().normalize("NFC"))
+    .filter((part) => Array.from(part).length >= 2);
+}
+
+function meaningPattern(part: string): RegExp {
+  const escaped = part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u");
+}
+
+export function assignExamplesToMeanings<T extends MeaningExample>(
+  examples: T[],
+  meanings: string[],
+  lang: "vi" | "en" | null,
+): { byMeaning: T[][]; general: T[] } {
+  const byMeaning = meanings.map(() => [] as T[]);
+  const general: T[] = [];
+  if (lang === null) return { byMeaning, general: [...examples] };
+
+  const patterns = meanings.map((meaning) => meaningParts(meaning).map(meaningPattern));
+  for (const example of examples) {
+    const translation = lang === "vi" ? example.translationVi : example.translationEn;
+    if (!translation) {
+      general.push(example);
+      continue;
+    }
+    const normalized = translation.normalize("NFC").toLowerCase();
+    const matchedIndex = patterns.findIndex((parts) => parts.some((pattern) => pattern.test(normalized)));
+    if (matchedIndex < 0 || byMeaning[matchedIndex]!.length >= MAX_EXAMPLES_PER_MEANING) general.push(example);
+    else byMeaning[matchedIndex]!.push(example);
+  }
+  return { byMeaning, general };
+}
+
 export function searchGroup(word: WordSummary, query: string) {
   if (word.simplified === query || word.traditional === query) return "exact";
   if (/\p{Script=Han}/u.test(query) && (word.simplified.includes(query) || word.traditional.includes(query))) return "contains";
