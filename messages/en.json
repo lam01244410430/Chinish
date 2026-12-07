@@ -64,6 +64,8 @@
     "hanziTreeSource": "Character decomposition: makemeahanzi (LGPL-3.0)",
     "hanExtFontSource": "Rare character font: based on Plangothic (OFL-1.1)",
     "radicals": "Radicals",
+    "showTree": "Show character tree",
+    "hideTree": "Hide character tree",
     "radicalMark": "Radical",
     "atomicCharacter": "atomic character",
     "level": "Level",

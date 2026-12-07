@@ -23,6 +23,12 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
+async function expandHanziTree(page: Page) {
+  const toggle = page.getByTestId("hanzi-tree-toggle");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
 function navSelector(page: Page) {
   return (page.viewportSize()?.width ?? 1280) >= 1024 ? ".word-detail-nav-sidebar" : ".word-detail-nav";
 }
@@ -527,6 +533,7 @@ test("word detail header aligns actions and displays both scripts with its radic
   for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 780 }]) {
     await page.setViewportSize(viewport);
     await page.goto(`/dictionary/${learning.id}`);
+    await expandHanziTree(page);
     const heading = page.locator("h1").first();
     await expect(heading).toContainText("学习");
     await expect(page.locator('[data-testid="traditional-word"]')).toHaveText("學習");
@@ -551,6 +558,32 @@ test("word detail header aligns actions and displays both scripts with its radic
       expect(glyphTops).toEqual([glyphTops[0], glyphTops[0]]);
     }
   }
+});
+
+test("Hanzi tree starts collapsed and toggles with click and Enter", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${learning.id}`);
+
+  const toggle = page.getByTestId("hanzi-tree-toggle");
+  const panel = page.locator("#hanzi-tree-panel");
+  const tree = page.locator('#hanzi-tree-panel .hanzi-tree-node[data-char="学习"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveCSS("opacity", "0");
+  await expect.poll(() => panel.evaluate((element) => (element as HTMLElement).inert)).toBe(true);
+  await expect(page.getByTestId("hanzi-tree-radicals")).toContainText("Bộ");
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tree).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveCSS("opacity", "0");
+  await expect.poll(() => panel.evaluate((element) => (element as HTMLElement).inert)).toBe(true);
+
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tree).toBeVisible();
 });
 
 test("long headwords wrap before header actions on narrow screens", async ({ page }) => {
@@ -594,6 +627,7 @@ test("section collapse toggles keep their chevrons visible at mobile and desktop
 test("decomposition trees connect all components of a three-part character", async ({ page }) => {
   const thanks = await db.word.findFirstOrThrow({ where: { simplified: "谢谢" }, select: { id: true } });
   await page.goto(`/dictionary/${thanks.id}`);
+  await expandHanziTree(page);
   const xie = page.locator('.hanzi-tree-node[data-char="谢谢"] .hanzi-tree-node[data-char="谢"]').first();
   const children = xie.locator(":scope > .hanzi-tree-children > .hanzi-tree-child");
   await expect(children).toHaveCount(2);
@@ -607,6 +641,7 @@ test("Ext-B components render with the local subset font", async ({ page }) => {
   ]);
   for (const [wordId, character] of [[jing.id, "𢀖"], [ze.id, "𠬤"]] as const) {
     await page.goto(`/dictionary/${wordId}`);
+    await expandHanziTree(page);
     const glyph = page.locator(`.hanzi-tree-node[data-char="${character}"] > .hanzi-tree-value > .hanzi-tree-glyph`);
     await expect(glyph).toBeVisible();
     await expect(glyph).not.toHaveAttribute("href");
@@ -724,6 +759,7 @@ test("search input remains clickable beneath the Gooey navigation padding", asyn
 test("atomic character trees show a localized label and no children", async ({ page }) => {
   const year = await db.word.findFirstOrThrow({ where: { simplified: "年" }, select: { id: true } });
   await page.goto(`/dictionary/${year.id}`);
+  await expandHanziTree(page);
   const tree = page.locator('.hanzi-tree-node[data-char="年"]').first();
   await expect(tree.getByTestId("hanzi-tree-atomic")).toHaveText("chữ đơn");
   await expect(tree.locator(".hanzi-tree-children")).toHaveCount(0);
@@ -732,6 +768,7 @@ test("atomic character trees show a localized label and no children", async ({ p
 test("multi-character word trees share one root and keep atomic characters as leaves", async ({ page }) => {
   const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${study.id}`);
+  await expandHanziTree(page);
   const root = page.locator('.hanzi-tree-node[data-char="学习"]').first();
   const characterBranches = root.locator(":scope > .hanzi-tree-children > .hanzi-tree-child");
   await expect(characterBranches).toHaveCount(2);
@@ -752,6 +789,7 @@ test("four-character word decomposition scrolls inside the tree at 360px", async
   const word = await db.word.findFirstOrThrow({ where: { simplified: "高速公路" }, select: { id: true } });
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(`/dictionary/${word.id}`);
+  await expandHanziTree(page);
   await expectNoHorizontalOverflow(page);
   const scroller = page.getByTestId("hanzi-tree-scroller");
   await expect(scroller).toHaveCSS("overflow-x", "auto");
@@ -802,6 +840,7 @@ test("capture requested word-detail layouts", async ({ page }) => {
   const jing = await db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } });
   const ze = await db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } });
   const idiom = await db.word.findFirstOrThrow({ where: { simplified: "一分耕耘，一分收获" }, select: { id: true } });
+  const longWord = await db.word.findFirstOrThrow({ where: { simplified: "中华人民共和国" }, select: { id: true } });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${multiPosWordId}`);
@@ -815,10 +854,26 @@ test("capture requested word-detail layouts", async ({ page }) => {
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${screenshotDir}/multi-pos-mid-1440x900.png` });
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${learning.id}`);
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/learning-1440x900-collapsed.png` });
+  await expandHanziTree(page);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/learning-1440x900-expanded.png` });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${learning.id}`);
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: `${screenshotDir}/learning-390x844-collapsed.png` });
+  await expandHanziTree(page);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/learning-390x844-expanded.png` });
+
   for (const viewport of [
     { width: 1280, height: 800, name: "learning-1280x800.png" },
     { width: 1024, height: 768, name: "learning-1024x768.png" },
-    { width: 390, height: 844, name: "learning-390x844.png" },
     { width: 320, height: 568, name: "learning-320x568.png" },
   ]) {
     await page.setViewportSize(viewport);
@@ -831,17 +886,6 @@ test("capture requested word-detail layouts", async ({ page }) => {
       await expect(page.locator(".word-detail-nav")).toBeVisible();
       await expect(page.locator(".word-detail-nav-sidebar")).toBeHidden();
     }
-    if (viewport.width <= 390) await expectNoHorizontalOverflow(page);
-    if (viewport.width <= 390) {
-      await expect.poll(() => page.getByTestId("hanzi-tree-scroller").evaluate((element) => {
-        if (element.scrollWidth <= element.clientWidth) return 0;
-        const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
-        if (!root) return Number.POSITIVE_INFINITY;
-        const rootRect = root.getBoundingClientRect();
-        const scrollerRect = element.getBoundingClientRect();
-        return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
-      })).toBeLessThanOrEqual(2);
-    }
     await page.screenshot({ path: `${screenshotDir}/${viewport.name}` });
   }
 
@@ -853,17 +897,20 @@ test("capture requested word-detail layouts", async ({ page }) => {
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${jing.id}`);
+  await expandHanziTree(page);
   await expect(page.locator('.hanzi-tree-node[data-char="𢀖"] > .hanzi-tree-value > .hanzi-tree-glyph')).toBeVisible();
   await page.evaluate(async () => { await document.fonts.ready; });
   await page.screenshot({ path: `${screenshotDir}/jing-extb-1440x900.png` });
 
   await page.goto(`/dictionary/${ze.id}`);
+  await expandHanziTree(page);
   await expect(page.locator('.hanzi-tree-node[data-char="𠬤"] > .hanzi-tree-value > .hanzi-tree-glyph')).toBeVisible();
   await page.evaluate(async () => { await document.fonts.ready; });
   await page.screenshot({ path: `${screenshotDir}/ze-extb-1440x900.png` });
 
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(`/dictionary/${idiom.id}`);
+  await expandHanziTree(page);
   await expectNoHorizontalOverflow(page);
   const idiomScroller = page.getByTestId("hanzi-tree-scroller");
   await expect(idiomScroller.locator('.hanzi-tree-node[data-char="，"]')).toHaveCount(0);
@@ -875,6 +922,20 @@ test("capture requested word-detail layouts", async ({ page }) => {
     return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
   })).toBeLessThanOrEqual(2);
   await page.screenshot({ path: `${screenshotDir}/idiom-360x780.png` });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${longWord.id}`);
+  await expandHanziTree(page);
+  await expectNoHorizontalOverflow(page);
+  await expect.poll(() => page.getByTestId("hanzi-tree-scroller").evaluate((element) => {
+    const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
+    if (!root) return Number.POSITIVE_INFINITY;
+    const rootRect = root.getBoundingClientRect();
+    const scrollerRect = element.getBoundingClientRect();
+    return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
+  })).toBeLessThanOrEqual(2);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/zhonghua-renmin-gongheguo-390x844-expanded.png` });
 });
 
 test("copy button copies the word", async ({ browser }) => {

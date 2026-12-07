@@ -64,6 +64,8 @@
     "hanziTreeSource": "汉字拆分：makemeahanzi（LGPL-3.0）",
     "hanExtFontSource": "罕见汉字字体：基于 Plangothic（OFL-1.1）",
     "radicals": "部首",
+    "showTree": "展开字形树",
+    "hideTree": "收起字形树",
     "radicalMark": "部首",
     "atomicCharacter": "单字",
     "level": "等级",

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, Check, ChevronDown } from "lucide-react";
+import { Copy, Check, ChevronDown, Network } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
@@ -218,6 +218,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
   const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [treeExpanded, setTreeExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [activeSection, setActiveSection] = useState(0);
@@ -330,6 +331,11 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   });
 
   useEffect(() => {
+    setTreeExpanded(false);
+  }, [word.id]);
+
+  useEffect(() => {
+    if (!treeExpanded) return;
     const scroller = treeScrollerRef.current;
     const rootValue = scroller?.querySelector<HTMLElement>(":scope > .hanzi-tree-node > .hanzi-tree-value");
     if (!scroller || !rootValue || scroller.scrollWidth <= scroller.clientWidth) return;
@@ -339,7 +345,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     const viewportCenter = scrollerRect.left + scroller.clientWidth / 2;
     const target = scroller.scrollLeft + rootCenter - viewportCenter;
     scroller.scrollLeft = Math.max(0, Math.min(target, scroller.scrollWidth - scroller.clientWidth));
-  }, [word.id]);
+  }, [word.id, treeExpanded]);
 
   const updateActiveFromScroll = useCallback(() => {
     if (scrollSpyPausedRef.current) return;
@@ -637,20 +643,43 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         </div>
         {tree && (
           <div className="min-w-0 border-t border-line pt-3">
-            <p className="text-xs text-muted">
-              <span className="font-semibold text-ink">{t("radicals")}:</span>{" "}
-              {radicals.map((radical, index) => (
-                <span key={`${radical.char}-${index}`}>{index > 0 ? ", " : ""}<span className="hanzi" lang="zh-Hans">{radical.char}</span>{radical.hanViet && ` ${radical.hanViet.toLocaleUpperCase("vi")}`}</span>
-              ))}
-            </p>
-            <div ref={treeScrollerRef} data-testid="hanzi-tree-scroller" className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
-              <HanziTreeNodeView
-                node={tree}
-                radicalLabel={t("radicalMark")}
-                atomicLabel={t("atomicCharacter")}
-                isCharacterLevel={treeCharacterCount === 1}
-                childrenAreCharacters={treeCharacterCount > 1}
-              />
+            <div className="flex items-center justify-between gap-2">
+              <p data-testid="hanzi-tree-radicals" className="min-w-0 text-xs text-muted">
+                <span className="font-semibold text-ink">{t("radicals")}:</span>{" "}
+                {radicals.map((radical, index) => (
+                  <span key={`${radical.char}-${index}`}>{index > 0 ? ", " : ""}<span className="hanzi" lang="zh-Hans">{radical.char}</span>{radical.hanViet && ` ${radical.hanViet.toLocaleUpperCase("vi")}`}</span>
+                ))}
+              </p>
+              <button
+                type="button"
+                className="btn btn-ghost h-8 min-h-8 gap-1 px-2"
+                aria-expanded={treeExpanded}
+                aria-controls="hanzi-tree-panel"
+                aria-label={treeExpanded ? t("hideTree") : t("showTree")}
+                title={treeExpanded ? t("hideTree") : t("showTree")}
+                data-testid="hanzi-tree-toggle"
+                onClick={() => setTreeExpanded((expanded) => !expanded)}
+              >
+                <Network size={16} />
+                <ChevronDown size={16} className={`transition-transform ${treeExpanded ? "rotate-180" : ""}`} />
+              </button>
+            </div>
+            <div
+              id="hanzi-tree-panel"
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${treeExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+              inert={!treeExpanded}
+            >
+              <div className={`min-h-0 overflow-hidden ${treeExpanded ? "pt-3" : ""}`}>
+                <div ref={treeScrollerRef} data-testid="hanzi-tree-scroller" className="hanzi-tree-scroller flex min-w-0 flex-nowrap items-start gap-6">
+                  <HanziTreeNodeView
+                    node={tree}
+                    radicalLabel={t("radicalMark")}
+                    atomicLabel={t("atomicCharacter")}
+                    isCharacterLevel={treeCharacterCount === 1}
+                    childrenAreCharacters={treeCharacterCount > 1}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         )}

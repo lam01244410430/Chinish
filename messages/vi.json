@@ -64,6 +64,8 @@
     "hanziTreeSource": "Phân tích chữ: makemeahanzi (LGPL-3.0)",
     "hanExtFontSource": "Font chữ hiếm: dựa trên Plangothic (OFL-1.1)",
     "radicals": "Bộ",
+    "showTree": "Xem sơ đồ chữ",
+    "hideTree": "Thu gọn sơ đồ chữ",
     "radicalMark": "Bộ",
     "atomicCharacter": "chữ đơn",
     "level": "Cấp độ",
