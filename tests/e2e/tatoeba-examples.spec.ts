@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { sortTatoebaExamples } from "@/lib/tatoeba";
 import path from "node:path";
 
 const db = new PrismaClient();
@@ -8,6 +9,7 @@ let studyId = "";
 let longChangId = "";
 let longZhangId = "";
 let leId = "";
+let leCmnId = "";
 let viaEnglishWordId = "";
 let viaEnglishCmnId = "";
 
@@ -21,6 +23,12 @@ test.beforeAll(async () => {
   longChangId = await findWordId("长", "chang2");
   longZhangId = await findWordId("长", "zhang3");
   leId = await findWordId("了", "le5");
+  const leExamples = sortTatoebaExamples(await db.example.findMany({
+    where: { wordId: leId, source: { in: ["tatoeba", "tatoeba-via-en"] } },
+    select: { id: true, textZh: true, source: true, sourceRef: true },
+  }));
+  leCmnId = /^cmn#(\d+)/.exec(leExamples[0]?.sourceRef ?? "")?.[1] ?? "";
+  if (!leCmnId) throw new Error("The le5 word has no imported Tatoeba sentence.");
   const viaEnglish = await db.example.findFirstOrThrow({
     where: { source: "tatoeba-via-en" },
     orderBy: { id: "asc" },
@@ -53,17 +61,18 @@ async function capture(page: Page, filename: string) {
 test("学习 examples appear under a matching Vietnamese meaning with pinyin and attribution", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await visitWord(page, "vi", studyId);
-  const example = tatoebaExample(page, "19", page.locator(".word-meanings-card"));
+  const example = tatoebaExample(page, "4673805", page.locator(".word-meanings-card"));
   await expect(example).toBeVisible();
-  await expect(example.locator('p[lang="zh-Hant"]')).toContainText("學習");
+  await expect(example.locator('p[lang="zh-Hans"]')).toContainText("学习");
   await expect(example).toContainText("xuéxí");
-  await expect(example.locator('p[lang="vi"]')).toContainText("Rốt cuộc, ai cũng phải tự học thôi.");
-  await expect(example.getByRole("link", { name: "#19" })).toHaveAttribute("href", "https://tatoeba.org/sentences/show/19");
+  await expect(example.locator('p[lang="vi"]')).toContainText("Tôi không thích học.");
+  await expect(example.getByRole("link", { name: "#4673805" })).toHaveAttribute("href", "https://tatoeba.org/sentences/show/4673805");
   await expect(example).toContainText("Tatoeba");
-  await expect(example).toContainText("autuno");
+  await expect(example).toContainText("McMeao");
   await expect(example.getByRole("link", { name: "CC BY 2.0 FR" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/2.0/fr/");
   await example.scrollIntoViewIfNeeded();
   await capture(page, "learning-1440x900.png");
+  await expect(tatoebaExample(page, "19").locator('p[lang="zh-Hant"]')).toContainText("學習");
 });
 
 test("examples use localized English and Chinese display behavior", async ({ page }) => {
@@ -106,5 +115,5 @@ test("keeps the Tatoeba sentence examples usable at 320px and preserves distinct
   await visitWord(page, "vi", longZhangId);
   await expect(tatoebaExample(page, "835344")).toBeVisible();
   await visitWord(page, "vi", leId);
-  await expect(tatoebaExample(page, "2")).toBeVisible();
+  await expect(tatoebaExample(page, leCmnId)).toBeVisible();
 });
