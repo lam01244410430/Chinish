@@ -6,10 +6,11 @@ import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords, segmentSentence, findExactWord, _exactCacheForTests } from "@/server/search";
+import { searchWords, segmentSentence, findExactWord, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
+import { idOf, keyOf } from "@/lib/dictionary-identity";
 
 const email = `test-${Date.now()}@example.com`;
 let userId = "";
@@ -91,6 +92,111 @@ describe("search", () => {
     expect((await searchWords("好", Number.NaN)).page).toBe(1);
     expect((await searchWords("好", -3)).page).toBe(1);
     expect((await searchWords("好", 0)).page).toBe(1);
+  });
+});
+
+describe("typed dictionary browse", () => {
+  it("caches allowed types from one grouped database query", async () => {
+    _browseTypeCacheForTests.clear();
+    const spy = vi.spyOn(db, "$queryRaw");
+    try {
+      const first = await getAllowedBrowseTypes();
+      const second = await getAllowedBrowseTypes();
+      expect(first).toEqual(second);
+      expect(first.slice(0, 3)).toEqual(["adverb", "idiom", "proverb"]);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(String(spy.mock.calls[0]![0])).toContain("unnest");
+      expect(String(spy.mock.calls[0]![0])).toContain("hsk_level IS NULL");
+    } finally {
+      spy.mockRestore();
+      _browseTypeCacheForTests.clear();
+    }
+  });
+
+  it("supports exact lookup, paged idiom inventory, and Han-filtered categories", async () => {
+    _browseTypeCacheForTests.clear();
+    const exact = await findExactWord("三思而行");
+    expect(exact?.simplified).toBe("三思而行");
+    expect(exact?.hskLevel).toBeNull();
+
+    const typed = await searchWords("三思而行", 1, "idiom");
+    expect(typed.items.some((word) => word.simplified === "三思而行")).toBe(true);
+    expect(typed.items.every((word) => word.hskLevel === null)).toBe(true);
+
+    const first = await searchWords("", 1, "idiom");
+    const second = await searchWords("", 2, "idiom");
+    expect(first.total).toBeGreaterThan(20);
+    expect(second.page).toBe(2);
+    expect(second.items.length).toBeGreaterThan(0);
+    expect(second.items.every((word) => word.hskLevel === null)).toBe(true);
+    expect(second.items.every((word) => !first.items.some((firstPage) => firstPage.id === word.id))).toBe(true);
+    const orderedIds = await db.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM word
+      WHERE hsk_level IS NULL AND pos @> ARRAY['idiom']
+      ORDER BY pinyin_plain, char_length(simplified), id
+      LIMIT 20`;
+    expect(first.items.map((word) => word.id)).toEqual(orderedIds.map((row) => row.id));
+
+    const hanFiltered = await searchWords("思", 1, "idiom");
+    const hanFilteredSecondPage = await searchWords("思", 2, "idiom");
+    expect([...hanFiltered.items, ...hanFilteredSecondPage.items].some((word) => word.simplified === "三思而行")).toBe(true);
+    const hanCount = await db.$queryRaw<Array<{ total: bigint }>>`
+      SELECT count(*)::bigint AS total FROM word
+      WHERE hsk_level IS NULL AND pos @> ARRAY['idiom']
+        AND (simplified LIKE '%思%' OR traditional LIKE '%思%')`;
+    expect(hanFiltered.total).toBe(Number(hanCount[0]!.total));
+    const latinFiltered = await searchWords("dun4 ran2", 1, "adverb");
+    expect(latinFiltered.items.some((word) => word.simplified === "顿然")).toBe(true);
+    expect(latinFiltered.items.every((word) => word.hskLevel === null)).toBe(true);
+    expect((await searchWords("頓然", 1, "adverb")).items.some((word) => word.simplified === "顿然")).toBe(true);
+    expect((await searchWords("驀然", 1, "adverb")).items.some((word) => word.simplified === "蓦然")).toBe(true);
+  });
+
+  it("keeps classifier readings distinct and excludes HSK idioms from inventories", async () => {
+    const classifiers = await db.word.findMany({
+      where: { simplified: "甬" },
+      select: { id: true, pinyinNumbered: true, pos: true, hskLevel: true },
+    });
+    expect(classifiers.filter((word) => word.pos.includes("classifier")).map((word) => word.pinyinNumbered)).toEqual(["tong3"]);
+    expect((await searchWords("甬", 1, "classifier")).items.map((word) => word.pinyin)).toEqual(["tǒng"]);
+    const hskCanonicalTypes = await db.$queryRaw<Array<{ count: bigint }>>`
+      SELECT count(*)::bigint AS count FROM word
+      WHERE hsk_level IS NOT NULL
+        AND pos && ARRAY['adverb','idiom','proverb','classifier','interjection','particle','onomatopoeia','conjunction','preposition','noun','verb']`;
+    expect(Number(hskCanonicalTypes[0]!.count)).toBe(0);
+
+    const idiom = await findExactWord("画蛇添足");
+    expect(idiom?.hskLevel).toBe(7);
+    expect(await db.hskTerm.findFirst({ where: { simplifiedRaw: { contains: "画蛇添足" }, levelLabel: "7-9" } })).not.toBeNull();
+    expect(await searchWords("画蛇添足", 1, "idiom")).toMatchObject({ items: [], total: 0 });
+  });
+
+  it("falls back for invalid types and resolves the pinned Wiktionary content", async () => {
+    expect(await searchWords("思", 1, "not-a-type")).toEqual(await searchWords("思", 1));
+    expect(await searchWords("", 1, "not-a-type")).toMatchObject({ items: [], total: 0 });
+
+    const newWord = await db.word.findFirst({ where: { simplified: "一得之愚" } });
+    expect(newWord).not.toBeNull();
+    expect(newWord).toMatchObject({
+      id: idOf(keyOf({ trad: "一得之愚", simp: "一得之愚", pinyin: "yi1 de2 zhi1 yu2" })),
+      source: "wiktionary",
+      pos: ["idiom"],
+      meaningEn: ["(humble) my humble opinion"],
+      meaningVi: [],
+    });
+    const sense = await db.wordSense.findFirst({ where: { wordId: newWord!.id, source: "wiktionary" } });
+    expect(sense).toMatchObject({
+      pos: "idiom",
+      meaningEn: "(humble) my humble opinion",
+      meaningVi: null,
+      sourceRef: "https://en.wiktionary.org/w/index.php?title=%E4%B8%80%E5%BE%97%E4%B9%8B%E6%84%9A&oldid=60797334",
+    });
+
+    const three = await db.word.findFirst({ where: { simplified: "三思而行", traditional: "三思而行" } });
+    expect(three).not.toBeNull();
+    const detail = await getWord(three!.id, null);
+    expect(detail.word.synonyms.map((relation) => relation.word.traditional)).toContain("三思而後行");
+    expect(detail.word.synonyms[0]?.sourceRef).toContain("oldid=84874583");
   });
 });
 
