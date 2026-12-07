@@ -433,11 +433,6 @@ test("word detail header aligns actions and displays both scripts with its radic
       expect(glyphTops).toEqual([glyphTops[0], glyphTops[0]]);
     }
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/dictionary/${learning.id}`);
-  await page.getByRole("button", { name: "Phồn thể" }).click();
-  const traditionalTree = page.locator('.hanzi-tree-scroller > .hanzi-tree-node[data-char="習"]');
-  await expect(traditionalTree.locator('.hanzi-tree-node[data-char="羽"]')).toBeVisible();
 });
 
 test("long headwords wrap before header actions on narrow screens", async ({ page }) => {

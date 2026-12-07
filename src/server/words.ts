@@ -111,9 +111,6 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     .slice(0, 12)
     .map(toSummaryFromWord);
   const trees = [...w.simplified].map((char) => ({ char, radical: hanziRadical(char), tree: hanziTree(char) }));
-  const treesTraditional = w.traditional === w.simplified
-    ? trees
-    : [...w.traditional].map((char) => ({ char, radical: hanziRadical(char), tree: hanziTree(char) }));
   const toRelation = (r: (typeof w.outgoingRelations)[number]) => ({
     word: toSummaryFromWord(r.relatedWord),
     source: r.source,
@@ -129,7 +126,6 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       pinyinNumbered: w.pinyinNumbered,
       hanViet: hanVietReading(w.traditional, w.pinyinNumbered),
       trees,
-      treesTraditional,
       pos: w.pos,
       meaningEn: w.meaningEn,
       meaningVi: w.meaningVi,

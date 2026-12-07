@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, Check, Languages, ChevronDown } from "lucide-react";
+import { Copy, Check, ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
@@ -14,8 +14,6 @@ import { TonePinyin } from "./tone-pinyin";
 import { HanziStroke } from "./hanzi-stroke";
 import { WordRow } from "./word-row";
 import GooeyNav from "./reactbits/gooey-nav";
-
-const POS_COLORS = ["bg-jade-soft text-jade-dark", "bg-brand-soft text-brand-dark", "bg-blue-50 text-blue-800", "bg-amber-50 text-amber-800"];
 
 const POS_LABELS: Record<string, { vi: string; en: string; zh: string }> = {
   verb: { vi: "Động từ", en: "Verb", zh: "动词" },
@@ -168,7 +166,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
 }) {
   const t = useTranslations("word");
   const locale = useLocale();
-  const [traditional, setTraditional] = useState(false);
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
   const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -185,9 +182,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const userScrollIntentRef = useRef(false);
   const scrollEndHandlerRef = useRef<(() => void) | null>(null);
   const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const text = traditional ? word.traditional : word.simplified;
-  const trees = traditional ? word.treesTraditional : word.trees;
-  const chars = wordCharacters(word, characters, traditional);
+  const trees = word.trees;
+  const chars = wordCharacters(word, characters, false);
   const meaningLanguage = dictionaryMeaningLanguage(locale);
   const legacy = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
   const legacyMeanings = meaningLanguage === "vi" ? legacy.vi : meaningLanguage === "en" ? legacy.en : [];
@@ -493,29 +489,24 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       <section className="card space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 min-[360px]:flex-nowrap">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-            <h1 className={`hanzi ${[...word.simplified].length <= 4 ? "whitespace-nowrap" : "wrap-anywhere"} font-medium leading-none sm:text-5xl lg:text-6xl ${[...word.simplified].length > 2 ? "text-[clamp(1.25rem,6.5vw,1.875rem)]" : "text-3xl"}`} lang={traditional ? "zh-Hant" : "zh-Hans"}>
-              {glyphHighlight(text, headerPlayback).map((glyph, i) => (
+            <h1 className={`hanzi ${[...word.simplified].length <= 4 ? "whitespace-nowrap" : "wrap-anywhere"} font-medium leading-none sm:text-5xl lg:text-6xl ${[...word.simplified].length > 2 ? "text-[clamp(1.25rem,6.5vw,1.875rem)]" : "text-3xl"}`} lang="zh-Hans">
+              {glyphHighlight(word.simplified, headerPlayback).map((glyph, i) => (
                 <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>
               ))}
             </h1>
             {word.traditional !== word.simplified && (
-              <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted sm:text-3xl" lang={traditional ? "zh-Hans" : "zh-Hant"}>
-                {traditional ? word.simplified : word.traditional}
+              <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted sm:text-3xl" lang="zh-Hant">
+                {word.traditional}
               </span>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <SpeakButton text={text} size={18} compact onPlaybackState={setHeaderPlayback} />
+            <SpeakButton text={word.simplified} size={18} compact onPlaybackState={setHeaderPlayback} />
             <SaveButton wordId={word.id} initialSaved={saved} signedIn={signedIn} compact />
             <button type="button" aria-label={copied ? t("copied") : t("copy")} title={copied ? t("copied") : t("copy")} className="btn btn-ghost h-9 min-h-9 w-9 !p-0" onClick={async () => {
-              try { await navigator.clipboard.writeText(text); setCopied(true); setCopyError(false); }
+              try { await navigator.clipboard.writeText(word.simplified); setCopied(true); setCopyError(false); }
               catch { setCopyError(true); }
             }}>{copied ? <Check size={16} /> : <Copy size={16} />}<span className="sr-only">{copied ? t("copied") : t("copy")}</span></button>
-            {word.traditional !== word.simplified && (
-              <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 !p-0 sm:w-auto sm:!px-2 sm:!py-1" aria-label={traditional ? t("simplified") : t("traditional")} title={traditional ? t("simplified") : t("traditional")} aria-pressed={traditional} onClick={() => setTraditional(!traditional)}>
-                <Languages size={14} /><span className="hidden sm:inline">{traditional ? t("simplified") : t("traditional")}</span>
-              </button>
-            )}
           </div>
         </div>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-lg font-semibold sm:text-2xl">
@@ -545,7 +536,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <span className="text-xs font-semibold text-muted">{t("level")}:</span>
           <HskBadge level={word.hskLevel} />
-          {word.pos.map((pos, i) => <span key={pos} className={`rounded-full px-2 py-1 text-xs font-semibold ${POS_COLORS[i % POS_COLORS.length]}`}>{posLabel(pos, locale)}</span>)}
         </div>
         {copyError && <span role="status" className="text-sm text-brand-dark">{t("copyError")}</span>}
       </section>
