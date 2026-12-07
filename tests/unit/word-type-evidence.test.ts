@@ -54,6 +54,10 @@ describe("dictionary word-type evidence", () => {
       .not.toContain("particle");
     expect(classifySenses("cedict", ["particle used between an adverb and a verb"]).types)
       .toContain("particle");
+    expect(classifySenses("cedict", ["particle introducing a relative clause or passive"]).types)
+      .toContain("particle");
+    expect(classifySenses("cedict", ["(particle equivalent to 啊 after a vowel…)"]).types)
+      .toContain("particle");
   });
 
   it("ends a CVDICT verb sense exactly with the supplied POS suffix", () => {

@@ -32,7 +32,7 @@ const RULES: Record<EvidenceSource, Rule[]> = {
       type: "particle",
       matches: (sense) =>
         /^\(?(?:(?:modal|sentence-final|final|aspect|structural|question|interrogative|possessive|emphatic|exclamatory|classical|literary) )+particle\b(?! physics)/i.test(sense)
-        || /^\(?particle (?:used|indicating|expressing|marking|denoting|placed|after|before|at|of)\b/i.test(sense),
+        || /^\(?particle (?:used|indicating|expressing|marking|denoting|placed|after|before|at|of|similar|introducing|in|equivalent|calling)\b/i.test(sense),
     },
     { key: "cedict.preposition", type: "preposition", matches: (sense) => /^\(preposition\) /.test(sense) },
   ],
