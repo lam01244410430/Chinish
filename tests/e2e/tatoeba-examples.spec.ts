@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { sortTatoebaExamples } from "@/lib/tatoeba";
+import { TATOEBA_LICENSE_URL, tatoebaSentenceUrl } from "@/lib/tatoeba-display";
 import path from "node:path";
 
 const db = new PrismaClient();
@@ -50,7 +51,7 @@ async function visitWord(page: Page, locale: "vi" | "en" | "zh", wordId: string)
 }
 
 function tatoebaExample(page: Page, sentenceId: string, scope?: Locator) {
-  const link = (scope ?? page.locator("body")).locator(`a[href="https://tatoeba.org/sentences/show/${sentenceId}"]`);
+  const link = (scope ?? page.locator("body")).locator(`a[href="${tatoebaSentenceUrl(sentenceId)}"]`);
   return link.locator("xpath=ancestor::*[@data-testid='tatoeba-example']");
 }
 
@@ -66,10 +67,10 @@ test("学习 examples appear under a matching Vietnamese meaning with pinyin and
   await expect(example.locator('p[lang="zh-Hans"]')).toContainText("学习");
   await expect(example).toContainText("xuéxí");
   await expect(example.locator('p[lang="vi"]')).toContainText("Tôi không thích học.");
-  await expect(example.getByRole("link", { name: "#4673805" })).toHaveAttribute("href", "https://tatoeba.org/sentences/show/4673805");
+  await expect(example.getByRole("link", { name: "#4673805" })).toHaveAttribute("href", tatoebaSentenceUrl("4673805"));
   await expect(example).toContainText("Tatoeba");
   await expect(example).toContainText("McMeao");
-  await expect(example.getByRole("link", { name: "CC BY 2.0 FR" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/2.0/fr/");
+  await expect(example.getByRole("link", { name: "CC BY 2.0 FR" })).toHaveAttribute("href", TATOEBA_LICENSE_URL);
   await example.scrollIntoViewIfNeeded();
   await capture(page, "learning-1440x900.png");
   await expect(tatoebaExample(page, "19").locator('p[lang="zh-Hant"]')).toContainText("學習");

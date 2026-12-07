@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTatoebaExamples, normalizeTatoebaPinyin, parseTatoebaSubset, sortTatoebaExamples, tatoebaPinyinMarks, type TatoebaSentence } from "@/lib/tatoeba";
+import { TATOEBA_LICENSE_URL, tatoebaSentenceUrl } from "@/lib/tatoeba-display";
 
 const sentence = (cmnId: string, overrides: Partial<TatoebaSentence> = {}): TatoebaSentence => ({
   cmnId,
@@ -32,6 +33,11 @@ describe("Tatoeba import", () => {
   it("normalizes umlaut spellings and converts numbered syllables to tone marks", () => {
     expect(normalizeTatoebaPinyin("nü3 nu:3 Ü4 U:2")).toBe("nv3 nv3 V4 V2");
     expect(tatoebaPinyinMarks("Xue2 xi2, Nü3!")).toBe("Xué xí, Nǚ!");
+  });
+
+  it("builds the Tatoeba sentence and licence URLs", () => {
+    expect(tatoebaSentenceUrl("42")).toBe("https://tatoeba.org/sentences/show/42");
+    expect(TATOEBA_LICENSE_URL).toBe("https://creativecommons.org/licenses/by/2.0/fr/");
   });
 
   it("sorts ambiguous candidates by id and prefers HSK-levelled words", () => {

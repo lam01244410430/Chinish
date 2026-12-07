@@ -8,7 +8,7 @@ import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { assignExamplesToMeanings, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { normalizeWordPos, posSectionId, posTranslationKey } from "@/lib/pos";
-import { isTatoebaSource, tatoebaAuthors, tatoebaSentenceId } from "@/lib/tatoeba-display";
+import { isTatoebaSource, TATOEBA_LICENSE_URL, tatoebaAuthors, tatoebaSentenceId, tatoebaSentenceUrl } from "@/lib/tatoeba-display";
 import { buildWordTocEntries, wordTocHref, type WordTocEntry } from "@/lib/word-toc";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
@@ -71,9 +71,9 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
       {isTatoebaSource(example.source) ? (
         <p className="wrap-anywhere mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
           <span>{t(example.source === "tatoeba-via-en" ? "exampleSources.tatoebaViaEn" : "exampleSources.tatoeba")}</span>
-          {sentenceId && <a href={`https://tatoeba.org/sentences/show/${sentenceId}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">#{sentenceId}</a>}
+          {sentenceId && <a href={tatoebaSentenceUrl(sentenceId)} target="_blank" rel="noreferrer" className="underline underline-offset-2">#{sentenceId}</a>}
           {authors.map((author, index) => <span key={`${index}-${author}`}>{author}</span>)}
-          <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer" className="underline underline-offset-2">{t("exampleSources.license")}</a>
+          <a href={TATOEBA_LICENSE_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">{t("exampleSources.license")}</a>
         </p>
       ) : (
         <p className="wrap-anywhere mt-3 max-w-[75ch] text-xs text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>

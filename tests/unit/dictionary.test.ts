@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toneOf } from "@/lib/pinyin";
-import { assignExamplesToMeanings, buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { assignExamplesToMeanings, buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, MAX_EXAMPLES_PER_MEANING, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
 const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, hanViet: null, meaningEn, meaningVi, hskLevel: null });
@@ -23,15 +23,15 @@ describe("dictionary presentation", () => {
     const example = { id: "short", translationVi: "a", translationEn: null };
     expect(assignExamplesToMeanings([example], ["a"], "vi")).toEqual({ byMeaning: [[]], general: [example] });
   });
-  it("caps each meaning at three examples and sends overflow to the general pool", () => {
-    const examples = Array.from({ length: 4 }, (_, index) => ({
+  it("caps each meaning at the configured limit and sends overflow to the general pool", () => {
+    const examples = Array.from({ length: MAX_EXAMPLES_PER_MEANING + 1 }, (_, index) => ({
       id: `study-${index}`,
       translationVi: "học tập mỗi ngày",
       translationEn: "study every day",
     }));
     const result = assignExamplesToMeanings(examples, ["học; tập", "tập"], "vi");
-    expect(result.byMeaning).toEqual([examples.slice(0, 3), []]);
-    expect(result.general).toEqual([examples[3]]);
+    expect(result.byMeaning).toEqual([examples.slice(0, MAX_EXAMPLES_PER_MEANING), []]);
+    expect(result.general).toEqual(examples.slice(MAX_EXAMPLES_PER_MEANING));
   });
   it("maps UI locales to the available dictionary meaning languages", () => {
     expect(["vi", "en", "zh", "fr"].map(dictionaryMeaningLanguage)).toEqual(["vi", "en", null, null]);

@@ -115,6 +115,8 @@ export function filterLegacyMeanings(
 
 type MeaningExample = { translationVi: string | null; translationEn: string | null };
 
+export const MAX_EXAMPLES_PER_MEANING = 3;
+
 function meaningParts(meaning: string): string[] {
   return meaning
     .replace(/\([^)]*\)/g, "")
@@ -146,7 +148,7 @@ export function assignExamplesToMeanings<T extends MeaningExample>(
     }
     const normalized = translation.normalize("NFC").toLowerCase();
     const matchedIndex = patterns.findIndex((parts) => parts.some((pattern) => pattern.test(normalized)));
-    if (matchedIndex < 0 || byMeaning[matchedIndex]!.length >= 3) general.push(example);
+    if (matchedIndex < 0 || byMeaning[matchedIndex]!.length >= MAX_EXAMPLES_PER_MEANING) general.push(example);
     else byMeaning[matchedIndex]!.push(example);
   }
   return { byMeaning, general };

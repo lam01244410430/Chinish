@@ -1,3 +1,9 @@
+export const TATOEBA_LICENSE_URL = "https://creativecommons.org/licenses/by/2.0/fr/";
+
+export function tatoebaSentenceUrl(sentenceId: string): string {
+  return `https://tatoeba.org/sentences/show/${encodeURIComponent(sentenceId)}`;
+}
+
 export function isTatoebaSource(source: string): boolean {
   return source === "tatoeba" || source === "tatoeba-via-en";
 }
