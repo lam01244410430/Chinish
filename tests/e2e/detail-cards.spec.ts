@@ -684,8 +684,11 @@ test("multi-character word trees share one root and keep atomic characters as le
 
   const xue = root.locator('.hanzi-tree-node[data-char="学"]').first();
   const xi = root.locator('.hanzi-tree-node[data-char="习"]').first();
+  await expect(root.getByTestId("hanzi-tree-atomic")).toHaveCount(1);
   await expect(xue.locator(":scope > .hanzi-tree-value > .hanzi-tree-reading")).toHaveText("HỌC");
   await expect(xue.locator(":scope > .hanzi-tree-children")).toBeVisible();
+  await expect(xue.locator('.hanzi-tree-node[data-char="⺍"]').getByTestId("hanzi-tree-atomic")).toHaveCount(0);
+  await expect(xue.locator('.hanzi-tree-node[data-char="冖"]').getByTestId("hanzi-tree-atomic")).toHaveCount(0);
   await expect(xi.locator(":scope > .hanzi-tree-value > .hanzi-tree-reading")).toHaveText("TẬP");
   await expect(xi.getByTestId("hanzi-tree-atomic")).toHaveText("chữ đơn");
   await expect(xi.locator(":scope > .hanzi-tree-children")).toHaveCount(0);

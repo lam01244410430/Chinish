@@ -97,7 +97,19 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
   );
 }
 
-function HanziTreeNodeView({ node, radicalLabel, atomicLabel }: { node: NonNullable<Detail["tree"]>; radicalLabel: string; atomicLabel: string }) {
+function HanziTreeNodeView({
+  node,
+  radicalLabel,
+  atomicLabel,
+  isCharacterLevel = false,
+  childrenAreCharacters = false,
+}: {
+  node: NonNullable<Detail["tree"]>;
+  radicalLabel: string;
+  atomicLabel: string;
+  isCharacterLevel?: boolean;
+  childrenAreCharacters?: boolean;
+}) {
   const leaf = !node.children?.length;
   return (
     <div className="hanzi-tree-node" data-char={node.char || undefined}>
@@ -108,14 +120,19 @@ function HanziTreeNodeView({ node, radicalLabel, atomicLabel }: { node: NonNulla
             : <span className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</span>}
           {node.hanViet && <span className="hanzi-tree-reading" lang="vi">{node.hanViet.toLocaleUpperCase("vi")}</span>}
           {node.isRadical && <span data-testid="hanzi-tree-radical" className="hanzi-tree-radical">{radicalLabel}</span>}
-          {node.atomic && <span data-testid="hanzi-tree-atomic" className="hanzi-tree-atomic">{atomicLabel}</span>}
+          {node.atomic && isCharacterLevel && <span data-testid="hanzi-tree-atomic" className="hanzi-tree-atomic">{atomicLabel}</span>}
         </div>
       )}
       {node.children && node.children.length > 0 && (
         <ul className="hanzi-tree-children">
           {node.children.map((child, index) => (
             <li key={`${child.char}-${index}`} className="hanzi-tree-child">
-              <HanziTreeNodeView node={child} radicalLabel={radicalLabel} atomicLabel={atomicLabel} />
+              <HanziTreeNodeView
+                node={child}
+                radicalLabel={radicalLabel}
+                atomicLabel={atomicLabel}
+                isCharacterLevel={childrenAreCharacters}
+              />
             </li>
           ))}
         </ul>
@@ -211,6 +228,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const treeScrollerRef = useRef<HTMLDivElement | null>(null);
   const tree = word.tree;
+  const treeCharacterCount = [...word.simplified].filter((char) => /\p{Script=Han}/u.test(char)).length;
   const radicals = word.radicals;
   const simplifiedChars = wordCharacters(word, characters, false);
   const chars = [...simplifiedChars];
@@ -617,7 +635,13 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               ))}
             </p>
             <div ref={treeScrollerRef} data-testid="hanzi-tree-scroller" className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
-              <HanziTreeNodeView node={tree} radicalLabel={t("radicalMark")} atomicLabel={t("atomicCharacter")} />
+              <HanziTreeNodeView
+                node={tree}
+                radicalLabel={t("radicalMark")}
+                atomicLabel={t("atomicCharacter")}
+                isCharacterLevel={treeCharacterCount === 1}
+                childrenAreCharacters={treeCharacterCount > 1}
+              />
             </div>
           </div>
         )}
