@@ -14,6 +14,7 @@ import { TonePinyin } from "./tone-pinyin";
 import { HanziStroke } from "./hanzi-stroke";
 import { WordRow } from "./word-row";
 import GooeyNav from "./reactbits/gooey-nav";
+import LineSidebar from "./reactbits/line-sidebar";
 
 const POS_LABELS: Record<string, { vi: string; en: string; zh: string }> = {
   verb: { vi: "Động từ", en: "Verb", zh: "动词" },
@@ -243,7 +244,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
 
   const updateActiveFromScroll = useCallback(() => {
     if (scrollSpyPausedRef.current) return;
-    const stickyOffset = stickyNavRef.current?.getBoundingClientRect().bottom ?? stickyOffsetRef.current;
+    const stickyOffset = stickyOffsetRef.current;
     const main = wordDetailGridRef.current?.querySelector(".word-detail-main");
     const side = wordDetailGridRef.current?.querySelector(".word-detail-side");
     const sideBesideMain = main && side
@@ -292,12 +293,13 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   useEffect(() => {
     const grid = wordDetailGridRef.current;
     const stickyNav = stickyNavRef.current;
-    if (!grid || !stickyNav) return;
+    const mobileNav = navScrollRef.current;
+    if (!grid || !stickyNav || !mobileNav) return;
     const header = document.querySelector<HTMLElement>("header.sticky");
     let scrollFrame = 0;
     const measure = () => {
       const headerHeight = header?.getBoundingClientRect().height ?? 0;
-      const navHeight = stickyNav.getBoundingClientRect().height;
+      const navHeight = window.matchMedia("(min-width: 1024px)").matches ? 0 : stickyNav.getBoundingClientRect().height;
       stickyOffsetRef.current = headerHeight + navHeight;
       grid.style.setProperty("--word-detail-header-height", `${headerHeight}px`);
       grid.style.setProperty("--word-detail-nav-height", `${navHeight}px`);
@@ -313,6 +315,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     const resizeObserver = new ResizeObserver(measure);
     if (header) resizeObserver.observe(header);
     resizeObserver.observe(stickyNav);
+    resizeObserver.observe(mobileNav);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", onScroll, { passive: true });
     measure();
@@ -463,7 +466,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     : contributions;
   useEffect(() => {
     if (!activeSectionId) return;
-    const link = Array.from(navScrollRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])
+    const links = wordDetailGridRef.current?.querySelectorAll<HTMLAnchorElement>(".word-detail-nav a[href], .word-detail-nav-sidebar a[href]") ?? [];
+    const link = Array.from(links)
       .find((anchor) => anchor.getAttribute("href") === `#${activeSectionId}`);
     link?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [activeSectionId]);
@@ -471,6 +475,19 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   return (
     <div className="word-detail-grid" ref={wordDetailGridRef}>
       <div className="word-detail-nav-sticky" ref={stickyNavRef}>
+        <LineSidebar
+          ariaLabel={t("jumpTo")}
+          items={sections.map(({ id, label }) => ({ label, href: `#${id}` }))}
+          activeIndex={activeSection}
+          onItemClick={(index) => navigateToSection(index)}
+          accentColor="#d9363e"
+          textColor="#475569"
+          markerColor="var(--color-line)"
+          showIndex={false}
+          fontSize={0.95}
+          itemGap={14}
+          className="word-detail-nav-sidebar"
+        />
         <div className="word-detail-nav" ref={navScrollRef} onClickCapture={handleNavClickCapture}>
           <GooeyNav
             ariaLabel={t("jumpTo")}

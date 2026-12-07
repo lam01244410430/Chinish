@@ -118,6 +118,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   background: var(--color-paper);
   overflow-x: clip;
 }
+.word-detail-nav-sidebar { display: none; }
 .word-detail-nav {
   max-width: 100%;
   overflow-x: auto;
@@ -259,14 +260,34 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 
 @media (min-width: 1024px) and (max-width: 1279px) {
   .word-detail-grid {
-    grid-template-columns: minmax(0, 1fr) 264px;
-    grid-template-areas: "nav side" "main side";
+    grid-template-columns: 180px minmax(0, 1fr);
+    grid-template-areas: "nav main" "nav side";
+  }
+}
+@media (min-width: 1024px) {
+  .word-detail-nav-sticky {
+    position: static;
+    top: auto;
+    z-index: auto;
+    background: transparent;
+    overflow: visible;
+  }
+  .word-detail-nav { display: none; }
+  .word-detail-nav-sidebar {
+    display: flex;
+    position: sticky;
+    top: calc(var(--word-detail-header-height, 0px) + 16px);
+    align-self: start;
+    box-sizing: border-box;
+    width: 100%;
+    max-height: calc(100vh - var(--word-detail-header-height, 0px) - 16px);
+    overflow: auto;
   }
 }
 @media (min-width: 1280px) {
   .word-detail-grid {
-    grid-template-columns: minmax(0, 1fr) clamp(260px, 20vw, 320px);
-    grid-template-areas: "nav side" "main side";
+    grid-template-columns: 180px minmax(0, 1fr) clamp(260px, 20vw, 320px);
+    grid-template-areas: "nav main side";
   }
   .word-detail-side {
     position: sticky;

@@ -21,6 +21,14 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
+function navSelector(page: Page) {
+  return (page.viewportSize()?.width ?? 1280) >= 1024 ? ".word-detail-nav-sidebar" : ".word-detail-nav";
+}
+
+function navLink(page: Page, href: string) {
+  return page.locator(`${navSelector(page)} a[href="${href}"]`);
+}
+
 test.beforeAll(async () => {
   const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
     db.word.create({
@@ -154,8 +162,7 @@ test("detail cards render in order with numbered senses, relations and highlight
       wrapper: rect("[data-dictionary-wide]"),
     };
   });
-  expect(wide.nav.left).toBeGreaterThanOrEqual(wide.main.left);
-  expect(wide.nav.right).toBeLessThanOrEqual(wide.main.right);
+  expect(wide.nav.right).toBeLessThanOrEqual(wide.main.left);
   expect(wide.characters.left).toBeGreaterThanOrEqual(wide.meanings.right);
   expect(wide.wrapper.width).toBeGreaterThanOrEqual(1440 - 64 - 2);
 
@@ -163,13 +170,12 @@ test("detail cards render in order with numbered senses, relations and highlight
   await capture(page, "detail-1100x800.png", true);
   const medium = await page.evaluate(() => {
     const nav = document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect();
-    const header = document.querySelector(".word-detail-main > section")!.getBoundingClientRect();
-    const meanings = document.querySelector("#meanings")!.getBoundingClientRect();
+    const main = document.querySelector(".word-detail-main")!.getBoundingClientRect();
     const characters = document.querySelector("#characters")!.getBoundingClientRect();
-    return { navBottom: nav.bottom, headerTop: header.top, meaningsTop: meanings.top, charactersLeft: characters.left, meaningsRight: meanings.right };
+    return { nav, main, characters };
   });
-  expect(medium.navBottom).toBeLessThanOrEqual(medium.headerTop);
-  expect(medium.charactersLeft).toBeGreaterThanOrEqual(medium.meaningsRight);
+  expect(medium.nav.right).toBeLessThanOrEqual(medium.main.left);
+  expect(medium.characters.top).toBeGreaterThanOrEqual(medium.main.bottom);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "detail-390x844.png", true);
@@ -197,12 +203,14 @@ test("detail cards render in order with numbered senses, relations and highlight
       };
       return { nav: box(".word-detail-nav-sticky"), main: box(".word-detail-main"), header: box(".word-detail-main > section"), meanings: box("#meanings"), characters: box("#characters") };
     });
-    if (size.width < 1280) {
+    if (size.width < 1024) {
       expect(boxes.nav.bottom).toBeLessThanOrEqual(boxes.header.top);
-      expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
+      expect(boxes.characters.top).toBeGreaterThanOrEqual(boxes.meanings.bottom);
+    } else if (size.width < 1280) {
+      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.main.left);
+      expect(boxes.characters.top).toBeGreaterThanOrEqual(boxes.main.bottom);
     } else {
-      expect(boxes.nav.left).toBeGreaterThanOrEqual(boxes.main.left);
-      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.main.right);
+      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.main.left);
       expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
     }
   }
@@ -229,7 +237,7 @@ test("keyboard jump activates and focuses a detail section", async ({ page }) =>
   await page.goto("/dictionary");
   await page.goto(`/dictionary/${cardWordId}`);
   const wordUrl = page.url();
-  const link = page.locator('.word-detail-nav a[href="#examples"]');
+  const link = navLink(page, "#examples");
   await link.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("#examples")).toBeFocused();
@@ -238,9 +246,9 @@ test("keyboard jump activates and focuses a detail section", async ({ page }) =>
   await expect(page).toHaveURL(wordUrl);
 });
 
-test("Gooey navigation scrolls, tracks the active section, and restores the previous hash", async ({ page }) => {
+test("section navigation scrolls, tracks the active section, and restores the previous hash", async ({ page }) => {
   await page.goto(`/dictionary/${cardWordId}#meanings`);
-  const examplesLink = page.locator('.word-detail-nav a[href="#examples"]');
+  const examplesLink = navLink(page, "#examples");
   await expect(examplesLink).toHaveText("Ví dụ");
   await examplesLink.click();
   await expect(examplesLink).toHaveAttribute("aria-current", "true");
@@ -248,9 +256,9 @@ test("Gooey navigation scrolls, tracks the active section, and restores the prev
   await expect(page.locator("#examples")).toBeFocused();
   const examplesPosition = await page.evaluate(() => ({
     sectionTop: document.querySelector("#examples")!.getBoundingClientRect().top,
-    navBottom: document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect().bottom,
+    headerBottom: document.querySelector("header.sticky")!.getBoundingClientRect().bottom,
   }));
-  expect(examplesPosition.sectionTop).toBeGreaterThanOrEqual(examplesPosition.navBottom - 1);
+  expect(examplesPosition.sectionTop).toBeGreaterThanOrEqual(examplesPosition.headerBottom - 1);
 
   await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
   for (let step = 0; step < 100; step += 1) {
@@ -258,26 +266,58 @@ test("Gooey navigation scrolls, tracks the active section, and restores the prev
     await page.waitForTimeout(25);
     const relatedPassed = await page.evaluate(() => {
       const related = document.querySelector("#related")!;
-      const nav = document.querySelector(".word-detail-nav-sticky")!;
-      return related.getBoundingClientRect().top <= nav.getBoundingClientRect().bottom;
+      const header = document.querySelector("header.sticky")!;
+      return related.getBoundingClientRect().top <= header.getBoundingClientRect().bottom;
     });
     if (relatedPassed) break;
   }
-  const relatedLink = page.locator('.word-detail-nav a[href="#related"]');
+  const relatedLink = navLink(page, "#related");
   await expect(relatedLink).toHaveAttribute("aria-current", "true");
 
   await page.goBack();
   await expect(page).toHaveURL(/#meanings$/);
-  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveAttribute("aria-current", "true");
+  await expect(navLink(page, "#meanings")).toHaveAttribute("aria-current", "true");
+});
+
+test("desktop LineSidebar remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const sidebar = page.locator(".word-detail-nav-sidebar");
+  await expect(sidebar).toBeVisible();
+  await expect(page.locator(".word-detail-nav")).toBeHidden();
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "1600px";
+    window.scrollTo({ top: 1500, behavior: "instant" });
+  });
+  await expect.poll(async () => page.evaluate(() => {
+    const navTop = document.querySelector(".word-detail-nav-sidebar")!.getBoundingClientRect().top;
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(navTop - headerBottom - 16);
+  })).toBeLessThanOrEqual(2);
+
+  const relatedLink = navLink(page, "#related");
+  await relatedLink.click();
+  await expect(relatedLink).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/#related$/);
+  await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
+  await expect.poll(async () => navLink(page, "#meanings").getAttribute("aria-current")).toBe("true");
+  await page.evaluate(() => document.querySelector("#related")!.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect.poll(async () => relatedLink.getAttribute("aria-current")).toBe("true");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".word-detail-nav")).toBeVisible();
+  await expect(sidebar).toBeHidden();
 });
 
 test("history restores the active Characters selection beside the main column", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);
-  const charactersLink = page.locator('.word-detail-nav a[href="#characters"]');
+  const charactersLink = navLink(page, "#characters");
   await charactersLink.click();
   await expect(charactersLink).toHaveAttribute("aria-current", "true");
-  const examplesLink = page.locator('.word-detail-nav a[href="#examples"]');
+  const examplesLink = navLink(page, "#examples");
   await examplesLink.click();
   await expect(examplesLink).toHaveAttribute("aria-current", "true");
   await page.goBack();
@@ -288,31 +328,40 @@ test("history restores the active Characters selection beside the main column", 
 test("scroll spy uses the passed main section instead of the sticky Characters rail", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);
-  await page.locator('.word-detail-nav a[href="#examples"]').waitFor();
+  await navLink(page, "#examples").waitFor();
   const positions = await page.evaluate(() => {
     const meanings = document.querySelector("#meanings")!;
     const examples = document.querySelector("#examples")!;
-    const nav = document.querySelector(".word-detail-nav-sticky")!;
     const header = document.querySelector("header.sticky")!;
-    const navHeight = nav.querySelector("nav")!.getBoundingClientRect().height;
-    const offset = header.getBoundingClientRect().height + navHeight;
+    const offset = header.getBoundingClientRect().height;
     const top = meanings.getBoundingClientRect().top + window.scrollY - (offset - 60);
     window.scrollTo({ top, behavior: "instant" });
     return {
       meaningsTop: meanings.getBoundingClientRect().top,
       examplesTop: examples.getBoundingClientRect().top,
-      navBottom: nav.getBoundingClientRect().bottom,
+      headerBottom: header.getBoundingClientRect().bottom,
     };
   });
-  expect(positions.meaningsTop).toBeLessThan(positions.navBottom);
-  expect(positions.examplesTop).toBeGreaterThan(positions.navBottom);
-  await expect(page.locator('.word-detail-nav a[aria-current="true"]')).toHaveAttribute("href", "#meanings");
+  expect(positions.meaningsTop).toBeLessThan(positions.headerBottom);
+  expect(positions.examplesTop).toBeGreaterThan(positions.headerBottom);
+  await expect(navLink(page, "#meanings")).toHaveAttribute("aria-current", "true");
+});
+
+test("scroll spy includes Characters below the main column at 1100px", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const charactersLink = navLink(page, "#characters");
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "900px";
+    document.querySelector("#characters")!.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  await expect.poll(async () => charactersLink.getAttribute("aria-current")).toBe("true");
 });
 
 test("mobile scroll spy follows Characters after its top passes the nav", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/dictionary/${cardWordId}`);
-  const charactersLink = page.locator('.word-detail-nav a[href="#characters"]');
+  const charactersLink = navLink(page, "#characters");
   await charactersLink.waitFor();
   await page.evaluate(async () => {
     document.body.style.paddingBottom = "900px";
@@ -336,7 +385,7 @@ test("mobile scroll spy follows Characters after its top passes the nav", async 
 
 test("clicking the final section keeps it active when scrolling reaches the page bottom", async ({ page }) => {
   await page.goto(`/dictionary/${cardWordId}`);
-  const lastLink = page.locator(".word-detail-nav a[href]").last();
+  const lastLink = page.locator(`${navSelector(page)} a[href]`).last();
   const href = await lastLink.getAttribute("href");
   expect(href).toBeTruthy();
   await lastLink.click();
@@ -365,25 +414,25 @@ test("mobile Gooey canvas covers the last active navigation link", async ({ page
 test("small wheel scrolls activate examples and related sections", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);
-  await page.locator('.word-detail-nav a[href="#related"]').waitFor();
+  await navLink(page, "#related").waitFor();
   await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
   const activeSections = new Set<string>();
 
   for (let step = 0; step < 100; step += 1) {
     await page.mouse.wheel(0, 40);
     await page.waitForTimeout(25);
-    const activeHref = await page.locator('.word-detail-nav a[aria-current="true"]').getAttribute("href");
+    const activeHref = await page.locator(`${navSelector(page)} a[aria-current="true"]`).getAttribute("href");
     if (activeHref) activeSections.add(activeHref);
     const relatedPassed = await page.evaluate(() => {
       const related = document.querySelector("#related")!;
-      const nav = document.querySelector(".word-detail-nav-sticky")!;
-      return related.getBoundingClientRect().top <= nav.getBoundingClientRect().bottom;
+      const header = document.querySelector("header.sticky")!;
+      return related.getBoundingClientRect().top <= header.getBoundingClientRect().bottom;
     });
     if (relatedPassed) break;
   }
 
   expect(activeSections.has("#examples")).toBe(true);
-  await expect(page.locator('.word-detail-nav a[href="#related"]')).toHaveAttribute("aria-current", "true");
+  await expect(navLink(page, "#related")).toHaveAttribute("aria-current", "true");
 });
 
 test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px", async ({ page }) => {
@@ -396,8 +445,8 @@ test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px
 
   await page.setViewportSize({ width: 320, height: 568 });
   await expectNoHorizontalOverflow(page);
-  await page.locator('.word-detail-nav a[href="#characters"]').click();
-  await expect(page.locator('.word-detail-nav a[href="#characters"]')).toHaveAttribute("aria-current", "true");
+  await navLink(page, "#characters").click();
+  await expect(navLink(page, "#characters")).toHaveAttribute("aria-current", "true");
   await expectNoHorizontalOverflow(page);
   const activeLinkIsVisible = await page.evaluate(() => {
     const scroller = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
