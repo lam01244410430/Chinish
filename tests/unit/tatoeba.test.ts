@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { buildTatoebaExamples, normalizeTatoebaPinyin, parseTatoebaSubset, sortTatoebaExamples, tatoebaPinyinMarks, type TatoebaSentence } from "@/lib/tatoeba";
+
+const sentence = (cmnId: string, overrides: Partial<TatoebaSentence> = {}): TatoebaSentence => ({
+  cmnId,
+  cmnText: "学习",
+  cmnAuthor: "author",
+  hans: "学习",
+  latn: "xue2 xi2",
+  vieId: `vie-${cmnId}`,
+  vieText: "học tập",
+  vieAuthor: "translator",
+  viaEngId: "",
+  engId: "",
+  engText: "",
+  engAuthor: "",
+  ...overrides,
+});
+
+describe("Tatoeba import", () => {
+  it("parses quoted tabs, quotes and newlines in the checked-in subset format", () => {
+    const values = ["1", '甲\t"乙"\n丙', "author", "甲", "jia3 yi3", "2", "dịch", "translator", "", "", "", ""];
+    const encode = (value: string) => /[\t"\r\n]/.test(value) ? `"${value.replace(/"/g, "\"\"")}"` : value;
+    expect(parseTatoebaSubset(`${values.map(encode).join("\t")}\n`)[0]).toMatchObject({
+      cmnId: "1",
+      cmnText: '甲\t"乙"\n丙',
+      cmnAuthor: "author",
+      vieText: "dịch",
+    });
+  });
+
+  it("normalizes umlaut spellings and converts numbered syllables to tone marks", () => {
+    expect(normalizeTatoebaPinyin("nü3 nu:3 Ü4 U:2")).toBe("nv3 nv3 V4 V2");
+    expect(tatoebaPinyinMarks("Xue2 xi2, Nü3!")).toBe("Xué xí, Nǚ!");
+  });
+
+  it("sorts ambiguous candidates by id and prefers HSK-levelled words", () => {
+    const result = buildTatoebaExamples([
+      { id: "a", simplified: "学习", pinyinNumbered: "xue2 xi2", hskLevel: null },
+      { id: "z", simplified: "学习", pinyinNumbered: "xue2 xi2", hskLevel: 1 },
+    ], [sentence("19")]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["z"]);
+    expect(result.rows[0]?.pinyin).toBe("xué xí");
+  });
+
+  it("falls back to lowercase readings and retains the specified direct-first cap order", () => {
+    const result = buildTatoebaExamples([
+      { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },
+    ], [
+      sentence("20", { hans: "学", cmnText: "学乙" }),
+      sentence("3", { hans: "学", cmnText: "学甲" }),
+      sentence("10", { hans: "学", cmnText: "学" }),
+      ...Array.from({ length: 9 }, (_, index) => sentence(String(index + 30), {
+        hans: "学",
+        cmnText: "学",
+        latn: "Xue2",
+        viaEngId: String(index + 1),
+        engId: String(index + 1),
+        engText: "study",
+      })),
+    ]);
+    expect(result.attachmentsBeforeCap).toBe(12);
+    expect(result.attachmentsAfterCap).toBe(10);
+    expect(result.rows.slice(0, 3).map(({ id }) => id)).toEqual([
+      "tatoeba-10-word",
+      "tatoeba-3-word",
+      "tatoeba-20-word",
+    ]);
+    expect(result.rows.slice(3).every(({ source }) => source === "tatoeba-via-en")).toBe(true);
+  });
+
+  it("sorts persisted examples by source, Unicode length and numeric sentence id", () => {
+    const examples = [
+      { id: "via", textZh: "短", source: "tatoeba-via-en", sourceRef: "cmn#1" },
+      { id: "direct-long", textZh: "较长", source: "tatoeba", sourceRef: "cmn#2" },
+      { id: "direct-later", textZh: "短", source: "tatoeba", sourceRef: "cmn#20" },
+      { id: "direct-first", textZh: "短", source: "tatoeba", sourceRef: "cmn#3" },
+      { id: "legacy", textZh: "短", source: "other", sourceRef: null },
+    ];
+    expect(sortTatoebaExamples(examples).map(({ id }) => id)).toEqual([
+      "direct-first",
+      "direct-later",
+      "direct-long",
+      "via",
+      "legacy",
+    ]);
+  });
+});

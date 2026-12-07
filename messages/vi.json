@@ -91,6 +91,11 @@
     "copyError": "Không copy được. Hãy chọn chữ để copy.",
     "simplified": "Giản thể",
     "noExamples": "Chưa có ví dụ",
+    "exampleSources": {
+      "tatoeba": "Tatoeba",
+      "tatoebaViaEn": "Tatoeba · dịch qua tiếng Anh",
+      "license": "CC BY 2.0 FR"
+    },
     "strokeCount": "{n} nét",
     "radicalHighlight": "Nét bộ thủ được tô đỏ",
     "meanings": "Nghĩa",

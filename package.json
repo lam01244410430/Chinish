@@ -18,6 +18,7 @@
     "db:setup": "prisma migrate deploy && tsx scripts/import-hsk.ts && tsx scripts/build-path.ts",
     "data:hanviet": "tsx scripts/build-hanviet.ts",
     "data:hanzi-tree": "tsx scripts/build-hanzi-tree.ts",
+    "data:tatoeba": "tsx scripts/fetch-tatoeba.ts",
     "official:upload": "tsx scripts/upload-official-papers.ts",
     "postinstall": "prisma generate"
   },

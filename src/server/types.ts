@@ -39,7 +39,7 @@ export type WordDetail = {
   senses: WordSenseDetail[];
   synonyms: WordRelationDetail[];
   antonyms: WordRelationDetail[];
-  examples: { id: string; textZh: string; pinyin: string | null; translationEn: string | null; translationVi: string | null; source: string; senseId: string | null; sourceRef: string | null }[];
+  examples: { id: string; textZh: string; pinyin: string | null; translationEn: string | null; translationVi: string | null; source: string; senseId: string | null; sourceRef: string | null; textLanguage?: "zh-Hans" | "zh-Hant" }[];
 };
 
 export type Label = { zh?: string; en?: string | null; vi?: string | null };

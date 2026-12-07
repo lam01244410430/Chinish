@@ -6,8 +6,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
-import { dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
+import { assignExamplesToMeanings, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
 import { normalizeWordPos, posSectionId, posTranslationKey } from "@/lib/pos";
+import { isTatoebaSource, tatoebaAuthors, tatoebaSentenceId } from "@/lib/tatoeba-display";
 import { buildWordTocEntries, wordTocHref, type WordTocEntry } from "@/lib/word-toc";
 import { HskBadge } from "./hsk-badge";
 import { SaveButton } from "./save-button";
@@ -35,9 +36,12 @@ type WordSenseGroup = { pos: string | null; label?: string; senses: WordSenseDet
 type PosSenseGroup = WordSenseGroup & { pos: string };
 
 function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: Detail; locale: string }) {
+  const t = useTranslations("word");
   const parts = highlightWordInExample(example.textZh, word.simplified, word.traditional);
   const translation = dictionaryGloss(locale, example.translationEn, example.translationVi);
   const translationLanguage = dictionaryMeaningLanguage(locale);
+  const sentenceId = tatoebaSentenceId(example.source, example.sourceRef, example.id);
+  const authors = tatoebaAuthors(example.sourceRef);
   const [playbackState, setPlaybackState] = useState<PlaybackState>({ status: "idle" });
   let offset = 0;
   const highlightedParts = parts.map((part, i) => {
@@ -54,16 +58,25 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
       : <span key={i}>{glyphs}</span>;
   });
   return (
-    <div className="rounded-xl border border-line bg-jade-soft p-4">
+    <div data-testid={isTatoebaSource(example.source) ? "tatoeba-example" : undefined} data-source={isTatoebaSource(example.source) ? example.source : undefined} className="rounded-xl border border-line bg-jade-soft p-4">
       <div className="flex items-start gap-3">
         <SpeakButton text={example.textZh} onPlaybackState={setPlaybackState} />
-        <p className="hanzi wrap-anywhere min-w-0 max-w-[75ch] flex-1 text-xl" lang="zh-Hans">
+        <p className="hanzi wrap-anywhere min-w-0 max-w-[75ch] flex-1 text-xl" lang={example.textLanguage ?? "zh-Hans"}>
           {highlightedParts}
         </p>
       </div>
       {example.pinyin && <p className="mt-2 text-muted opacity-75"><TonePinyin text={example.pinyin} /></p>}
       {translation && <p className={`wrap-anywhere mt-3 max-w-[75ch] ${translationLanguage === "vi" ? "font-semibold" : "text-muted"}`} lang={translationLanguage ?? undefined}>{translation}</p>}
-      <p className="wrap-anywhere mt-3 max-w-[75ch] text-xs text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
+      {isTatoebaSource(example.source) ? (
+        <p className="wrap-anywhere mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
+          <span>{t(example.source === "tatoeba-via-en" ? "exampleSources.tatoebaViaEn" : "exampleSources.tatoeba")}</span>
+          {sentenceId && <a href={`https://tatoeba.org/sentences/show/${sentenceId}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">#{sentenceId}</a>}
+          {authors.map((author, index) => <span key={`${index}-${author}`}>{author}</span>)}
+          <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer" className="underline underline-offset-2">{t("exampleSources.license")}</a>
+        </p>
+      ) : (
+        <p className="wrap-anywhere mt-3 max-w-[75ch] text-xs text-muted">{example.source}{example.sourceRef ? ` · ${example.sourceRef}` : ""}</p>
+      )}
     </div>
   );
 }
@@ -232,9 +245,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const meaningLanguage = dictionaryMeaningLanguage(locale);
   const legacy = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
   const legacyMeanings = meaningLanguage === "vi" ? legacy.vi : meaningLanguage === "en" ? legacy.en : [];
-  const wordLevelExamples = word.examples.filter((e) => e.senseId == null);
+  const wordLevelRawExamples = word.examples.filter((e) => e.senseId == null);
+  const wordLevelTatoebaExamples = wordLevelRawExamples.filter((example) => isTatoebaSource(example.source));
+  const wordLevelOtherExamples = wordLevelRawExamples.filter((example) => !isTatoebaSource(example.source));
   const examplesForSense = (senseId: string) => word.examples.filter((e) => e.senseId === senseId);
-  const showExamplesCard = word.examples.length === 0 || wordLevelExamples.length > 0;
   // These are existing dictionary usage notes, displayed verbatim rather than inferred grammar.
   const selectedMeanings = meaningLanguage === "vi" ? word.meaningVi : meaningLanguage === "en" ? word.meaningEn : [];
   const grammarPattern = meaningLanguage === "en"
@@ -312,6 +326,30 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const hasUnlabeledMeaningsCard = unassignedSenseGroups.length > 0
     || (!posSenseGroups.length && !legacyPosGroup)
     || (legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup);
+  const legacyMeaningRefs = legacyMeanings.map((text, index) => ({ key: `legacy-${index}`, text }));
+  const senseMeaningRefs = (senses: WordSenseDetail[]) => senses.flatMap((sense) => {
+    const text = dictionaryGloss(locale, sense.meaningEn, sense.meaningVi);
+    return text ? [{ key: sense.id, text }] : [];
+  });
+  const visibleMeaningRefs = [
+    ...posSenseGroups.flatMap((group) => [
+      ...senseMeaningRefs(group.senses),
+      ...(group === inferredSenseGroup && legacyMeanings.length > 0 && !legacyPosGroup ? legacyMeaningRefs : []),
+    ]),
+    ...(legacyPosGroup ? legacyMeaningRefs : []),
+    ...unassignedSenseGroups.flatMap((group) => senseMeaningRefs(group.senses)),
+    ...(legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup ? legacyMeaningRefs : []),
+  ];
+  const assignedExamples = assignExamplesToMeanings(
+    wordLevelTatoebaExamples,
+    visibleMeaningRefs.map((entry) => entry.text),
+    meaningLanguage,
+  );
+  const examplesByMeaning = new Map(
+    visibleMeaningRefs.map((entry, index) => [entry.key, assignedExamples.byMeaning[index] ?? []]),
+  );
+  const wordLevelExamples = [...assignedExamples.general, ...wordLevelOtherExamples];
+  const showExamplesCard = word.examples.length === 0 || wordLevelExamples.length > 0;
   const posEntries: WordTocEntry[] = senseGroups.flatMap((group) => {
     if (group.pos === null) return [];
     const targetId = posSectionId(group.pos);
@@ -368,6 +406,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 {dictionaryGloss(locale, sense.meaningEn, sense.meaningVi)}
               </p>
             )}
+            {(examplesByMeaning.get(sense.id) ?? []).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
             <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>
             {examplesForSense(sense.id).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
           </div>
@@ -380,7 +419,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       {word.senses.length > 0 && <h3 className="mb-3 font-bold text-brand-dark">{t("legacyMeanings")}</h3>}
       <ol className="space-y-3" lang={meaningLanguage ?? undefined}>{legacyMeanings.map((sense, i) => <li key={i} className="flex items-baseline gap-3">
         <span className="font-bold text-brand-dark">{i + 1}.</span>
-        <span className={`wrap-anywhere max-w-[75ch] ${i === 0 ? "font-semibold" : "text-muted"}`}>{sense}</span>
+        <div className="min-w-0 flex-1 space-y-2">
+          <span className={`wrap-anywhere max-w-[75ch] ${i === 0 ? "font-semibold" : "text-muted"}`}>{sense}</span>
+          {(examplesByMeaning.get(`legacy-${i}`) ?? []).map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
+        </div>
       </li>)}</ol>
     </>
   );

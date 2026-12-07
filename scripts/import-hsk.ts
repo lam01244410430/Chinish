@@ -11,6 +11,7 @@ import path from "node:path";
 import { parse } from "csv-parse/sync";
 import { PrismaClient } from "@prisma/client";
 import { foldText, numberedToMarks, pinyinPlain, toGlosses } from "../src/lib/pinyin";
+import { buildTatoebaExamples, parseTatoebaSubset } from "../src/lib/tatoeba";
 
 const SRC = path.join(__dirname, "..", "data", "sources");
 const HSK_COMMIT = "4ff9e3915ce87baaecd7ebe263085573a4ea3192";
@@ -181,6 +182,34 @@ async function main() {
   }
 
   const allWords = [...words.values()];
+  const tatoebaSentences = parseTatoebaSubset(
+    gunzipSync(readFileSync(path.join(SRC, "tatoeba", "examples.tsv.gz"))).toString("utf8"),
+  );
+  const tatoeba = buildTatoebaExamples(
+    allWords.map((word) => ({
+      id: word.id,
+      simplified: word.simplified,
+      pinyinNumbered: word.pinyin_numbered,
+      hskLevel: word.hsk_level,
+    })),
+    tatoebaSentences,
+  );
+  const tatoebaWordIds = new Set(tatoeba.rows.map((example) => example.wordId));
+  const hskWordsWithExamples = Object.fromEntries(
+    [...new Set(allWords.flatMap((word) => word.hsk_level === null ? [] : [word.hsk_level === 7 ? "7-9" : String(word.hsk_level)]))]
+      .sort((a, b) => (a === "7-9" ? 7 : Number(a)) - (b === "7-9" ? 7 : Number(b)))
+      .map((band) => {
+        const level = band === "7-9" ? 7 : Number(band);
+        const bandWords = allWords.filter((word) => word.hsk_level === level);
+        return [band, {
+          withExamples: bandWords.filter((word) => tatoebaWordIds.has(word.id)).length,
+          total: bandWords.length,
+        }];
+      }),
+  );
+  const tatoebaDate = /^- Downloaded: (.+)$/m.exec(
+    readFileSync(path.join(SRC, "tatoeba", "SOURCE.md"), "utf8"),
+  )?.[1] ?? "unknown";
   const BATCH = 2000;
   for (let i = 0; i < allWords.length; i += BATCH) {
     await prisma.$executeRawUnsafe(
@@ -200,6 +229,43 @@ async function main() {
       JSON.stringify(terms.slice(i, i + BATCH)),
     );
   }
+  const conflictingExample = await prisma.example.findFirst({
+    where: {
+      id: { in: tatoeba.rows.map((example) => example.id) },
+      source: { notIn: ["tatoeba", "tatoeba-via-en"] },
+    },
+    select: { id: true },
+  });
+  if (conflictingExample) throw new Error(`Tatoeba example ID conflicts with another source: ${conflictingExample.id}`);
+  const tatoebaRecords = tatoeba.rows.map((example) => ({
+    id: example.id,
+    word_id: example.wordId,
+    text_zh: example.textZh,
+    pinyin: example.pinyin,
+    translation_en: example.translationEn,
+    translation_vi: example.translationVi,
+    source: example.source,
+    source_ref: example.sourceRef,
+    sense_id: example.senseId,
+  }));
+  for (let i = 0; i < tatoebaRecords.length; i += BATCH) {
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO example (id, word_id, text_zh, pinyin, translation_en, translation_vi, source, source_ref, sense_id)
+       SELECT id, word_id, text_zh, pinyin, translation_en, translation_vi, source, source_ref, sense_id
+       FROM jsonb_to_recordset($1::jsonb) AS x(id text, word_id text, text_zh text, pinyin text, translation_en text, translation_vi text, source text, source_ref text, sense_id text)
+       ON CONFLICT (id) DO UPDATE SET word_id = EXCLUDED.word_id, text_zh = EXCLUDED.text_zh, pinyin = EXCLUDED.pinyin, translation_en = EXCLUDED.translation_en, translation_vi = EXCLUDED.translation_vi, source = EXCLUDED.source, source_ref = EXCLUDED.source_ref, sense_id = EXCLUDED.sense_id
+       WHERE example.source IN ('tatoeba', 'tatoeba-via-en')
+         AND (example.word_id, example.text_zh, example.pinyin, example.translation_en, example.translation_vi, example.source, example.source_ref, example.sense_id)
+         IS DISTINCT FROM (EXCLUDED.word_id, EXCLUDED.text_zh, EXCLUDED.pinyin, EXCLUDED.translation_en, EXCLUDED.translation_vi, EXCLUDED.source, EXCLUDED.source_ref, EXCLUDED.sense_id)`,
+      JSON.stringify(tatoebaRecords.slice(i, i + BATCH)),
+    );
+  }
+  await prisma.example.deleteMany({
+    where: {
+      source: { in: ["tatoeba", "tatoeba-via-en"] },
+      id: { notIn: tatoeba.rows.map((example) => example.id) },
+    },
+  });
 
   const dbLevels = await prisma.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
   const dbCount = Object.fromEntries(dbLevels.map((l) => [l.levelLabel, l._count]));
@@ -207,6 +273,10 @@ async function main() {
   const viCount = await prisma.word.count({ where: { NOT: { meaningVi: { isEmpty: true } } } });
   const hskWordsNoVi = await prisma.hskTerm.count({ where: { word: { meaningVi: { isEmpty: true } } } });
   const exampleCount = await prisma.example.count();
+  const hskWithExamples = Object.values(hskWordsWithExamples).reduce((sum, band) => sum + band.withExamples, 0);
+  const hskBandLines = Object.entries(hskWordsWithExamples)
+    .map(([band, counts]) => `| ${band} | ${counts.withExamples} | ${counts.total} |`)
+    .join("\n");
 
   let ok = true;
   const levelLines = Object.keys(EXPECTED).map((label) => {
@@ -227,6 +297,7 @@ Generated by \`scripts/import-hsk.ts\`. Do not edit by hand.
 | HSK 3.0 list, \`ivankra/hsk30\` \`hsk30.csv\` | commit \`${HSK_COMMIT}\` | MIT (data from the PRC Ministry of Education list) |
 | CC-CEDICT (MDBG export) | ${cedict.date} | CC BY-SA 4.0 |
 | CVDICT, \`ph0ngp/CVDICT\` | commit \`${CVDICT_COMMIT}\` | CC BY-SA 4.0 |
+| Tatoeba Mandarin examples and human translations | ${tatoebaDate} | CC BY 2.0 FR |
 
 ## Bundled Hán-Việt readings
 
@@ -247,7 +318,21 @@ ${levelLines.join("\n")}
 - Dictionary entries: ${wordCount} (CC-CEDICT ${cedict.entries.size}, HSK-only ${noMeaning.length})
 - Entries with a Vietnamese meaning (CVDICT): ${viCount}
 - HSK terms whose entry has no Vietnamese meaning: ${hskWordsNoVi}
-- Example sentences: ${exampleCount} (no approved source provides any; none are generated)
+- Example rows: ${exampleCount}
+
+## Tatoeba examples
+
+- Selected Mandarin sentences: ${tatoeba.sentences} (${tatoeba.direct} direct cmn→vie, ${tatoeba.viaEnglish} via cmn→eng→vie).
+- Words with examples: ${tatoeba.wordsWithExamples}; HSK words with examples: ${hskWithExamples}.
+- Attachments: ${tatoeba.attachmentsBeforeCap} before the per-word cap, ${tatoeba.attachmentsAfterCap} after the cap of 10.
+- Matching-word ties use ascending word ID order for deterministic TypeScript results; source-file-order prototype assignments can differ.
+
+| HSK band | Words with examples | Words in band |
+|---|---:|---:|
+${hskBandLines}
+
+- Sentence/translation attribution and source export hashes: \`data/sources/tatoeba/SOURCE.md\`.
+- Licence: CC BY 2.0 FR.
 
 ## HSK terms without a CC-CEDICT entry (${noMeaning.length})
 
@@ -266,11 +351,26 @@ ${discrepancies.map((l) => `- ${l}`).join("\n")}
       finishedAt: new Date(),
       hskCommit: HSK_COMMIT,
       cedictDate: cedict.date,
-      counts: { hskPerLevel: dbCount, words: wordCount, wordsWithVi: viCount },
+      counts: {
+        hskPerLevel: dbCount,
+        words: wordCount,
+        wordsWithVi: viCount,
+        tatoeba: {
+          sentences: tatoeba.sentences,
+          direct: tatoeba.direct,
+          viaEnglish: tatoeba.viaEnglish,
+          attachmentsBeforeCap: tatoeba.attachmentsBeforeCap,
+          attachmentsAfterCap: tatoeba.attachmentsAfterCap,
+          wordsWithExamples: tatoeba.wordsWithExamples,
+          hskWordsWithExamples: hskWithExamples,
+          hskWordsByBand: hskWordsWithExamples,
+        },
+      },
       discrepancies,
     },
   });
   console.log(`HSK terms per level: ${JSON.stringify(dbCount)} total ${total}; words ${wordCount}; with vi ${viCount}`);
+  console.log(`Tatoeba sentences ${tatoeba.sentences} (${tatoeba.direct} direct); words ${tatoeba.wordsWithExamples}; attachments ${tatoeba.attachmentsBeforeCap} before cap, ${tatoeba.attachmentsAfterCap} after cap; HSK ${hskWithExamples}`);
   await prisma.$disconnect();
   if (!ok || total !== 11092) {
     console.error("Row counts do not match the source.");

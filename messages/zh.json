@@ -91,6 +91,11 @@
     "copyError": "无法复制，请选择文字后复制。",
     "simplified": "简体",
     "noExamples": "暂无例句",
+    "exampleSources": {
+      "tatoeba": "Tatoeba",
+      "tatoebaViaEn": "Tatoeba · 经英语转译",
+      "license": "CC BY 2.0 FR"
+    },
     "strokeCount": "{n} 画",
     "radicalHighlight": "部首笔画以红色显示",
     "meanings": "释义",

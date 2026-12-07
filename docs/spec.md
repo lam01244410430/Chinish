@@ -18,6 +18,7 @@ UI languages: Simplified Chinese (`zh`), Vietnamese (`vi`), English (`en`).
 | Licence | Code MIT; data derived from MIT repos and the PRC Ministry of Education list |
 | CC-CEDICT (MDBG export, 2026-12-02) | 125,500 entries, format `trad simp [pin1 yin1] /gloss/gloss/`, CC BY-SA 4.0 |
 | Content of both sources | No Vietnamese meanings and no example sentences in either |
+| Tatoeba example subset | 3,716 selected Mandarin sentences; CC BY 2.0 FR. Source exports, hashes and selection details are in `data/sources/tatoeba/SOURCE.md` |
 | `你好` | Not an HSK 3.0 term; present in CC-CEDICT (`/hello; hi/`) |
 
 ## Third-party component
