@@ -134,7 +134,7 @@ setActive(0);
 }
 }} onKeyUp={() => {
 if (imeConfirmRef.current) window.setTimeout(() => { imeConfirmRef.current = false; }, 0);
-}} className={`input min-w-0 text-base pl-11! ${large? "py-4 text-lg shadow-sm": ""}`} />
+}} className={`input min-w-0 text-base pl-11! ${large? "py-4! text-lg! shadow-sm": ""}`} />
 {visibleSuggestion && <ul id={id} role="listbox" aria-label={t("suggestions")} className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg">
 <li key={visibleSuggestion.id} id={`${id}-0`} role="option" aria-selected={active === 0} onPointerDown={(e) => e.preventDefault()} onClick={() => goTo(visibleSuggestion)}
 className={`cursor-pointer px-4 py-3 text-left hover:bg-paper ${active === 0? "bg-brand-soft": ""}`}>
