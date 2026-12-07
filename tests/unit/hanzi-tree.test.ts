@@ -33,6 +33,17 @@ describe("hanziTree", () => {
     expect(tree?.children?.[1]?.children).toBeUndefined();
   });
 
+  it("skips non-Han code points and keeps one remaining Han character as the root", () => {
+    const idiom = hanziWordTree("一分耕耘，一分收获");
+    expect(idiom?.char).toBe("一分耕耘，一分收获");
+    expect(idiom?.children?.map(({ char }) => char)).toEqual([...`一分耕耘一分收获`]);
+    expect(idiom?.children?.every(({ char }) => /\p{Script=Han}/u.test(char))).toBe(true);
+
+    const oneCharacter = hanziWordTree("A经，");
+    expect(oneCharacter?.char).toBe("经");
+    expect(oneCharacter?.children?.map(({ char }) => char)).toEqual(["纟", "𢀖"]);
+  });
+
   it("does not add a duplicate word node for a single character", () => {
     const tree = hanziWordTree("经");
     expect(tree?.char).toBe("经");

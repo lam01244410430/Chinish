@@ -101,7 +101,7 @@ export function hanziTree(char: string, maxDepth = 3): HanziTreeNode | null {
 }
 
 export function hanziWordTree(word: string, maxDepth = 3): HanziTreeNode | null {
-  const characters = [...word];
+  const characters = [...word].filter((char) => /\p{Script=Han}/u.test(char));
   if (characters.length === 0) return null;
   const nodes = characters.map((char) => hanziTree(char, maxDepth) ?? {
     char,
