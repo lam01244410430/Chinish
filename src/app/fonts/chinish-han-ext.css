@@ -1,0 +1,8 @@
+@font-face {
+  font-family: "Chinish Han Ext";
+  src: url("./chinish-han-ext.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+20087, U+20089, U+20B24, U+22016;
+}

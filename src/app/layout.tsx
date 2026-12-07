@@ -3,6 +3,7 @@ import { Noto_Sans_SC } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Header } from "@/components/header";
+import "./fonts/chinish-han-ext.css";
 import "./globals.css";
 
 const notoSansSC = Noto_Sans_SC({

@@ -775,6 +775,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         {t("source")}
         {word.hanViet !== null && <span className="mt-1 block">{t("hanVietSource")}</span>}
         {tree !== null && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
+        {tree !== null && <span className="mt-1 block">{t("hanExtFontSource")}</span>}
       </p>
       </div>
       <section id="characters" tabIndex={-1} className="word-detail-side card min-w-0 space-y-4 p-4 sm:p-6" aria-label={t("characters")}>
