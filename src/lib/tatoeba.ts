@@ -145,11 +145,12 @@ function codePointLength(value: string): number {
   return Array.from(value).length;
 }
 
+function pinyinSegments(latn: string): string[] {
+  return latn.split(/[^A-Za-z0-9:üÜ]+/).filter(Boolean);
+}
+
 function pinyinRuns(latn: string): { exact: Set<string>; lower: Set<string> } {
-  const segments = latn
-    .split(/[^A-Za-z0-9:üÜ]+/)
-    .filter(Boolean)
-    .map(normalizeTatoebaPinyin);
+  const segments = pinyinSegments(latn).map(normalizeTatoebaPinyin);
   const exact = new Set<string>();
   for (let start = 0; start < segments.length; start++) {
     let joined = "";
@@ -163,6 +164,16 @@ function pinyinRuns(latn: string): { exact: Set<string>; lower: Set<string> } {
 
 function pinyinSyllables(value: string): string[] {
   return (value.match(/[A-Za-zü:]+[1-5]/g) ?? []).map(normalizeTatoebaPinyin);
+}
+
+function pinyinSegmentBoundaries(latn: string): Set<number> {
+  const boundaries = new Set([0]);
+  let syllableCount = 0;
+  for (const segment of pinyinSegments(latn)) {
+    syllableCount += pinyinSyllables(segment).length;
+    boundaries.add(syllableCount);
+  }
+  return boundaries;
 }
 
 function sameSyllables(left: string[], right: string[], caseSensitive: boolean): boolean {
@@ -231,6 +242,7 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
     if (isAligned) alignedSentences++;
     else fallbackSentences++;
     const hanIndexByPosition = new Map(hanPositions.map((position, index) => [position, index]));
+    const segmentBoundaries = isAligned ? pinyinSegmentBoundaries(sentence.latn) : null;
     const seen = new Set<string>();
     for (let start = 0; start < characters.length; start++) {
       for (let length = 1; length <= 12 && start + length <= characters.length; length++) {
@@ -240,7 +252,12 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
         const hanIndex = hanIndexByPosition.get(start);
         const isHanSpan = characters.slice(start, start + length)
           .every((character) => /\p{Script=Han}/u.test(character));
-        if (isAligned && (hanIndex === undefined || !isHanSpan)) continue;
+        if (isAligned && (
+          hanIndex === undefined
+          || !isHanSpan
+          || !segmentBoundaries!.has(hanIndex)
+          || !segmentBoundaries!.has(hanIndex + length)
+        )) continue;
         const positionalSyllables = isAligned
           ? syllables.slice(hanIndex!, hanIndex! + length).map(normalizeTatoebaPinyin)
           : null;

@@ -89,11 +89,35 @@ describe("Tatoeba import", () => {
     ], [sentence("71", {
       cmnText: "喬治似乎是個好男孩",
       hans: "喬治似乎是個好男孩",
-      latn: "Qiao2zhi4si4hu1shi4ge5hao3nan2hai2",
+      latn: "Qiao2 zhi4 si4hu1 shi4 ge5 hao3 nan2 hai2",
     })]);
     expect(result.rows.map(({ wordId }) => wordId)).toEqual(["si-hu"]);
     expect(result.alignedSentences).toBe(1);
     expect(result.fallbackSentences).toBe(0);
+  });
+
+  it("matches whole pinyin segments without attaching 学 or 习 inside 学习", () => {
+    const result = buildTatoebaExamples([
+      { id: "xue", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },
+      { id: "xi", simplified: "习", pinyinNumbered: "xi2", hskLevel: 1 },
+      { id: "xue-xi", simplified: "学习", pinyinNumbered: "xue2 xi2", hskLevel: 1 },
+    ], [sentence("76", {
+      cmnText: "我不喜欢学习。",
+      hans: "我不喜欢学习。",
+      latn: "Wo3 bu4 xi3huan5 xue2xi2.",
+    })]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["xue-xi"]);
+  });
+
+  it("does not match 开盒 inside the larger Da3kai1 segment", () => {
+    const result = buildTatoebaExamples([
+      { id: "kai-he", simplified: "开盒", pinyinNumbered: "kai1 he2", hskLevel: null },
+    ], [sentence("77", {
+      cmnText: "打开盒子",
+      hans: "打开盒子",
+      latn: "Da3kai1 he2zi5",
+    })]);
+    expect(result.rows).toEqual([]);
   });
 
   it("selects the aligned pronunciation of 长 and retains run matching for misaligned text", () => {
@@ -117,12 +141,19 @@ describe("Tatoeba import", () => {
   it("matches tone-marked dictionary readings against aligned numbered syllables", () => {
     const result = buildTatoebaExamples([
       { id: "bu-tai", simplified: "不太", pinyinNumbered: "bù tài", hskLevel: 2 },
-    ], [sentence("75", {
-      cmnText: "我不太饿",
-      hans: "我不太饿",
-      latn: "Wo3 bu4 tai4 e4",
-    })]);
-    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["bu-tai"]);
+    ], [
+      sentence("75", {
+        cmnText: "我不太饿",
+        hans: "我不太饿",
+        latn: "Wo3 bu4 tai4 e4",
+      }),
+      sentence("76", {
+        cmnText: "我不太饿",
+        hans: "我不太饿",
+        latn: "Wo3 bu4tai4 e4",
+      }),
+    ]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["bu-tai", "bu-tai"]);
   });
 
   it("falls back to lowercase readings and retains the specified direct-first cap order", () => {
