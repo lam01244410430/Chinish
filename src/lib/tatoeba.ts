@@ -298,11 +298,18 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
     const hanIndexByPosition = new Map(hanPositions.map((position, index) => [position, index]));
     const segmentBoundaries = isAligned ? pinyinSegmentBoundaries(sentence.latn) : null;
     const seen = new Set<string>();
+    const matchedSpans: { start: number; length: number; simplified: string; word: TatoebaWord }[] = [];
+    const attachWord = (word: TatoebaWord) => {
+      const wordAttachments = attached.get(word.id);
+      if (wordAttachments) wordAttachments.push(sentence);
+      else attached.set(word.id, [sentence]);
+      attachmentsBeforeCap++;
+    };
     for (let start = 0; start < characters.length; start++) {
       for (let length = 1; length <= 12 && start + length <= characters.length; length++) {
         const simplified = characters.slice(start, start + length).join("");
         const candidates = bySimplified.get(simplified);
-        if (!candidates || seen.has(simplified)) continue;
+        if (!candidates || (isAligned && seen.has(simplified))) continue;
         const hanIndex = hanIndexByPosition.get(start);
         const isHanSpan = characters.slice(start, start + length)
           .every((character) => /\p{Script=Han}/u.test(character));
@@ -338,11 +345,24 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
         }
         const word = selected[0];
         if (!word) continue;
+        if (!isAligned) {
+          matchedSpans.push({ start, length, simplified, word });
+          continue;
+        }
         seen.add(simplified);
-        const wordAttachments = attached.get(word.id);
-        if (wordAttachments) wordAttachments.push(sentence);
-        else attached.set(word.id, [sentence]);
-        attachmentsBeforeCap++;
+        attachWord(word);
+      }
+    }
+    if (!isAligned) {
+      const keptSpans = matchedSpans.filter((span) => !matchedSpans.some((other) =>
+        other.length > span.length
+        && other.start <= span.start
+        && other.start + other.length >= span.start + span.length,
+      ));
+      for (const { simplified, word } of keptSpans) {
+        if (seen.has(simplified)) continue;
+        seen.add(simplified);
+        attachWord(word);
       }
     }
   }

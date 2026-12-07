@@ -156,6 +156,25 @@ describe("Tatoeba import", () => {
     expect(result.rows.map(({ wordId }) => wordId)).toEqual(["zao-shang-hao"]);
   });
 
+  it("drops contained matches from fallback sentences", () => {
+    const result = buildTatoebaExamples([
+      { id: "you", simplified: "有", pinyinNumbered: "you3", hskLevel: 1 },
+      { id: "you-friend", simplified: "友", pinyinNumbered: "you3", hskLevel: 1 },
+      { id: "peng-you", simplified: "朋友", pinyinNumbered: "peng2you5", hskLevel: 1 },
+      { id: "nan-peng-you", simplified: "男朋友", pinyinNumbered: "nan2peng2you5", hskLevel: 1 },
+    ], [
+      sentence("85", { cmnText: "你有男朋友吗？", hans: "你有男朋友吗？", latn: "Nǐ yǒu nánpéngyou ma?" }),
+      sentence("86", { cmnText: "你有男朋友吗？", hans: "你有男朋友吗？", latn: "Nǐ yǒu nán péngyou ma?" }),
+    ]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual([
+      "nan-peng-you",
+      "nan-peng-you",
+      "you",
+      "you",
+    ]);
+    expect(result.fallbackSentences).toBe(2);
+  });
+
   it("matches tone-marked dictionary readings against aligned numbered syllables", () => {
     const result = buildTatoebaExamples([
       { id: "bu-tai", simplified: "不太", pinyinNumbered: "bù tài", hskLevel: 2 },
