@@ -210,6 +210,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const userScrollIntentRef = useRef(false);
   const scrollEndHandlerRef = useRef<(() => void) | null>(null);
   const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const treeScrollerRef = useRef<HTMLDivElement | null>(null);
   const tree = word.tree;
   const radicals = word.radicals;
   const simplifiedChars = wordCharacters(word, characters, false);
@@ -301,6 +302,18 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   useEffect(() => {
     sectionsRef.current = sections;
   });
+
+  useEffect(() => {
+    const scroller = treeScrollerRef.current;
+    const rootValue = scroller?.querySelector<HTMLElement>(":scope > .hanzi-tree-node > .hanzi-tree-value");
+    if (!scroller || !rootValue || scroller.scrollWidth <= scroller.clientWidth) return;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const rootRect = rootValue.getBoundingClientRect();
+    const rootCenter = rootRect.left + rootRect.width / 2;
+    const viewportCenter = scrollerRect.left + scroller.clientWidth / 2;
+    const target = scroller.scrollLeft + rootCenter - viewportCenter;
+    scroller.scrollLeft = Math.max(0, Math.min(target, scroller.scrollWidth - scroller.clientWidth));
+  }, [word.id]);
 
   const updateActiveFromScroll = useCallback(() => {
     if (scrollSpyPausedRef.current) return;
@@ -604,7 +617,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 <span key={`${radical.char}-${index}`}>{index > 0 ? ", " : ""}<span className="hanzi" lang="zh-Hans">{radical.char}</span>{radical.hanViet && ` ${radical.hanViet.toLocaleUpperCase("vi")}`}</span>
               ))}
             </p>
-            <div data-testid="hanzi-tree-scroller" className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
+            <div ref={treeScrollerRef} data-testid="hanzi-tree-scroller" className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
               <HanziTreeNodeView node={tree} radicalLabel={t("radicalMark")} atomicLabel={t("atomicCharacter")} />
             </div>
           </div>

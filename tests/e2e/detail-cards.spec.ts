@@ -705,6 +705,13 @@ test("four-character word decomposition scrolls inside the tree at 360px", async
     scrollWidth: element.scrollWidth,
   }));
   expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+  await expect.poll(() => scroller.evaluate((element) => {
+    const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
+    if (!root) return Number.POSITIVE_INFINITY;
+    const rootRect = root.getBoundingClientRect();
+    const scrollerRect = element.getBoundingClientRect();
+    return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
+  })).toBeLessThanOrEqual(2);
 });
 
 test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
@@ -738,6 +745,7 @@ test("capture requested word-detail layouts", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   const jing = await db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } });
   const ze = await db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } });
+  const idiom = await db.word.findFirstOrThrow({ where: { simplified: "一分耕耘，一分收获" }, select: { id: true } });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${multiPosWordId}`);
@@ -767,6 +775,16 @@ test("capture requested word-detail layouts", async ({ page }) => {
       await expect(page.locator(".word-detail-nav-sidebar")).toBeHidden();
     }
     if (viewport.width <= 390) await expectNoHorizontalOverflow(page);
+    if (viewport.width <= 390) {
+      await expect.poll(() => page.getByTestId("hanzi-tree-scroller").evaluate((element) => {
+        if (element.scrollWidth <= element.clientWidth) return 0;
+        const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
+        if (!root) return Number.POSITIVE_INFINITY;
+        const rootRect = root.getBoundingClientRect();
+        const scrollerRect = element.getBoundingClientRect();
+        return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
+      })).toBeLessThanOrEqual(2);
+    }
     await page.screenshot({ path: `${screenshotDir}/${viewport.name}` });
   }
 
@@ -785,6 +803,19 @@ test("capture requested word-detail layouts", async ({ page }) => {
   await expect(page.locator('.hanzi-tree-node[data-char="泽"] .hanzi-tree-children').first()).toBeVisible();
   await page.screenshot({ path: `${screenshotDir}/ze-extb-1440x900.png` });
 
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${idiom.id}`);
+  await expectNoHorizontalOverflow(page);
+  const idiomScroller = page.getByTestId("hanzi-tree-scroller");
+  await expect(idiomScroller.locator('.hanzi-tree-node[data-char="，"]')).toHaveCount(0);
+  await expect.poll(() => idiomScroller.evaluate((element) => {
+    const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
+    if (!root) return Number.POSITIVE_INFINITY;
+    const rootRect = root.getBoundingClientRect();
+    const scrollerRect = element.getBoundingClientRect();
+    return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
+  })).toBeLessThanOrEqual(2);
+  await page.screenshot({ path: `${screenshotDir}/idiom-360x780.png` });
 });
 
 test("copy button copies the word", async ({ browser }) => {
