@@ -7,7 +7,6 @@
   --color-jade: #12a37f;
   --color-jade-dark: #0c7d61;
   --color-jade-soft: #e3f7f1;
-  --color-stroke-outline: #d7dbe3;
   --color-gold: #f5b301;
   --color-ink: #1d2433;
   --color-muted: #667085;
@@ -19,6 +18,10 @@
   --animate-rise: rise 0.3s ease-out;
   --animate-bob: bob 1.6s ease-in-out infinite;
   --animate-fall: fall 2.2s linear forwards;
+}
+
+@theme static {
+  --color-stroke-outline: #d7dbe3;
 }
 
 @keyframes pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }

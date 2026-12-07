@@ -528,6 +528,32 @@ test("character panel switches between characters in one practice block", async 
   await expectNoHorizontalOverflow(page);
 });
 
+test("HanziWriter outline paths render and its actions do not raise page errors", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("/dictionary/3f81c8bb2ca3acd4");
+
+  const selected = page.locator("#characters [data-testid='selected-character']");
+  const writer = selected.locator("svg.hw");
+  const outlineStroke = await page.evaluate(() => {
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--color-stroke-outline").trim();
+    const probe = document.createElement("span");
+    probe.style.color = color;
+    document.body.append(probe);
+    const computed = getComputedStyle(probe).color;
+    probe.remove();
+    const rgb = computed.match(/\d+/g)?.slice(0, 3);
+    if (!rgb) throw new Error("The stroke outline theme color is invalid");
+    return `rgba(${rgb.join(",")},1)`;
+  });
+  await expect(writer.locator(`path[stroke="${outlineStroke}"]`).first()).toBeAttached();
+
+  await selected.getByRole("button", { name: "Xem nét", exact: true }).click();
+  await selected.getByRole("button", { name: "Luyện viết", exact: true }).click();
+  await expect(selected.getByRole("status")).not.toBeEmpty();
+  expect(pageErrors).toEqual([]);
+});
+
 test("traditional practice cards retain repeated characters with distinct readings", async ({ page }) => {
   const word = await db.word.findFirstOrThrow({ where: { simplified: "板上钉钉" }, select: { id: true } });
   await page.goto(`/dictionary/${word.id}`);
