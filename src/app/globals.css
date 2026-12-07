@@ -12,7 +12,7 @@
   --color-muted: #667085;
   --color-line: #e4e7ec;
   --color-paper: #f7f8fa;
-  --font-hanzi: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Heiti SC", sans-serif;
+  --font-hanzi: var(--font-noto-sc), "Chinish Han Ext", "PingFang SC", "Microsoft YaHei", "Heiti SC", sans-serif;
   --animate-pop: pop 0.25s ease-out;
   --animate-shake: shake 0.35s ease-in-out;
   --animate-rise: rise 0.3s ease-out;

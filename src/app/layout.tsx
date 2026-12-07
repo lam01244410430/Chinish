@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
+import { Noto_Sans_SC } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Header } from "@/components/header";
 import "./globals.css";
+
+const notoSansSC = Noto_Sans_SC({
+  weight: ["400", "500", "700"],
+  display: "swap",
+  preload: false,
+  variable: "--font-noto-sc",
+});
 
 export const metadata: Metadata = {
   title: "Chinish — Học tiếng Trung",
@@ -13,7 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   const t = await getTranslations("common");
   return (
-    <html lang={locale}>
+    <html lang={locale} className={notoSansSC.variable}>
       <body className="flex min-h-screen flex-col antialiased">
         <NextIntlClientProvider>
           <Header />
