@@ -64,6 +64,7 @@
     "hanziTreeSource": "汉字拆分：makemeahanzi（LGPL-3.0）",
     "radicals": "部首",
     "radicalMark": "部首",
+    "atomicCharacter": "单字",
     "level": "等级",
     "compounds": "复合词",
     "collapseSection": "折叠部分",

@@ -570,7 +570,7 @@ test("section collapse toggles keep their chevrons visible at mobile and desktop
 test("decomposition trees connect all components of a three-part character", async ({ page }) => {
   const thanks = await db.word.findFirstOrThrow({ where: { simplified: "谢谢" }, select: { id: true } });
   await page.goto(`/dictionary/${thanks.id}`);
-  const xie = page.locator('.hanzi-tree-scroller > .hanzi-tree-node[data-char="谢"]').first();
+  const xie = page.locator('.hanzi-tree-node[data-char="谢谢"] .hanzi-tree-node[data-char="谢"]').first();
   const children = xie.locator(":scope > .hanzi-tree-children > .hanzi-tree-child");
   await expect(children).toHaveCount(2);
   await expect(children.nth(1).locator(".hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(2);
@@ -640,6 +640,45 @@ test("search input remains clickable beneath the Gooey navigation padding", asyn
   }
 });
 
+test("atomic character trees show a localized label and no children", async ({ page }) => {
+  const year = await db.word.findFirstOrThrow({ where: { simplified: "年" }, select: { id: true } });
+  await page.goto(`/dictionary/${year.id}`);
+  const tree = page.locator('.hanzi-tree-node[data-char="年"]').first();
+  await expect(tree.getByTestId("hanzi-tree-atomic")).toHaveText("chữ đơn");
+  await expect(tree.locator(".hanzi-tree-children")).toHaveCount(0);
+});
+
+test("multi-character word trees share one root and keep atomic characters as leaves", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${study.id}`);
+  const root = page.locator('.hanzi-tree-node[data-char="学习"]').first();
+  const characterBranches = root.locator(":scope > .hanzi-tree-children > .hanzi-tree-child");
+  await expect(characterBranches).toHaveCount(2);
+
+  const xue = root.locator('.hanzi-tree-node[data-char="学"]').first();
+  const xi = root.locator('.hanzi-tree-node[data-char="习"]').first();
+  await expect(xue.locator(":scope > .hanzi-tree-value > .hanzi-tree-reading")).toHaveText("HỌC");
+  await expect(xue.locator(":scope > .hanzi-tree-children")).toBeVisible();
+  await expect(xi.locator(":scope > .hanzi-tree-value > .hanzi-tree-reading")).toHaveText("TẬP");
+  await expect(xi.getByTestId("hanzi-tree-atomic")).toHaveText("chữ đơn");
+  await expect(xi.locator(":scope > .hanzi-tree-children")).toHaveCount(0);
+});
+
+test("four-character word decomposition scrolls inside the tree at 360px", async ({ page }) => {
+  const word = await db.word.findFirstOrThrow({ where: { simplified: "高速公路" }, select: { id: true } });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${word.id}`);
+  await expectNoHorizontalOverflow(page);
+  const scroller = page.getByTestId("hanzi-tree-scroller");
+  await expect(scroller).toHaveCSS("overflow-x", "auto");
+  await expect(scroller.locator(":scope > .hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(4);
+  const dimensions = await scroller.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+});
+
 test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
   // All examples sense-attached: the meanings card shows the example, and no separate examples card exists.
   await page.goto(`/dictionary/${attachedOnlyId}`);
@@ -664,6 +703,54 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await expect(page.locator("#related")).toBeVisible();
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
   expect(order.indexOf("usage")).toBeLessThan(order.indexOf("related"));
+});
+
+test("capture requested word-detail layouts", async ({ page }) => {
+  test.skip(!screenshotDir);
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  const jing = await db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${multiPosWordId}`);
+  await expect(page.locator(".word-detail-nav-sidebar")).toBeVisible();
+  await expect(page.locator(".word-detail-nav")).toBeHidden();
+  await page.screenshot({ path: `${screenshotDir}/multi-pos-1440x900.png` });
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "1200px";
+    window.scrollTo({ top: 1500, behavior: "instant" });
+  });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${screenshotDir}/multi-pos-mid-1440x900.png` });
+
+  for (const viewport of [
+    { width: 1280, height: 800, name: "learning-1280x800.png" },
+    { width: 1024, height: 768, name: "learning-1024x768.png" },
+    { width: 390, height: 844, name: "learning-390x844.png" },
+    { width: 320, height: 568, name: "learning-320x568.png" },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/dictionary/${learning.id}`);
+    if (viewport.width >= 1024) {
+      await expect(page.locator(".word-detail-nav-sidebar")).toBeVisible();
+      await expect(page.locator(".word-detail-nav")).toBeHidden();
+    } else {
+      await expect(page.locator(".word-detail-nav")).toBeVisible();
+      await expect(page.locator(".word-detail-nav-sidebar")).toBeHidden();
+    }
+    if (viewport.width <= 390) await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: `${screenshotDir}/${viewport.name}` });
+  }
+
+  const fourCharacterWord = await db.word.findFirstOrThrow({ where: { simplified: "高速公路" }, select: { id: true } });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${fourCharacterWord.id}`);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: `${screenshotDir}/four-character-360x780.png` });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${jing.id}`);
+  await expect(page.locator('.hanzi-tree-node[data-char="经"] .hanzi-tree-children').first()).toBeVisible();
+  await page.screenshot({ path: `${screenshotDir}/jing-1440x900.png` });
 });
 
 test("copy button copies the word", async ({ browser }) => {

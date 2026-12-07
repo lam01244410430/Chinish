@@ -5,11 +5,12 @@ export type HanziTreeNode = {
   char: string;
   hanViet: string | null;
   isRadical: boolean;
+  atomic?: boolean;
   op?: string;
   children?: HanziTreeNode[];
 };
 
-type SourceEntry = { d: string; r: string };
+type SourceEntry = { d: string; r: string; atomic?: boolean };
 type TreeIndex = Record<string, SourceEntry>;
 type ParseState = { radical: string; radicalMarked: boolean };
 
@@ -40,12 +41,17 @@ function expression(
     return { char: "", hanViet: null, isRadical: false, op: symbol, children };
   }
 
+  const entry = entries[symbol];
   const isRadical = symbol === state.radical && !state.radicalMarked;
   if (isRadical) state.radicalMarked = true;
-  const node: HanziTreeNode = { char: symbol, hanViet: hanVietCharReading(symbol), isRadical };
-  if (symbol === state.radical || depth >= maxDepth || path.has(symbol)) return node;
+  const node: HanziTreeNode = {
+    char: symbol,
+    hanViet: hanVietCharReading(symbol),
+    isRadical,
+    ...(entry?.atomic ? { atomic: true } : {}),
+  };
+  if (entry?.atomic || symbol === state.radical || depth >= maxDepth || path.has(symbol)) return node;
 
-  const entry = entries[symbol];
   if (!entry || entry.d === symbol || entry.d.startsWith("？")) return node;
   const nestedPath = new Set(path);
   nestedPath.add(symbol);
@@ -72,7 +78,13 @@ export function hanziTree(char: string, maxDepth = 3): HanziTreeNode | null {
   const entry = entries[char];
   if (!entry) return null;
 
-  const root: HanziTreeNode = { char, hanViet: hanVietCharReading(char), isRadical: false };
+  const root: HanziTreeNode = {
+    char,
+    hanViet: hanVietCharReading(char),
+    isRadical: false,
+    ...(entry.atomic ? { atomic: true } : {}),
+  };
+  if (entry.atomic) return root;
   const symbols = [...entry.d];
   const cursor = { index: 0 };
   const state: ParseState = { radical: entry.r, radicalMarked: false };
@@ -85,4 +97,17 @@ export function hanziTree(char: string, maxDepth = 3): HanziTreeNode | null {
     root.children = [parsed];
   }
   return root;
+}
+
+export function hanziWordTree(word: string, maxDepth = 3): HanziTreeNode | null {
+  const characters = [...word];
+  if (characters.length === 0) return null;
+  const nodes = characters.map((char) => hanziTree(char, maxDepth) ?? {
+    char,
+    hanViet: hanVietCharReading(char),
+    isRadical: false,
+    atomic: true,
+  });
+  if (nodes.length === 1) return nodes[0]!;
+  return { char: word, hanViet: null, isRadical: false, children: nodes };
 }

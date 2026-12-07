@@ -34,7 +34,8 @@ export type WordDetail = {
   meaningEn: string[];
   meaningVi: string[];
   hskLevel: number | null;
-  trees: { char: string; radical: { char: string; hanViet: string | null } | null; tree: HanziTreeNode | null }[];
+  radicals: { char: string; hanViet: string | null }[];
+  tree: HanziTreeNode | null;
   senses: WordSenseDetail[];
   synonyms: WordRelationDetail[];
   antonyms: WordRelationDetail[];

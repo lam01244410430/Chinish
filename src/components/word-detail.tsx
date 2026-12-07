@@ -77,7 +77,7 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
   );
 }
 
-function HanziTreeNodeView({ node, radicalLabel }: { node: NonNullable<Detail["trees"][number]["tree"]>; radicalLabel: string }) {
+function HanziTreeNodeView({ node, radicalLabel, atomicLabel }: { node: NonNullable<Detail["tree"]>; radicalLabel: string; atomicLabel: string }) {
   const leaf = !node.children?.length;
   return (
     <div className="hanzi-tree-node" data-char={node.char || undefined}>
@@ -88,13 +88,14 @@ function HanziTreeNodeView({ node, radicalLabel }: { node: NonNullable<Detail["t
             : <span className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</span>}
           {node.hanViet && <span className="hanzi-tree-reading" lang="vi">{node.hanViet.toLocaleUpperCase("vi")}</span>}
           {node.isRadical && <span data-testid="hanzi-tree-radical" className="hanzi-tree-radical">{radicalLabel}</span>}
+          {node.atomic && <span data-testid="hanzi-tree-atomic" className="hanzi-tree-atomic">{atomicLabel}</span>}
         </div>
       )}
       {node.children && node.children.length > 0 && (
         <ul className="hanzi-tree-children">
           {node.children.map((child, index) => (
             <li key={`${child.char}-${index}`} className="hanzi-tree-child">
-              <HanziTreeNodeView node={child} radicalLabel={radicalLabel} />
+              <HanziTreeNodeView node={child} radicalLabel={radicalLabel} atomicLabel={atomicLabel} />
             </li>
           ))}
         </ul>
@@ -188,7 +189,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const userScrollIntentRef = useRef(false);
   const scrollEndHandlerRef = useRef<(() => void) | null>(null);
   const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trees = word.trees;
+  const tree = word.tree;
+  const radicals = word.radicals;
   const chars = wordCharacters(word, characters, false);
   const meaningLanguage = dictionaryMeaningLanguage(locale);
   const legacy = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
@@ -544,18 +546,16 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             </span>
           )}
         </div>
-        {trees.length > 0 && (
+        {tree && (
           <div className="min-w-0 border-t border-line pt-3">
             <p className="text-xs text-muted">
               <span className="font-semibold text-ink">{t("radicals")}:</span>{" "}
-              {trees.flatMap(({ radical }) => radical ? [radical] : []).map((radical, index) => (
+              {radicals.map((radical, index) => (
                 <span key={`${radical.char}-${index}`}>{index > 0 ? ", " : ""}<span className="hanzi" lang="zh-Hans">{radical.char}</span>{radical.hanViet && ` ${radical.hanViet.toLocaleUpperCase("vi")}`}</span>
               ))}
             </p>
-            <div className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
-              {trees.map(({ char, tree }, index) => tree
-                ? <HanziTreeNodeView key={`${char}-${index}`} node={tree} radicalLabel={t("radicalMark")} />
-                : <span key={`${char}-${index}`} className="hanzi text-lg">{char}</span>)}
+            <div data-testid="hanzi-tree-scroller" className="hanzi-tree-scroller mt-3 flex min-w-0 flex-nowrap items-start gap-6">
+              <HanziTreeNodeView node={tree} radicalLabel={t("radicalMark")} atomicLabel={t("atomicCharacter")} />
             </div>
           </div>
         )}
@@ -683,7 +683,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">
         {t("source")}
         {word.hanViet !== null && <span className="mt-1 block">{t("hanVietSource")}</span>}
-        {trees.some(({ tree }) => tree !== null) && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
+        {tree !== null && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
       </p>
       </div>
       <section id="characters" tabIndex={-1} className="word-detail-side card min-w-0 space-y-4 p-4 sm:p-6" aria-label={t("characters")}>

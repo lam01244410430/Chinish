@@ -148,6 +148,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   scroll-margin-top: calc(var(--word-detail-header-height, 0px) + var(--word-detail-nav-height, 0px));
 }
 .hanzi-tree-scroller {
+  width: 100%;
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -159,6 +160,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .hanzi-tree-scroller > .hanzi-tree-node > .hanzi-tree-value > .hanzi-tree-glyph { font-size: 28px; }
 .hanzi-tree-reading { margin-top: 3px; white-space: nowrap; font-size: 10px; font-weight: 600; color: var(--color-muted); }
 .hanzi-tree-radical { margin-top: 3px; border-radius: 9999px; background: var(--color-brand); padding: 2px 6px; color: white; font-size: 9px; font-weight: 700; line-height: 1; }
+.hanzi-tree-atomic { margin-top: 3px; color: var(--color-muted); font-size: 10px; line-height: 1.2; }
 .hanzi-tree-children {
   position: relative;
   display: flex;

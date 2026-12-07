@@ -64,6 +64,7 @@
     "hanziTreeSource": "Phân tích chữ: makemeahanzi (LGPL-3.0)",
     "radicals": "Bộ",
     "radicalMark": "Bộ",
+    "atomicCharacter": "chữ đơn",
     "level": "Cấp độ",
     "compounds": "Từ ghép",
     "collapseSection": "Thu gọn phần",
