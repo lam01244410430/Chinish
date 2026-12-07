@@ -289,6 +289,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const inferredSenseGroup = inferredWordPosGroup
     ? posSenseGroups.find((group) => group.pos === inferredWordPosGroup.pos)
     : undefined;
+  const firstMeaningTargetId = posSenseGroups.length
+    ? posSectionId(posSenseGroups[0]!.pos)
+    : legacyPosGroup
+      ? posSectionId(legacyPosGroup.pos)
+      : null;
+  const untitledMeaningsId = firstMeaningTargetId ? "meanings-extra" : "meanings";
   const hasUnlabeledMeaningsCard = unassignedSenseGroups.length > 0
     || (!posSenseGroups.length && !legacyPosGroup)
     || (legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup);
@@ -336,6 +342,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const posAliases = (targetId: string) => sections
     .filter((section) => section.targetId === targetId && section.key !== targetId)
     .map(({ key }) => <span key={key} id={key} aria-hidden="true" className="inline-block h-0 w-0 overflow-hidden" />);
+  const meaningsAlias = <span id="meanings" aria-hidden="true" className="inline-block h-0 w-0 overflow-hidden" />;
   const renderSenseGroup = ({ senses }: WordSenseGroup) => (
     <ol className="space-y-4">
       {senses.map((sense, i) => (
@@ -746,6 +753,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         return (
           <section key={id} id={id} tabIndex={-1} className="word-meanings-card card space-y-5 p-4 sm:p-6">
             <SectionHeading id={id} label={group.label ?? posLabel(group.pos)} count={group.senses.length} expanded={!isCollapsed(id)} onToggle={() => toggleSection(id)} />
+            {id === firstMeaningTargetId && meaningsAlias}
             {posAliases(id)}
             <div id={`${id}-content`} hidden={isCollapsed(id)}>
               {!hasMeanings && !hasUnlabeledMeaningsCard && index === 0 && <p className="text-sm text-muted">{t("noMeanings")}</p>}
@@ -765,6 +773,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             expanded={!isCollapsed(posSectionId(legacyPosGroup.pos))}
             onToggle={() => toggleSection(posSectionId(legacyPosGroup.pos))}
           />
+          {posSectionId(legacyPosGroup.pos) === firstMeaningTargetId && meaningsAlias}
           {posAliases(posSectionId(legacyPosGroup.pos))}
           <div id={`${posSectionId(legacyPosGroup.pos)}-content`} hidden={isCollapsed(posSectionId(legacyPosGroup.pos))}>
             {renderLegacyMeanings()}
@@ -773,7 +782,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       )}
 
       {hasUnlabeledMeaningsCard && (
-        <section id="meanings" tabIndex={-1} className="word-meanings-card card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
+        <section id={untitledMeaningsId} tabIndex={-1} className="word-meanings-card card space-y-5 p-4 sm:p-6" aria-label={t("meanings")}>
           {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
           {unassignedSenseGroups.map((group) => <div key="unassigned">{renderSenseGroup(group)}</div>)}
           {legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup && renderLegacyMeanings()}

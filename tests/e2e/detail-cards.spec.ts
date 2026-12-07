@@ -387,6 +387,8 @@ test("multi-POS meanings have localized navigation anchors", async ({ page }) =>
   await expect(page.locator(".word-meanings-card").getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(0);
   const nounToggle = page.locator('#pos-noun button[aria-controls="pos-noun-content"]');
   const verbToggle = page.locator('#pos-verb button[aria-controls="pos-verb-content"]');
+  await expect(page.locator("#pos-noun #meanings")).toHaveCount(1);
+  await expect(page.locator("#meanings-extra")).toContainText("tăng trưởng");
   await expect(nounToggle).toHaveAttribute("aria-expanded", "true");
   await expect(verbToggle).toHaveAttribute("aria-expanded", "true");
   await nounToggle.click();
@@ -447,6 +449,7 @@ test("word POS supplies a category when its senses have no POS", async ({ page }
   await expect(navLink(page, "#pos-verb")).toHaveText("Động từ");
   await expect(navLink(page, "#meanings")).toHaveCount(0);
   await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
+  await expect(page.locator("#pos-verb #meanings")).toHaveCount(1);
 });
 
 test("character panel includes traditional character practice cards", async ({ page }) => {
@@ -925,17 +928,18 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   // All examples sense-attached: the POS card shows the example, and no separate examples card exists.
   await page.goto(`/dictionary/${attachedOnlyId}`);
   await expect(page.locator("#pos-noun")).toBeVisible();
-  await expect(page.locator("#meanings")).toBeVisible();
+  await expect(page.locator("#meanings-extra")).toBeVisible();
   await expect(page.locator("#examples")).toHaveCount(0);
   await expect(page.locator("#pos-noun mark")).toHaveCount(1);
   await expect(page.locator("#pos-noun mark").first()).toHaveText("测癸");
   // Null-POS senses stay in an untitled card.
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
-  await expect(page.locator("#meanings")).not.toContainText("Chưa phân loại");
+  await expect(page.locator("#meanings-extra")).not.toContainText("Chưa phân loại");
 
   // No senses and no legacy meanings: the empty-meanings state.
   await page.goto(`/dictionary/${bareId}`);
   await expect(page.locator("#meanings").getByText("Chưa có nghĩa.")).toBeVisible();
+  await expect(page.locator("#meanings")).toHaveClass(/word-meanings-card/);
   await expect(page.locator("#meanings h2")).toHaveCount(0);
   await expect(page.locator("#meanings button")).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
