@@ -4,6 +4,8 @@ type ReadingIndex = {
   star: Record<string, string>;
   exact: Record<string, string>;
   base: Record<string, string>;
+  char: Record<string, string>;
+  traditional: Record<string, string>;
 };
 
 type Match = { end: number; syllable: string };
@@ -16,7 +18,7 @@ const toneByMark: Record<string, string> = {
   "\u0300": "4",
 };
 const candidatesByChar = new Map<string, Set<string>>();
-const allCandidates = new Set<string>(["r"]);
+const allCandidates = new Set<string>(["r", "diu"]);
 
 function addCandidate(char: string, syllable: string) {
   if (!syllable) return;
@@ -135,4 +137,12 @@ export function hanVietReading(traditional: string, pinyinNumbered: string): str
   }
 
   return result.join(" ");
+}
+
+export function hanVietCharReading(char: string): string | null {
+  if (Object.prototype.hasOwnProperty.call(readingIndex.char, char)) {
+    return readingIndex.char[char] || null;
+  }
+  const traditional = readingIndex.traditional[char];
+  return traditional ? readingIndex.char[traditional] || null : null;
 }

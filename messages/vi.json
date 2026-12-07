@@ -41,9 +41,23 @@
     "pageOutOfRange": "Trang này vượt quá trang cuối ({page}).",
     "backToLastPage": "Về trang cuối"
   },
+  "dictionary": {
+    "pos": {
+      "verb": "Động từ",
+      "noun": "Danh từ",
+      "adjective": "Tính từ",
+      "adverb": "Trạng từ",
+      "pronoun": "Đại từ",
+      "preposition": "Giới từ",
+      "conjunction": "Liên từ",
+      "interjection": "Thán từ",
+      "measureWord": "Lượng từ",
+      "classifier": "Lượng từ",
+      "numeral": "Số từ"
+    }
+  },
   "word": {
-    "meaningVi": "Nghĩa tiếng Việt",
-    "meaningEn": "Nghĩa tiếng Anh",
+    "vocabulary": "Từ vựng",
     "noVi": "Chưa có nghĩa tiếng Việt cho từ này.",
     "strokes": "Cách viết",
     "animate": "Xem nét",
@@ -61,6 +75,17 @@
     "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi.",
     "hanVietLabel": "Âm Hán-Việt",
     "hanVietSource": "Âm Hán-Việt: ph0ngp/hanviet-pinyin-wordlist (MIT)",
+    "hanziTreeSource": "Phân tích chữ: makemeahanzi (LGPL-3.0)",
+    "hanExtFontSource": "Font chữ hiếm: dựa trên Plangothic (OFL-1.1)",
+    "radicals": "Bộ",
+    "showTree": "Xem sơ đồ chữ",
+    "hideTree": "Thu gọn sơ đồ chữ",
+    "radicalMark": "Bộ",
+    "atomicCharacter": "chữ đơn",
+    "level": "Cấp độ",
+    "compounds": "Từ ghép",
+    "collapseSection": "Thu gọn phần",
+    "expandSection": "Mở rộng phần",
     "copy": "Copy",
     "copied": "Đã copy",
     "copyError": "Không copy được. Hãy chọn chữ để copy.",
@@ -75,7 +100,6 @@
     "characters": "Chữ Hán",
     "usageNotes": "Cách dùng",
     "noMeanings": "Chưa có nghĩa.",
-    "unassigned": "Chưa phân loại",
     "legacyMeanings": "Nghĩa gốc",
     "contributions": "Đóng góp",
     "jumpTo": "Chuyển tới mục"

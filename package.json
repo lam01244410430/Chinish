@@ -17,6 +17,7 @@
     "db:path": "tsx scripts/build-path.ts",
     "db:setup": "prisma migrate deploy && tsx scripts/import-hsk.ts && tsx scripts/build-path.ts",
     "data:hanviet": "tsx scripts/build-hanviet.ts",
+    "data:hanzi-tree": "tsx scripts/build-hanzi-tree.ts",
     "official:upload": "tsx scripts/upload-official-papers.ts",
     "postinstall": "prisma generate"
   },
@@ -31,6 +32,7 @@
     "hanzi-writer": "^3.7.3",
     "hanzi-writer-data": "^2.0.1",
     "lucide-react": "^1.87.0",
+    "motion": "14.14.0",
     "next": "15.5.29",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "^4.16.3",

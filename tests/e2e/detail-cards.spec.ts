@@ -11,6 +11,10 @@ let antonymId = "";
 let attachedOnlyId = "";
 let bareId = "";
 let usageId = "";
+let multiPosWordId = "";
+let nullPosMultiWordId = "";
+let legacyMultiPosWordId = "";
+let multiPosSenseIds: string[] = [];
 const screenshotDir = process.env.WIDE_SCREENSHOT_DIR;
 
 async function capture(page: Page, filename: string, fullPage = false) {
@@ -21,13 +25,27 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
+async function expandHanziTree(page: Page) {
+  const toggle = page.getByTestId("hanzi-tree-toggle");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
+function navSelector(page: Page) {
+  return (page.viewportSize()?.width ?? 1280) >= 1024 ? ".word-detail-nav-sidebar" : ".word-detail-nav";
+}
+
+function navLink(page: Page, href: string) {
+  return page.locator(`${navSelector(page)} a[href="${href}"]`);
+}
+
 test.beforeAll(async () => {
-  const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string) =>
+  const mk = (suffix: string, simplified: string, pinyinNumbered: string, pinyinMarks: string, pos: string[] = []) =>
     db.word.create({
       data: {
         id: `card-${stamp}-${suffix}`, simplified, traditional: simplified,
         pinyinNumbered, pinyinMarks, pinyinPlain: pinyinNumbered.replace(/[0-9 ]/g, ""),
-        pos: [], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [],
+        pos, meaningEn: [], meaningVi: [], glossEn: [], glossVi: [],
         searchEn: "", searchVi: "", source: "test",
       },
     });
@@ -85,6 +103,43 @@ test.beforeAll(async () => {
   const bare = await mk("bare", "测子", "ce4 zi3", "cè zǐ");
   bareId = bare.id;
 
+  const nullPosMulti = await mk("null-pos-multi", "测卯", "ce4 mao3", "cè mǎo", ["V", "N"]);
+  const nullPosSenseIds = [`card-${stamp}-null-pos-sense-1`, `card-${stamp}-null-pos-sense-2`];
+  await db.wordSense.createMany({
+    data: nullPosSenseIds.map((id, index) => ({
+      id,
+      wordId: nullPosMulti.id,
+      ordinal: index + 1,
+      pos: null,
+      meaningVi: `nghĩa thử ${index + 1}`,
+      meaningEn: `test meaning ${index + 1}`,
+      source: "detail-cards-e2e",
+      sourceRef: `null-pos-${index + 1}`,
+    })),
+  });
+  nullPosMultiWordId = nullPosMulti.id;
+  multiPosSenseIds.push(...nullPosSenseIds);
+
+  const legacyPosMulti = await db.word.create({
+    data: {
+      id: `card-${stamp}-legacy-pos-multi`,
+      simplified: "测辰",
+      traditional: "测辰",
+      pinyinNumbered: "ce4 chen2",
+      pinyinMarks: "cè chén",
+      pinyinPlain: "cechen",
+      pos: ["V", "N"],
+      meaningEn: ["legacy test meaning"],
+      meaningVi: ["nghĩa cũ"],
+      glossEn: [],
+      glossVi: [],
+      searchEn: "",
+      searchVi: "",
+      source: "test",
+    },
+  });
+  legacyMultiPosWordId = legacyPosMulti.id;
+
   // A classifier note in the legacy meanings: usage card, then related.
   const usage = await db.word.create({
     data: {
@@ -95,8 +150,32 @@ test.beforeAll(async () => {
     },
   });
   usageId = usage.id;
+
+  const development = await db.word.findFirstOrThrow({
+    where: { simplified: "发展", pos: { hasEvery: ["V", "N"] } },
+    select: { id: true },
+  });
+  const lastSense = await db.wordSense.aggregate({
+    where: { wordId: development.id },
+    _max: { ordinal: true },
+  });
+  const firstOrdinal = (lastSense._max.ordinal ?? 0) + 1;
+  const developmentSenses = [
+    { id: `card-${stamp}-development-noun`, ordinal: firstOrdinal, pos: "noun", meaningVi: "sự phát triển", meaningEn: "development", sourceRef: "noun" },
+    { id: `card-${stamp}-development-verb`, ordinal: firstOrdinal + 1, pos: "verb", meaningVi: "phát triển", meaningEn: "to develop", sourceRef: "verb" },
+  ];
+  await db.wordSense.createMany({
+    data: developmentSenses.map((sense) => ({
+      ...sense,
+      wordId: development.id,
+      source: "detail-cards-e2e",
+    })),
+  });
+  multiPosWordId = development.id;
+  multiPosSenseIds.push(...developmentSenses.map(({ id }) => id));
 });
 test.afterAll(async () => {
+  await db.wordSense.deleteMany({ where: { id: { in: multiPosSenseIds } } });
   await db.word.deleteMany({ where: { id: { startsWith: `card-${stamp}-` } } });
 });
 
@@ -107,31 +186,37 @@ test("detail cards render in order with numbered senses, relations and highlight
 
   // Main-column order; the characters card is the final side-rail section.
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
-  expect(order.slice(0, 4)).toEqual(["meanings", "examples", "synonyms", "antonyms"]);
+  expect(order.slice(0, 6)).toEqual(["vocabulary", "pos-noun", "pos-verb", "examples", "synonyms", "antonyms"]);
   expect(order.at(-1)).toBe("characters");
   await expect(page.locator("#characters")).toHaveCount(1);
 
   // Senses are numbered within each POS group and show only the selected language.
-  const meanings = page.locator("#meanings");
-  const senseItems = meanings.locator("ol li");
+  const meanings = page.locator(".word-meanings-card");
+  await expect(meanings).toHaveCount(2);
+  const senseItems = page.locator(".word-meanings-card ol li");
   await expect(senseItems).toHaveCount(2);
   await expect(senseItems.nth(0).locator('p[lang="vi"]').first()).toContainText("sự kiểm tra");
   await expect(senseItems.nth(1).locator('p[lang="vi"]').first()).toContainText("kiểm tra");
-  await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(2);
+  await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(0);
   await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(0);
   await expect(meanings.getByText("1.", { exact: true })).toHaveCount(2);
 
-  // POS groups are headed in order: noun first, verb second.
-  await expect(meanings.locator("h3")).toHaveText(["Danh từ", "Động từ"]);
+  await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
 
   // Synonym and antonym rows link to their words.
   await expect(page.locator("#synonyms").locator(`a[href="/dictionary/${synonymId}"]`)).toBeVisible();
   await expect(page.locator("#antonyms").locator(`a[href="/dictionary/${antonymId}"]`)).toBeVisible();
+  for (const section of ["#synonyms", "#antonyms"]) {
+    const card = page.locator(`${section} .word-card-snap-item`).first();
+    await expect(card.getByRole("button", { name: "Nghe", exact: true })).toBeVisible();
+    await expect(card.locator("a button")).toHaveCount(0);
+  }
 
   // The word is highlighted inside its examples, once per example.
   await expect(page.locator("#examples mark")).toHaveCount(1);
   await expect(page.locator("#examples mark").first()).toHaveText("测戊");
-  await expect(page.locator("#meanings mark")).toHaveCount(1);
+  await expect(page.locator(".word-meanings-card mark")).toHaveCount(1);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await capture(page, "detail-1440x900.png", true);
@@ -142,33 +227,34 @@ test("detail cards render in order with numbered senses, relations and highlight
       return { left, right, top, bottom, width };
     };
     return {
-      nav: rect(".word-detail-nav"),
-      meanings: rect("#meanings"),
+      nav: rect(".word-detail-nav-sticky"),
+      main: rect(".word-detail-main"),
+      meanings: rect(".word-meanings-card"),
       characters: rect("#characters"),
       wrapper: rect("[data-dictionary-wide]"),
     };
   });
-  expect(wide.nav.right).toBeLessThanOrEqual(wide.meanings.left);
+  expect(wide.nav.right).toBeLessThanOrEqual(wide.main.left);
   expect(wide.characters.left).toBeGreaterThanOrEqual(wide.meanings.right);
   expect(wide.wrapper.width).toBeGreaterThanOrEqual(1440 - 64 - 2);
 
   await page.setViewportSize({ width: 1100, height: 800 });
   await capture(page, "detail-1100x800.png", true);
   const medium = await page.evaluate(() => {
-    const nav = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
-    const meanings = document.querySelector("#meanings")!.getBoundingClientRect();
+    const nav = document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect();
+    const main = document.querySelector(".word-detail-main")!.getBoundingClientRect();
     const characters = document.querySelector("#characters")!.getBoundingClientRect();
-    return { navBottom: nav.bottom, meaningsTop: meanings.top, charactersLeft: characters.left, meaningsRight: meanings.right };
+    return { nav, main, characters };
   });
-  expect(medium.navBottom).toBeLessThanOrEqual(medium.meaningsTop);
-  expect(medium.charactersLeft).toBeGreaterThanOrEqual(medium.meaningsRight);
+  expect(medium.nav.right).toBeLessThanOrEqual(medium.main.left);
+  expect(medium.characters.top).toBeGreaterThanOrEqual(medium.main.bottom);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "detail-390x844.png", true);
   const phone = await page.evaluate(() => {
-    const nav = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
+    const nav = document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect();
     const header = document.querySelector(".word-detail-main > section")!.getBoundingClientRect();
-    const meanings = document.querySelector("#meanings")!.getBoundingClientRect();
+    const meanings = document.querySelector(".word-meanings-card")!.getBoundingClientRect();
     const characters = document.querySelector("#characters")!.getBoundingClientRect();
     return { navBottom: nav.bottom, headerTop: header.top, charactersTop: characters.top, meaningsBottom: meanings.bottom };
   });
@@ -187,13 +273,16 @@ test("detail cards render in order with numbered senses, relations and highlight
         const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
         return { left, right, top, bottom };
       };
-      return { nav: box(".word-detail-nav"), meanings: box("#meanings"), characters: box("#characters") };
+      return { nav: box(".word-detail-nav-sticky"), main: box(".word-detail-main"), header: box(".word-detail-main > section"), meanings: box(".word-meanings-card"), characters: box("#characters") };
     });
-    if (size.width < 1280) {
-      expect(boxes.nav.bottom).toBeLessThanOrEqual(boxes.meanings.top);
-      expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
+    if (size.width < 1024) {
+      expect(boxes.nav.bottom).toBeLessThanOrEqual(boxes.header.top);
+      expect(boxes.characters.top).toBeGreaterThanOrEqual(boxes.meanings.bottom);
+    } else if (size.width < 1280) {
+      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.main.left);
+      expect(boxes.characters.top).toBeGreaterThanOrEqual(boxes.main.bottom);
     } else {
-      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.meanings.left);
+      expect(boxes.nav.right).toBeLessThanOrEqual(boxes.main.left);
       expect(boxes.characters.left).toBeGreaterThanOrEqual(boxes.meanings.right);
     }
   }
@@ -220,7 +309,7 @@ test("keyboard jump activates and focuses a detail section", async ({ page }) =>
   await page.goto("/dictionary");
   await page.goto(`/dictionary/${cardWordId}`);
   const wordUrl = page.url();
-  const link = page.locator('.word-detail-nav a[href="#examples"]');
+  const link = navLink(page, "#examples");
   await link.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("#examples")).toBeFocused();
@@ -229,19 +318,679 @@ test("keyboard jump activates and focuses a detail section", async ({ page }) =>
   await expect(page).toHaveURL(wordUrl);
 });
 
+test("vocabulary is first on desktop and mobile and returns the page to the header", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const desktopLinks = page.locator(".word-detail-nav-sidebar a[href]");
+  await expect(desktopLinks.first()).toHaveAttribute("href", "#vocabulary");
+  await expect(desktopLinks.first()).toHaveText("Từ vựng");
+
+  await page.evaluate(() => window.scrollTo({ top: 1500, behavior: "instant" }));
+  const vocabularyLink = navLink(page, "#vocabulary");
+  await vocabularyLink.click();
+  await expect(page.locator("#vocabulary")).toBeFocused();
+  await expect(page).toHaveURL(/#vocabulary$/);
+  await expect.poll(async () => page.evaluate(() => {
+    const vocabulary = document.querySelector("#vocabulary")!.getBoundingClientRect().top;
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(vocabulary - headerBottom);
+  })).toBeLessThanOrEqual(4);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const mobileLinks = page.locator(".word-detail-nav a[href]");
+  await expect(mobileLinks.first()).toHaveAttribute("href", "#vocabulary");
+  await expect(mobileLinks.first()).toHaveText("Từ vựng");
+});
+
+test("section navigation scrolls, tracks the active section, and restores the previous hash", async ({ page }) => {
+  await page.goto(`/dictionary/${cardWordId}#pos-noun`);
+  const examplesLink = navLink(page, "#examples");
+  await expect(examplesLink).toHaveText("Ví dụ");
+  await examplesLink.click();
+  await expect(examplesLink).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/#examples$/);
+  await expect(page.locator("#examples")).toBeFocused();
+  const examplesPosition = await page.evaluate(() => ({
+    sectionTop: document.querySelector("#examples")!.getBoundingClientRect().top,
+    headerBottom: document.querySelector("header.sticky")!.getBoundingClientRect().bottom,
+  }));
+  expect(examplesPosition.sectionTop).toBeGreaterThanOrEqual(examplesPosition.headerBottom - 1);
+
+  await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
+  for (let step = 0; step < 100; step += 1) {
+    await page.mouse.wheel(0, 40);
+    await page.waitForTimeout(25);
+    const relatedPassed = await page.evaluate(() => {
+      const related = document.querySelector("#related")!;
+      const header = document.querySelector("header.sticky")!;
+      return related.getBoundingClientRect().top <= header.getBoundingClientRect().bottom;
+    });
+    if (relatedPassed) break;
+  }
+  const relatedLink = navLink(page, "#related");
+  await expect(relatedLink).toHaveAttribute("aria-current", "true");
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#pos-noun$/);
+  await expect(navLink(page, "#pos-noun")).toHaveAttribute("aria-current", "true");
+});
+
+test("multi-POS meanings have localized navigation anchors", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${multiPosWordId}`);
+  await expect(page.locator(".word-detail-nav-sidebar a[href]").first()).toHaveAttribute("href", "#vocabulary");
+  await expect(page.locator('.word-meanings-card[id^="pos-"]')).toHaveCount(2);
+  await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
+  await expect(page.getByRole("heading", { name: "Nghĩa", exact: true })).toHaveCount(0);
+  await expect(page.locator(".word-meanings-card").getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(0);
+  const nounToggle = page.locator('#pos-noun button[aria-controls="pos-noun-content"]');
+  const verbToggle = page.locator('#pos-verb button[aria-controls="pos-verb-content"]');
+  await expect(page.locator("#pos-noun #meanings")).toHaveCount(1);
+  await expect(page.locator("#meanings-extra")).toContainText("tăng trưởng");
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(verbToggle).toHaveAttribute("aria-expanded", "true");
+  await nounToggle.click();
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(verbToggle).toHaveAttribute("aria-expanded", "true");
+  await navLink(page, "#pos-noun").click();
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "true");
+
+  const posLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await expect(posLinks).toHaveText(["Danh từ", "Động từ"]);
+  await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
+  await posLinks.nth(1).click();
+  await expect(posLinks.nth(1)).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/#pos-verb$/);
+  await expect.poll(async () => page.evaluate(() => {
+    const heading = document.querySelector("#pos-verb")!.getBoundingClientRect().top;
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(heading - headerBottom);
+  })).toBeLessThanOrEqual(4);
+});
+
+test("null-POS multi-POS words link separately to one heading and share active state", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${nullPosMultiWordId}`);
+  const posLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await expect(posLinks).toHaveText(["Động từ", "Danh từ"]);
+  await expect(posLinks.nth(0)).toHaveAttribute("href", "#pos-verb");
+  await expect(posLinks.nth(1)).toHaveAttribute("href", "#pos-noun");
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ · Danh từ");
+  await expect(page.locator("#pos-noun")).toHaveCount(1);
+
+  await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
+  await posLinks.nth(1).click();
+  await expect(page).toHaveURL(/#pos-noun$/);
+  await expect(page.locator("#pos-verb")).toBeFocused();
+  await expect(posLinks.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(posLinks.nth(1)).toHaveAttribute("aria-current", "true");
+});
+
+test("legacy multi-POS headings provide aliases for each word type", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${legacyMultiPosWordId}`);
+  await expect(page.locator(".word-meanings-card")).toHaveCount(1);
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ · Danh từ");
+  await expect(page.locator("#pos-verb")).toContainText("nghĩa cũ");
+  const posLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await expect(posLinks).toHaveText(["Động từ", "Danh từ"]);
+  await posLinks.nth(1).click();
+  await expect(page).toHaveURL(/#pos-noun$/);
+  await expect(posLinks.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(posLinks.nth(1)).toHaveAttribute("aria-current", "true");
+});
+
+test("word POS supplies a category when its senses have no POS", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${study.id}`);
+  await expect(navLink(page, "#pos-verb")).toHaveText("Động từ");
+  await expect(navLink(page, "#meanings")).toHaveCount(0);
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
+  await expect(page.locator("#pos-verb #meanings")).toHaveCount(1);
+});
+
+test("legacy #meanings deep links target the first POS card and no-POS card", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto(`/dictionary/${study.id}#meanings`);
+  await expect(page.locator("#pos-verb #meanings")).toHaveCount(1);
+  await expect.poll(async () => page.evaluate(() => {
+    const card = document.querySelector(".word-meanings-card")!.getBoundingClientRect();
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(card.top - headerBottom);
+  })).toBeLessThanOrEqual(4);
+
+  await page.goto(`/dictionary/${bareId}#meanings`);
+  await expect(page.locator("#meanings")).toHaveClass(/word-meanings-card/);
+  await expect.poll(async () => page.evaluate(() => {
+    const card = document.querySelector(".word-meanings-card")!.getBoundingClientRect();
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(card.top - headerBottom);
+  })).toBeLessThanOrEqual(4);
+});
+
+test("history restoration expands a collapsed POS target", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${multiPosWordId}#pos-noun`);
+  const nounToggle = page.locator('#pos-noun button[aria-controls="pos-noun-content"]');
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "true");
+  await nounToggle.click();
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "false");
+
+  await navLink(page, "#pos-verb").click();
+  await expect(page).toHaveURL(/#pos-verb$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#pos-noun$/);
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#pos-noun-content")).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => {
+    const card = document.querySelector("#pos-noun")!.getBoundingClientRect();
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(card.top - headerBottom);
+  })).toBeLessThanOrEqual(4);
+});
+
+test("character panel includes traditional character practice cards", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${study.id}`);
+  await expect(page.locator("#characters-content .card > a")).toHaveText(["学", "习", "學", "習"]);
+});
+
+test("traditional practice cards retain repeated characters with distinct readings", async ({ page }) => {
+  const word = await db.word.findFirstOrThrow({ where: { simplified: "板上钉钉" }, select: { id: true } });
+  await page.goto(`/dictionary/${word.id}`);
+  const cards = page.locator("#characters-content .card");
+  await expect(cards.locator("> a")).toHaveText(["板", "上", "钉", "钉", "釘", "釘"]);
+  await expect(cards.nth(4).getByText("dìng", { exact: true })).toBeVisible();
+  await expect(cards.nth(5).getByText("dīng", { exact: true })).toBeVisible();
+});
+
+test("desktop Block TOC remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const sidebar = page.locator(".word-detail-nav-sidebar");
+  await expect(sidebar).toBeVisible();
+  await expect(page.locator(".word-detail-nav")).toBeHidden();
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "1600px";
+    window.scrollTo({ top: 1500, behavior: "instant" });
+  });
+  await expect.poll(async () => page.evaluate(() => {
+    const navTop = document.querySelector(".word-detail-nav-sidebar")!.getBoundingClientRect().top;
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(navTop - headerBottom - 16);
+  })).toBeLessThanOrEqual(2);
+
+  const relatedLink = navLink(page, "#related");
+  await relatedLink.click();
+  await expect(relatedLink).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/#related$/);
+  await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
+  await expect.poll(async () => navLink(page, "#vocabulary").getAttribute("aria-current")).toBe("true");
+  await page.evaluate(() => document.querySelector("#related")!.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect.poll(async () => relatedLink.getAttribute("aria-current")).toBe("true");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".word-detail-nav")).toBeVisible();
+  await expect(sidebar).toBeHidden();
+});
+
+test("history restores the active Characters selection beside the main column", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const charactersLink = navLink(page, "#characters");
+  await charactersLink.click();
+  await expect(charactersLink).toHaveAttribute("aria-current", "true");
+  const examplesLink = navLink(page, "#examples");
+  await examplesLink.click();
+  await expect(examplesLink).toHaveAttribute("aria-current", "true");
+  await page.goBack();
+  await expect(page).toHaveURL(/#characters$/);
+  await expect(charactersLink).toHaveAttribute("aria-current", "true");
+});
+
+test("scroll spy uses the passed main section instead of the sticky Characters rail", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  await navLink(page, "#examples").waitFor();
+  const positions = await page.evaluate(() => {
+    const noun = document.querySelector("#pos-noun")!;
+    const examples = document.querySelector("#examples")!;
+    const header = document.querySelector("header.sticky")!;
+    const offset = header.getBoundingClientRect().height;
+    const top = noun.getBoundingClientRect().top + window.scrollY - (offset - 60);
+    window.scrollTo({ top, behavior: "instant" });
+    return {
+      nounTop: noun.getBoundingClientRect().top,
+      examplesTop: examples.getBoundingClientRect().top,
+      headerBottom: header.getBoundingClientRect().bottom,
+    };
+  });
+  expect(positions.nounTop).toBeLessThan(positions.headerBottom);
+  expect(positions.examplesTop).toBeGreaterThan(positions.headerBottom);
+  await expect(navLink(page, "#pos-noun")).toHaveAttribute("aria-current", "true");
+});
+
+test("scroll spy includes Characters below the main column at 1100px", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const charactersLink = navLink(page, "#characters");
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "900px";
+    document.querySelector("#characters")!.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  await expect.poll(async () => charactersLink.getAttribute("aria-current")).toBe("true");
+});
+
+test("mobile scroll spy follows Characters after its top passes the nav", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const charactersLink = navLink(page, "#characters");
+  await charactersLink.waitFor();
+  await page.evaluate(async () => {
+    document.body.style.paddingBottom = "900px";
+    const nav = document.querySelector(".word-detail-nav-sticky")!;
+    const characters = document.querySelector<HTMLElement>("#characters")!;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      characters.scrollIntoView({ block: "start", behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+      if (characters.getBoundingClientRect().top <= nav.getBoundingClientRect().bottom + 1) break;
+    }
+  });
+  await expect.poll(async () => charactersLink.getAttribute("aria-current")).toBe("true");
+  const positions = await page.evaluate(() => ({
+    charactersTop: document.querySelector("#characters")!.getBoundingClientRect().top,
+    navBottom: document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect().bottom,
+    atBottom: window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2,
+  }));
+  expect(positions.charactersTop).toBeLessThanOrEqual(positions.navBottom + 1);
+  expect(positions.atBottom).toBe(false);
+});
+
+test("clicking the final section keeps it active when scrolling reaches the page bottom", async ({ page }) => {
+  await page.goto(`/dictionary/${cardWordId}`);
+  const lastLink = page.locator(`${navSelector(page)} a[href]`).last();
+  const href = await lastLink.getAttribute("href");
+  expect(href).toBeTruthy();
+  await lastLink.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await page.waitForTimeout(1100);
+  await expect(lastLink).toHaveAttribute("aria-current", "true");
+});
+
+test("mobile Gooey canvas covers the last active navigation link", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  const lastLink = page.locator(".word-detail-nav a[href]").last();
+  await lastLink.click();
+  await expect(lastLink).toHaveAttribute("aria-current", "true");
+  const bounds = await page.evaluate(() => {
+    const link = document.querySelector('.word-detail-nav a[aria-current="true"]')!.getBoundingClientRect();
+    const canvas = document.querySelector(".word-detail-nav-gooey canvas")!.getBoundingClientRect();
+    return { linkLeft: link.left, linkRight: link.right, canvasLeft: canvas.left, canvasRight: canvas.right };
+  });
+  expect(bounds.linkLeft).toBeGreaterThanOrEqual(bounds.canvasLeft);
+  expect(bounds.linkRight).toBeLessThanOrEqual(bounds.canvasRight);
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "nav-last-360.png");
+});
+
+test("small wheel scrolls activate examples and related sections", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${cardWordId}`);
+  await navLink(page, "#related").waitFor();
+  await page.evaluate(() => { document.body.style.paddingBottom = "900px"; });
+  const activeSections = new Set<string>();
+
+  for (let step = 0; step < 100; step += 1) {
+    await page.mouse.wheel(0, 40);
+    await page.waitForTimeout(25);
+    const activeHref = await page.locator(`${navSelector(page)} a[aria-current="true"]`).getAttribute("href");
+    if (activeHref) activeSections.add(activeHref);
+    const relatedPassed = await page.evaluate(() => {
+      const related = document.querySelector("#related")!;
+      const header = document.querySelector("header.sticky")!;
+      return related.getBoundingClientRect().top <= header.getBoundingClientRect().bottom;
+    });
+    if (relatedPassed) break;
+  }
+
+  expect(activeSections.has("#examples")).toBe(true);
+  await expect(navLink(page, "#related")).toHaveAttribute("aria-current", "true");
+});
+
+test("word glyphs are unboxed and Gooey navigation has no page overflow at 320px", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${learning.id}`);
+  const borderWidths = await page.locator("h1 .speech-glyph").evaluateAll((glyphs) =>
+    glyphs.map((glyph) => getComputedStyle(glyph).borderTopWidth),
+  );
+  expect(borderWidths).toEqual(["0px", "0px"]);
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expectNoHorizontalOverflow(page);
+  await navLink(page, "#characters").click();
+  await expect(navLink(page, "#characters")).toHaveAttribute("aria-current", "true");
+  await expectNoHorizontalOverflow(page);
+  const activeLinkIsVisible = await page.evaluate(() => {
+    const scroller = document.querySelector(".word-detail-nav")!.getBoundingClientRect();
+    const link = document.querySelector('.word-detail-nav a[aria-current="true"]')!.getBoundingClientRect();
+    return link.left >= scroller.left && link.right <= scroller.right;
+  });
+  expect(activeLinkIsVisible).toBe(true);
+});
+
+test("word detail header aligns actions and displays both scripts with its radical tree", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 780 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/dictionary/${learning.id}`);
+    await expandHanziTree(page);
+    const heading = page.locator("h1").first();
+    await expect(heading).toContainText("学习");
+    await expect(page.locator('[data-testid="traditional-word"]')).toHaveText("學習");
+    await expect(page.getByRole("button", { name: "Phồn thể" })).toHaveCount(0);
+    await expect(page.locator('[data-testid="hanviet"]')).toHaveText("[HỌC TẬP]");
+    await expect(page.locator(".word-meanings-card")).not.toContainText("Chưa phân loại");
+    await expect(page.locator(".word-detail-main > section").first().getByText("Động từ", { exact: true })).toHaveCount(0);
+    await expect(page.locator(".word-detail-main > section").first()).toContainText("HSK 1");
+    await expect(page.locator('.hanzi-tree-node a[href="/dictionary?q=%E5%AD%90"]')).toHaveClass(/ring-2 ring-brand/);
+    await expect(page.locator('[data-testid="hanzi-tree-radical"]').first()).toHaveText("Bộ");
+    const tops = await page.evaluate(() => ({
+      word: document.querySelector("h1")!.getBoundingClientRect().top,
+      speak: document.querySelector('h1')!.closest("section")!.querySelector(".speak-button")!.getBoundingClientRect().top,
+      save: document.querySelector('h1')!.closest("section")!.querySelector("button[aria-pressed]")!.getBoundingClientRect().top,
+    }));
+    expect(Math.abs(tops.speak - tops.word)).toBeLessThanOrEqual(8);
+    expect(Math.abs(tops.save - tops.word)).toBeLessThanOrEqual(8);
+    if (viewport.width === 360) {
+      const glyphTops = await page.locator("h1 .speech-glyph").evaluateAll((glyphs) =>
+        glyphs.map((glyph) => glyph.getBoundingClientRect().top),
+      );
+      expect(glyphTops).toEqual([glyphTops[0], glyphTops[0]]);
+    }
+  }
+});
+
+test("Hanzi tree starts collapsed and toggles with click and Enter", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${learning.id}`);
+
+  const toggle = page.getByTestId("hanzi-tree-toggle");
+  const panel = page.locator("#hanzi-tree-panel");
+  const tree = page.locator('#hanzi-tree-panel .hanzi-tree-node[data-char="学习"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveCSS("opacity", "0");
+  await expect.poll(() => panel.evaluate((element) => (element as HTMLElement).inert)).toBe(true);
+  await expect(page.getByTestId("hanzi-tree-radicals")).toContainText("Bộ");
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tree).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveCSS("opacity", "0");
+  await expect.poll(() => panel.evaluate((element) => (element as HTMLElement).inert)).toBe(true);
+
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(tree).toBeVisible();
+});
+
+test("long headwords wrap before header actions on narrow screens", async ({ page }) => {
+  const words = await Promise.all([
+    db.word.findFirstOrThrow({ where: { simplified: "一分耕耘，一分收获" }, select: { id: true } }),
+    db.word.findFirstOrThrow({ where: { simplified: "中华人民共和国" }, select: { id: true } }),
+  ]);
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const word of words) {
+    await page.goto(`/dictionary/${word.id}`);
+    await expectNoHorizontalOverflow(page);
+    const boxes = await page.locator(".word-detail-main h1").first().evaluate((heading) => {
+      const wordBox = heading.parentElement!;
+      const actions = wordBox.nextElementSibling!;
+      return {
+        wordRight: wordBox.getBoundingClientRect().right,
+        actionsLeft: actions.getBoundingClientRect().left,
+      };
+    });
+    expect(boxes.wordRight).toBeLessThanOrEqual(boxes.actionsLeft);
+  }
+});
+
+test("section collapse toggles keep their chevrons visible at mobile and desktop widths", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  for (const viewport of [{ width: 360, height: 780 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/dictionary/${learning.id}`);
+    const widths = await page.locator('button[aria-controls$="-content"][aria-expanded]').evaluateAll((buttons) =>
+      buttons.map((button) => button.querySelector("svg")?.getBoundingClientRect().width ?? 0),
+    );
+    expect(widths.length).toBeGreaterThan(0);
+    expect(widths.every((width) => width >= 12)).toBe(true);
+    const contributionToggle = page.locator('#contributions button[aria-controls="contributions-content"]');
+    await expect(contributionToggle).toBeVisible();
+    await contributionToggle.scrollIntoViewIfNeeded();
+    await capture(page, `section-toggles-${viewport.width}.png`);
+  }
+});
+
+test("decomposition trees connect all components of a three-part character", async ({ page }) => {
+  const thanks = await db.word.findFirstOrThrow({ where: { simplified: "谢谢" }, select: { id: true } });
+  await page.goto(`/dictionary/${thanks.id}`);
+  await expandHanziTree(page);
+  const xie = page.locator('.hanzi-tree-node[data-char="谢谢"] .hanzi-tree-node[data-char="谢"]').first();
+  const children = xie.locator(":scope > .hanzi-tree-children > .hanzi-tree-child");
+  await expect(children).toHaveCount(2);
+  await expect(children.nth(1).locator(".hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(2);
+});
+
+test("Ext-B components render with the local subset font", async ({ page }) => {
+  const [jing, ze] = await Promise.all([
+    db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } }),
+    db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } }),
+  ]);
+  for (const [wordId, character] of [[jing.id, "𢀖"], [ze.id, "𠬤"]] as const) {
+    await page.goto(`/dictionary/${wordId}`);
+    await expandHanziTree(page);
+    const glyph = page.locator(`.hanzi-tree-node[data-char="${character}"] > .hanzi-tree-value > .hanzi-tree-glyph`);
+    await expect(glyph).toBeVisible();
+    await expect(glyph).not.toHaveAttribute("href");
+    const font = await page.evaluate(async (char) => {
+      const loaded = await document.fonts.load('28px "Chinish Han Ext"', char);
+      return {
+        available: document.fonts.check('28px "Chinish Han Ext"', char),
+        loadedFaces: loaded.length,
+      };
+    }, character);
+    expect(font.available).toBe(true);
+    expect(font.loadedFaces).toBeGreaterThan(0);
+    expect(await glyph.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(10);
+  }
+});
+
+test("the Ext-B font is not requested for ordinary Hanzi pages", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${learning.id}`);
+  const report = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const resources = performance.getEntriesByType("resource")
+      .filter((entry): entry is PerformanceResourceTiming => entry instanceof PerformanceResourceTiming)
+      .filter((entry) => /\.woff2?(?:$|[?#])/i.test(entry.name))
+      .map((entry) => ({
+        url: entry.name,
+        encodedBodySize: entry.encodedBodySize,
+        transferSize: entry.transferSize,
+      }));
+    const fontFace = Array.from(document.styleSheets)
+      .flatMap((sheet) => {
+        try { return Array.from(sheet.cssRules); } catch { return []; }
+      })
+      .find((rule): rule is CSSFontFaceRule =>
+        rule instanceof CSSFontFaceRule
+        && rule.style.fontFamily.replace(/["']/g, "") === "Chinish Han Ext",
+      );
+    const fontUrl = fontFace?.style.getPropertyValue("src").match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+    const absoluteFontUrl = fontUrl ? new URL(fontUrl, document.baseURI).href : null;
+    return {
+      resources,
+      extFontRequested: absoluteFontUrl !== null && resources.some((resource) => resource.url === absoluteFontUrl),
+    };
+  });
+  expect(report.resources.length).toBeGreaterThan(0);
+  expect(report.extFontRequested).toBe(false);
+  console.log(`Font network resources on 学习: ${JSON.stringify(report.resources)}`);
+});
+
+test("compounds and related cards show Hán-Việt, and collapsed content reopens from navigation", async ({ page }) => {
+  const [learning, compound] = await Promise.all([
+    db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } }),
+    db.word.findFirstOrThrow({ where: { simplified: "学习强国" }, select: { id: true } }),
+  ]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${learning.id}`);
+  const compounds = page.locator("#compounds");
+  await expect(compounds).toBeVisible();
+  await expect(compounds.locator(`a[href="/dictionary/${compound.id}"]`)).toContainText("学习强国");
+  await expect(compounds.locator(`a[href="/dictionary/${compound.id}"] .hanzi .text-brand`)).toHaveText("学习");
+  await expect(page.locator("#related [data-testid='word-card-hanviet']").first()).not.toBeEmpty();
+  for (const section of [compounds, page.locator("#related")]) {
+    const card = section.locator(".word-card-snap-item").first();
+    await expect(card.getByRole("button", { name: "Nghe", exact: true })).toBeVisible();
+    await expect(card.locator("a button")).toHaveCount(0);
+  }
+
+  const toggle = compounds.locator('button[aria-controls="compounds-content"]');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(compounds.locator("#compounds-content")).toBeHidden();
+  await page.getByRole("link", { name: "Từ ghép", exact: true }).click();
+  await expect(compounds.getByRole("button", { name: "Thu gọn phần" })).toHaveAttribute("aria-expanded", "true");
+  await expect(compounds.locator("#compounds-content")).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  const pageFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  expect(pageFits).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("#related").scrollIntoViewIfNeeded();
+  await capture(page, "word-detail-lower-1440x900.png");
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.locator("#related").scrollIntoViewIfNeeded();
+  await capture(page, "word-detail-lower-360x780.png");
+});
+
+test("clicking a section link flashes its target card", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${learning.id}`);
+  const examples = page.locator("#examples");
+  await page.getByRole("link", { name: "Ví dụ", exact: true }).click();
+  await expect(examples).not.toHaveAttribute("data-flash", "true");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("link", { name: "Ví dụ", exact: true }).click();
+  await expect(examples).toHaveAttribute("data-flash", "true");
+});
+
+test("search input remains clickable beneath the Gooey navigation padding", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${learning.id}`);
+  const search = page.locator('input[type="search"]').first();
+
+  for (const { width, height } of [{ width: 1440, height: 900 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize({ width, height });
+    const box = await search.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) throw new Error("Search input is not visible");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(search).toBeFocused();
+    expect(await search.evaluate((input) => document.activeElement === input)).toBe(true);
+  }
+});
+
+test("atomic character trees show a localized label and no children", async ({ page }) => {
+  const year = await db.word.findFirstOrThrow({ where: { simplified: "年" }, select: { id: true } });
+  await page.goto(`/dictionary/${year.id}`);
+  await expandHanziTree(page);
+  const tree = page.locator('.hanzi-tree-node[data-char="年"]').first();
+  await expect(tree.getByTestId("hanzi-tree-atomic")).toHaveText("chữ đơn");
+  await expect(tree.locator(".hanzi-tree-children")).toHaveCount(0);
+});
+
+test("multi-character word trees share one root and keep atomic characters as leaves", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${study.id}`);
+  await expandHanziTree(page);
+  const root = page.locator('.hanzi-tree-node[data-char="学习"]').first();
+  const characterBranches = root.locator(":scope > .hanzi-tree-children > .hanzi-tree-child");
+  await expect(characterBranches).toHaveCount(2);
+
+  const xue = root.locator('.hanzi-tree-node[data-char="学"]').first();
+  const xi = root.locator('.hanzi-tree-node[data-char="习"]').first();
+  await expect(root.getByTestId("hanzi-tree-atomic")).toHaveCount(1);
+  await expect(xue.locator(":scope > .hanzi-tree-value > .hanzi-tree-reading")).toHaveText("HỌC");
+  await expect(xue.locator(":scope > .hanzi-tree-children")).toBeVisible();
+  await expect(xue.locator('.hanzi-tree-node[data-char="⺍"]').getByTestId("hanzi-tree-atomic")).toHaveCount(0);
+  await expect(xue.locator('.hanzi-tree-node[data-char="冖"]').getByTestId("hanzi-tree-atomic")).toHaveCount(0);
+  await expect(xi.locator(":scope > .hanzi-tree-value > .hanzi-tree-reading")).toHaveText("TẬP");
+  await expect(xi.getByTestId("hanzi-tree-atomic")).toHaveText("chữ đơn");
+  await expect(xi.locator(":scope > .hanzi-tree-children")).toHaveCount(0);
+});
+
+test("four-character word decomposition scrolls inside the tree at 360px", async ({ page }) => {
+  const word = await db.word.findFirstOrThrow({ where: { simplified: "高速公路" }, select: { id: true } });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${word.id}`);
+  await expandHanziTree(page);
+  await expectNoHorizontalOverflow(page);
+  const scroller = page.getByTestId("hanzi-tree-scroller");
+  await expect(scroller).toHaveCSS("overflow-x", "auto");
+  await expect(scroller.locator(":scope > .hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(4);
+  const dimensions = await scroller.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+  await expect.poll(() => scroller.evaluate((element) => {
+    const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
+    if (!root) return Number.POSITIVE_INFINITY;
+    const rootRect = root.getBoundingClientRect();
+    const scrollerRect = element.getBoundingClientRect();
+    return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
+  })).toBeLessThanOrEqual(2);
+});
+
 test("detail card states: all-attached examples, empty meanings, null POS last, usage then related", async ({ page }) => {
-  // All examples sense-attached: the meanings card shows the example, and no separate examples card exists.
+  // All examples sense-attached: the POS card shows the example, and no separate examples card exists.
   await page.goto(`/dictionary/${attachedOnlyId}`);
-  await expect(page.locator("#meanings")).toBeVisible();
+  await expect(page.locator("#pos-noun")).toBeVisible();
+  await expect(page.locator("#meanings-extra")).toBeVisible();
   await expect(page.locator("#examples")).toHaveCount(0);
-  await expect(page.locator("#meanings mark")).toHaveCount(1);
-  await expect(page.locator("#meanings mark").first()).toHaveText("测癸");
-  // Null-POS sense renders last, under "Chưa phân loại", after the noun group.
-  await expect(page.locator("#meanings h3")).toHaveText(["Danh từ", "Chưa phân loại"]);
+  await expect(page.locator("#pos-noun mark")).toHaveCount(1);
+  await expect(page.locator("#pos-noun mark").first()).toHaveText("测癸");
+  // Null-POS senses stay in an untitled card.
+  await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
+  await expect(page.locator("#meanings-extra")).not.toContainText("Chưa phân loại");
 
   // No senses and no legacy meanings: the empty-meanings state.
   await page.goto(`/dictionary/${bareId}`);
   await expect(page.locator("#meanings").getByText("Chưa có nghĩa.")).toBeVisible();
+  await expect(page.locator("#meanings")).toHaveClass(/word-meanings-card/);
+  await expect(page.locator("#meanings h2")).toHaveCount(0);
+  await expect(page.locator("#meanings button")).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
+  await expect(page.locator(`${navSelector(page)} a[href^="#pos-"]`)).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(0);
+  await expect(page.locator('.word-detail-nav a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
 
   // A classifier note produces the usage card, before the related-words card.
   await page.goto(`/dictionary/${usageId}`);
@@ -250,6 +999,130 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await expect(page.locator("#related")).toBeVisible();
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
   expect(order.indexOf("usage")).toBeLessThan(order.indexOf("related"));
+});
+
+test("capture requested word-detail layouts", async ({ page }) => {
+  test.skip(!screenshotDir);
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  const jing = await db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } });
+  const ze = await db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } });
+  const idiom = await db.word.findFirstOrThrow({ where: { simplified: "一分耕耘，一分收获" }, select: { id: true } });
+  const longWord = await db.word.findFirstOrThrow({ where: { simplified: "中华人民共和国" }, select: { id: true } });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${learning.id}`);
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/learning-1440x900.png` });
+
+  await page.goto(`/dictionary/${multiPosWordId}`);
+  await expect(page.locator(".word-detail-nav-sidebar")).toBeVisible();
+  await expect(page.locator(".word-detail-nav")).toBeHidden();
+  await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
+  await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/development-1440x900.png` });
+  const developmentPosLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await developmentPosLinks.nth(1).click();
+  await expect(developmentPosLinks.nth(1)).toHaveAttribute("aria-current", "true");
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/development-second-pos-1440x900.png` });
+
+  await page.goto(`/dictionary/${nullPosMultiWordId}`);
+  const nullPosLinks = page.locator('.word-detail-nav-sidebar a[href^="#pos-"]');
+  await nullPosLinks.nth(1).click();
+  await expect(nullPosLinks.nth(0)).toHaveAttribute("aria-current", "true");
+  await expect(nullPosLinks.nth(1)).toHaveAttribute("aria-current", "true");
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/null-pos-multi-1440x900.png` });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${learning.id}`);
+  await expect(page.locator(".word-detail-nav-sidebar a[href]").first()).toHaveAttribute("href", "#vocabulary");
+  await expect(page.locator(".word-detail-nav-sidebar a[href]").first()).toHaveText("Từ vựng");
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/learning-1440x900-collapsed.png` });
+  await expandHanziTree(page);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/learning-1440x900-expanded.png` });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${learning.id}`);
+  await expect(page.locator(".word-detail-nav a[href]").first()).toHaveAttribute("href", "#vocabulary");
+  await expect(page.locator(".word-detail-nav a[href]").first()).toHaveText("Từ vựng");
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: `${screenshotDir}/learning-390x844.png` });
+  await page.screenshot({ path: `${screenshotDir}/learning-390x844-collapsed.png` });
+  await expandHanziTree(page);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/learning-390x844-expanded.png` });
+
+  for (const viewport of [
+    { width: 1280, height: 800, name: "learning-1280x800.png" },
+    { width: 1024, height: 768, name: "learning-1024x768.png" },
+    { width: 320, height: 568, name: "learning-320x568.png" },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/dictionary/${learning.id}`);
+    await page.evaluate(async () => { await document.fonts.ready; });
+    if (viewport.width >= 1024) {
+      await expect(page.locator(".word-detail-nav-sidebar")).toBeVisible();
+      await expect(page.locator(".word-detail-nav")).toBeHidden();
+    } else {
+      await expect(page.locator(".word-detail-nav")).toBeVisible();
+      await expect(page.locator(".word-detail-nav-sidebar")).toBeHidden();
+    }
+    await page.screenshot({ path: `${screenshotDir}/${viewport.name}` });
+  }
+
+  const fourCharacterWord = await db.word.findFirstOrThrow({ where: { simplified: "高速公路" }, select: { id: true } });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${fourCharacterWord.id}`);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: `${screenshotDir}/four-character-360x780.png` });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${jing.id}`);
+  await expandHanziTree(page);
+  await expect(page.locator('.hanzi-tree-node[data-char="𢀖"] > .hanzi-tree-value > .hanzi-tree-glyph')).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/jing-extb-1440x900.png` });
+
+  await page.goto(`/dictionary/${ze.id}`);
+  await expandHanziTree(page);
+  await expect(page.locator('.hanzi-tree-node[data-char="𠬤"] > .hanzi-tree-value > .hanzi-tree-glyph')).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/ze-extb-1440x900.png` });
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/dictionary/${idiom.id}`);
+  await expandHanziTree(page);
+  await expectNoHorizontalOverflow(page);
+  const idiomScroller = page.getByTestId("hanzi-tree-scroller");
+  await expect(idiomScroller.locator('.hanzi-tree-node[data-char="，"]')).toHaveCount(0);
+  await expect.poll(() => idiomScroller.evaluate((element) => {
+    const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
+    if (!root) return Number.POSITIVE_INFINITY;
+    const rootRect = root.getBoundingClientRect();
+    const scrollerRect = element.getBoundingClientRect();
+    return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
+  })).toBeLessThanOrEqual(2);
+  await page.screenshot({ path: `${screenshotDir}/idiom-360x780.png` });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${longWord.id}`);
+  await expandHanziTree(page);
+  await expectNoHorizontalOverflow(page);
+  await expect.poll(() => page.getByTestId("hanzi-tree-scroller").evaluate((element) => {
+    const root = element.querySelector(":scope > .hanzi-tree-node > .hanzi-tree-value");
+    if (!root) return Number.POSITIVE_INFINITY;
+    const rootRect = root.getBoundingClientRect();
+    const scrollerRect = element.getBoundingClientRect();
+    return Math.abs(rootRect.left + rootRect.width / 2 - (scrollerRect.left + element.clientWidth / 2));
+  })).toBeLessThanOrEqual(2);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${screenshotDir}/zhonghua-renmin-gongheguo-390x844-expanded.png` });
 });
 
 test("copy button copies the word", async ({ browser }) => {

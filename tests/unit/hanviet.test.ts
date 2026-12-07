@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import readings from "@/data/hanviet.json";
-import { hanVietReading } from "@/lib/hanviet";
+import { hanVietCharReading, hanVietReading } from "@/lib/hanviet";
 
 describe("hanVietReading", () => {
   it.each([
     ["陶醉", "tao2 zui4", "đào tuý"],
     ["學習", "xue2 xi2", "học tập"],
+    ["丟失", "diū shī", "đâu thất"],
+    ["丟失", "diūshī", "đâu thất"],
     ["中國", "Zhong1 guo2", "trung quốc"],
     ["東西", "dong1 xi5", "đông tây"],
     ["覺得", "jue2 de5", "giác đắc"],
@@ -33,8 +35,20 @@ describe("hanVietReading", () => {
     expect(hanVietReading("不", "xyzq")).toBeNull();
   });
 
-  it("contains no empty strings in the generated index", () => {
-    const values = Object.values(readings).flatMap((record) => Object.values(record));
+  it("returns a character reading only when all source rows agree", () => {
+    expect(hanVietCharReading("分")).toBeNull();
+    expect(hanVietCharReading("行")).toBeNull();
+    expect(hanVietCharReading("子")).toBe("tử");
+    expect(hanVietCharReading("学")).toBe("học");
+    expect(hanVietCharReading("习")).toBe("tập");
+  });
+
+  it("uses empty markers for ambiguous character readings", () => {
+    expect(readings.char["分"]).toBe("");
+    expect(readings.char["行"]).toBe("");
+    const values = Object.entries(readings)
+      .filter(([name]) => name !== "char")
+      .flatMap(([, record]) => Object.values(record));
     expect(values.length).toBeGreaterThan(0);
     expect(values.every((value) => value.length > 0)).toBe(true);
   });

@@ -22,6 +22,7 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
     <div data-dictionary-wide className="flex w-full flex-col gap-4">
       <SearchBox />
       <WordDetail
+        key={data.word.id}
         {...data}
         signedIn={Boolean(userId)}
         contributions={

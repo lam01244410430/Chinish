@@ -1,8 +1,11 @@
+import type { HanziTreeNode } from "./hanzi-tree";
+
 export type WordSummary = {
   id: string;
   simplified: string;
   traditional: string;
   pinyin: string;
+  hanViet: string | null;
   meaningEn: string | null;
   meaningVi: string | null;
   hskLevel: number | null;
@@ -31,6 +34,8 @@ export type WordDetail = {
   meaningEn: string[];
   meaningVi: string[];
   hskLevel: number | null;
+  radicals: { char: string; hanViet: string | null }[];
+  tree: HanziTreeNode | null;
   senses: WordSenseDetail[];
   synonyms: WordRelationDetail[];
   antonyms: WordRelationDetail[];

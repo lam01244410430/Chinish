@@ -41,9 +41,23 @@
     "pageOutOfRange": "该页已超过最后一页（{page}）。",
     "backToLastPage": "回到最后一页"
   },
+  "dictionary": {
+    "pos": {
+      "verb": "动词",
+      "noun": "名词",
+      "adjective": "形容词",
+      "adverb": "副词",
+      "pronoun": "代词",
+      "preposition": "介词",
+      "conjunction": "连词",
+      "interjection": "感叹词",
+      "measureWord": "量词",
+      "classifier": "量词",
+      "numeral": "数词"
+    }
+  },
   "word": {
-    "meaningVi": "越南语释义",
-    "meaningEn": "英语释义",
+    "vocabulary": "词语",
     "noVi": "该词暂无越南语释义。",
     "strokes": "笔顺",
     "animate": "演示",
@@ -61,6 +75,17 @@
     "source": "来源：CC-CEDICT、CVDICT（CC BY-SA 4.0）。越南语释义译自 CC-CEDICT，可能有误。",
     "hanVietLabel": "汉越音",
     "hanVietSource": "汉越音来源：ph0ngp/hanviet-pinyin-wordlist (MIT)",
+    "hanziTreeSource": "汉字拆分：makemeahanzi（LGPL-3.0）",
+    "hanExtFontSource": "罕见汉字字体：基于 Plangothic（OFL-1.1）",
+    "radicals": "部首",
+    "showTree": "展开字形树",
+    "hideTree": "收起字形树",
+    "radicalMark": "部首",
+    "atomicCharacter": "单字",
+    "level": "等级",
+    "compounds": "复合词",
+    "collapseSection": "折叠部分",
+    "expandSection": "展开部分",
     "copy": "复制",
     "copied": "已复制",
     "copyError": "无法复制，请选择文字后复制。",
@@ -75,7 +100,6 @@
     "characters": "汉字",
     "usageNotes": "用法",
     "noMeanings": "暂无释义。",
-    "unassigned": "未分类",
     "legacyMeanings": "词典释义",
     "contributions": "贡献",
     "jumpTo": "跳转到"
