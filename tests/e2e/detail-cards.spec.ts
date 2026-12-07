@@ -330,6 +330,12 @@ test("word POS supplies a category when its senses have no POS", async ({ page }
   await expect(page.locator("#pos-verb")).toHaveText("Động từ");
 });
 
+test("character panel includes traditional character practice cards", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.goto(`/dictionary/${study.id}`);
+  await expect(page.locator("#characters-content .card > a")).toHaveText(["学", "习", "學", "習"]);
+});
+
 test("desktop LineSidebar remains sticky and shares active state with mobile Gooey navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${cardWordId}`);

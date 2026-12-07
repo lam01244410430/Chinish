@@ -212,7 +212,14 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const scrollEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tree = word.tree;
   const radicals = word.radicals;
-  const chars = wordCharacters(word, characters, false);
+  const simplifiedChars = wordCharacters(word, characters, false);
+  const chars = [...simplifiedChars];
+  const seenCharacterCards = new Set(simplifiedChars.map(({ char }) => char));
+  for (const [index, character] of wordCharacters(word, characters, true).entries()) {
+    if (character.char === simplifiedChars[index]?.char || seenCharacterCards.has(character.char)) continue;
+    seenCharacterCards.add(character.char);
+    chars.push(character);
+  }
   const meaningLanguage = dictionaryMeaningLanguage(locale);
   const legacy = filterLegacyMeanings(word.senses, word.meaningVi, word.meaningEn);
   const legacyMeanings = meaningLanguage === "vi" ? legacy.vi : meaningLanguage === "en" ? legacy.en : [];
