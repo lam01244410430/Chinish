@@ -32,18 +32,14 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await expect(page.getByText("Chưa có ví dụ", { exact: true })).toBeVisible();
   const characterCard = page.locator("#characters");
   await expect(characterCard.locator("h2")).toContainText("Chữ Hán");
-  await expect(page.locator("svg.hw")).toHaveCount(2);
-  await expect(characterCard.getByRole("link")).toHaveCount(2);
-  await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
-  await expect(characterCard.getByRole("link")).toHaveText(["學", "習"]);
-  await expect(characterCard.getByRole("img", { name: "學", exact: true })).toBeVisible();
-  await expect(characterCard.getByRole("img", { name: "習", exact: true })).toBeVisible();
-  await expect(characterCard.locator("svg.hw")).toHaveCount(2);
-  await page.getByRole("button", { name: "Giản thể", exact: true }).click();
-  await expect(characterCard.getByRole("link")).toHaveText(["学", "习"]);
+  await expect(characterCard.locator("svg.hw")).toHaveCount(4);
+  await expect(characterCard.getByRole("link")).toHaveText(["学", "习", "學", "習"]);
+  for (const char of ["学", "习", "學", "習"]) {
+    await expect(characterCard.getByRole("img", { name: char, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: "Phồn thể", exact: true })).toHaveCount(0);
   const repeatedPhrase = await db.word.findFirstOrThrow({ where: { traditional: "板上釘釘", pinyinMarks: "bǎn shàng dìng dīng" } });
   await page.goto(`/dictionary/${repeatedPhrase.id}`);
-  await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
   const nailLinks = characterCard.getByRole("link", { name: "釘", exact: true });
   await expect(nailLinks).toHaveCount(2);
   for (const [i, pinyinMarks] of ["dìng", "dīng"].entries()) {
@@ -53,9 +49,8 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   const mama = await db.word.findFirstOrThrow({ where: { traditional: "媽媽", pinyinMarks: "mā ma" } });
   const mother = await db.word.findFirstOrThrow({ where: { traditional: "媽", pinyinMarks: "mā" } });
   await page.goto(`/dictionary/${mama.id}`);
-  for (const traditional of [false, true]) {
-    if (traditional) await page.getByRole("button", { name: "Phồn thể", exact: true }).click();
-    const links = characterCard.getByRole("link", { name: traditional ? "媽" : "妈", exact: true });
+  for (const char of ["妈", "媽"]) {
+    const links = characterCard.getByRole("link", { name: char, exact: true });
     await expect(links).toHaveCount(2);
     for (const link of await links.all()) await expect(link).toHaveAttribute("href", `/dictionary/${mother.id}`);
   }
