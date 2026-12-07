@@ -79,11 +79,12 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
 
 function HanziTreeNodeView({ node, radicalLabel, atomicLabel }: { node: NonNullable<Detail["tree"]>; radicalLabel: string; atomicLabel: string }) {
   const leaf = !node.children?.length;
+  const unlinkedAtomicExtB = node.atomic && (node.char === "𢀖" || node.char === "𠬤");
   return (
     <div className="hanzi-tree-node" data-char={node.char || undefined}>
       {node.char && (
         <div className="hanzi-tree-value">
-          {leaf && node.char !== "?"
+          {leaf && node.char !== "?" && !unlinkedAtomicExtB
             ? <Link href={`/dictionary?q=${encodeURIComponent(node.char)}`} className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</Link>
             : <span className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</span>}
           {node.hanViet && <span className="hanzi-tree-reading" lang="vi">{node.hanViet.toLocaleUpperCase("vi")}</span>}

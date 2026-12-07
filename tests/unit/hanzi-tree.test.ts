@@ -36,11 +36,37 @@ describe("hanziTree", () => {
   it("does not add a duplicate word node for a single character", () => {
     const tree = hanziWordTree("经");
     expect(tree?.char).toBe("经");
-    expect(tree?.children?.map(({ char }) => char)).toEqual(["纟", "圣"]);
+    expect(tree?.children?.map(({ char }) => char)).toEqual(["纟", "𢀖"]);
   });
 
   it("uses the hand-authored decomposition for 经", () => {
-    expect(hanziTree("经")?.children?.map(({ char }) => char)).toEqual(["纟", "圣"]);
+    expect(hanziTree("经")?.children?.map(({ char }) => char)).toEqual(["纟", "𢀖"]);
+  });
+
+  it("uses the reviewed IDS components and atomic entries", () => {
+    const decompositions = {
+      "劲": ["𢀖", "力"],
+      "茎": ["艹", "𢀖"],
+      "颈": ["𢀖", "页"],
+      "泽": ["氵", "𠬤"],
+      "绎": ["纟", "𠬤"],
+      "译": ["讠", "𠬤"],
+      "择": ["扌", "𠬤"],
+      "释": ["釆", "𠬤"],
+      "探": ["扌", "罙"],
+      "惠": ["叀", "心"],
+    };
+    for (const [char, children] of Object.entries(decompositions)) {
+      expect(hanziTree(char)?.children?.map(({ char: child }) => child)).toEqual(children);
+    }
+    expect(hanziTree("向")).toMatchObject({
+      op: "⿱",
+      children: [{ char: "丿" }, { op: "⿵", children: [{ char: "冂" }, { char: "口" }] }],
+    });
+    for (const char of ["以", "伞", "击", "后", "声", "斗", "页", "丝"]) {
+      expect(hanziTree(char)).toMatchObject({ char, atomic: true });
+      expect(hanziTree(char)?.children).toBeUndefined();
+    }
   });
 
   it("marks 年 as an atomic character", () => {

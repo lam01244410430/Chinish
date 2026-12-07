@@ -17,6 +17,7 @@ type ParseState = { radical: string; radicalMarked: boolean };
 const entries = treeData as TreeIndex;
 const binaryOperators = new Set([..."⿰⿱⿴⿵⿶⿷⿸⿹⿺⿻"]);
 const ternaryOperators = new Set([..."⿲⿳"]);
+const atomicExtBLeaves = new Set(["𢀖", "𠬤"]);
 
 function expression(
   symbols: string[],
@@ -48,9 +49,9 @@ function expression(
     char: symbol,
     hanViet: hanVietCharReading(symbol),
     isRadical,
-    ...(entry?.atomic ? { atomic: true } : {}),
+    ...(entry?.atomic || atomicExtBLeaves.has(symbol) ? { atomic: true } : {}),
   };
-  if (entry?.atomic || symbol === state.radical || depth >= maxDepth || path.has(symbol)) return node;
+  if (entry?.atomic || atomicExtBLeaves.has(symbol) || symbol === state.radical || depth >= maxDepth || path.has(symbol)) return node;
 
   if (!entry || entry.d === symbol || entry.d.startsWith("？")) return node;
   const nestedPath = new Set(path);
@@ -82,9 +83,9 @@ export function hanziTree(char: string, maxDepth = 3): HanziTreeNode | null {
     char,
     hanViet: hanVietCharReading(char),
     isRadical: false,
-    ...(entry.atomic ? { atomic: true } : {}),
+    ...(entry.atomic || atomicExtBLeaves.has(char) ? { atomic: true } : {}),
   };
-  if (entry.atomic) return root;
+  if (entry.atomic || atomicExtBLeaves.has(char)) return root;
   const symbols = [...entry.d];
   const cursor = { index: 0 };
   const state: ParseState = { radical: entry.r, radicalMarked: false };

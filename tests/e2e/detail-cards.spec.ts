@@ -576,6 +576,19 @@ test("decomposition trees connect all components of a three-part character", asy
   await expect(children.nth(1).locator(".hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(2);
 });
 
+test("Ext-B IDS components are atomic unlinked leaves", async ({ page }) => {
+  const [jing, ze] = await Promise.all([
+    db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } }),
+    db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } }),
+  ]);
+  for (const [wordId, character] of [[jing.id, "𢀖"], [ze.id, "𠬤"]] as const) {
+    await page.goto(`/dictionary/${wordId}`);
+    const component = page.locator(`.hanzi-tree-node[data-char="${character}"]`).first();
+    await expect(component).toContainText("chữ đơn");
+    await expect(component.locator("a")).toHaveCount(0);
+  }
+});
+
 test("compounds and related cards show Hán-Việt, and collapsed content reopens from navigation", async ({ page }) => {
   const [learning, compound] = await Promise.all([
     db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } }),
@@ -709,6 +722,7 @@ test("capture requested word-detail layouts", async ({ page }) => {
   test.skip(!screenshotDir);
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   const jing = await db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } });
+  const ze = await db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${multiPosWordId}`);
@@ -750,7 +764,12 @@ test("capture requested word-detail layouts", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${jing.id}`);
   await expect(page.locator('.hanzi-tree-node[data-char="经"] .hanzi-tree-children').first()).toBeVisible();
-  await page.screenshot({ path: `${screenshotDir}/jing-1440x900.png` });
+  await page.screenshot({ path: `${screenshotDir}/jing-extb-1440x900.png` });
+
+  await page.goto(`/dictionary/${ze.id}`);
+  await expect(page.locator('.hanzi-tree-node[data-char="泽"] .hanzi-tree-children').first()).toBeVisible();
+  await page.screenshot({ path: `${screenshotDir}/ze-extb-1440x900.png` });
+
 });
 
 test("copy button copies the word", async ({ browser }) => {
