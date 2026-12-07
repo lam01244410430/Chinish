@@ -452,6 +452,48 @@ test("word POS supplies a category when its senses have no POS", async ({ page }
   await expect(page.locator("#pos-verb #meanings")).toHaveCount(1);
 });
 
+test("legacy #meanings deep links target the first POS card and no-POS card", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto(`/dictionary/${study.id}#meanings`);
+  await expect(page.locator("#pos-verb #meanings")).toHaveCount(1);
+  await expect.poll(async () => page.evaluate(() => {
+    const card = document.querySelector(".word-meanings-card")!.getBoundingClientRect();
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(card.top - headerBottom);
+  })).toBeLessThanOrEqual(4);
+
+  await page.goto(`/dictionary/${bareId}#meanings`);
+  await expect(page.locator("#meanings")).toHaveClass(/word-meanings-card/);
+  await expect.poll(async () => page.evaluate(() => {
+    const card = document.querySelector(".word-meanings-card")!.getBoundingClientRect();
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(card.top - headerBottom);
+  })).toBeLessThanOrEqual(4);
+});
+
+test("history restoration expands a collapsed POS target", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/dictionary/${multiPosWordId}#pos-noun`);
+  const nounToggle = page.locator('#pos-noun button[aria-controls="pos-noun-content"]');
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "true");
+  await nounToggle.click();
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "false");
+
+  await navLink(page, "#pos-verb").click();
+  await expect(page).toHaveURL(/#pos-verb$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#pos-noun$/);
+  await expect(nounToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#pos-noun-content")).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => {
+    const card = document.querySelector("#pos-noun")!.getBoundingClientRect();
+    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
+    return Math.abs(card.top - headerBottom);
+  })).toBeLessThanOrEqual(4);
+});
+
 test("character panel includes traditional character practice cards", async ({ page }) => {
   const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${study.id}`);

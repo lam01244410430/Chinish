@@ -198,6 +198,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const [headerPlayback, setHeaderPlayback] = useState<PlaybackState>({ status: "idle" });
   const [relationPlayback, setRelationPlayback] = useState<Record<string, PlaybackState>>({});
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const collapsedSectionsRef = useRef(collapsedSections);
   const [treeExpanded, setTreeExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -243,7 +244,20 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       : null;
   const grammar = grammarPattern ? selectedMeanings.filter((s) => grammarPattern.test(s)) : [];
   const isCollapsed = (id: string) => Boolean(collapsedSections[id]);
-  const toggleSection = (id: string) => setCollapsedSections((current) => ({ ...current, [id]: !current[id] }));
+  const updateSectionCollapsed = useCallback((id: string, collapsed: boolean) => {
+    const next = { ...collapsedSectionsRef.current, [id]: collapsed };
+    collapsedSectionsRef.current = next;
+    setCollapsedSections(next);
+  }, []);
+  const toggleSection = (id: string) => updateSectionCollapsed(id, !collapsedSectionsRef.current[id]);
+  const expandThenScroll = useCallback((id: string, scroll: () => void) => {
+    if (!collapsedSectionsRef.current[id]) {
+      scroll();
+      return;
+    }
+    updateSectionCollapsed(id, false);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
+  }, [updateSectionCollapsed]);
   const relationPlaybackProps = (key: string) => ({
     playbackState: relationPlayback[key] ?? { status: "idle" as const },
     onPlaybackState: (state: PlaybackState) => setRelationPlayback((current) => ({ ...current, [key]: state })),
@@ -487,14 +501,25 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       scrollEndTimerRef.current = null;
       scrollSpyPausedRef.current = false;
       const id = window.location.hash.slice(1);
-      const index = sectionsRef.current.findIndex((section) => section.href === `#${id}`);
+      const sectionIndex = sectionsRef.current.findIndex((section) => section.key === id || section.href === `#${id}`);
+      const section = sectionIndex >= 0 ? sectionsRef.current[sectionIndex] : undefined;
+      const target = (section ? document.getElementById(section.targetId) : null)
+        ?? document.getElementById(id)?.closest<HTMLElement>(".word-meanings-card")
+        ?? null;
+      const targetId = section?.targetId ?? target?.id;
+      const index = sectionIndex >= 0
+        ? sectionIndex
+        : targetId
+          ? sectionsRef.current.findIndex((entry) => entry.targetId === targetId)
+          : -1;
       if (index >= 0) {
         lastClickedSectionRef.current = index;
         setActiveSection(index);
-        const targetId = sectionsRef.current[index]!.targetId;
-        document.getElementById(targetId)?.scrollIntoView({ block: "start", behavior: "auto" });
       } else {
         updateActiveFromScroll();
+      }
+      if (target && targetId) {
+        expandThenScroll(targetId, () => target.scrollIntoView({ block: "start", behavior: "auto" }));
       }
     };
     syncHistory();
@@ -507,7 +532,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       if (previousHandler) window.removeEventListener("scrollend", previousHandler);
       if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
     };
-  }, [updateActiveFromScroll]);
+  }, [expandThenScroll, updateActiveFromScroll]);
 
   useEffect(() => {
     const markUserScrollIntent = () => {
@@ -586,13 +611,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       if (window.location.hash !== section.href) window.history.pushState(null, "", section.href);
       if (reducedMotion) window.requestAnimationFrame(resume);
     };
-    const collapsedId = section.targetId;
-    if (isCollapsed(collapsedId)) {
-      setCollapsedSections((current) => ({ ...current, [collapsedId]: false }));
-      window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
-    } else {
-      scroll();
-    }
+    expandThenScroll(section.targetId, scroll);
   };
 
   const handleNavClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
