@@ -138,6 +138,24 @@ describe("Tatoeba import", () => {
     expect(result.fallbackSentences).toBe(1);
   });
 
+  it("keeps marked Wǒmen together in fallback matching", () => {
+    const result = buildTatoebaExamples([
+      { id: "men", simplified: "们", pinyinNumbered: "men5", hskLevel: 1 },
+      { id: "wo-men", simplified: "我们", pinyinNumbered: "wo3men5", hskLevel: 1 },
+    ], [sentence("83", { cmnText: "我们", hans: "我们", latn: "Wǒmen" })]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["wo-men"]);
+    expect(result.alignedSentences).toBe(0);
+    expect(result.fallbackSentences).toBe(1);
+  });
+
+  it("does not match 早上 inside the marked Zǎoshanghǎo segment", () => {
+    const result = buildTatoebaExamples([
+      { id: "zao-shang", simplified: "早上", pinyinNumbered: "zao3shang5", hskLevel: 1 },
+      { id: "zao-shang-hao", simplified: "早上好", pinyinNumbered: "zǎoshanghǎo", hskLevel: 1 },
+    ], [sentence("84", { cmnText: "早上好！", hans: "早上好", latn: "Zǎoshanghǎo" })]);
+    expect(result.rows.map(({ wordId }) => wordId)).toEqual(["zao-shang-hao"]);
+  });
+
   it("matches tone-marked dictionary readings against aligned numbered syllables", () => {
     const result = buildTatoebaExamples([
       { id: "bu-tai", simplified: "不太", pinyinNumbered: "bù tài", hskLevel: 2 },

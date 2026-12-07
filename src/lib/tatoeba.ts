@@ -146,7 +146,7 @@ function codePointLength(value: string): number {
 }
 
 function pinyinSegments(latn: string): string[] {
-  return latn.split(/[^A-Za-z0-9:üÜ]+/).filter(Boolean);
+  return latn.normalize("NFC").split(/[^\p{Script=Latin}\p{M}0-9:]+/u).filter(Boolean);
 }
 
 function pinyinRuns(latn: string): { exact: Set<string>; lower: Set<string> } {
