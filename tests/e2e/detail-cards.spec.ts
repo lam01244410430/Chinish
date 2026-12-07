@@ -600,16 +600,61 @@ test("decomposition trees connect all components of a three-part character", asy
   await expect(children.nth(1).locator(".hanzi-tree-node > .hanzi-tree-children > .hanzi-tree-child")).toHaveCount(2);
 });
 
-test("BMP IDS components expand from their source decompositions", async ({ page }) => {
+test("Ext-B components render with the local subset font", async ({ page }) => {
   const [jing, ze] = await Promise.all([
     db.word.findFirstOrThrow({ where: { simplified: "经" }, select: { id: true } }),
     db.word.findFirstOrThrow({ where: { simplified: "泽" }, select: { id: true } }),
   ]);
-  for (const [wordId, character] of [[jing.id, "巠"], [ze.id, "睪"]] as const) {
+  for (const [wordId, character] of [[jing.id, "𢀖"], [ze.id, "𠬤"]] as const) {
     await page.goto(`/dictionary/${wordId}`);
-    const component = page.locator(`.hanzi-tree-node[data-char="${character}"]`).first();
-    await expect(component.locator(":scope > .hanzi-tree-children")).toBeVisible();
+    const glyph = page.locator(`.hanzi-tree-node[data-char="${character}"] > .hanzi-tree-value > .hanzi-tree-glyph`);
+    await expect(glyph).toBeVisible();
+    await expect(glyph).not.toHaveAttribute("href");
+    const font = await page.evaluate(async (char) => {
+      const loaded = await document.fonts.load('28px "Chinish Han Ext"', char);
+      return {
+        available: document.fonts.check('28px "Chinish Han Ext"', char),
+        loadedFaces: loaded.length,
+      };
+    }, character);
+    expect(font.available).toBe(true);
+    expect(font.loadedFaces).toBeGreaterThan(0);
+    expect(await glyph.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(10);
   }
+});
+
+test("the Ext-B font is not requested for ordinary Hanzi pages", async ({ page }) => {
+  const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${learning.id}`);
+  const report = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const resources = performance.getEntriesByType("resource")
+      .filter((entry): entry is PerformanceResourceTiming => entry instanceof PerformanceResourceTiming)
+      .filter((entry) => /\.woff2?(?:$|[?#])/i.test(entry.name))
+      .map((entry) => ({
+        url: entry.name,
+        encodedBodySize: entry.encodedBodySize,
+        transferSize: entry.transferSize,
+      }));
+    const fontFace = Array.from(document.styleSheets)
+      .flatMap((sheet) => {
+        try { return Array.from(sheet.cssRules); } catch { return []; }
+      })
+      .find((rule): rule is CSSFontFaceRule =>
+        rule instanceof CSSFontFaceRule
+        && rule.style.fontFamily.replace(/["']/g, "") === "Chinish Han Ext",
+      );
+    const fontUrl = fontFace?.style.getPropertyValue("src").match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+    const absoluteFontUrl = fontUrl ? new URL(fontUrl, document.baseURI).href : null;
+    return {
+      resources,
+      extFontRequested: absoluteFontUrl !== null && resources.some((resource) => resource.url === absoluteFontUrl),
+    };
+  });
+  expect(report.resources.length).toBeGreaterThan(0);
+  expect(report.extFontRequested).toBe(false);
+  console.log(`Font network resources on 学习: ${JSON.stringify(report.resources)}`);
 });
 
 test("compounds and related cards show Hán-Việt, and collapsed content reopens from navigation", async ({ page }) => {
@@ -778,6 +823,7 @@ test("capture requested word-detail layouts", async ({ page }) => {
   ]) {
     await page.setViewportSize(viewport);
     await page.goto(`/dictionary/${learning.id}`);
+    await page.evaluate(async () => { await document.fonts.ready; });
     if (viewport.width >= 1024) {
       await expect(page.locator(".word-detail-nav-sidebar")).toBeVisible();
       await expect(page.locator(".word-detail-nav")).toBeHidden();
@@ -807,12 +853,14 @@ test("capture requested word-detail layouts", async ({ page }) => {
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/dictionary/${jing.id}`);
-  await expect(page.locator('.hanzi-tree-node[data-char="经"] .hanzi-tree-children').first()).toBeVisible();
-  await page.screenshot({ path: `${screenshotDir}/jing-bmp-1440x900.png` });
+  await expect(page.locator('.hanzi-tree-node[data-char="𢀖"] > .hanzi-tree-value > .hanzi-tree-glyph')).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/jing-extb-1440x900.png` });
 
   await page.goto(`/dictionary/${ze.id}`);
-  await expect(page.locator('.hanzi-tree-node[data-char="泽"] .hanzi-tree-children').first()).toBeVisible();
-  await page.screenshot({ path: `${screenshotDir}/ze-bmp-1440x900.png` });
+  await expect(page.locator('.hanzi-tree-node[data-char="𠬤"] > .hanzi-tree-value > .hanzi-tree-glyph')).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.screenshot({ path: `${screenshotDir}/ze-extb-1440x900.png` });
 
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(`/dictionary/${idiom.id}`);

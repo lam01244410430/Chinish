@@ -111,11 +111,16 @@ function HanziTreeNodeView({
   childrenAreCharacters?: boolean;
 }) {
   const leaf = !node.children?.length;
+  const codePoint = node.char.codePointAt(0);
+  const linkableLeaf = leaf
+    && node.char !== "?"
+    && codePoint !== undefined
+    && (codePoint <= 0xffff || node.hasTreeEntry === true);
   return (
     <div className="hanzi-tree-node" data-char={node.char || undefined}>
       {node.char && (
         <div className="hanzi-tree-value">
-          {leaf && node.char !== "?"
+          {linkableLeaf
             ? <Link href={`/dictionary?q=${encodeURIComponent(node.char)}`} className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</Link>
             : <span className={`hanzi hanzi-tree-glyph ${node.isRadical ? "rounded-full ring-2 ring-brand ring-offset-2 ring-offset-white" : ""}`} lang="zh-Hans">{node.char}</span>}
           {node.hanViet && <span className="hanzi-tree-reading" lang="vi">{node.hanViet.toLocaleUpperCase("vi")}</span>}

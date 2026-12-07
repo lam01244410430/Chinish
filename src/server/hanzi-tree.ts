@@ -5,6 +5,7 @@ export type HanziTreeNode = {
   char: string;
   hanViet: string | null;
   isRadical: boolean;
+  hasTreeEntry?: boolean;
   atomic?: boolean;
   op?: string;
   children?: HanziTreeNode[];
@@ -28,7 +29,7 @@ function expression(
 ): HanziTreeNode | null {
   const symbol = symbols[cursor.index++];
   if (!symbol) return null;
-  if (symbol === "？") return { char: "?", hanViet: null, isRadical: false };
+  if (symbol === "？") return { char: "?", hanViet: null, isRadical: false, hasTreeEntry: false };
 
   if (binaryOperators.has(symbol) || ternaryOperators.has(symbol)) {
     const arity = binaryOperators.has(symbol) ? 2 : 3;
@@ -48,6 +49,7 @@ function expression(
     char: symbol,
     hanViet: hanVietCharReading(symbol),
     isRadical,
+    hasTreeEntry: entry !== undefined,
     ...(entry?.atomic ? { atomic: true } : {}),
   };
   if (entry?.atomic || symbol === state.radical || depth >= maxDepth || path.has(symbol)) return node;
@@ -82,6 +84,7 @@ export function hanziTree(char: string, maxDepth = 3): HanziTreeNode | null {
     char,
     hanViet: hanVietCharReading(char),
     isRadical: false,
+    hasTreeEntry: true,
     ...(entry.atomic ? { atomic: true } : {}),
   };
   if (entry.atomic) return root;
@@ -106,6 +109,7 @@ export function hanziWordTree(word: string, maxDepth = 3): HanziTreeNode | null 
     char,
     hanViet: hanVietCharReading(char),
     isRadical: false,
+    hasTreeEntry: false,
     atomic: true,
   });
   if (nodes.length === 1) return nodes[0]!;
