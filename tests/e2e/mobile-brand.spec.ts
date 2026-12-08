@@ -103,5 +103,34 @@ for (const action of ["enter", "submit", "compositionend"]) {
       await input.dispatchEvent("compositionend", { data: "nihao" });
     }
     await expect(page.getByRole("button", { name: /你好/ })).toBeVisible();
+    await expect(input).toBeFocused();
   });
 }
+
+test("candidate Enter is not canceled and the committed value is searched", async ({ page }) => {
+  await openMobile(page);
+  const input = page.getByRole("searchbox");
+  await input.focus();
+  await input.dispatchEvent("compositionstart");
+  await input.fill("niha");
+  const allowed = await input.evaluate((node: HTMLInputElement) => {
+    const key = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
+    Object.defineProperty(key, "keyCode", { value: 229 });
+    const allowed = node.dispatchEvent(key);
+    node.value = "nihao";
+    node.dispatchEvent(new CompositionEvent("compositionend", { data: node.value }));
+    return allowed;
+  });
+  expect(allowed).toBe(true);
+  await expect(page.getByRole("button", { name: /你好/ })).toBeVisible();
+  await expect(input).toBeFocused();
+});
+
+test("Enter outside composition searches and blurs the field", async ({ page }) => {
+  await openMobile(page);
+  const input = page.getByRole("searchbox");
+  await input.fill("nihao");
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: /你好/ })).toBeVisible();
+  await expect(input).not.toBeFocused();
+});

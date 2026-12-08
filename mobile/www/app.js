@@ -201,16 +201,25 @@
       clearTimeout(timer);
       timer = setTimeout(search, 75);
     });
-    function submitSearch(event) {
-      event.preventDefault();
+    function searchInput() {
       query = input.value;
       if (composing) compositionSearch = query;
       search();
-      input.blur();
+    }
+    function submitSearch(event) {
+      event.preventDefault();
+      searchInput();
+      if (!composing) input.blur();
     }
     field.addEventListener("submit", submitSearch);
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.keyCode === 13) submitSearch(event);
+      if (event.key !== "Enter" && event.keyCode !== 13) return;
+      if (composing || event.isComposing || event.keyCode === 229) {
+        clearTimeout(timer);
+        timer = setTimeout(searchInput, 0);
+        return;
+      }
+      submitSearch(event);
     });
     const clear = button("×", () => {
       input.value = query = "";
