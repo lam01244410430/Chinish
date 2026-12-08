@@ -212,11 +212,9 @@ final class OfflineApp {
         @JavascriptInterface public void speak(String id, String text) {
             activity.runOnUiThread(() -> {
                 ChinishSpeechPlugin speech = activity.speechPlugin();
-                ChinishSpeechPlugin.OfflineSpeechCallback done = result -> deliver(id, switch (result) {
-                    case SUCCESS -> 200;
-                    case UNAVAILABLE -> 503;
-                    case CANCELLED -> 204;
-                }, "");
+                ChinishSpeechPlugin.OfflineSpeechCallback done = result -> deliver(id,
+                    result == ChinishSpeechPlugin.OfflineSpeechResult.SUCCESS ? 200
+                        : result == ChinishSpeechPlugin.OfflineSpeechResult.CANCELLED ? 204 : 503, "");
                 if (speech == null) done.complete(ChinishSpeechPlugin.OfflineSpeechResult.UNAVAILABLE);
                 else if (!visible()) done.complete(ChinishSpeechPlugin.OfflineSpeechResult.CANCELLED);
                 else speech.speakOffline(text, done);

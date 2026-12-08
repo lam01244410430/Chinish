@@ -166,11 +166,9 @@ public class ChinishSpeechPlugin extends Plugin {
         execute(() -> {
             if (isPlaying(id)) finish("stopped".equals(status) ? "ended" : status);
             else if (id.equals(offlineUtterance)) {
-                finishOffline(switch (status) {
-                    case "ended" -> OfflineSpeechResult.SUCCESS;
-                    case "stopped" -> OfflineSpeechResult.CANCELLED;
-                    default -> OfflineSpeechResult.UNAVAILABLE;
-                });
+                if ("ended".equals(status)) finishOffline(OfflineSpeechResult.SUCCESS);
+                else if ("stopped".equals(status)) finishOffline(OfflineSpeechResult.CANCELLED);
+                else finishOffline(OfflineSpeechResult.UNAVAILABLE);
             }
         });
     }
