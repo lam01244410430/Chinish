@@ -18,6 +18,7 @@
   let notice = "";
   let celebration = 0;
   let searchFocus = false;
+  let searchSubmitted = false;
 
   async function data(method, options) {
     return (await bridge.nativePromise("ChinishDictionary", method, options || {})).value;
@@ -208,6 +209,7 @@
     }
     function setQuery(value, focus) {
       query = value;
+      if (browsing || word) searchSubmitted = !focus;
       if (activate(focus)) return;
       input.value = value;
       if (focus) input.focus();
@@ -289,7 +291,9 @@
     }));
     discovery.append(recent, groups);
     panel.append(results, discovery);
-    search();
+    const submitted = searchSubmitted;
+    searchSubmitted = false;
+    search(submitted);
   }
 
   function levelButtons(selectLevel, selected) {
