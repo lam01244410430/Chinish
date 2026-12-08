@@ -343,7 +343,6 @@
   },
   "contributions": {
     "title": "Community contributions",
-    "titleCount": "Community contributions ({count})",
     "communityNote": "Community content is reviewed by a moderator before it appears.",
     "empty": "No approved contributions yet.",
     "loadOlder": "Load older",

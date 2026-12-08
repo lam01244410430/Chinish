@@ -353,6 +353,32 @@ test("no-POS meanings follow the mobile TOC order and collapse with their conten
   await expect(content).toBeHidden();
 });
 
+test("section heading gaps stay compact on mobile and desktop", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" }, select: { id: true } });
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/dictionary/${study.id}`);
+    const verbGap = await page.locator("#pos-verb").evaluate((section) => {
+      const heading = section.querySelector("h2")!.getBoundingClientRect();
+      const content = section.querySelector("#pos-verb-content")!.getBoundingClientRect();
+      return content.top - heading.bottom;
+    });
+    expect(verbGap).toBeGreaterThanOrEqual(0);
+    expect(verbGap).toBeLessThanOrEqual(12);
+
+    await page.goto(`/dictionary/${hello.id}`);
+    const meaningsGap = await page.locator("#meanings").evaluate((section) => {
+      const heading = section.querySelector("h2")!.getBoundingClientRect();
+      const content = section.querySelector("#meanings-content")!.getBoundingClientRect();
+      return content.top - heading.bottom;
+    });
+    expect(meaningsGap).toBeGreaterThanOrEqual(0);
+    expect(meaningsGap).toBeLessThanOrEqual(12);
+  }
+});
+
 test("keyboard jump activates and focuses a detail section", async ({ page }) => {
   await page.goto("/dictionary");
   await page.goto(`/dictionary/${cardWordId}`);
@@ -554,6 +580,7 @@ test("character panel switches between characters in one practice block", async 
   const selected = characters.getByTestId("selected-character");
   await expect(selected.getByRole("link")).toHaveText("学");
   await expect(characters.locator("#characters-content .card")).toHaveCount(0);
+  await expect(characters.locator("#characters-content")).not.toHaveClass(/border-l-2/);
 
   const secondCharacter = switcher.getByRole("button", { name: "习", exact: true });
   await secondCharacter.click();
@@ -577,6 +604,7 @@ test("character panel switches between characters in one practice block", async 
 test("HanziWriter outline paths render and its actions do not raise page errors", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1568, height: 880 });
   await page.goto("/dictionary/3f81c8bb2ca3acd4");
 
   const selected = page.locator("#characters [data-testid='selected-character']");
@@ -594,8 +622,31 @@ test("HanziWriter outline paths render and its actions do not raise page errors"
   });
   await expect(writer.locator(`path[stroke="${outlineStroke}"]`).first()).toBeAttached();
 
-  await selected.getByRole("button", { name: "Xem nét", exact: true }).click();
-  await selected.getByRole("button", { name: "Luyện viết", exact: true }).click();
+  const animate = selected.getByRole("button", { name: "Xem nét", exact: true });
+  const practice = selected.getByRole("button", { name: "Luyện viết", exact: true });
+  for (const width of [1568, 360, 320]) {
+    await page.setViewportSize({ width, height: 880 });
+    await selected.scrollIntoViewIfNeeded();
+    await expect(animate).toHaveCSS("white-space", "nowrap");
+    await expect(practice).toHaveCSS("white-space", "nowrap");
+    const boxes = await page.evaluate(() => {
+      const card = document.querySelector("#characters")!.getBoundingClientRect();
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("#characters-content [data-testid='selected-character'] button"));
+      return {
+        card: { left: card.left, right: card.right },
+        buttons: buttons.map((button) => {
+          const rect = button.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, scrollWidth: button.scrollWidth, clientWidth: button.clientWidth };
+        }),
+      };
+    });
+    expect(boxes.buttons).toHaveLength(2);
+    expect(boxes.buttons.every((button) => button.left >= boxes.card.left && button.right <= boxes.card.right && button.scrollWidth <= button.clientWidth)).toBe(true);
+    await expectNoHorizontalOverflow(page);
+  }
+
+  await animate.click();
+  await practice.click();
   await expect(selected.getByRole("status")).not.toBeEmpty();
   expect(pageErrors).toEqual([]);
 });
@@ -883,7 +934,7 @@ test("long headwords wrap before header actions on narrow screens", async ({ pag
   }
 });
 
-test("section collapse toggles keep their chevrons visible at mobile and desktop widths", async ({ page }) => {
+test("section collapse toggles keep their triangles visible at mobile and desktop widths", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   for (const viewport of [{ width: 360, height: 780 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
@@ -895,7 +946,15 @@ test("section collapse toggles keep their chevrons visible at mobile and desktop
     expect(widths.every((width) => width >= 12)).toBe(true);
     const contributionToggle = page.locator('#contributions button[aria-controls="contributions-content"]');
     await expect(contributionToggle).toBeVisible();
+    await expect(page.locator("#contributions-label")).toHaveText("Đóng góp cộng đồng");
+    await expect(page.locator("#contributions-count")).toHaveText(/^\d+$/);
     await contributionToggle.scrollIntoViewIfNeeded();
+    await contributionToggle.click();
+    await expect(contributionToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#contributions-content")).toBeHidden();
+    await contributionToggle.click();
+    await expect(contributionToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#contributions-content")).toBeVisible();
     await capture(page, `section-toggles-${viewport.width}.png`);
   }
 });

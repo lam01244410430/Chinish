@@ -343,7 +343,6 @@
   },
   "contributions": {
     "title": "Đóng góp cộng đồng",
-    "titleCount": "Đóng góp cộng đồng ({count})",
     "communityNote": "Nội dung cộng đồng được duyệt bởi quản trị viên trước khi hiển thị.",
     "empty": "Chưa có đóng góp nào được duyệt.",
     "loadOlder": "Xem thêm",

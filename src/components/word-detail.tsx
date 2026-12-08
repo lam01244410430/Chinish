@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Copy, Check, ChevronDown, Network, Triangle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { assignExamplesToMeanings, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, wordCharacters } from "@/lib/dictionary";
@@ -20,6 +20,13 @@ import { WordRow } from "./word-row";
 import GooeyNav from "./reactbits/gooey-nav";
 import { TOCItems } from "./fumadocs/toc-block";
 import { ScrollProgress } from "./magicui/scroll-progress";
+
+type SectionCollapseContextValue = {
+  isCollapsed: (id: string) => boolean;
+  toggleSection: (id: string) => void;
+};
+
+export const WordDetailSectionCollapseContext = createContext<SectionCollapseContextValue | null>(null);
 
 function useGooeyNavColors() {
   const [colors, setColors] = useState<{ brand?: string; white?: string }>({});
@@ -125,8 +132,8 @@ function HanziTreeNodeView({
   );
 }
 
-function SectionHeading({ id, label, count, expanded, onToggle, action }: {
-  id: string; label: string; count: number; expanded: boolean; onToggle: () => void; action?: ReactNode;
+export function SectionHeading({ id, label, count, expanded, onToggle, action, anchorIds = [] }: {
+  id: string; label: string; count: number; expanded: boolean; onToggle: () => void; action?: ReactNode; anchorIds?: string[];
 }) {
   const t = useTranslations("word");
   return (
@@ -134,13 +141,14 @@ function SectionHeading({ id, label, count, expanded, onToggle, action }: {
       <h2 aria-labelledby={`${id}-label ${id}-count`} className="min-w-0 text-lg font-bold">
         <button
           type="button"
-          className="flex min-h-11 min-w-0 items-center gap-2 text-left"
+          className="relative flex min-h-11 min-w-0 items-center gap-2 text-left"
           aria-expanded={expanded}
           aria-controls={`${id}-content`}
           aria-label={expanded ? t("collapseSection") : t("expandSection")}
           title={expanded ? t("collapseSection") : t("expandSection")}
           onClick={onToggle}
         >
+          {anchorIds.map((anchorId) => <span key={anchorId} id={anchorId} aria-hidden="true" className="absolute left-0 top-0 h-0 w-0 overflow-hidden" />)}
           <Triangle size={12} fill="currentColor" className={`shrink-0 text-brand transition-transform duration-200 ease-out ${expanded ? "rotate-180" : "-rotate-90"}`} />
           <span id={`${id}-label`} className="min-w-0">{label}</span>
           <span id={`${id}-count`} className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>
@@ -441,10 +449,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const activeNavIndex = activeSectionId
     ? sections.findIndex((section) => section.targetId === activeSectionId)
     : 0;
-  const posAliases = (targetId: string) => sections
+  const posAliasIds = (targetId: string) => sections
     .filter((section) => section.targetId === targetId && section.key !== targetId)
-    .map(({ key }) => <span key={key} id={key} aria-hidden="true" className="inline-block h-0 w-0 overflow-hidden" />);
-  const meaningsAlias = <span id="meanings" aria-hidden="true" className="inline-block h-0 w-0 overflow-hidden" />;
+    .map(({ key }) => key);
   const renderExamples = (examples: ExampleDTO[]) => examples.length > 0 && (
     <div className="ml-1 space-y-3 border-l-2 border-line pl-4">
       {examples.map((example) => <ExampleBlock key={example.id} example={example} word={word} locale={locale} />)}
@@ -756,16 +763,11 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     if (index === activeNavIndex) navigateToSection(index);
   };
 
-  const contributionSection = isValidElement(contributions)
-    ? cloneElement(contributions as ReactElement<{
-      collapsed?: boolean; onToggleCollapse?: () => void; collapseLabel?: string; expandLabel?: string;
-    }>, {
-      collapsed: isCollapsed("contributions"),
-      onToggleCollapse: () => toggleSection("contributions"),
-      collapseLabel: t("collapseSection"),
-      expandLabel: t("expandSection"),
-    })
-    : contributions;
+  const contributionSection = (
+    <WordDetailSectionCollapseContext.Provider value={{ isCollapsed, toggleSection }}>
+      {contributions}
+    </WordDetailSectionCollapseContext.Provider>
+  );
   useEffect(() => {
     if (!activeSectionId) return;
     const links = wordDetailGridRef.current?.querySelectorAll<HTMLAnchorElement>(".word-detail-nav a[href], .word-detail-nav-sidebar a[href]") ?? [];
@@ -897,7 +899,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         const id = posSectionId(group.pos);
         const includesLegacyMeanings = group === inferredSenseGroup && legacyMeanings.length > 0 && !legacyPosGroup;
         return (
-          <section key={id} id={id} tabIndex={-1} className="word-meanings-card space-y-4 border-t border-line p-4 sm:p-5">
+          <section key={id} id={id} tabIndex={-1} className="word-meanings-card space-y-3 border-t border-line p-4 sm:p-5">
             <SectionHeading
               id={id}
               label={group.label ?? posLabel(group.pos)}
@@ -905,9 +907,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               expanded={!isCollapsed(id)}
               onToggle={() => toggleSection(id)}
               action={browseLinksForPos(group === inferredSenseGroup ? inferredWordPos : [group.pos])}
+              anchorIds={[...(id === firstMeaningTargetId ? ["meanings"] : []), ...posAliasIds(id)]}
             />
-            {id === firstMeaningTargetId && meaningsAlias}
-            {posAliases(id)}
             <div id={`${id}-content`} hidden={isCollapsed(id)} className="ml-1 border-l-2 border-line pl-4">
               {!hasMeanings && !hasUnlabeledMeaningsCard && index === 0 && <p className="text-sm text-muted">{t("noMeanings")}</p>}
               {renderSenseGroup(group)}
@@ -918,7 +919,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       })}
 
       {legacyPosGroup && (
-        <section id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="word-meanings-card space-y-4 border-t border-line p-4 sm:p-5">
+        <section id={posSectionId(legacyPosGroup.pos)} tabIndex={-1} className="word-meanings-card space-y-3 border-t border-line p-4 sm:p-5">
           <SectionHeading
             id={posSectionId(legacyPosGroup.pos)}
             label={legacyPosGroup.label ?? posLabel(legacyPosGroup.pos)}
@@ -926,9 +927,11 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             expanded={!isCollapsed(posSectionId(legacyPosGroup.pos))}
             onToggle={() => toggleSection(posSectionId(legacyPosGroup.pos))}
             action={browseLinksForPos(inferredWordPos)}
+            anchorIds={[
+              ...(posSectionId(legacyPosGroup.pos) === firstMeaningTargetId ? ["meanings"] : []),
+              ...posAliasIds(posSectionId(legacyPosGroup.pos)),
+            ]}
           />
-          {posSectionId(legacyPosGroup.pos) === firstMeaningTargetId && meaningsAlias}
-          {posAliases(posSectionId(legacyPosGroup.pos))}
           <div id={`${posSectionId(legacyPosGroup.pos)}-content`} hidden={isCollapsed(posSectionId(legacyPosGroup.pos))} className="ml-1 border-l-2 border-line pl-4">
             {renderLegacyMeanings()}
           </div>
@@ -936,7 +939,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       )}
 
       {hasUnlabeledMeaningsCard && (
-        <section id={untitledMeaningsId} tabIndex={-1} className="word-meanings-card space-y-4 border-t border-line p-4 sm:p-5" aria-label={t("meanings")}>
+        <section id={untitledMeaningsId} tabIndex={-1} className="word-meanings-card space-y-3 border-t border-line p-4 sm:p-5" aria-label={t("meanings")}>
           <SectionHeading id={untitledMeaningsId} label={t("meanings")} count={untitledMeaningsCount} expanded={!isCollapsed(untitledMeaningsId)} onToggle={() => toggleSection(untitledMeaningsId)} />
           <div id={`${untitledMeaningsId}-content`} hidden={isCollapsed(untitledMeaningsId)} className="ml-1 border-l-2 border-line pl-4">
             {!hasMeanings && <p className="text-sm text-muted">{t("noMeanings")}</p>}
@@ -965,7 +968,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       )}
 
       {showExamplesCard && (
-        <section id="examples" tabIndex={-1} className="space-y-4 border-t border-line p-4 sm:p-5" aria-label={t("examples")}>
+        <section id="examples" tabIndex={-1} className="space-y-3 border-t border-line p-4 sm:p-5" aria-label={t("examples")}>
           <SectionHeading id="examples" label={t("examples")} count={wordLevelExamples.length} expanded={!isCollapsed("examples")} onToggle={() => toggleSection("examples")} />
           <div id="examples-content" hidden={isCollapsed("examples")}>
             {word.examples.length === 0
@@ -1029,9 +1032,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         {tree !== null && <span className="mt-1 block">{t("hanExtFontSource")}</span>}
       </p>
       </div>
-      <section id="characters" tabIndex={-1} className="word-detail-side card min-w-0 space-y-4 p-4 sm:p-5" aria-label={t("characters")}>
+      <section id="characters" tabIndex={-1} className="word-detail-side card min-w-0 space-y-3 p-4 sm:p-5" aria-label={t("characters")}>
         <SectionHeading id="characters" label={t("characters")} count={chars.length} expanded={!isCollapsed("characters")} onToggle={() => toggleSection("characters")} />
-        <div id="characters-content" hidden={isCollapsed("characters")} className="ml-1 border-l-2 border-line pl-4">
+        <div id="characters-content" hidden={isCollapsed("characters")}>
           {chars.length > 1 && (
             <GooeyNav
               ariaLabel={t("characters")}
@@ -1050,7 +1053,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 ? <Link href={`/dictionary/${selectedCharacter.entry.id}`} className="hanzi flex min-h-11 min-w-11 items-center justify-center text-3xl text-brand-dark underline underline-offset-4">{selectedCharacter.char}</Link>
                 : <span className="hanzi text-3xl">{selectedCharacter.char}</span>}
               {selectedCharacter.pinyin && <TonePinyin text={selectedCharacter.pinyin} />}
-              <HanziStroke key={`${selectedCharacter.char}${selectedCharacterIndex}`} char={selectedCharacter.char} showMetadata />
+              <HanziStroke key={`${selectedCharacter.char}${selectedCharacterIndex}`} char={selectedCharacter.char} showMetadata controlsFullWidth />
             </div>
           )}
         </div>
