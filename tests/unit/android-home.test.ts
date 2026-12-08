@@ -10,7 +10,7 @@ function load<T>(file: string, key: string) {
   return window[key] as T;
 }
 
-type Word = { id: string };
+type Word = { id: string; simplified?: string };
 type Lookup = { word: Word; time: string };
 type Home = {
   streakInfo(dates: string[], now: Date): { lit: boolean; count: number; week: boolean[] };
@@ -18,6 +18,7 @@ type Home = {
   get(key: string, fallback: Lookup[]): Lookup[];
   recent(entries: Lookup[], limit: number): Lookup[];
   dismissRecent(id: string): void;
+  hotWords(entries: Lookup[]): { text: string; count?: number }[];
 };
 const day = (number: number) => new Date(2026, 11, number, 12);
 
@@ -54,6 +55,16 @@ describe("Android lookup activity", () => {
     expect(home.get("history", []).map(({ word }) => word.id)).toEqual(["1", "2", "1"]);
     home.lookup({ id: "1" }, day(10));
     expect(home.recent(home.get("history", []), 3).map(({ word }) => word.id)).toEqual(["1", "2"]);
+  });
+
+  it("ranks real local lookup counts, without counts on offline starter suggestions", () => {
+    const home = load<Home>("home.js", "chinishHome");
+    expect(home.hotWords([])).toHaveLength(3);
+    expect(home.hotWords([]).every((word) => word.count === undefined)).toBe(true);
+    home.lookup({ id: "1", simplified: "一" }, day(7));
+    home.lookup({ id: "1", simplified: "一" }, day(8));
+    home.lookup({ id: "2", simplified: "你好" }, day(9));
+    expect(home.hotWords(home.get("history", []))).toEqual([{ text: "一", count: 2 }, { text: "你好", count: 1 }]);
   });
 });
 

@@ -8,7 +8,7 @@
   const site = "https://chinish.vercel.app";
   const app = document.querySelector("#app");
   const tabNames = ["dictionary", "hsk", "games", "review", "more"];
-  const routes = [...tabNames, "search", "history", "learn", "flashcards"];
+  const routes = [...tabNames, "search", "history", "learn", "flashcards", "me"];
   const levels = ["1", "2", "3", "4", "5", "6", "7-9"];
   let query = "";
   let level = "1";
@@ -262,7 +262,9 @@
       search(true);
     }
     if (!browsing) field.append(iconButton("back", m.back, () => depth() ? history.back() : navigate("dictionary")));
-    field.append(home.icon("search"), input, iconButton("clear", m.clear, () => setQuery("", true)), iconButton("mic", m.speakSearch, async () => {
+    field.append(home.icon("search"), input, iconButton("clear", m.clear, () => setQuery("", true)));
+    const tools = el("div", null, "search-tools");
+    tools.append(iconButton("mic", m.speakSearch, async () => {
       if (speechPending) return;
       speechPending = true;
       status.hidden = false;
@@ -279,18 +281,28 @@
         speechPending = false;
       }
     }), iconButton("pen", m.handwriting, () => {
-      window.chinishHandwriting.open(field.parentNode, { m, el, button, han }, setQuery);
+      window.chinishHandwriting.open(panel, { m, el, button, han }, setQuery);
     }));
-    panel.append(field, status);
+    const block = el("div", null, "search-block");
+    block.append(field, tools);
+    panel.append(block, status);
     if (browsing || word) return;
     const recent = el("section", null, "discovery-section");
     recent.append(el("h2", m.recent));
     const recentRows = el("div");
+    let expanded = false;
+    const toggleRecent = button(m.showMore, () => {
+      expanded = !expanded;
+      renderRecent();
+    }, "recent-toggle");
     function renderRecent(focusIndex) {
-      const entries = home.recent(home.get("history", []), 3);
+      const entries = home.recent(home.get("history", []), 100);
+      toggleRecent.hidden = entries.length <= 3;
+      toggleRecent.textContent = expanded ? m.showLess : m.showMore;
+      toggleRecent.setAttribute("aria-expanded", String(expanded));
       recentRows.textContent = "";
       if (!entries.length) recentRows.append(el("p", m.noHistory, "muted"));
-      entries.forEach(({ word: entry }, index) => {
+      (expanded ? entries : entries.slice(0, 3)).forEach(({ word: entry }, index) => {
         const row = el("div", null, "recent-row");
         const open = button(null, () => {
           remember(entry);
@@ -311,13 +323,25 @@
       }
     }
     renderRecent();
-    recent.append(recentRows);
+    recent.append(recentRows, toggleRecent);
+    const hot = el("section", null, "discovery-section");
+    const ranked = el("ol", null, "hot-list");
+    const popular = home.hotWords(home.get("history", []));
+    popular.forEach(({ text, count }) => {
+      const item = el("li");
+      const open = button(null, () => setQuery(text), "hot-word");
+      open.append(han("span", text));
+      if (count) open.append(el("small", String(count), "muted"));
+      item.append(open);
+      ranked.append(item);
+    });
+    hot.append(el("h2", m.hotWords), el("p", popular[0].count ? m.hotLocal : m.hotOffline, "muted"), ranked);
     const groups = el("section", null, "discovery-section");
-    groups.append(el("h2", m.vocabulary), levelButtons((value) => {
+    groups.append(el("h2", m.hskVocabulary), levelButtons((value) => {
       level = value;
       navigate("hsk");
     }));
-    discovery.append(recent, groups);
+    discovery.append(recent, hot, groups);
     panel.append(results, discovery);
     const submitted = searchSubmitted;
     searchSubmitted = false;
@@ -549,7 +573,7 @@
     panel.append(controls);
   }
 
-  function more(panel) {
+  function languagePicker(panel) {
     const switches = el("div", null, "levels");
     [["vi", "Tiếng Việt"], ["en", "English"]].forEach(([lang, name]) => {
       const choice = button(name, () => {
@@ -561,13 +585,48 @@
       choice.setAttribute("aria-pressed", String(locale === lang));
       switches.append(choice);
     });
-    panel.append(el("h2", m.settings), el("p", m.language), switches);
+    panel.append(el("p", m.language), switches);
+  }
+
+  function more(panel) {
+    panel.append(el("h2", m.settings));
+    languagePicker(panel);
     panel.append(el("h2", m.online));
     m.links.forEach(([label, path]) => panel.append(link(label, path)));
     const attribution = el("div", null, "muted small");
     attribution.append(el("h3", m.attribution), el("p", m.sources));
     panel.append(attribution);
     data("pack").then((pack) => attribution.append(el("p", m.pack(pack))), () => {});
+  }
+
+  function accountBadge() {
+    const avatar = el("span", null, "account-avatar");
+    avatar.append(home.icon("user"));
+    const account = el("span", null, "account-copy");
+    account.append(el("strong", m.guestName), el("small", m.guestRank));
+    return [avatar, account];
+  }
+
+  async function me(panel, token) {
+    const header = el("div", null, "me-heading");
+    header.append(iconButton("back", m.back, () => depth() ? history.back() : navigate("dictionary")), el("h2", m.me));
+    const profile = el("div", null, "me-profile");
+    profile.append(...accountBadge());
+    const shortcuts = el("div", null, "levels");
+    shortcuts.append(button(m.history, () => navigate("history")), button(m.settings, () => navigate("more")),
+      button(m.review, () => navigate("review")));
+    const count = home.streakInfo(home.get("streak", []), new Date()).count;
+    panel.append(header, profile, el("p", m.streak + " · " + m.streakCount(count)), shortcuts);
+    languagePicker(panel);
+    panel.append(el("h3", m.savedWords));
+    try {
+      const saved = await loadCards();
+      if (token !== generation) return;
+      if (!saved.length) panel.append(el("p", m.reviewEmpty, "muted"));
+      saved.forEach(({ word }) => panel.append(wordButton(word, "me")));
+    } catch {
+      if (token === generation) panel.append(el("p", m.storageError, "muted"));
+    }
   }
 
   async function lookupHistory(panel, token) {
@@ -608,12 +667,11 @@
     mark.setAttribute("aria-hidden", "true");
     heading.append(mark, m.title);
     if (atHome) {
-      const avatar = el("span", null, "account-avatar");
-      avatar.append(home.icon("user"));
-      const account = el("div", null, "account-copy");
-      account.append(el("strong", m.guestName), el("small", m.guestRank));
-      header.append(avatar, account, iconButton("settings", m.settings, () => navigate("more")));
-    } else if (!word && tab !== "search") header.append(heading);
+      const account = button(null, () => navigate("me"), "account-entry");
+      account.setAttribute("aria-label", m.me + " · " + m.guestName);
+      account.append(...accountBadge());
+      header.append(account, iconButton("settings", m.settings, () => navigate("more")));
+    } else if (!word && tab !== "search" && tab !== "me") header.append(heading);
     const nav = el("nav");
     tabNames.forEach((name) => {
       const item = button(m[name], () => navigate(name));
@@ -634,11 +692,13 @@
     else if (tab === "hsk") hsk(panel);
     else if (tab === "review") review(panel, token);
     else if (tab === "more") more(panel);
+    else if (tab === "me") me(panel, token);
     else if (tab === "history") lookupHistory(panel, token);
     else if (tab === "learn" || tab === "flashcards") {
       window.chinishStudy.render(panel, { m, el, button, han, play, data, home, levelButtons, meanings }, tab, level);
     } else {
       searchBar(panel, tab);
+      home.banners(panel, { m, el, button, navigate });
       home.render(panel, { m, el, button, navigate, iconButton }, celebration);
       celebration = 0;
     }

@@ -22,6 +22,7 @@ test("Android word details show the originating query or the word opened from hi
           }
           if (method === "detail") return { value: options.id === hello.id ? hello : one };
           if (method === "cards") return { value: [] };
+          if (method === "practice") return { value: [hello] };
           throw new Error("Unexpected Android method: " + method);
         },
       },
@@ -70,4 +71,21 @@ test("Android word details show the originating query or the word opened from hi
   await home.click();
   await page.getByRole("button", { name: "Lịch sử tra từ" }).click();
   await expect(result("你好")).toBeVisible();
+
+  await home.click();
+  const banners = page.getByRole("region", { name: "Gợi ý học tập" });
+  const dot = banners.getByRole("button", { name: "Hiện gợi ý 2" });
+  await dot.click();
+  await expect(dot).toHaveAttribute("aria-current", "true");
+  await banners.getByRole("button", { name: /Flashcard/ }).click();
+  await expect(page.getByRole("heading", { name: "Flashcard", exact: true })).toBeVisible();
+
+  await home.click();
+  await page.getByRole("button", { name: "Tôi · Khách" }).click();
+  await expect(page.getByRole("heading", { name: "Tôi", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Từ đã lưu" })).toBeVisible();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Me", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Me · Guest" })).toBeVisible();
 });

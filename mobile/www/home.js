@@ -17,6 +17,7 @@
   };
   const milestones = [3, 7, 10, 30, 50, 100, 200, 300];
   const examTypes = ["HSK", "HSKK", "TOCFL", "D4"];
+  const starterWords = ["你好", "谢谢", "学习"];
   const examLinks = {
     HSK: "https://www.chinesetest.cn/", HSKK: "https://www.chinesetest.cn/", TOCFL: "https://tocfl.edu.tw/",
     D4: "https://chigiaohuyn.com/2025/03/14/tong-hop-de-thi-khoi-d4-nam-2025-cua-cac-tinh/",
@@ -94,6 +95,17 @@
     set("dismissedRecent", [...dismissed].filter((wordId) => historyIds.has(wordId)));
   }
 
+  function hotWords(entries) {
+    const totals = new Map();
+    entries.forEach(({ word }) => {
+      const text = word.simplified;
+      totals.set(text, (totals.get(text) || 0) + 1);
+    });
+    return totals.size
+      ? Array.from(totals, ([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count).slice(0, 3)
+      : starterWords.map((text) => ({ text }));
+  }
+
   function relativeTime(date, now, locale) {
     const minutes = Math.max(0, Math.floor((now - date) / 60000));
     const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
@@ -144,6 +156,63 @@
       section.append(toast);
     }
     panel.append(section);
+  }
+
+  function banners(panel, { m, el, button, navigate }) {
+    const slides = [["learn", "learn", m.learn, m.bannerLearn], ["flashcards", "words", m.flashcards, m.bannerCards],
+      ["games", "flame", m.games, m.bannerGames]];
+    const region = el("section", null, "home-banners");
+    region.setAttribute("aria-label", m.banners);
+    const track = el("div", null, "banner-track");
+    const controls = el("div", null, "banner-controls");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let paused = reduced;
+    let pointerDown = false;
+    let nextAt = Date.now() + 6000;
+    let active = 0;
+    const dots = slides.map(([tab, glyph, title, summary], index) => {
+      const slide = button(null, () => navigate(tab), "banner banner-" + tab);
+      const text = el("span", null, "banner-copy");
+      text.append(el("strong", title), el("span", summary));
+      const art = el("span", null, "banner-art");
+      art.append(icon(glyph));
+      slide.append(text, art);
+      track.append(slide);
+      return button(null, () => select(index), "banner-dot");
+    });
+    function update() {
+      const width = track.clientWidth;
+      if (width) active = Math.round(track.scrollLeft / width);
+      dots.forEach((dot, index) => {
+        dot.setAttribute("aria-label", m.bannerPage(index + 1));
+        dot.setAttribute("aria-current", String(index === active));
+      });
+    }
+    function select(index) {
+      nextAt = Date.now() + 6000;
+      track.scrollTo({ left: index * track.clientWidth, behavior: reduced ? "auto" : "smooth" });
+    }
+    const pause = button(null, () => { paused = !paused; updatePause(); nextAt = Date.now() + 6000; }, "banner-pause");
+    function updatePause() {
+      const label = paused ? m.playBanners : m.pauseBanners;
+      pause.textContent = paused ? "▶" : "Ⅱ";
+      pause.setAttribute("aria-label", label);
+      pause.title = label;
+    }
+    track.addEventListener("scroll", () => { update(); nextAt = Date.now() + 6000; });
+    track.addEventListener("pointerdown", () => { pointerDown = true; });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((event) => track.addEventListener(event, () => { pointerDown = false; }));
+    update();
+    updatePause();
+    controls.append(...dots, pause);
+    region.append(track, controls);
+    panel.append(region);
+    const timer = setInterval(() => {
+      if (!region.isConnected) clearInterval(timer);
+      else if (!paused && !pointerDown && !document.hidden && !region.contains(document.activeElement) && Date.now() >= nextAt) {
+        select((active + 1) % slides.length);
+      }
+    }, 1000);
   }
 
   function render(panel, ui, celebration) {
@@ -237,5 +306,5 @@
     panel.append(section);
   }
 
-  window.chinishHome = { icon, get, set, streakInfo, lookup, recent, dismissRecent, render, notifyMilestone };
+  window.chinishHome = { icon, get, set, streakInfo, lookup, recent, dismissRecent, hotWords, banners, render, notifyMilestone };
 })();
