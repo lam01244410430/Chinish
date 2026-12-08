@@ -250,6 +250,12 @@ function exampleSourceRef(sentence: TatoebaSentence): string {
 
 function compareAttachments(left: TatoebaSentence, right: TatoebaSentence): number {
   return Number(Boolean(left.viaEngId)) - Number(Boolean(right.viaEngId))
+    || codePointLength(left.hans) - codePointLength(right.hans)
+    || compareIds(left.cmnId, right.cmnId);
+}
+
+function compareDuplicateAttachments(left: TatoebaSentence, right: TatoebaSentence): number {
+  return Number(Boolean(left.viaEngId)) - Number(Boolean(right.viaEngId))
     || Number(left.cmnText !== left.hans) - Number(right.cmnText !== right.hans)
     || compareIds(left.cmnId, right.cmnId);
 }
@@ -259,7 +265,7 @@ function deduplicateAttachments(sentences: TatoebaSentence[]): TatoebaSentence[]
   for (const sentence of sentences) {
     const text = sentence.hans.replace(/[\p{P}\p{S}\s]/gu, "");
     const current = byText.get(text);
-    if (!current || compareAttachments(sentence, current) < 0) {
+    if (!current || compareDuplicateAttachments(sentence, current) < 0) {
       byText.set(text, sentence);
     }
   }

@@ -203,6 +203,17 @@ describe("Tatoeba import", () => {
     expect(result.rows[0]).toMatchObject({ id: "tatoeba-2-word", textZh: "你好吗？" });
   });
 
+  it("orders same-source sentences by Hans length before original script or sentence ID", () => {
+    const result = buildTatoebaExamples([
+      { id: "word", simplified: "你好", pinyinNumbered: "ni3 hao3", hskLevel: 1 },
+    ], [
+      sentence("20", { cmnText: "你好嗎", hans: "你好吗", latn: "ni3 hao3 ma5" }),
+      sentence("1", { cmnText: "你好吗呀", hans: "你好吗呀", latn: "ni3 hao3 ma5 ya5" }),
+    ]);
+
+    expect(result.rows.map(({ id }) => id)).toEqual(["tatoeba-20-word", "tatoeba-1-word"]);
+  });
+
   it("applies the per-word cap after punctuation duplicates are removed", () => {
     const duplicates = Array.from({ length: 11 }, (_, index) => sentence(String(index + 1), {
       cmnText: "学习甲",
