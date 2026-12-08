@@ -71,18 +71,27 @@
     }
     if (word) {
       set("history", [{ word, time: now.toISOString() }, ...get("history", [])].slice(0, 100));
+      const dismissed = get("dismissedRecent", []);
+      if (dismissed.includes(word.id)) set("dismissedRecent", dismissed.filter((id) => id !== word.id));
     }
     const count = streakInfo(days, now).count;
     return first && (milestones.includes(count) || (count >= 400 && count % 100 === 0)) ? count : 0;
   }
 
   function recent(entries, limit) {
-    const unique = new Set();
+    const unique = new Set(get("dismissedRecent", []));
     return entries.filter(({ word }) => {
       if (unique.has(word.id)) return false;
       unique.add(word.id);
       return true;
     }).slice(0, limit);
+  }
+
+  function dismissRecent(id) {
+    const historyIds = new Set(get("history", []).map(({ word }) => word.id));
+    const dismissed = new Set(get("dismissedRecent", []));
+    dismissed.add(id);
+    set("dismissedRecent", [...dismissed].filter((wordId) => historyIds.has(wordId)));
   }
 
   function relativeTime(date, now, locale) {
@@ -228,5 +237,5 @@
     panel.append(section);
   }
 
-  window.chinishHome = { icon, get, set, streakInfo, lookup, recent, render, notifyMilestone };
+  window.chinishHome = { icon, get, set, streakInfo, lookup, recent, dismissRecent, render, notifyMilestone };
 })();

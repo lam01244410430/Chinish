@@ -17,6 +17,7 @@ type Home = {
   lookup(word: Word | null, now: Date): number;
   get(key: string, fallback: Lookup[]): Lookup[];
   recent(entries: Lookup[], limit: number): Lookup[];
+  dismissRecent(id: string): void;
 };
 const day = (number: number) => new Date(2026, 11, number, 12);
 
@@ -41,6 +42,18 @@ describe("Android lookup activity", () => {
     expect(history.map((entry) => entry.word.id)).toEqual(["1", "2", "1"]);
     expect(history[0]!.time).toBe(day(9).toISOString());
     expect(home.recent(history, 3).map((entry) => entry.word.id)).toEqual(["1", "2"]);
+  });
+
+  it("hides a dismissed word from recent suggestions without deleting its lookup history", () => {
+    const home = load<Home>("home.js", "chinishHome");
+    home.lookup({ id: "1" }, day(7));
+    home.lookup({ id: "2" }, day(8));
+    home.lookup({ id: "1" }, day(9));
+    home.dismissRecent("1");
+    expect(home.recent(home.get("history", []), 3).map(({ word }) => word.id)).toEqual(["2"]);
+    expect(home.get("history", []).map(({ word }) => word.id)).toEqual(["1", "2", "1"]);
+    home.lookup({ id: "1" }, day(10));
+    expect(home.recent(home.get("history", []), 3).map(({ word }) => word.id)).toEqual(["1", "2"]);
   });
 });
 

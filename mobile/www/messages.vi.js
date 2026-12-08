@@ -79,6 +79,7 @@ window.chinishVi = {
   close: "Đóng",
   utilities: "Tiện ích", learn: "Học ngay", learnNote: "Từng bước một", vocabulary: "Từ vựng",
   history: "Lịch sử tra từ", recent: "Tra cứu gần đây", noHistory: "Chưa có từ nào được tra.",
+  removeRecent: (word) => "Xoá " + word + " khỏi tra cứu gần đây",
   streak: "Chuỗi tra từ", streakCold: "Đừng để lửa tắt mà! 🥺 Tra một từ giúp mình nhé.",
   streakHot: "Lửa hôm nay đã cháy! Mai mình gặp nhau tiếp nhé.",
   streakCount: (n) => n + " ngày", streakMilestone: (n) => "Bùng cháy! Bạn đã giữ lửa " + n + " ngày!",

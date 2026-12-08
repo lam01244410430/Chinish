@@ -284,10 +284,34 @@
     panel.append(field, status);
     if (browsing || word) return;
     const recent = el("section", null, "discovery-section");
-    const entries = home.recent(home.get("history", []), 3);
     recent.append(el("h2", m.recent));
-    if (!entries.length) recent.append(el("p", m.noHistory, "muted"));
-    entries.forEach((entry) => recent.append(wordButton(entry.word, "search")));
+    const recentRows = el("div");
+    function renderRecent(focusIndex) {
+      const entries = home.recent(home.get("history", []), 3);
+      recentRows.textContent = "";
+      if (!entries.length) recentRows.append(el("p", m.noHistory, "muted"));
+      entries.forEach(({ word: entry }, index) => {
+        const row = el("div", null, "recent-row");
+        const open = button(null, () => {
+          remember(entry);
+          navigate("search", entry.id, entry.simplified);
+        }, "recent-word");
+        open.append(home.icon("search"), han("span", entry.simplified));
+        const remove = iconButton("clear", m.removeRecent(entry.simplified), () => {
+          const restoreFocus = document.activeElement === remove;
+          home.dismissRecent(entry.id);
+          renderRecent(restoreFocus ? index : undefined);
+        });
+        row.append(open, remove);
+        recentRows.append(row);
+      });
+      if (focusIndex !== undefined) {
+        const controls = recentRows.querySelectorAll(".icon-clear");
+        (controls[Math.min(focusIndex, controls.length - 1)] || input).focus();
+      }
+    }
+    renderRecent();
+    recent.append(recentRows);
     const groups = el("section", null, "discovery-section");
     groups.append(el("h2", m.vocabulary), levelButtons((value) => {
       level = value;
@@ -598,7 +622,7 @@
     });
     const panel = el("section");
     app.textContent = "";
-    app.classList.toggle("is-home", atHome);
+    document.body.classList.toggle("is-home", atHome);
     if (header.childElementCount) app.append(header);
     app.append(panel, nav);
     if (tab === "games") window.chinishGames.render(panel, { el, button, han, data, play, levels, locale, m: m.game });

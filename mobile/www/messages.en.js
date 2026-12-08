@@ -38,6 +38,7 @@ window.chinishEn = {
   close: "Close",
   utilities: "Tools", learn: "Start learning", learnNote: "One step at a time", vocabulary: "Vocabulary",
   history: "Lookup history", recent: "Recent lookups", noHistory: "No words looked up yet.",
+  removeRecent: (word) => "Remove " + word + " from recent lookups",
   streak: "Lookup streak", streakCold: "Please don't let the flame go out! 🥺 Look up a word to keep it alive.",
   streakHot: "Today's flame is lit! See you tomorrow.",
   streakCount: (n) => n + (n === 1 ? " day" : " days"), streakMilestone: (n) => "On fire! You reached a " + n + "-day streak!",

@@ -57,4 +57,17 @@ test("Android word details show the originating query or the word opened from hi
   await result("你好").click();
   await expect(page.getByRole("heading", { name: "你好", exact: true })).toBeVisible();
   await expect(search).toHaveValue("你好");
+
+  await home.click();
+  await search.click();
+  const recent = page.locator(".recent-row");
+  await expect(recent.getByRole("button", { name: "你好", exact: true })).toHaveText("你好");
+  await recent.getByRole("button", { name: "Xoá 你好 khỏi tra cứu gần đây" }).click();
+  await expect(recent).toHaveCount(0);
+  await home.click();
+  await search.click();
+  await expect(recent).toHaveCount(0);
+  await home.click();
+  await page.getByRole("button", { name: "Lịch sử tra từ" }).click();
+  await expect(result("你好")).toBeVisible();
 });
