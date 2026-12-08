@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickMeaning } from "@/i18n/locales";
 import { api } from "@/lib/api";
-import { NORMAL_SPEECH_RATE, speak, voicesReady } from "@/lib/speech";
+import { NORMAL_SPEECH_RATE, speak, stopSpeech, voicesReady } from "@/lib/speech";
 import type { ExamQuestion } from "@/server/exam-gen";
 import type { ExamView } from "@/server/exams";
 import type { Label } from "@/server/types";
@@ -123,7 +123,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
       setPlays({ ...playCount.current });
       sessionStorage.setItem(playsKey, JSON.stringify(playCount.current));
     };
-    if (!speak(q.audioText, NORMAL_SPEECH_RATE, heard)) setVoice(false);
+    if (!speak(q.audioText, NORMAL_SPEECH_RATE, heard, () => setVoice(false))) setVoice(false);
   }, [playsKey]);
 
   // Audio starts by itself when a listening question opens, as in the test room.
@@ -151,7 +151,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const closeSection = async () => {
     if (!running) return;
     setConfirm(null);
-    window.speechSynthesis?.cancel();
+    stopSpeech();
     const last = running.sectionIndex === running.paper.sections.length - 1;
     try {
       // Push every answer of this section once more, so a save that failed earlier is not lost.

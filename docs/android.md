@@ -8,6 +8,11 @@ as the website and currently offers email/password only. Internet access is
 required for learning and dictionary search. The bundled error screen can retry
 failed page loads; it does not cache lessons or replace the site's API errors.
 
+Mandarin audio in the app uses the Android text-to-speech engine and needs
+Simplified Chinese voice data on the device. The native plugin needs an updated
+System WebView that supports document-start scripts on the production origin.
+A newly built APK uses native speech once the matching web change is deployed.
+
 ## Build
 
 Use Node.js 22, JDK 21, Android SDK Platform 35, and Build Tools 34.0.0. Set
