@@ -63,12 +63,12 @@
 
   // History is the dictionary, then at most one other tab, then opened words,
   // so Android Back closes words, returns to the dictionary, then leaves the app.
-  function navigate(tab, id) {
+  function navigate(tab, id, detailQuery) {
     const hash = "#" + tab + (id ? "/" + id : "");
     if (location.hash === hash || (!id && !location.hash && tab === "dictionary")) return;
     const steps = depth();
     if (id || !steps) {
-      history.pushState({ depth: steps + 1 }, "", hash);
+      history.pushState({ depth: steps + 1, detailQuery }, "", hash);
     } else if (tab === "dictionary") {
       history.go(-steps);
       return;
@@ -101,20 +101,21 @@
     }
   }
 
-  function wordButton(word, tab) {
+  function wordButton(word, tab, detailQuery = word.simplified) {
     const entry = button(null, () => {
       if (tab === "search") remember(word);
-      navigate(tab, word.id);
+      navigate(tab, word.id, detailQuery);
     }, "result");
     entry.append(han("strong", word.simplified), el("span", word.pinyin, "pinyin"), el("span", meanings(word), "muted"));
     return entry;
   }
 
   async function list(container, tab, start, token, commit) {
+    const searchQuery = tab === "search" ? query : undefined;
     let page;
     try {
       page = tab === "hsk" ? await data("level", { level, offset: start })
-        : await data("search", { query, offset: start });
+        : await data("search", { query: searchQuery, offset: start });
     } catch {
       page = null;
     }
@@ -126,7 +127,7 @@
       return;
     }
     if (commit) remember(null);
-    page.words.forEach((word) => container.append(wordButton(word, tab)));
+    page.words.forEach((word) => container.append(wordButton(word, tab, searchQuery)));
     if (page.more) {
       const more = button(m.loadMore, () => {
         more.remove();
@@ -137,9 +138,10 @@
   }
 
   async function sentence(container, token, commit) {
+    const searchQuery = query;
     let parts;
     try {
-      parts = await data("segment", { text: query });
+      parts = await data("segment", { text: searchQuery });
     } catch {
       return;
     }
@@ -155,7 +157,7 @@
       }
       const item = button(null, () => {
         remember(part.word);
-        navigate("search", part.word.id);
+        navigate("search", part.word.id, searchQuery);
       }, "segment");
       item.append(el("span", part.word.pinyin, "pinyin"), han("strong", part.text), el("span", meanings(part.word), "muted"));
       row.append(item);
@@ -175,7 +177,7 @@
     input.setAttribute("aria-label", m.search);
     input.enterKeyHint = "search";
     input.placeholder = m.placeholder;
-    input.value = browsing ? "" : query;
+    input.value = word ? (history.state && history.state.detailQuery) || "" : browsing ? "" : query;
     input.autocomplete = "off";
     input.autocapitalize = "none";
     input.spellcheck = false;
@@ -228,6 +230,7 @@
     }
     input.addEventListener("focus", () => {
       if (browsing) query = "";
+      if (word) query = input.value;
       if (!activate(true)) discovery.hidden = false;
     });
     input.addEventListener("compositionstart", () => {
