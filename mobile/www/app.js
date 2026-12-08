@@ -157,7 +157,7 @@
   function dictionary(panel) {
     const label = el("label", m.search);
     label.htmlFor = "dictionary-search";
-    const field = el("div", null, "field");
+    const field = el("form", null, "field");
     const input = el("input");
     input.id = label.htmlFor;
     input.type = "search";
@@ -172,6 +172,7 @@
     results.setAttribute("aria-live", "polite");
     let timer;
     let composing = false;
+    let compositionSearch = null;
     function search() {
       clearTimeout(timer);
       const token = ++generation;
@@ -183,16 +184,16 @@
       list(results, "dictionary", 0, token);
       if (/[\u3400-\u9fff]/.test(query) && [...query.trim()].length > 1) sentence(results, token);
     }
-    // While an IME is composing, the text is not final: stop pending and in-flight lookups.
     input.addEventListener("compositionstart", () => {
       composing = true;
+      compositionSearch = null;
       clearTimeout(timer);
       generation++;
     });
     input.addEventListener("compositionend", () => {
       composing = false;
       query = input.value;
-      search();
+      if (query !== compositionSearch) search();
     });
     input.addEventListener("input", () => {
       if (composing) return;
@@ -200,11 +201,16 @@
       clearTimeout(timer);
       timer = setTimeout(search, 75);
     });
-    input.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || composing || event.isComposing) return;
+    function submitSearch(event) {
+      event.preventDefault();
       query = input.value;
+      if (composing) compositionSearch = query;
       search();
       input.blur();
+    }
+    field.addEventListener("submit", submitSearch);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.keyCode === 13) submitSearch(event);
     });
     const clear = button("×", () => {
       input.value = query = "";

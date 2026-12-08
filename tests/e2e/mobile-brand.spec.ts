@@ -25,9 +25,12 @@ async function openMobile(page: Page, hasCards = false) {
     document.addEventListener("DOMContentLoaded", () => document.documentElement.classList.add("themed"));
     Object.assign(window, {
       Capacitor: {
-        nativePromise: async (_plugin: string, method: string) => ({
+        nativePromise: async (_plugin: string, method: string, options: { query?: string }) => ({
           value: method === "cards" ? cards : method === "pack" ? { id: "test", rows: { word: 0, example: 0, hsk: 0 } }
-            : method === "search" ? { words: [], more: false } : null,
+            : method === "search" ? {
+              words: options.query === "nihao" ? [{ id: "hello", simplified: "你好", pinyin: "nǐ hǎo", vi: ["xin chào"], en: [] }] : [],
+              more: false,
+            } : null,
         }),
       },
       chinishSrs: { rate: () => ({ due: new Date(Date.now() + 60_000) }) },
@@ -81,3 +84,24 @@ test("review ratings show retry, success, and queue completion poses", async ({ 
     await expectPose(page, pose);
   }
 });
+
+for (const action of ["enter", "submit", "compositionend"]) {
+  test(`dictionary searches the composed text on ${action}`, async ({ page }) => {
+    await openMobile(page);
+    const input = page.getByRole("searchbox");
+    await input.focus();
+    await input.dispatchEvent("compositionstart");
+    await input.fill("nihao");
+    await expectPose(page, "wave");
+    if (action === "enter") {
+      await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, cancelable: true });
+    } else if (action === "submit") {
+      await input.evaluate((node: HTMLInputElement) =>
+        node.form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+      );
+    } else {
+      await input.dispatchEvent("compositionend", { data: "nihao" });
+    }
+    await expect(page.getByRole("button", { name: /你好/ })).toBeVisible();
+  });
+}
