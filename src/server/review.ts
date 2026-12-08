@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import type { Prisma, ReviewCard } from "@prisma/client";
 import { db } from "./db";
-import { badRequest, conflict, notFound } from "./errors";
-import { recordActivity } from "./progress";
+import { conflict, notFound } from "./errors";
+import { recordActivity, recordOfflineActivity } from "./progress";
 import { newCard, rate, type CardState, type Rating } from "./srs";
 
 type Tx = Prisma.TransactionClient;
@@ -122,10 +122,11 @@ type OfflineRating = {
   reviewedAt: Date;
   previousReview: Date | null;
   previousDue: Date;
+  downloadedAt: Date;
 };
 
 export async function syncOfflineRating(userId: string, event: OfflineRating, now = new Date()) {
-  if (event.reviewedAt.getTime() > now.getTime() + 120_000) throw badRequest("Review timestamp is in the future");
+  const reviewedAt = new Date(Math.min(now.getTime(), Math.max(event.downloadedAt.getTime(), event.reviewedAt.getTime())));
   const id = "offline_" + createHash("sha256").update(userId + ":" + event.requestId).digest("hex");
   const seen = { id, userId };
   const applied = { status: "applied" } as const;
@@ -137,19 +138,16 @@ export async function syncOfflineRating(userId: string, event: OfflineRating, no
     if (!card
       || card.lastReview?.getTime() !== event.previousReview?.getTime()
       || card.due.getTime() !== event.previousDue.getTime()
-      || (card.lastReview && event.reviewedAt <= card.lastReview)) return stale;
+      || (card.lastReview && reviewedAt <= card.lastReview)) return stale;
 
-    const next = rate(stateOf(card), event.rating, event.reviewedAt);
+    const next = rate(stateOf(card), event.rating, reviewedAt);
     const { count } = await tx.reviewCard.updateMany({
       where: cardVersion(card),
       data: next,
     });
     if (!count) return await tx.reviewLog.findFirst({ where: seen, select: { id: true } }) ? applied : stale;
-    await tx.reviewLog.create({ data: { id, ...logData(card, next, event.rating, event.reviewedAt) } });
-    const progress = await tx.userProgress.findUnique({ where: { userId }, select: { lastActiveUtcDate: true } });
-    if (!progress?.lastActiveUtcDate || event.reviewedAt >= progress.lastActiveUtcDate) {
-      await recordActivity(tx, userId, 0, event.reviewedAt);
-    }
+    await tx.reviewLog.create({ data: { id, ...logData(card, next, event.rating, reviewedAt) } });
+    await recordOfflineActivity(tx, userId, reviewedAt);
     return applied;
   });
 }

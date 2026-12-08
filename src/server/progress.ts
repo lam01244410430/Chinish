@@ -22,6 +22,36 @@ export async function recordActivity(tx: Tx, userId: string, xp: number, now: Da
   });
 }
 
+export async function recordOfflineActivity(tx: Tx, userId: string, reviewedAt: Date) {
+  const progress = await tx.userProgress.findUnique({ where: { userId } });
+  const last = progress?.lastActiveUtcDate;
+  if (!progress || !last || reviewedAt >= last) return recordActivity(tx, userId, 0, reviewedAt);
+
+  const activity = await tx.$queryRaw<{ day: Date }[]>`
+    SELECT DATE(completed_at) AS day FROM lesson_attempt WHERE user_id = ${userId} AND completed_at IS NOT NULL
+    UNION
+    SELECT DATE(reviewed_at) AS day FROM review_log WHERE user_id = ${userId}
+  `;
+  const days = new Set(activity.map(({ day }) => day.getTime()));
+  days.add(last.getTime());
+  for (let i = 1; i < progress.streakCurrent; i++) {
+    days.add(last.getTime() - i * 86_400_000);
+  }
+  let previous: Date | null = null;
+  let streak = 0;
+  let longest = progress.streakLongest;
+  for (const day of [...days].sort((a, b) => a - b)) {
+    const date = new Date(day);
+    streak = nextStreak(streak, previous, date);
+    longest = Math.max(longest, streak);
+    previous = date;
+  }
+  return tx.userProgress.update({
+    where: { userId },
+    data: { streakCurrent: streak, streakLongest: longest, lastActiveUtcDate: previous },
+  });
+}
+
 export async function getProgress(userId: string, now = new Date()) {
   const [p, lessons, passed, reviewsDue, reviewsToday, today] = await Promise.all([
     db.userProgress.findUnique({ where: { userId } }),

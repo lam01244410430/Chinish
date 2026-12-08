@@ -103,7 +103,7 @@
         if (result.status === 401 || !api.hasSession()) {
           retainAccount(null);
         } else if (result.status === 200) {
-          const { account, cards } = result.data;
+          const { account, cards, downloadedAt, snapshot } = result.data;
           const key = "account:" + account;
           const previous = state.queues[key];
           const switched = state.current !== account;
@@ -112,7 +112,7 @@
             continue;
           }
           if (!previous || (!showing && !previous.pending.length)) {
-            state.queues[key] = { cards, pending: [], conflicts: previous ? previous.conflicts : 0 };
+            state.queues[key] = { cards, downloadedAt, snapshot, pending: [], conflicts: previous ? previous.conflicts : 0 };
             save();
           }
           syncMessage = manual ? m.syncDone : "";
@@ -298,6 +298,8 @@
         cardId: card.id,
         previousReview: card.lastReview,
         previousDue: card.due,
+        downloadedAt: cached.downloadedAt,
+        snapshot: cached.snapshot,
         requestId: crypto.randomUUID(),
         rating: index + 1,
         reviewedAt: now.toISOString(),

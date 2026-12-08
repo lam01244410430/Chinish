@@ -1,7 +1,8 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser, respond } from "@/server/api";
-import { forbidden } from "@/server/errors";
+import { badRequest, forbidden } from "@/server/errors";
 import { isAllowedOrigin } from "@/server/origin";
 import { getOfflineReview, syncOfflineRating } from "@/server/review";
 import type { Rating } from "@/server/srs";
@@ -15,11 +16,24 @@ const body = z.object({
   reviewedAt: timestamp,
   previousReview: timestamp.nullable(),
   previousDue: timestamp,
+  downloadedAt: timestamp,
+  snapshot: z.string().regex(/^[a-f0-9]{64}$/),
 });
 
-export const GET = () => respond(async () =>
-  NextResponse.json(await getOfflineReview(await requireUser()), { headers: { "Cache-Control": "private, no-store" } }),
-);
+function snapshotProof(user: string, downloadedAt: Date) {
+  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
+  if (!secret) throw new Error("Auth secret is required for offline review snapshots");
+  return createHmac("sha256", secret).update(JSON.stringify(["offline-review", user, downloadedAt.toISOString()])).digest();
+}
+
+export const GET = () => respond(async () => {
+  const user = await requireUser();
+  const review = await getOfflineReview(user);
+  const downloadedAt = new Date();
+  return NextResponse.json({
+    ...review, downloadedAt, snapshot: snapshotProof(user, downloadedAt).toString("hex"),
+  }, { headers: { "Cache-Control": "private, no-store" } });
+});
 
 export const POST = (request: Request) => respond(async () => {
   if (!isAllowedOrigin(request.headers.get("origin"), process.env.AUTH_URL ?? process.env.NEXTAUTH_URL, request.url)) {
@@ -28,5 +42,8 @@ export const POST = (request: Request) => respond(async () => {
   const user = await requireUser();
   const event = body.parse(await request.json());
   if (event.account !== user) throw forbidden("Review belongs to a different account");
+  if (!timingSafeEqual(Buffer.from(event.snapshot, "hex"), snapshotProof(user, event.downloadedAt))) {
+    throw badRequest("Review snapshot could not be verified");
+  }
   return syncOfflineRating(user, event);
 });
