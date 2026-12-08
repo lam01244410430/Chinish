@@ -109,9 +109,11 @@ final class Dictionary {
         for (int start = 0; start < points.length;) {
             JSONObject word = null;
             int length = 0;
-            if (containsHan(new String(points, start, 1))) {
+            // Words such as B超 or T恤 start with a Latin letter.
+            if (Character.isLetterOrDigit(points[start])) {
                 for (length = Math.min(MAX_WORD, points.length - start); length > 0; length--) {
                     String candidate = new String(points, start, length);
+                    if (!containsHan(candidate)) break;
                     JSONArray found = rows("SELECT " + COLUMNS + " FROM word WHERE simplified=?1 OR traditional=?1"
                         + " ORDER BY coalesce(level, 10), id LIMIT 1", new String[]{candidate});
                     if (found.length() > 0) {
