@@ -25,6 +25,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.PluginHandle;
 
 public class MainActivity extends BridgeActivity {
     private static final String RETRY_URL = "chinish-retry://reload";
@@ -59,6 +60,7 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                stopSpeech();
                 if (webView.canGoBack()) webView.goBack();
                 else finish();
             }
@@ -100,6 +102,7 @@ public class MainActivity extends BridgeActivity {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                stopSpeech();
                 super.onPageStarted(view, url, favicon);
                 pageFailed = false;
             }
@@ -153,6 +156,13 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+    }
+
+    private void stopSpeech() {
+        PluginHandle handle = bridge.getPlugin(ChinishSpeechPlugin.NAME);
+        if (handle != null && handle.getInstance() instanceof ChinishSpeechPlugin speech) {
+            speech.stopForLifecycle();
+        }
     }
 
     private void route(WebView view, String url) {

@@ -10,8 +10,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.Locale;
 
-@CapacitorPlugin(name = "ChinishSpeech")
+@CapacitorPlugin(name = ChinishSpeechPlugin.NAME)
 public class ChinishSpeechPlugin extends Plugin {
+    static final String NAME = "ChinishSpeech";
     private static final Locale MANDARIN = Locale.SIMPLIFIED_CHINESE;
     private final ArrayList<Runnable> pending = new ArrayList<>();
     private TextToSpeech engine;
@@ -78,11 +79,17 @@ public class ChinishSpeechPlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
-        if (playing != null && isPlaying(call.getString("id"))) {
-            finish("ended");
-            if (ready) engine.stop();
-        }
+        if (isPlaying(call.getString("id"))) stopPlayback();
         call.resolve();
+    }
+
+    void stopForLifecycle() {
+        execute(this::stopPlayback);
+    }
+
+    private void stopPlayback() {
+        finish("ended");
+        if (ready) engine.stop();
     }
 
     private void whenInitialized(Runnable task) {
@@ -106,6 +113,11 @@ public class ChinishSpeechPlugin extends Plugin {
         playing = null;
         call.setKeepAlive(false);
         call.resolve(new JSObject().put("status", status));
+    }
+
+    @Override
+    protected void handleOnPause() {
+        stopForLifecycle();
     }
 
     @Override
