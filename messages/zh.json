@@ -341,7 +341,6 @@
   },
   "contributions": {
     "title": "社区贡献",
-    "titleCount": "社区贡献（{count}）",
     "communityNote": "社区内容需经管理员审核后才会显示。",
     "empty": "暂无已通过的贡献。",
     "loadOlder": "加载更多",

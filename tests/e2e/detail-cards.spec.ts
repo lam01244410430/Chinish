@@ -184,11 +184,26 @@ test.afterAll(async () => {
 test("detail cards render in order with numbered senses, relations and highlights", async ({ page }) => {
   await page.goto(`/dictionary/${cardWordId}`);
 
-  // Main-column order; the characters card is the final side-rail section.
+  await expect(page.locator(".word-detail-sections")).toHaveCount(1);
+  await expect(page.locator(".word-detail-sections > section.card")).toHaveCount(0);
   const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
   expect(order.slice(0, 6)).toEqual(["vocabulary", "pos-noun", "pos-verb", "examples", "synonyms", "antonyms"]);
   expect(order.at(-1)).toBe("characters");
   await expect(page.locator("#characters")).toHaveCount(1);
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const layoutOrder = await page.evaluate((selector) => {
+      const nav = document.querySelector(selector)!;
+      const tocSections = Array.from(nav.querySelectorAll<HTMLAnchorElement>("a[href]"))
+        .filter((link) => document.querySelector(link.getAttribute("href") ?? "")?.tagName === "SECTION")
+        .map((link) => link.getAttribute("href")!.slice(1));
+      const visualSections = Array.from(document.querySelectorAll(".word-detail-main section[id], .word-detail-side[id], .word-detail-side section[id]"))
+        .map((section) => section.id);
+      return { tocSections, visualSections };
+    }, navSelector(page));
+    expect(layoutOrder.tocSections).toEqual(layoutOrder.visualSections);
+  }
 
   // Senses are numbered within each POS group and show only the selected language.
   const meanings = page.locator(".word-meanings-card");
@@ -214,13 +229,17 @@ test("detail cards render in order with numbered senses, relations and highlight
   }
 
   // The word is highlighted inside its examples, once per example.
-  await expect(page.locator("#examples mark")).toHaveCount(1);
-  await expect(page.locator("#examples mark").first()).toHaveText("测戊");
-  await expect(page.locator(".word-meanings-card mark")).toHaveCount(1);
-  const generalExample = page.locator("#examples-content > ul > li > .rounded-xl").first();
+  const exampleHighlights = page.locator("#examples [data-testid='example-word-highlight']");
+  await expect(exampleHighlights).toHaveCount(1);
+  await expect(exampleHighlights.first()).toHaveText("测戊");
+  await expect(exampleHighlights.first()).toHaveClass(/text-brand/);
+  await expect(exampleHighlights.first()).not.toHaveClass(/bg-/);
+  await expect(page.locator(".word-meanings-card [data-testid='example-word-highlight']")).toHaveCount(1);
+  const generalExample = page.locator("#examples-content .example-block").first();
   await expect(generalExample).toBeVisible();
   await expect(generalExample.locator("p.text-xs")).toHaveCount(0);
   await expect(generalExample.locator("a")).toHaveCount(0);
+  await expect(page.locator("#pos-noun-content")).toHaveClass(/border-l-2/);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await capture(page, "detail-1440x900.png", true);
@@ -257,7 +276,7 @@ test("detail cards render in order with numbered senses, relations and highlight
   await capture(page, "detail-390x844.png", true);
   const phone = await page.evaluate(() => {
     const nav = document.querySelector(".word-detail-nav-sticky")!.getBoundingClientRect();
-    const header = document.querySelector(".word-detail-main > section")!.getBoundingClientRect();
+    const header = document.querySelector(".word-detail-sections > section")!.getBoundingClientRect();
     const meanings = document.querySelector(".word-meanings-card")!.getBoundingClientRect();
     const characters = document.querySelector("#characters")!.getBoundingClientRect();
     return { navBottom: nav.bottom, headerTop: header.top, charactersTop: characters.top, meaningsBottom: meanings.bottom };
@@ -277,7 +296,7 @@ test("detail cards render in order with numbered senses, relations and highlight
         const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
         return { left, right, top, bottom };
       };
-      return { nav: box(".word-detail-nav-sticky"), main: box(".word-detail-main"), header: box(".word-detail-main > section"), meanings: box(".word-meanings-card"), characters: box("#characters") };
+      return { nav: box(".word-detail-nav-sticky"), main: box(".word-detail-main"), header: box(".word-detail-sections > section"), meanings: box(".word-meanings-card"), characters: box("#characters") };
     });
     if (size.width < 1024) {
       expect(boxes.nav.bottom).toBeLessThanOrEqual(boxes.header.top);
@@ -307,6 +326,57 @@ test("detail cards render in order with numbered senses, relations and highlight
   // Narrow viewport: no horizontal overflow.
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("no-POS meanings follow the mobile TOC order and collapse with their content", async ({ page }) => {
+  const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" }, select: { id: true } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${hello.id}`);
+
+  const nav = page.locator(".word-detail-nav");
+  const links = await nav.locator("a[href]").evaluateAll((anchors) => anchors.map((anchor) => ({
+    href: anchor.getAttribute("href"),
+    label: anchor.textContent?.trim(),
+  })));
+  expect(links[0]).toMatchObject({ href: "#vocabulary", label: "Từ vựng" });
+  expect(links[1]).toMatchObject({ href: "#meanings", label: "Nghĩa" });
+  const examplesIndex = links.findIndex(({ href }) => href === "#examples");
+  if (examplesIndex >= 0) expect(examplesIndex).toBe(2);
+  expect(links.at(-1)).toMatchObject({ href: "#characters", label: "Chữ Hán" });
+
+  const toggle = page.locator('#meanings button[aria-controls="meanings-content"]');
+  const content = page.locator("#meanings-content");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(content).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(content).toBeHidden();
+});
+
+test("section heading gaps stay compact on mobile and desktop", async ({ page }) => {
+  const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
+  const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" }, select: { id: true } });
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/dictionary/${study.id}`);
+    const verbGap = await page.locator("#pos-verb").evaluate((section) => {
+      const heading = section.querySelector("h2")!.getBoundingClientRect();
+      const content = section.querySelector("#pos-verb-content")!.getBoundingClientRect();
+      return content.top - heading.bottom;
+    });
+    expect(verbGap).toBeGreaterThanOrEqual(0);
+    expect(verbGap).toBeLessThanOrEqual(12);
+
+    await page.goto(`/dictionary/${hello.id}`);
+    const meaningsGap = await page.locator("#meanings").evaluate((section) => {
+      const heading = section.querySelector("h2")!.getBoundingClientRect();
+      const content = section.querySelector("#meanings-content")!.getBoundingClientRect();
+      return content.top - heading.bottom;
+    });
+    expect(meaningsGap).toBeGreaterThanOrEqual(0);
+    expect(meaningsGap).toBeLessThanOrEqual(12);
+  }
 });
 
 test("keyboard jump activates and focuses a detail section", async ({ page }) => {
@@ -452,6 +522,8 @@ test("word POS supplies a category when its senses have no POS", async ({ page }
   await page.goto(`/dictionary/${study.id}`);
   await expect(navLink(page, "#pos-verb")).toHaveText("Động từ");
   await expect(navLink(page, "#meanings")).toHaveCount(0);
+  await expect(navLink(page, "#meanings-extra")).toHaveCount(0);
+  await expect(page.locator(`${navSelector(page)} a`).filter({ hasText: "Nghĩa" })).toHaveCount(0);
   await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
   await expect(page.locator("#pos-verb #meanings")).toHaveCount(1);
 });
@@ -508,6 +580,7 @@ test("character panel switches between characters in one practice block", async 
   const selected = characters.getByTestId("selected-character");
   await expect(selected.getByRole("link")).toHaveText("学");
   await expect(characters.locator("#characters-content .card")).toHaveCount(0);
+  await expect(characters.locator("#characters-content")).not.toHaveClass(/border-l-2/);
 
   const secondCharacter = switcher.getByRole("button", { name: "习", exact: true });
   await secondCharacter.click();
@@ -531,6 +604,7 @@ test("character panel switches between characters in one practice block", async 
 test("HanziWriter outline paths render and its actions do not raise page errors", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1568, height: 880 });
   await page.goto("/dictionary/3f81c8bb2ca3acd4");
 
   const selected = page.locator("#characters [data-testid='selected-character']");
@@ -548,8 +622,31 @@ test("HanziWriter outline paths render and its actions do not raise page errors"
   });
   await expect(writer.locator(`path[stroke="${outlineStroke}"]`).first()).toBeAttached();
 
-  await selected.getByRole("button", { name: "Xem nét", exact: true }).click();
-  await selected.getByRole("button", { name: "Luyện viết", exact: true }).click();
+  const animate = selected.getByRole("button", { name: "Xem nét", exact: true });
+  const practice = selected.getByRole("button", { name: "Luyện viết", exact: true });
+  for (const width of [1568, 360, 320]) {
+    await page.setViewportSize({ width, height: 880 });
+    await selected.scrollIntoViewIfNeeded();
+    await expect(animate).toHaveCSS("white-space", "nowrap");
+    await expect(practice).toHaveCSS("white-space", "nowrap");
+    const boxes = await page.evaluate(() => {
+      const card = document.querySelector("#characters")!.getBoundingClientRect();
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("#characters-content [data-testid='selected-character'] button"));
+      return {
+        card: { left: card.left, right: card.right },
+        buttons: buttons.map((button) => {
+          const rect = button.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, scrollWidth: button.scrollWidth, clientWidth: button.clientWidth };
+        }),
+      };
+    });
+    expect(boxes.buttons).toHaveLength(2);
+    expect(boxes.buttons.every((button) => button.left >= boxes.card.left && button.right <= boxes.card.right && button.scrollWidth <= button.clientWidth)).toBe(true);
+    await expectNoHorizontalOverflow(page);
+  }
+
+  await animate.click();
+  await practice.click();
   await expect(selected.getByRole("status")).not.toBeEmpty();
   expect(pageErrors).toEqual([]);
 });
@@ -770,8 +867,8 @@ test("word detail header aligns actions and displays both scripts with its radic
     await expect(page.getByRole("button", { name: "Phồn thể" })).toHaveCount(0);
     await expect(page.locator('[data-testid="hanviet"]')).toHaveText("[HỌC TẬP]");
     await expect(page.locator(".word-meanings-card")).not.toContainText("Chưa phân loại");
-    await expect(page.locator(".word-detail-main > section").first().getByText("Động từ", { exact: true })).toHaveCount(0);
-    await expect(page.locator(".word-detail-main > section").first()).toContainText("HSK 1");
+    await expect(page.locator(".word-detail-sections > section").first().getByText("Động từ", { exact: true })).toHaveCount(0);
+    await expect(page.locator(".word-detail-sections > section").first()).toContainText("HSK 1");
     await expect(page.locator('.hanzi-tree-node a[href="/dictionary?q=%E5%AD%90"]')).toHaveClass(/ring-2 ring-brand/);
     await expect(page.locator('[data-testid="hanzi-tree-radical"]').first()).toHaveText("Bộ");
     const tops = await page.evaluate(() => ({
@@ -837,7 +934,7 @@ test("long headwords wrap before header actions on narrow screens", async ({ pag
   }
 });
 
-test("section collapse toggles keep their chevrons visible at mobile and desktop widths", async ({ page }) => {
+test("section collapse toggles keep their triangles visible at mobile and desktop widths", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   for (const viewport of [{ width: 360, height: 780 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
@@ -849,7 +946,15 @@ test("section collapse toggles keep their chevrons visible at mobile and desktop
     expect(widths.every((width) => width >= 12)).toBe(true);
     const contributionToggle = page.locator('#contributions button[aria-controls="contributions-content"]');
     await expect(contributionToggle).toBeVisible();
+    await expect(page.locator("#contributions-label")).toHaveText("Đóng góp cộng đồng");
+    await expect(page.locator("#contributions-count")).toHaveText(/^\d+$/);
     await contributionToggle.scrollIntoViewIfNeeded();
+    await contributionToggle.click();
+    await expect(contributionToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#contributions-content")).toBeHidden();
+    await contributionToggle.click();
+    await expect(contributionToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#contributions-content")).toBeVisible();
     await capture(page, `section-toggles-${viewport.width}.png`);
   }
 });
@@ -932,7 +1037,7 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   const compounds = page.locator("#compounds");
   await expect(compounds).toBeVisible();
   await expect(compounds.locator(`a[href="/dictionary/${compound.id}"]`)).toContainText("学习强国");
-  await expect(compounds.locator(`a[href="/dictionary/${compound.id}"] .hanzi .text-brand`)).toHaveText("学习");
+  await expect(compounds.locator(`a[href="/dictionary/${compound.id}"] .hanzi .text-ink`)).toHaveText("学习");
   await expect(page.locator("#related [data-testid='word-card-hanviet']").first()).not.toBeEmpty();
   for (const section of [compounds, page.locator("#related")]) {
     const card = section.locator(".word-card-snap-item").first();
@@ -977,10 +1082,7 @@ test("search input remains clickable beneath the Gooey navigation padding", asyn
 
   for (const { width, height } of [{ width: 1440, height: 900 }, { width: 320, height: 568 }]) {
     await page.setViewportSize({ width, height });
-    const box = await search.boundingBox();
-    expect(box).not.toBeNull();
-    if (!box) throw new Error("Search input is not visible");
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await search.click();
     await expect(search).toBeFocused();
     expect(await search.evaluate((input) => document.activeElement === input)).toBe(true);
   }
@@ -1043,9 +1145,11 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await page.goto(`/dictionary/${attachedOnlyId}`);
   await expect(page.locator("#pos-noun")).toBeVisible();
   await expect(page.locator("#meanings-extra")).toBeVisible();
+  await expect(navLink(page, "#meanings-extra")).toHaveText("Nghĩa");
+  await expect(page.locator("#meanings-extra h2")).toContainText("Nghĩa");
   await expect(page.locator("#examples")).toHaveCount(0);
-  await expect(page.locator("#pos-noun mark")).toHaveCount(1);
-  await expect(page.locator("#pos-noun mark").first()).toHaveText("测癸");
+  await expect(page.locator("#pos-noun [data-testid='example-word-highlight']")).toHaveCount(1);
+  await expect(page.locator("#pos-noun [data-testid='example-word-highlight']").first()).toHaveText("测癸");
   // Null-POS senses stay in an untitled card.
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
   await expect(page.locator("#meanings-extra")).not.toContainText("Chưa phân loại");
@@ -1054,14 +1158,16 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await page.goto(`/dictionary/${bareId}`);
   await expect(page.locator("#meanings").getByText("Chưa có nghĩa.")).toBeVisible();
   await expect(page.locator("#meanings")).toHaveClass(/word-meanings-card/);
-  await expect(page.locator("#meanings h2")).toHaveCount(0);
-  await expect(page.locator("#meanings button")).toHaveCount(0);
+  await expect(page.locator("#meanings h2")).toContainText("Nghĩa");
+  await expect(page.locator("#meanings button[aria-controls='meanings-content']")).toHaveCount(1);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(1);
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveText("Nghĩa");
   await expect(page.locator('.word-detail-nav-sidebar a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
   await expect(page.locator(`${navSelector(page)} a[href^="#pos-"]`)).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(0);
+  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(1);
+  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveText("Nghĩa");
   await expect(page.locator('.word-detail-nav a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
 
   // A classifier note produces the usage card, before the related-words card.

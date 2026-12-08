@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { gzipSync } from "node:zlib";
+import { normalizeTatoebaHans, tsvField } from "./tatoeba-hans";
 
 const BASE_URL = "https://downloads.tatoeba.org/exports/per_language";
 const EXPORTS = [
@@ -131,10 +132,6 @@ async function readTranscriptions(filePath: string, keepIds: Set<string>) {
   return { transcriptions, rows };
 }
 
-function tsvField(value: string): string {
-  return /[\t\r\n"]/.test(value) ? `"${value.replace(/"/g, "\"\"")}"` : value;
-}
-
 function authorRef(language: string, id: string, author: string): string {
   return `${language}#${id}${author ? ` ${author}` : ""}`;
 }
@@ -155,6 +152,7 @@ function sourceMarkdown(
 - Licence: [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/)
 - Selected sentences: ${sentences.length} (${direct} direct cmn→vie, ${sentences.length - direct} via cmn→eng→vie)
 - Subset: \`examples.tsv.gz\`, one row per selected Mandarin sentence; columns are \`cmn_id, cmn_text, cmn_author, hans, latn, vie_id, vie_text, vie_author, via_eng_id, eng_id, eng_text, eng_author\`.
+- Hans transcription: \`hans\` is normalized with \`OpenCC.Converter({ from: "t", to: "cn" })\` from \`opencc-js@1.4.2\`; \`cmn_text\` remains unchanged.
 - Inputs: the seven exports consumed by the Python prototype. The feature brief says eight, but lists and uses seven.
 - Rebuild with \`pnpm data:tatoeba\`; the script uses \`TATOEBA_CACHE_DIR\` when set and otherwise downloads the exports.
 - Decompression uses Python 3's standard-library \`bz2\` module.
@@ -227,7 +225,7 @@ async function buildSubset(paths: Map<string, string>) {
       cmnId,
       cmnText: cmn.text,
       cmnAuthor: cmn.author,
-      hans: transcription.hans ?? cmn.text,
+      hans: normalizeTatoebaHans(transcription.hans ?? cmn.text),
       latn: transcription.latn,
       vieId,
       vieText: vie.text,

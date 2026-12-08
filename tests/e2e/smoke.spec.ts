@@ -92,7 +92,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
-  await expect(page.getByTestId("pinyin")).toHaveText("nǐ hǎo");
+  await expect(page.getByTestId("pinyin")).toHaveText("[nǐ hǎo]");
   await expect(page.getByText("xin chào").first()).toBeVisible();
   await expect(page.locator("svg.hw")).toHaveCount(1);
 

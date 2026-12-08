@@ -27,6 +27,16 @@ const CVDICT_COMMIT = "c379d909e308343a247e51619f7839a2060a271c";
 const IMPORTER_WORD_SOURCES = ["cedict", "hsk", "cvdict", "wiktionary"] as const;
 const EXPECTED: Record<string, number> = { "1": 500, "2": 772, "3": 973, "4": 1000, "5": 1071, "6": 1140, "7-9": 5636 };
 
+function parseTatoebaExclusionIds(tsv: string): Set<string> {
+  const [header, ...rows] = tsv.trimEnd().split(/\r?\n/);
+  if (header !== "cmn_id\treason") throw new Error("Expected cmn_id/reason Tatoeba exclusion header.");
+  return new Set(rows.filter(Boolean).map((row) => {
+    const [id, reason, ...extra] = row.split("\t");
+    if (!id || !reason || extra.length) throw new Error(`Invalid Tatoeba exclusion row: ${row}`);
+    return id;
+  }));
+}
+
 type Entry = { trad: string; simp: string; pinyin: string; senses: string[] };
 type HskRow = Record<
   "ID" | "Simplified" | "Traditional" | "Pinyin" | "POS" | "Level" | "WebNo" | "Variants" | "CEDICT",
@@ -604,9 +614,13 @@ async function main() {
 
   const baseWordsForExamples = [...words.values()].filter((word) => baseWordIds.has(word.id));
   const allWords = [...words.values()];
+  const excludedTatoebaSentenceIds = parseTatoebaExclusionIds(readFileSync(
+    path.join(SRC, "tatoeba", "excluded-sentences.tsv"),
+    "utf8",
+  ));
   const tatoebaSentences = parseTatoebaSubset(
     gunzipSync(readFileSync(path.join(SRC, "tatoeba", "examples.tsv.gz"))).toString("utf8"),
-  );
+  ).filter(({ cmnId }) => !excludedTatoebaSentenceIds.has(cmnId));
   const tatoeba = buildTatoebaExamples(
     baseWordsForExamples.map((word) => ({
       id: word.id,

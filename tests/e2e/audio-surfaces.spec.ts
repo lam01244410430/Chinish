@@ -105,7 +105,7 @@ test("dictionary title, example, and relation use one-click normal playback", as
     const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
     u.onboundary?.({ charIndex: 4, charLength: 1 });
   });
-  await expect(exampleHan.locator("mark .speech-glyph[data-active='true']")).toHaveCount(1);
+  await expect(exampleHan.locator("[data-testid='example-word-highlight'] .speech-glyph[data-active='true']")).toHaveCount(1);
   await page.evaluate(() => {
     const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
     u.onboundary?.({ charIndex: 2, charLength: 1 });
@@ -156,6 +156,7 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
 
   const link = card.locator("a");
   const targetUrl = new URL((await link.getAttribute("href"))!, page.url()).href;
+  await link.scrollIntoViewIfNeeded();
   const center = await link.locator(".hanzi").evaluate((hanzi) => {
     const rect = hanzi.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
@@ -167,6 +168,31 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
   expect(center.hitsLink).toBe(true);
   await page.mouse.click(center.x, center.y);
   await expect(page).toHaveURL(targetUrl);
+});
+
+test("example no-voice status sits below the sentence on mobile", async ({ page }) => {
+  await stubSpeech(page, []);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/dictionary/${audioWordId}`);
+
+  const example = page.locator("#examples .example-block").first();
+  const sentence = example.locator(".example-sentence");
+  await example.getByRole("button", { name: "Nghe", exact: true }).click();
+  const warning = example.getByRole("status");
+  await expect(warning).toContainText("Trình duyệt này không có giọng đọc tiếng Trung.");
+
+  const layout = await example.evaluate((block) => {
+    const sentenceBox = block.querySelector(".example-sentence")!.getBoundingClientRect();
+    const warningBox = block.querySelector<HTMLElement>("[role='status']")!.getBoundingClientRect();
+    const blockBox = block.getBoundingClientRect();
+    return {
+      belowSentence: warningBox.top >= sentenceBox.bottom,
+      alignedWithSentence: Math.abs(warningBox.left - sentenceBox.left) <= 1,
+      withinExample: warningBox.right <= blockBox.right + 1,
+    };
+  });
+  expect(layout).toEqual({ belowSentence: true, alignedWithSentence: true, withinExample: true });
+  await expect(sentence).toBeVisible();
 });
 
 test("mini-card no-voice message clears when playback succeeds", async ({ page }) => {
