@@ -1,0 +1,8 @@
+{
+  "appId": "app.chinish.android",
+  "appName": "Chinish",
+  "webDir": "www",
+  "android": {
+    "webContentsDebuggingEnabled": false
+  }
+}
