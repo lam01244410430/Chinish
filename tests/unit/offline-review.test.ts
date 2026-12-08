@@ -110,3 +110,32 @@ it("credits the sync day for streaks and clamps the review timestamp", async () 
     .toEqual({ status: "applied" });
   expect(await db.reviewLog.findFirst({ where: { cardId: future!.id } })).toMatchObject({ reviewedAt: today });
 });
+
+it("applies a chain on one card even when clamping changes its intermediate version", async () => {
+  const account = await createTestUser();
+  identity.userId = account;
+  const word = await db.word.findFirstOrThrow({ where: { simplified: "你好" } });
+  const hour = (offset: number) => new Date(Date.UTC(2026, 0, 1, offset));
+  const initial = await db.reviewCard.create({
+    data: { userId: account, wordId: word.id, origin: "saved", ...newCard(hour(0)) },
+  });
+  vi.setSystemTime(hour(1));
+  const { downloadedAt, snapshot } = await (await GET()).json();
+  vi.setSystemTime(hour(2));
+  const first = {
+    account, requestId: randomUUID(), cardId: initial.id, rating: 1, reviewedAt: hour(3),
+    previousReview: null, previousDue: initial.due, downloadedAt, snapshot,
+  };
+  const local = rate(initial, 1, hour(3));
+  const second = {
+    ...first, requestId: randomUUID(), reviewedAt: hour(4),
+    previousRequest: first.requestId, previousReps: local.reps, previousReview: local.lastReview, previousDue: local.due,
+  };
+  expect(await (await send(second)).json()).toEqual({ status: "conflict" });
+  expect(await (await send(first)).json()).toEqual({ status: "applied" });
+  expect(await (await send(second)).json()).toEqual({ status: "applied" });
+  expect(await (await send(second)).json()).toEqual({ status: "applied" });
+  expect(await db.reviewCard.findUniqueOrThrow({ where: { id: initial.id } }))
+    .toMatchObject(rate(rate(initial, 1, hour(2)), 1, hour(2)));
+  expect(await db.reviewLog.count({ where: { cardId: initial.id } })).toBe(2);
+});

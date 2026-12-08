@@ -87,7 +87,7 @@ function logData(card: ReviewCard, next: CardState, rating: Rating, reviewedAt: 
   };
 }
 
-const cardVersion = ({ id, userId, lastReview, due }: ReviewCard) => ({ id, userId, lastReview, due });
+const cardVersion = ({ id, userId, lastReview, due, reps }: ReviewCard) => ({ id, userId, lastReview, due, reps });
 
 export async function rateCard(userId: string, cardId: string, rating: Rating, now = new Date()) {
   const card = await db.reviewCard.findFirst({ where: { id: cardId, userId } });
@@ -122,12 +122,16 @@ type OfflineRating = {
   reviewedAt: Date;
   previousReview: Date | null;
   previousDue: Date;
+  previousRequest?: string;
+  previousReps?: number;
   downloadedAt: Date;
 };
 
+const offlineLogId = (userId: string, requestId: string) =>
+  "offline_" + createHash("sha256").update(userId + ":" + requestId).digest("hex");
+
 export async function syncOfflineRating(userId: string, event: OfflineRating, now = new Date()) {
-  const reviewedAt = new Date(Math.min(now.getTime(), Math.max(event.downloadedAt.getTime(), event.reviewedAt.getTime())));
-  const id = "offline_" + createHash("sha256").update(userId + ":" + event.requestId).digest("hex");
+  const id = offlineLogId(userId, event.requestId);
   const seen = { id, userId };
   const applied = { status: "applied" } as const;
   const stale = { status: "conflict" } as const;
@@ -135,10 +139,20 @@ export async function syncOfflineRating(userId: string, event: OfflineRating, no
   return db.$transaction(async (tx) => {
     if (await tx.reviewLog.findFirst({ where: seen, select: { id: true } })) return applied;
     const card = await tx.reviewCard.findFirst({ where: { id: event.cardId, userId } });
-    if (!card
-      || card.lastReview?.getTime() !== event.previousReview?.getTime()
-      || card.due.getTime() !== event.previousDue.getTime()
-      || (card.lastReview && reviewedAt <= card.lastReview)) return stale;
+    if (!card) return stale;
+    if (event.previousRequest) {
+      const prior = await tx.reviewLog.findFirst({
+        where: { id: offlineLogId(userId, event.previousRequest), cardId: card.id, userId },
+        select: { reviewedAt: true },
+      });
+      if (!prior || card.reps !== event.previousReps || card.lastReview?.getTime() !== prior.reviewedAt.getTime()) return stale;
+      if (!event.previousReview || event.reviewedAt <= event.previousReview) return stale;
+    } else if (card.lastReview?.getTime() !== event.previousReview?.getTime()
+      || card.due.getTime() !== event.previousDue.getTime()) return stale;
+    const reviewedAt = new Date(Math.min(now.getTime(), Math.max(
+      event.downloadedAt.getTime(), event.reviewedAt.getTime(), card.lastReview?.getTime() ?? 0,
+    )));
+    if (card.lastReview && (reviewedAt < card.lastReview || (!event.previousRequest && reviewedAt <= card.lastReview))) return stale;
 
     const next = rate(stateOf(card), event.rating, reviewedAt);
     const { count } = await tx.reviewCard.updateMany({

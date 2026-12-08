@@ -298,6 +298,8 @@
         cardId: card.id,
         previousReview: card.lastReview,
         previousDue: card.due,
+        previousRequest: card.previousRequest,
+        previousReps: card.previousRequest ? card.reps : undefined,
         downloadedAt: cached.downloadedAt,
         snapshot: cached.snapshot,
         requestId: crypto.randomUUID(),
@@ -307,6 +309,7 @@
       const next = window.chinishSrs.rate({ ...card, due: new Date(card.due),
         lastReview: card.lastReview ? new Date(card.lastReview) : null }, event.rating, now);
       Object.assign(card, next, { due: next.due.toISOString(), lastReview: next.lastReview.toISOString() });
+      card.previousRequest = event.requestId;
       cached.pending.push(event);
       try {
         save();
@@ -314,6 +317,7 @@
       } catch {
         cached.pending.pop();
         Object.assign(card, before);
+        card.previousRequest = before.previousRequest;
         syncMessage = m.storageError;
       }
       render();

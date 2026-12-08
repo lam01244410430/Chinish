@@ -16,6 +16,8 @@ const body = z.object({
   reviewedAt: timestamp,
   previousReview: timestamp.nullable(),
   previousDue: timestamp,
+  previousRequest: z.uuid().optional(),
+  previousReps: z.number().int().positive().optional(),
   downloadedAt: timestamp,
   snapshot: z.string().regex(/^[a-f0-9]{64}$/),
 });
