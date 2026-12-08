@@ -223,7 +223,8 @@
     warning.setAttribute("role", "status");
     panel.append(button(m.play, async () => {
       warning.textContent = "";
-      if ((await request("speak", text)).status !== 200) warning.textContent = m.noVoice;
+      const { status } = await request("speak", text);
+      if (status !== 200 && status !== 204) warning.textContent = m.noVoice;
     }), warning);
   }
 

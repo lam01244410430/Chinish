@@ -22,9 +22,13 @@ public class ChinishSpeechPlugin extends Plugin {
     private boolean ready;
     private PluginCall playing;
     private int offlineRequest;
+    private String offlineUtterance;
+    private OfflineSpeechCallback offlineCallback;
+
+    enum OfflineSpeechResult { SUCCESS, UNAVAILABLE, CANCELLED }
 
     interface OfflineSpeechCallback {
-        void complete(boolean success);
+        void complete(OfflineSpeechResult result);
     }
 
     @Override
@@ -47,7 +51,7 @@ public class ChinishSpeechPlugin extends Plugin {
                     }
                     @Override public void onDone(String id) { complete(id, "ended"); }
                     @Override public void onError(String id) { complete(id, "error"); }
-                    @Override public void onStop(String id, boolean interrupted) { complete(id, "ended"); }
+                    @Override public void onStop(String id, boolean interrupted) { complete(id, "stopped"); }
                 });
             }
             initialized = true;
@@ -71,7 +75,7 @@ public class ChinishSpeechPlugin extends Plugin {
             return;
         }
         finish("ended");
-        offlineRequest++;
+        cancelOfflinePlayback();
         call.setKeepAlive(true);
         playing = call;
         whenInitialized(() -> {
@@ -97,30 +101,54 @@ public class ChinishSpeechPlugin extends Plugin {
 
     void speakOffline(String text, OfflineSpeechCallback callback) {
         execute(() -> {
-            int request = ++offlineRequest;
+            cancelOfflinePlayback();
+            int request = offlineRequest;
             whenInitialized(() -> {
-                if (request != offlineRequest || !ready || text.isEmpty() || text.length() > TextToSpeech.getMaxSpeechInputLength()) {
-                    callback.complete(false);
+                if (request != offlineRequest) {
+                    callback.complete(OfflineSpeechResult.CANCELLED);
+                    return;
+                }
+                if (!ready || text.isEmpty() || text.length() > TextToSpeech.getMaxSpeechInputLength()) {
+                    callback.complete(OfflineSpeechResult.UNAVAILABLE);
                     return;
                 }
                 Set<Voice> voices = engine.getVoices();
                 if (voices != null) for (Voice voice : voices) {
-                    if (voice.isNetworkConnectionRequired() || !MANDARIN.equals(voice.getLocale())) continue;
+                    if (!canSpeakOffline(voice.getLocale(), voice.isNetworkConnectionRequired(), voice.getFeatures())) continue;
                     if (engine.setVoice(voice) != TextToSpeech.SUCCESS) continue;
                     finish("ended");
                     engine.setSpeechRate(1.0f);
-                    if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offline") == TextToSpeech.SUCCESS) {
-                        callback.complete(true);
+                    String utterance = "offline:" + request;
+                    if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utterance) == TextToSpeech.SUCCESS) {
+                        offlineUtterance = utterance;
+                        offlineCallback = callback;
                         return;
                     }
                 }
-                callback.complete(false);
+                callback.complete(OfflineSpeechResult.UNAVAILABLE);
             });
         });
     }
 
-    private void stopPlayback() {
+    static boolean canSpeakOffline(Locale locale, boolean networkRequired, Set<String> features) {
+        return MANDARIN.equals(locale) && !networkRequired
+            && (features == null || !features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
+    }
+
+    private void cancelOfflinePlayback() {
         offlineRequest++;
+        finishOffline(OfflineSpeechResult.CANCELLED);
+    }
+
+    private void finishOffline(OfflineSpeechResult result) {
+        OfflineSpeechCallback callback = offlineCallback;
+        offlineUtterance = null;
+        offlineCallback = null;
+        if (callback != null) callback.complete(result);
+    }
+
+    private void stopPlayback() {
+        cancelOfflinePlayback();
         finish("ended");
         if (ready) engine.stop();
     }
@@ -136,7 +164,14 @@ public class ChinishSpeechPlugin extends Plugin {
 
     private void complete(String id, String status) {
         execute(() -> {
-            if (isPlaying(id)) finish(status);
+            if (isPlaying(id)) finish("stopped".equals(status) ? "ended" : status);
+            else if (id.equals(offlineUtterance)) {
+                finishOffline(switch (status) {
+                    case "ended" -> OfflineSpeechResult.SUCCESS;
+                    case "stopped" -> OfflineSpeechResult.CANCELLED;
+                    default -> OfflineSpeechResult.UNAVAILABLE;
+                });
+            }
         });
     }
 
@@ -157,6 +192,7 @@ public class ChinishSpeechPlugin extends Plugin {
     protected void handleOnDestroy() {
         execute(() -> {
             pending.clear();
+            cancelOfflinePlayback();
             finish("ended");
             if (engine != null) engine.shutdown();
         });
