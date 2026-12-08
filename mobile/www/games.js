@@ -152,6 +152,7 @@
         const next = button(m.next, () => { round.next(); question(round); }, "primary wide");
         panel.append(status, next);
         next.focus();
+        next.scrollIntoView({ block: "center" });
       }
 
       function option(item, action, chinese) {
