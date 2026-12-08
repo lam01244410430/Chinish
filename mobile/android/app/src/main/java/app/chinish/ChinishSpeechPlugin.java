@@ -11,7 +11,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Consumer;
 
 @CapacitorPlugin(name = ChinishSpeechPlugin.NAME)
 public class ChinishSpeechPlugin extends Plugin {
@@ -23,6 +22,10 @@ public class ChinishSpeechPlugin extends Plugin {
     private boolean ready;
     private PluginCall playing;
     private int offlineRequest;
+
+    interface OfflineSpeechCallback {
+        void complete(boolean success);
+    }
 
     @Override
     public void load() {
@@ -92,12 +95,12 @@ public class ChinishSpeechPlugin extends Plugin {
         execute(this::stopPlayback);
     }
 
-    void speakOffline(String text, Consumer<Boolean> complete) {
+    void speakOffline(String text, OfflineSpeechCallback callback) {
         execute(() -> {
             int request = ++offlineRequest;
             whenInitialized(() -> {
                 if (request != offlineRequest || !ready || text.isEmpty() || text.length() > TextToSpeech.getMaxSpeechInputLength()) {
-                    complete.accept(false);
+                    callback.complete(false);
                     return;
                 }
                 Set<Voice> voices = engine.getVoices();
@@ -107,11 +110,11 @@ public class ChinishSpeechPlugin extends Plugin {
                     finish("ended");
                     engine.setSpeechRate(1.0f);
                     if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offline") == TextToSpeech.SUCCESS) {
-                        complete.accept(true);
+                        callback.complete(true);
                         return;
                     }
                 }
-                complete.accept(false);
+                callback.complete(false);
             });
         });
     }

@@ -24,7 +24,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
@@ -213,8 +212,8 @@ final class OfflineApp {
         @JavascriptInterface public void speak(String id, String text) {
             activity.runOnUiThread(() -> {
                 ChinishSpeechPlugin speech = activity.speechPlugin();
-                Consumer<Boolean> done = ok -> deliver(id, ok ? 200 : 503, "");
-                if (speech == null || !visible()) done.accept(false);
+                ChinishSpeechPlugin.OfflineSpeechCallback done = ok -> deliver(id, ok ? 200 : 503, "");
+                if (speech == null || !visible()) done.complete(false);
                 else speech.speakOffline(text, done);
             });
         }
