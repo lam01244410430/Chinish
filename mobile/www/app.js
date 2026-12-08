@@ -5,6 +5,9 @@
   if (!bridge || !bridge.nativePromise || !m) return;
   const site = "https://chinish.vercel.app";
   const app = document.querySelector("#app");
+  const brandPath = "assets/brand/";
+  const avatarKey = "chinish.avatar";
+  const defaultAvatar = "ink";
   const tabNames = ["dictionary", "hsk", "review", "more"];
   const levels = ["1", "2", "3", "4", "5", "6", "7-9"];
   let query = "";
@@ -13,6 +16,13 @@
   let generation = 0;
   let cards = null;
   let notice = "";
+  let rating = null;
+  let focusAvatarPicker = false;
+  let avatar = defaultAvatar;
+  try {
+    const saved = localStorage.getItem(avatarKey);
+    if (Object.prototype.hasOwnProperty.call(m.avatars, saved)) avatar = saved;
+  } catch {}
 
   async function data(method, options) {
     return (await bridge.nativePromise("ChinishDictionary", method, options || {})).value;
@@ -35,6 +45,18 @@
     node.lang = "zh";
     return node;
   };
+  function art(name, className) {
+    const img = el("img", null, className);
+    img.src = brandPath + name + ".svg";
+    img.alt = "";
+    return img;
+  }
+
+  function scene(pose, message, className) {
+    const box = el("div", null, "brand-scene " + (className || ""));
+    box.append(art(pose, "mascot"), el("p", message));
+    return box;
+  }
 
   function view() {
     const [tab, word] = location.hash.slice(1).split("/");
@@ -67,6 +89,7 @@
 
   function show() {
     showing = null;
+    rating = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -90,7 +113,8 @@
     if (token !== generation) return;
     if (!page || !page.words.length) {
       if (!start && !(page && container.querySelector(".panel"))) {
-        container.append(el("p", page ? m.noResults : m.loadError, "muted empty"));
+        container.append(page ? scene("empty", m.noResults, "empty")
+          : el("p", m.loadError, "muted empty"));
       }
       return;
     }
@@ -153,7 +177,7 @@
       const token = ++generation;
       results.textContent = "";
       if (!query.trim()) {
-        results.append(el("p", m.searchHint, "muted"));
+        results.append(scene("wave", m.searchHint));
         return;
       }
       list(results, "dictionary", 0, token);
@@ -360,19 +384,30 @@
     if (token !== generation) return;
     if (notice) panel.append(el("p", notice, "muted"));
     if (!all.length) {
-      panel.append(el("p", m.reviewEmpty), el("p", m.guest, "muted"));
+      panel.append(scene("empty", m.reviewEmpty), el("p", m.guest, "muted"));
       return;
     }
     const due = all.filter((c) => Date.parse(c.due) <= Date.now()).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
     panel.append(el("p", m.reviewCount(due.length, all.length), "muted"));
     const card = due[0];
+    if (rating !== null) {
+      const feedback = scene(!card ? "celebrate" : rating < 2 ? "thinking" : "happy",
+        !card ? m.reviewComplete : m.reviewFeedback[rating], "brand-feedback");
+      feedback.setAttribute("role", "status");
+      panel.append(feedback);
+    }
     if (!card) {
-      panel.append(el("p", m.noDue), el("p", m.guest, "muted"));
+      if (rating === null) panel.append(scene("empty", m.noDue));
+      panel.append(el("p", m.guest, "muted"));
       return;
     }
     panel.append(han("h2", card.word.simplified, "big"));
     if (showing !== card.word.id) {
-      panel.append(button(m.showAnswer, () => { showing = card.word.id; render(); }, "primary wide"));
+      panel.append(button(m.showAnswer, () => {
+        rating = null;
+        showing = card.word.id;
+        render();
+      }, "primary wide"));
       return;
     }
     panel.append(el("p", card.word.pinyin, "pinyin lead"), el("p", meanings(card.word)), ...play(card.word.simplified));
@@ -385,6 +420,7 @@
         await data("putCard", { word: card.word.id, data: next });
         Object.assign(card, next);
         showing = null;
+        rating = index;
         notice = "";
       } catch {
         notice = m.storageError;
@@ -394,7 +430,45 @@
     panel.append(controls);
   }
 
-  function more(panel) {
+  function updateAvatarButton(target) {
+    target.setAttribute("aria-label", m.currentAvatar(m.avatars[avatar]));
+    target.firstChild.src = brandPath + "avatar-" + avatar + ".svg";
+  }
+
+  function avatarPicker(avatarButton) {
+    const section = el("section", null, "panel avatar-picker");
+    const title = el("h2", m.avatarPicker);
+    title.id = "avatar-picker";
+    title.tabIndex = -1;
+    section.setAttribute("aria-labelledby", title.id);
+    const options = el("div", null, "avatar-options");
+    const error = el("p", null, "muted");
+    error.setAttribute("role", "status");
+    Object.keys(m.avatars).forEach((id) => {
+      const option = button(null, () => {
+        try {
+          localStorage.setItem(avatarKey, id);
+        } catch {
+          error.textContent = m.avatarError;
+          return;
+        }
+        error.textContent = "";
+        avatar = id;
+        const previous = options.querySelector('[aria-pressed="true"]');
+        if (previous) previous.setAttribute("aria-pressed", "false");
+        option.setAttribute("aria-pressed", "true");
+        updateAvatarButton(avatarButton);
+      }, "avatar-option");
+      option.setAttribute("aria-pressed", String(avatar === id));
+      option.append(art("avatar-" + id, "avatar-image"), el("span", m.avatars[id]));
+      options.append(option);
+    });
+    section.append(title, el("p", m.avatarHint, "muted"), options, error);
+    return section;
+  }
+
+  function more(panel, avatarButton) {
+    panel.append(avatarPicker(avatarButton));
     panel.append(el("h2", m.online));
     m.links.forEach(([label, path]) => panel.append(link(label, path)));
     const attribution = el("div", null, "muted small");
@@ -408,10 +482,18 @@
     const token = ++generation;
     const header = el("header");
     const heading = el("h1");
-    const mark = el("span", "汉", "logo");
-    mark.setAttribute("aria-hidden", "true");
-    heading.append(mark, m.title);
-    header.append(heading);
+    const avatarButton = button(null, () => {
+      const picker = document.querySelector("#avatar-picker");
+      if (picker) picker.focus();
+      else {
+        focusAvatarPicker = true;
+        navigate("more");
+      }
+    }, "avatar-button");
+    avatarButton.append(art("avatar-" + avatar, "avatar-image"));
+    updateAvatarButton(avatarButton);
+    heading.append(art("launcher", "logo"), document.createTextNode(m.title));
+    header.append(heading, avatarButton);
     const nav = el("nav");
     tabNames.forEach((name) => {
       const item = button(m[name], () => navigate(name));
@@ -424,7 +506,13 @@
     if (word) detail(panel, word, token);
     else if (tab === "hsk") hsk(panel);
     else if (tab === "review") review(panel, token);
-    else if (tab === "more") more(panel);
+    else if (tab === "more") {
+      more(panel, avatarButton);
+      if (focusAvatarPicker) {
+        focusAvatarPicker = false;
+        panel.querySelector("#avatar-picker").focus();
+      }
+    }
     else dictionary(panel);
   }
 
