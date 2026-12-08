@@ -136,7 +136,7 @@
     }
   }
 
-  async function sentence(container, token) {
+  async function sentence(container, token, commit) {
     let parts;
     try {
       parts = await data("segment", { text: query });
@@ -144,6 +144,7 @@
       return;
     }
     if (token !== generation || parts.length < 2 || !parts.some((part) => part.word)) return;
+    if (commit) remember(null);
     const box = el("div", null, "panel");
     box.append(el("h3", m.sentence));
     const row = el("div", null, "segments");
@@ -223,7 +224,7 @@
       discovery.hidden = Boolean(query.trim());
       if (!query.trim()) return;
       list(results, "search", 0, token, commit);
-      if (/[\u3400-\u9fff]/.test(query) && [...query.trim()].length > 1) sentence(results, token);
+      if (/[\u3400-\u9fff]/.test(query) && [...query.trim()].length > 1) sentence(results, token, commit);
     }
     input.addEventListener("focus", () => {
       if (browsing) query = "";
