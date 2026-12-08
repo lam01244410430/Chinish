@@ -11,19 +11,18 @@
   --color-surface: #fff;
   --font-hanzi: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-brand-dark: #ff8a8f;
-    --color-brand-soft: #3a1c1f;
-    --color-jade-dark: #5fd3b3;
-    --color-ink: #eef0f4;
-    --color-muted: #a3acba;
-    --color-line: #333a47;
-    --color-paper: #14171d;
-    --color-surface: #1d2129;
-  }
-  button.primary { color: #14171d; }
+/* MainActivity sets .dark: WebView 74 has no prefers-color-scheme. */
+:root.dark {
+  --color-brand-dark: #ff8a8f;
+  --color-brand-soft: #3a1c1f;
+  --color-jade-dark: #5fd3b3;
+  --color-ink: #eef0f4;
+  --color-muted: #a3acba;
+  --color-line: #333a47;
+  --color-paper: #14171d;
+  --color-surface: #1d2129;
 }
+.dark button.primary { color: #14171d; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--color-paper); color: var(--color-ink); font: 16px/1.5 system-ui, sans-serif; }
 main { width: 100%; max-width: 640px; margin: auto; padding: 12px 14px 84px; }

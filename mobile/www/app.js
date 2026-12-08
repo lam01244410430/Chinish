@@ -1,5 +1,7 @@
 (() => {
   "use strict";
+  // Avoids a light first frame; MainActivity corrects it where the query is unsupported.
+  document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
   const bridge = window.Capacitor;
   const m = window.chinishMessages;
   if (!bridge || !bridge.nativePromise || !m) return;

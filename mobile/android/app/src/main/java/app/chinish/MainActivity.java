@@ -2,6 +2,7 @@ package app.chinish;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -69,6 +70,12 @@ public class MainActivity extends BridgeActivity {
 
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                applyTheme();
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return true;
                 return shouldOverrideUrlLoading(view, request.getUrl().toString());
@@ -92,6 +99,22 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (bridge == null) return;
+        getWindow().setBackgroundDrawableResource(R.color.paper);
+        bridge.getWebView().setBackgroundColor(getColor(R.color.paper));
+        applyTheme();
+    }
+
+    private void applyTheme() {
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+        bridge.getWebView().evaluateJavascript(
+            "document.documentElement.classList.toggle('dark'," + dark + ")", null);
     }
 
     private void stopSpeech() {
