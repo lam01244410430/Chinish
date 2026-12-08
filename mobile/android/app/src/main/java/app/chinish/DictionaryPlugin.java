@@ -1,5 +1,7 @@
 package app.chinish;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.util.Log;
 import com.getcapacitor.JSObject;
@@ -100,16 +102,30 @@ public class DictionaryPlugin extends Plugin {
         });
     }
 
-    @PluginMethod
-    public void share(PluginCall call) {
+    private String text(PluginCall call) {
         String text = call.getString("text", "");
         if (text.isEmpty() || text.length() > 2000) {
             call.reject("Invalid text");
-            return;
+            return null;
         }
+        return text;
+    }
+
+    @PluginMethod
+    public void copy(PluginCall call) {
+        String text = text(call);
+        if (text == null) return;
+        getContext().getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(null, text));
+        call.resolve(new JSObject().put("value", JSONObject.NULL));
+    }
+
+    @PluginMethod
+    public void share(PluginCall call) {
+        String text = text(call);
+        if (text == null) return;
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
         getActivity().startActivity(Intent.createChooser(send, null));
-        call.resolve();
+        call.resolve(new JSObject().put("value", JSONObject.NULL));
     }
 
     @Override

@@ -271,7 +271,7 @@
     const actions = el("div", null, "actions");
     actions.append(speak, keep, button(m.copy, async () => {
       try {
-        await navigator.clipboard.writeText(summary);
+        await data("copy", { text: summary });
         status.textContent = m.copied;
       } catch {}
     }), button(m.share, () => data("share", { text: summary }).catch(() => {})));
