@@ -1,0 +1,66 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it } from "vitest";
+
+function load<T>(file: string, key: string) {
+  const window: Record<string, unknown> = {};
+  const values = new Map<string, string>();
+  const localStorage = { getItem: (name: string) => values.get(name), setItem: (name: string, value: string) => values.set(name, value) };
+  runInNewContext(readFileSync(new URL("../../mobile/www/" + file, import.meta.url), "utf8"), { window, localStorage });
+  return window[key] as T;
+}
+
+type Word = { id: string };
+type Lookup = { word: Word; time: string };
+type Home = {
+  streakInfo(dates: string[], now: Date): { lit: boolean; count: number; week: boolean[] };
+  lookup(word: Word | null, now: Date): number;
+  get(key: string, fallback: Lookup[]): Lookup[];
+  recent(entries: Lookup[], limit: number): Lookup[];
+};
+const day = (number: number) => new Date(2026, 11, number, 12);
+
+describe("Android lookup activity", () => {
+  it("counts consecutive local calendar days, lights only once a day, and celebrates a milestone once", () => {
+    const home = load<Home>("home.js", "chinishHome");
+    expect(home.lookup(null, day(7))).toBe(0);
+    expect(home.lookup(null, day(8))).toBe(0);
+    expect(home.lookup(null, day(9))).toBe(3);
+    expect(home.lookup(null, day(9))).toBe(0);
+    expect(home.streakInfo(["2026-12-07", "2026-12-08", "2026-12-09"], day(10)))
+      .toEqual({ lit: false, count: 3, week: [true, true, true, false, false, false, false] });
+    expect(home.streakInfo(["2026-12-09"], day(11)).count).toBe(0);
+  });
+
+  it("timestamps repeat lookups while keeping recent suggestions distinct", () => {
+    const home = load<Home>("home.js", "chinishHome");
+    home.lookup({ id: "1" }, day(7));
+    home.lookup({ id: "2" }, day(8));
+    home.lookup({ id: "1" }, day(9));
+    const history = home.get("history", []);
+    expect(history.map((entry) => entry.word.id)).toEqual(["1", "2", "1"]);
+    expect(history[0]!.time).toBe(day(9).toISOString());
+    expect(home.recent(history, 3).map((entry) => entry.word.id)).toEqual(["1", "2"]);
+  });
+});
+
+describe("Android handwriting", () => {
+  it("ranks bundled templates by stroke shape and ignores position and scale", () => {
+    type Drawing = number[][][];
+    type Templates = ([string, string][] | null)[];
+    const { recognize } = load<{ recognize(drawing: Drawing, templates: Templates): string[] }>("handwriting.js", "chinishHandwriting");
+    const templates = JSON.parse(readFileSync(new URL("../../mobile/www/handwriting-templates.json", import.meta.url), "utf8")) as Templates;
+    expect(recognize([[[10, 20], [120, 20]]], templates)[0]).toBe("一");
+    expect(recognize([[[100, 30], [112, 30]], [[106, 22], [106, 40]]], templates)).toContain("十");
+  });
+});
+
+describe("Android locale bundles", () => {
+  it("defines the same interface and game keys in Vietnamese and English", () => {
+    type Bundle = { game: Record<string, unknown> };
+    const vi = load<Bundle>("messages.vi.js", "chinishVi");
+    const en = load<Bundle>("messages.en.js", "chinishEn");
+    expect(Object.keys(vi).sort()).toEqual(Object.keys(en).sort());
+    expect(Object.keys(vi.game).sort()).toEqual(Object.keys(en.game).sort());
+  });
+});

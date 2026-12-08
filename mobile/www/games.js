@@ -4,10 +4,11 @@
   const roundSize = 10;
   let selectedLevel = "1";
 
-  function createRound(entries, rng) {
+  function createRound(entries, rng, locale = "vi") {
     const words = [];
     for (const entry of entries) {
-      const meaningVi = entry.vi.map((value) => value.split(";")[0].trim()).find(Boolean);
+      const sources = locale === "en" ? [...(entry.en || []), ...entry.vi] : entry.vi;
+      const meaningVi = sources.map((value) => value.split(";")[0].trim()).find(Boolean);
       const { id, simplified, pinyin } = entry;
       if (!meaningVi || !pinyin.trim() || words.some((w) =>
         w.id === id || w.simplified === simplified || w.pinyin === pinyin || w.meaningVi === meaningVi)) continue;
@@ -51,7 +52,7 @@
     };
   }
 
-  function render(panel, { el, button, han, data, play, levels, m }) {
+  function render(panel, { el, button, han, data, play, levels, locale, m }) {
     function screen(title, focus) {
       const heading = el("h2", title);
       heading.tabIndex = -1;
@@ -81,7 +82,7 @@
       panel.append(status);
       let round;
       try {
-        round = createRound(await data("practice", { level: selectedLevel }), Math.random);
+        round = createRound(await data("practice", { level: selectedLevel }), Math.random, locale);
       } catch {
         status.textContent = m.loadError;
         panel.append(button(m.chooseLevel, () => menu(true), "wide"));

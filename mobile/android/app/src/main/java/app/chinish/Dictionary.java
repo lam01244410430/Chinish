@@ -102,7 +102,7 @@ final class Dictionary {
     }
 
     synchronized JSONArray practice(String level) throws IOException, JSONException {
-        return rows("SELECT id,simplified,pinyin,vi FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
+        return rows("SELECT id,simplified,pinyin,vi,en FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
             + " AND vi <> '[]' AND pinyin <> '' ORDER BY random() LIMIT 60", new String[]{level});
     }
 

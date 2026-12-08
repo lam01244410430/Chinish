@@ -11,8 +11,12 @@ Available without a network, as a guest:
 - Dictionary search by Han characters, marked, numbered or plain pinyin
   (including pinyin prefixes), Vietnamese with or without accents, and English.
 - Pasted sentences, split into the longest dictionary words.
-- Word pages with meanings, Hán-Việt, HSK level, examples, copy and share.
-- HSK 3.0 vocabulary lists.
+- Vietnamese and English interface options in Settings.
+- Word pages with meanings, Hán-Việt, HSK level, examples, pronunciation,
+  copy, share and save. History and daily lookup streaks are stored locally.
+- HSK 3.0 vocabulary lists (the source groups levels 7–9), flip/swipe flashcards,
+  and independent offline lessons with saved lesson progress.
+- Single-character handwriting recognition using local stroke templates.
 - Offline HSK vocabulary games using the website's five lesson question types:
   meanings, Hanzi to pinyin, pinyin to Hanzi, listening, and matching. Each round
   starts with optional study cards, retries missed questions and scores only
@@ -21,12 +25,21 @@ Available without a network, as a guest:
   app's private `study.sqlite` and are not synced; uninstalling the app or
   clearing its data deletes them.
 
-Lessons, exams, the leaderboard, contributions and accounts open the website
-in the system browser.
+Web lessons, exams, the website's progress leaderboard, contributions and accounts
+open in the system browser. The app stays in guest mode; the community announcement
+and its interactions are local and no shared rankings or community posts are fetched.
 
 Mandarin audio uses the Android text-to-speech engine with an installed
 Simplified Chinese voice that needs no network. If none is installed, the app
 explains how to download one.
+Voice search requests microphone access only when tapped and depends on the
+device's Mandarin speech recognizer. The app prefers on-device recognition; not
+every Android device or recognition service supports offline Mandarin.
+
+Handwriting templates are derived from [Make Me a Hanzi's graphics.txt](https://github.com/skishore/makemeahanzi/blob/bddc96d41bef78427ed0e034e9f7e31d71fd1b92/graphics.txt)
+(Arphic Public License; included in the app assets). To regenerate them from that
+revision, run `node scripts/build-android-handwriting.mjs /path/to/graphics.txt`.
+The recognizer matches stroke count, order and shape; it does not require a handwriting service.
 
 The dictionary is a read-only SQLite file (`dictionary.sqlite`, FTS4 for
 meanings, B-tree indexes for characters and pinyin). `manifest.json` next to it

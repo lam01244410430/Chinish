@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { generateExercises, isCorrect, seededRng } from "../../src/server/exercises";
 import type { Exercise, ExerciseKey } from "../../src/server/types";
 
-type Entry = { id: string; simplified: string; pinyin: string; vi: string[] };
+type Entry = { id: string; simplified: string; pinyin: string; vi: string[]; en?: string[] };
 type Round = {
   study: { id: string; meaningVi: string }[];
   current(): { exercise: Exercise; key: ExerciseKey } | undefined;
@@ -14,7 +14,7 @@ type Round = {
   next(): void;
 };
 const window = { chinishExercises: { generateExercises, isCorrect }, chinishGames: undefined as
-  { createRound(entries: Entry[], rng: () => number): Round | null } | undefined };
+  { createRound(entries: Entry[], rng: () => number, locale?: string): Round | null } | undefined };
 runInNewContext(readFileSync(new URL("../../mobile/www/games.js", import.meta.url), "utf8"), { window });
 const { createRound } = window.chinishGames!;
 const entries = Array.from({ length: 20 }, (_, i) => ({
@@ -23,6 +23,11 @@ const entries = Array.from({ length: 20 }, (_, i) => ({
 const correctAnswer = (key: ExerciseKey) => key.type === "matching" ? key.pairs : key.correct;
 
 describe("offline Android vocabulary rounds", () => {
+  it("uses English meanings when the interface language is English", () => {
+    const round = createRound(entries.map((entry) => ({ ...entry, en: ["meaning " + entry.id] })), seededRng(7), "en")!;
+    expect(round.study[0]?.meaningVi).toBe("meaning 0");
+  });
+
   it("uses the five web question types with Vietnamese definitions and distinct choices", () => {
     const round = createRound([
       { ...entries[0]!, id: "missing", vi: ["  "] },

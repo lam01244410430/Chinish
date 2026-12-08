@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(ChinishSpeechPlugin.class);
+        registerPlugin(RecognitionPlugin.class);
         registerPlugin(DictionaryPlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;

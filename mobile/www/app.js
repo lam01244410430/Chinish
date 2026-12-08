@@ -1,11 +1,14 @@
 (() => {
   "use strict";
   const bridge = window.Capacitor;
-  const m = window.chinishMessages;
+  const home = window.chinishHome;
+  let locale = home.get("language", "vi") === "en" ? "en" : "vi";
+  let m = locale === "en" ? window.chinishEn : window.chinishVi;
   if (!bridge || !bridge.nativePromise || !m) return;
   const site = "https://chinish.vercel.app";
   const app = document.querySelector("#app");
   const tabNames = ["dictionary", "hsk", "games", "review", "more"];
+  const routes = [...tabNames, "search", "history", "learn", "flashcards"];
   const levels = ["1", "2", "3", "4", "5", "6", "7-9"];
   let query = "";
   let level = "1";
@@ -13,6 +16,8 @@
   let generation = 0;
   let cards = null;
   let notice = "";
+  let celebration = 0;
+  let searchFocus = false;
 
   async function data(method, options) {
     return (await bridge.nativePromise("ChinishDictionary", method, options || {})).value;
@@ -36,9 +41,20 @@
     return node;
   };
 
+  function decorateButton(node, name, label) {
+    node.classList.add("icon-button", "icon-" + name);
+    node.textContent = "";
+    node.append(home.icon(name));
+    node.title = label;
+    node.setAttribute("aria-label", label);
+    return node;
+  }
+
+  const iconButton = (name, label, action) => decorateButton(button(null, action), name, label);
+
   function view() {
     const [tab, word] = location.hash.slice(1).split("/");
-    return { tab: tabNames.includes(tab) ? tab : "dictionary", word };
+    return { tab: routes.includes(tab) ? tab : "dictionary", word };
   }
 
   const depth = () => (history.state && history.state.depth) || 0;
@@ -71,15 +87,29 @@
     window.scrollTo(0, 0);
   }
 
-  const meanings = (word) => (word.vi.length ? word.vi : word.en).slice(0, 2).join(" · ");
+  const meanings = (word) => {
+    const preferred = locale === "en" ? word.en : word.vi;
+    return (preferred.length ? preferred : locale === "en" ? word.vi : word.en).slice(0, 2).join(" · ");
+  };
+
+  function remember(word) {
+    const count = home.lookup(word, new Date());
+    if (count) {
+      celebration = count;
+      home.notifyMilestone(count, m);
+    }
+  }
 
   function wordButton(word, tab) {
-    const entry = button(null, () => navigate(tab, word.id), "result");
+    const entry = button(null, () => {
+      if (tab === "search") remember(word);
+      navigate(tab, word.id);
+    }, "result");
     entry.append(han("strong", word.simplified), el("span", word.pinyin, "pinyin"), el("span", meanings(word), "muted"));
     return entry;
   }
 
-  async function list(container, tab, start, token) {
+  async function list(container, tab, start, token, commit) {
     let page;
     try {
       page = tab === "hsk" ? await data("level", { level, offset: start })
@@ -94,6 +124,7 @@
       }
       return;
     }
+    if (commit) remember(null);
     page.words.forEach((word) => container.append(wordButton(word, tab)));
     if (page.more) {
       const more = button(m.loadMore, () => {
@@ -120,7 +151,10 @@
         row.append(han("span", part.text));
         return;
       }
-      const item = button(null, () => navigate("dictionary", part.word.id), "segment");
+      const item = button(null, () => {
+        remember(part.word);
+        navigate("search", part.word.id);
+      }, "segment");
       item.append(el("span", part.word.pinyin, "pinyin"), han("strong", part.text), el("span", meanings(part.word), "muted"));
       row.append(item);
     });
@@ -130,36 +164,69 @@
     container.prepend(box);
   }
 
-  function dictionary(panel) {
-    const label = el("label", m.search);
-    label.htmlFor = "dictionary-search";
-    const field = el("div", null, "field");
+  function searchBar(panel, tab, word) {
+    const browsing = tab === "dictionary" && !word;
+    const field = el("div", null, "search-bar");
     const input = el("input");
-    input.id = label.htmlFor;
+    input.id = "dictionary-search";
     input.type = "search";
+    input.setAttribute("aria-label", m.search);
     input.enterKeyHint = "search";
     input.placeholder = m.placeholder;
-    input.value = query;
+    input.value = browsing ? "" : query;
     input.autocomplete = "off";
     input.autocapitalize = "none";
     input.spellcheck = false;
     input.maxLength = 100;
     const results = el("div");
     results.setAttribute("aria-live", "polite");
+    const discovery = el("div", null, "search-discovery");
+    for (const area of [results, discovery]) {
+      area.addEventListener("mousedown", (event) => {
+        if (document.activeElement === input && event.target.closest("button")) event.preventDefault();
+      });
+    }
+    const status = el("p", null, "search-status muted");
+    status.setAttribute("role", "status");
+    status.hidden = true;
     let timer;
     let composing = false;
-    function search() {
+    let speechPending = false;
+    function activate(focus) {
+      if (browsing || word) {
+        if (word && tab === "search" && depth() > 1) {
+          searchFocus = focus;
+          history.back();
+          return true;
+        }
+        navigate("search");
+        const next = document.querySelector("#dictionary-search");
+        if (focus && next) next.focus();
+        return true;
+      }
+      return false;
+    }
+    function setQuery(value, focus) {
+      query = value;
+      if (activate(focus)) return;
+      input.value = value;
+      if (focus) input.focus();
+      search(!focus);
+    }
+    function search(commit) {
       clearTimeout(timer);
+      if (!field.isConnected) return;
       const token = ++generation;
       results.textContent = "";
-      if (!query.trim()) {
-        results.append(el("p", m.searchHint, "muted"));
-        return;
-      }
-      list(results, "dictionary", 0, token);
+      discovery.hidden = Boolean(query.trim());
+      if (!query.trim()) return;
+      list(results, "search", 0, token, commit);
       if (/[\u3400-\u9fff]/.test(query) && [...query.trim()].length > 1) sentence(results, token);
     }
-    // While an IME is composing, the text is not final: stop pending and in-flight lookups.
+    input.addEventListener("focus", () => {
+      if (browsing) query = "";
+      if (!activate(true)) discovery.hidden = false;
+    });
     input.addEventListener("compositionstart", () => {
       composing = true;
       clearTimeout(timer);
@@ -171,40 +238,76 @@
       search();
     });
     input.addEventListener("input", () => {
-      if (composing) return;
+      if (composing && /[\u3400-\u9fff]/.test(input.value)) return;
       query = input.value;
+      generation++;
       clearTimeout(timer);
       timer = setTimeout(search, 75);
     });
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || composing || event.isComposing) return;
-      query = input.value;
-      search();
-      input.blur();
+      submit();
     });
-    const clear = button("×", () => {
-      input.value = query = "";
-      search();
-      input.focus();
-    }, "clear");
-    clear.setAttribute("aria-label", m.clear);
-    field.append(input, clear);
-    panel.append(label, field, results);
+    input.addEventListener("search", submit);
+    function submit() {
+      if (browsing || word || !field.isConnected) return;
+      query = input.value;
+      input.blur();
+      search(true);
+    }
+    if (!browsing) field.append(iconButton("back", m.back, () => depth() ? history.back() : navigate("dictionary")));
+    field.append(home.icon("search"), input, iconButton("clear", m.clear, () => setQuery("", true)), iconButton("mic", m.speakSearch, async () => {
+      if (speechPending) return;
+      speechPending = true;
+      status.hidden = false;
+      status.textContent = m.listening;
+      try {
+        const result = await bridge.nativePromise("ChinishRecognition", "listen", {});
+        if (field.isConnected && result.text) {
+          status.hidden = true;
+          setQuery(result.text.slice(0, 100));
+        }
+      } catch {
+        status.textContent = m.speechError;
+      } finally {
+        speechPending = false;
+      }
+    }), iconButton("pen", m.handwriting, () => {
+      window.chinishHandwriting.open(field.parentNode, { m, el, button, han }, setQuery);
+    }));
+    panel.append(field, status);
+    if (browsing || word) return;
+    const recent = el("section", null, "discovery-section");
+    const entries = home.recent(home.get("history", []), 3);
+    recent.append(el("h2", m.recent));
+    if (!entries.length) recent.append(el("p", m.noHistory, "muted"));
+    entries.forEach((entry) => recent.append(wordButton(entry.word, "search")));
+    const groups = el("section", null, "discovery-section");
+    groups.append(el("h2", m.vocabulary), levelButtons((value) => {
+      level = value;
+      navigate("hsk");
+    }));
+    discovery.append(recent, groups);
+    panel.append(results, discovery);
     search();
   }
 
-  function hsk(panel) {
+  function levelButtons(selectLevel, selected) {
     const row = el("div", null, "levels");
     levels.forEach((value) => {
-      const select = button("HSK " + value, () => {
-        level = value;
-        render();
-      });
-      select.setAttribute("aria-pressed", String(level === value));
+      const select = button("HSK " + value, () => selectLevel(value));
+      if (selected) select.setAttribute("aria-pressed", String(selected === value));
       row.append(select);
     });
+    return row;
+  }
+
+  function hsk(panel) {
     const results = el("div");
-    panel.append(row, results);
+    panel.append(el("h2", m.vocabulary), button(m.flashcards, () => navigate("flashcards"), "primary wide"), levelButtons((value) => {
+      level = value;
+      render();
+    }, level), results);
     list(results, "hsk", 0, ++generation);
   }
 
@@ -230,8 +333,44 @@
     return cards;
   }
 
+  function saveControl(word, saved, status, peers = new Map()) {
+    const id = word.id;
+    let controls = peers.get(id);
+    if (!controls) peers.set(id, controls = []);
+    const keep = iconButton("save", m.save, async () => {
+      controls.forEach((node) => { node.disabled = true; });
+      const card = saved.find((c) => c.word.id === id);
+      try {
+        if (card) {
+          await data("removeCard", { word: id });
+          saved.splice(saved.indexOf(card), 1);
+        } else {
+          const fresh = { word, ...window.chinishSrs.newCard(new Date()) };
+          await data("putCard", { word: id, data: fresh });
+          saved.push(JSON.parse(JSON.stringify(fresh)));
+        }
+        status.textContent = "";
+      } catch {
+        status.textContent = m.storageError;
+      } finally {
+        controls.forEach((node) => { node.disabled = false; });
+        mark();
+      }
+    });
+    function mark() {
+      const on = saved.some((c) => c.word.id === id);
+      controls.forEach((node) => {
+        node.title = on ? m.saved : m.save;
+        node.setAttribute("aria-label", node.title);
+        node.setAttribute("aria-pressed", String(on));
+      });
+    }
+    controls.push(keep);
+    mark();
+    return keep;
+  }
+
   async function detail(panel, id, token) {
-    panel.append(button("‹ " + m.back, () => history.back()));
     let w = null;
     let saved = [];
     try {
@@ -242,6 +381,8 @@
       panel.append(el("p", m.loadError));
       return;
     }
+    const input = panel.querySelector("#dictionary-search");
+    if (input && !input.value) input.value = w.simplified;
     // One card like the web word page: sections are divided by rules, not gaps.
     const card = el("article", null, "word");
     const jumps = el("div", null, "jumps");
@@ -272,40 +413,18 @@
       hero.append(variant);
     }
     const [speak, warning] = play(w.simplified);
+    decorateButton(speak, "play", m.play);
     const status = el("p", null, "muted");
     status.setAttribute("role", "status");
-    const keep = button("", async () => {
-      const card = saved.find((c) => c.word.id === id);
-      try {
-        if (card) {
-          await data("removeCard", { word: id });
-          saved.splice(saved.indexOf(card), 1);
-        } else {
-          const fresh = { word: { id, simplified: w.simplified, pinyin: w.pinyin, vi: w.vi, en: w.en },
-            ...window.chinishSrs.newCard(new Date()) };
-          await data("putCard", { word: id, data: fresh });
-          saved.push(JSON.parse(JSON.stringify(fresh)));
-        }
-        status.textContent = "";
-      } catch {
-        status.textContent = m.storageError;
-      }
-      mark();
-    });
-    function mark() {
-      const on = saved.some((c) => c.word.id === id);
-      keep.textContent = on ? m.saved : m.save;
-      keep.setAttribute("aria-pressed", String(on));
-    }
-    mark();
+    const keep = saveControl({ id, simplified: w.simplified, pinyin: w.pinyin, vi: w.vi, en: w.en }, saved, status);
     const summary = [w.simplified, w.pinyin, meanings(w)].filter(Boolean).join(" — ");
     const actions = el("div", null, "actions");
-    actions.append(speak, keep, button(m.copy, async () => {
+    actions.append(speak, iconButton("copy", m.copy, async () => {
       try {
         await data("copy", { text: summary });
         status.textContent = m.copied;
       } catch {}
-    }), button(m.share, () => data("share", { text: summary }).catch(() => {})));
+    }), iconButton("share", m.share, () => data("share", { text: summary }).catch(() => {})), keep);
     hero.append(actions, warning, status);
     const shortcuts = el("section");
     shortcuts.append(jumps);
@@ -322,13 +441,14 @@
       }
       return part;
     };
+    if (locale === "en") senses(m.english, w.en);
     const vi = senses(m.vietnamese, w.vi, m.noVietnamese);
     if (w.pos.length) {
       const tags = el("p", null, "tags");
       w.pos.forEach((pos) => tags.append(el("span", pos, "badge")));
       vi.insertBefore(tags, vi.children[1]);
     }
-    senses(m.english, w.en);
+    if (locale !== "en") senses(m.english, w.en);
     if (w.examples.length) {
       const part = section(m.examples, w.examples.length);
       w.examples.forEach((example) => {
@@ -398,6 +518,18 @@
   }
 
   function more(panel) {
+    const switches = el("div", null, "levels");
+    [["vi", "Tiếng Việt"], ["en", "English"]].forEach(([lang, name]) => {
+      const choice = button(name, () => {
+        locale = lang;
+        m = lang === "en" ? window.chinishEn : window.chinishVi;
+        home.set("language", lang);
+        render();
+      });
+      choice.setAttribute("aria-pressed", String(locale === lang));
+      switches.append(choice);
+    });
+    panel.append(el("h2", m.settings), el("p", m.language), switches);
     panel.append(el("h2", m.online));
     m.links.forEach(([label, path]) => panel.append(link(label, path)));
     const attribution = el("div", null, "muted small");
@@ -406,36 +538,89 @@
     data("pack").then((pack) => attribution.append(el("p", m.pack(pack))), () => {});
   }
 
+  async function lookupHistory(panel, token) {
+    const entries = home.get("history", []);
+    panel.append(el("h2", m.history));
+    if (!entries.length) {
+      panel.append(el("p", m.noHistory, "muted"));
+      return;
+    }
+    let saved;
+    try { saved = await loadCards(); } catch { panel.append(el("p", m.storageError)); }
+    if (token !== generation) return;
+    const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const peers = new Map();
+    entries.forEach(({ word, time }) => {
+      const row = el("article", null, "history-row");
+      const top = el("div", null, "history-top");
+      const when = el("time", format.format(new Date(time)), "muted");
+      when.dateTime = time;
+      const [speak, warning] = play(word.simplified);
+      const status = el("p", null, "muted");
+      status.setAttribute("role", "status");
+      top.append(when, decorateButton(speak, "play", m.play));
+      if (saved) top.append(saveControl(word, saved, status, peers));
+      row.append(top, wordButton(word, "history"), warning, status);
+      panel.append(row);
+    });
+  }
+
   function render() {
     const { tab, word } = view();
     const token = ++generation;
-    const header = el("header");
+    document.documentElement.lang = locale;
+    const atHome = tab === "dictionary" && !word;
+    const header = el("header", null, atHome ? "home-header" : "");
     const heading = el("h1");
     const mark = el("span", "汉", "logo");
     mark.setAttribute("aria-hidden", "true");
     heading.append(mark, m.title);
-    header.append(heading);
+    if (atHome) {
+      const avatar = el("span", null, "account-avatar");
+      avatar.append(home.icon("user"));
+      const account = el("div", null, "account-copy");
+      account.append(el("strong", m.guestName), el("small", m.guestRank));
+      header.append(avatar, account, iconButton("settings", m.settings, () => navigate("more")));
+    } else if (!word && tab !== "search") header.append(heading);
     const nav = el("nav");
     tabNames.forEach((name) => {
       const item = button(m[name], () => navigate(name));
-      if (tab === name) item.setAttribute("aria-current", "page");
+      if (tab === name || (name === "dictionary" && tab === "search")) item.setAttribute("aria-current", "page");
       nav.append(item);
     });
     const panel = el("section");
     app.textContent = "";
-    app.append(header, panel, nav);
-    if (tab === "games") window.chinishGames.render(panel, { el, button, han, data, play, levels, m: m.game });
-    else if (word) detail(panel, word, token);
+    app.classList.toggle("is-home", atHome);
+    if (header.childElementCount) app.append(header);
+    app.append(panel, nav);
+    if (tab === "games") window.chinishGames.render(panel, { el, button, han, data, play, levels, locale, m: m.game });
+    else if (word) {
+      searchBar(panel, tab, word);
+      detail(panel, word, token);
+    }
+    else if (tab === "search") searchBar(panel, tab);
     else if (tab === "hsk") hsk(panel);
     else if (tab === "review") review(panel, token);
     else if (tab === "more") more(panel);
-    else dictionary(panel);
+    else if (tab === "history") lookupHistory(panel, token);
+    else if (tab === "learn" || tab === "flashcards") {
+      window.chinishStudy.render(panel, { m, el, button, han, play, data, home, levelButtons, meanings }, tab, level);
+    } else {
+      searchBar(panel, tab);
+      home.render(panel, { m, el, button, navigate, iconButton }, celebration);
+      celebration = 0;
+    }
   }
 
   addEventListener("popstate", () => {
     if (pending) history.replaceState({ depth: 1 }, "", pending);
     pending = null;
     show();
+    if (searchFocus) {
+      searchFocus = false;
+      const input = document.querySelector("#dictionary-search");
+      if (input) input.focus();
+    }
   });
   render();
 })();
