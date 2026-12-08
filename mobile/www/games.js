@@ -7,7 +7,7 @@
   function createRound(entries, rng) {
     const words = [];
     for (const entry of entries) {
-      const meaningVi = entry.vi.map((value) => value.trim()).find(Boolean);
+      const meaningVi = entry.vi.map((value) => value.split(";")[0].trim()).find(Boolean);
       const { id, simplified, pinyin } = entry;
       if (!meaningVi || !pinyin.trim() || words.some((w) =>
         w.id === id || w.simplified === simplified || w.pinyin === pinyin || w.meaningVi === meaningVi)) continue;
