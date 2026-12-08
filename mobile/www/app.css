@@ -70,7 +70,7 @@ input::-webkit-search-cancel-button { display: none; }
 .word > section + section { border-top: 1px solid var(--color-line); }
 .word > section > :last-child:not(.jumps) { margin-bottom: 0; }
 .word h3 { display: flex; align-items: center; }
-.word h3 > * + * { margin-left: 8px; }
+.word h3 .count { margin-left: 8px; }
 .word ol { margin: 0; padding-left: 22px; }
 .word li { padding: 3px 0; overflow-wrap: anywhere; }
 .hero { display: flex; align-items: flex-start; justify-content: space-between; }
