@@ -2,7 +2,7 @@
 
 The Capacitor app in `mobile/` is a local app: every screen, script and the
 dictionary ship inside the APK, and nothing is loaded from the network at
-start-up. The APK does not request the Internet permission. It supports
+start-up. The only network use is the update check below. It supports
 Android 10 (API 29) and later with an up-to-date Android System WebView. The
 website and its database are unchanged and stay the data authority.
 
@@ -86,3 +86,25 @@ The **Android APK** GitHub Actions workflow builds and uploads the APK. Builds o
 `main` can sign with `CHINISH_KEYSTORE_BASE64` (the base64-encoded keystore) plus
 the three alias/password secrets above. Other branches and pull requests build
 an unsigned artifact.
+
+## Updates
+
+On start-up and from **Thêm › Kiểm tra cập nhật**, `UpdatePlugin` reads
+`update.json` from the latest GitHub release of this repository. When it
+announces a higher `versionCode`, the app offers the update, downloads the
+APK, checks its size and SHA-256, and opens the Android installer. Android
+keeps the app's data and refuses an APK signed with another key. Without a
+network the check fails silently. The WebView itself still loads nothing
+remote; the page's Content-Security-Policy is unchanged.
+
+To publish a signed build as version `X.Y.Z` (the latest release must be the
+Android one, and must not be a pre-release):
+
+```sh
+apk=chinish-X.Y.Z.apk
+cp mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
+printf '{"versionCode":%s,"versionName":"X.Y.Z","url":"https://github.com/lam01244410430/Chinish/releases/download/android-vX.Y.Z/%s","sha256":"%s","size":%s}\n' \
+  "$(grep -oP 'versionCode \K\d+' mobile/android/app/build.gradle)" "$apk" \
+  "$(sha256sum "$apk" | cut -d' ' -f1)" "$(stat -c %s "$apk")" > update.json
+gh release create android-vX.Y.Z "$apk" update.json --title "Chinish Android X.Y.Z" --latest
+```

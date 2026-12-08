@@ -24,6 +24,45 @@
     if (Object.prototype.hasOwnProperty.call(m.avatars, saved)) avatar = saved;
   } catch {}
 
+  let update = null;
+  let updateState = "";
+  let version = "";
+
+  function updateBanner() {
+    const old = document.querySelector("#update");
+    if (!update) {
+      if (old) old.remove();
+      return;
+    }
+    const banner = el("div", null, "update");
+    banner.id = "update";
+    banner.setAttribute("role", "status");
+    const failed = updateState === "failed";
+    banner.append(el("p", updateState === "loading" ? m.updateLoading
+      : (failed ? m.updateFailed + " " : "") + m.updateReady(update.versionName, Math.round(update.size / 1e6))));
+    if (updateState !== "loading") banner.append(button(m.updateInstall, () => {
+      updateState = "loading";
+      updateBanner();
+      bridge.nativePromise("ChinishUpdate", "install", {}).then(() => { updateState = ""; }, () => { updateState = "failed"; }).then(updateBanner);
+    }, "primary"));
+    if (old) old.replaceWith(banner);
+    else {
+      const header = app.querySelector("header");
+      if (header) header.after(banner);
+    }
+  }
+
+  async function checkUpdate() {
+    const result = await bridge.nativePromise("ChinishUpdate", "check", {});
+    version = result.current;
+    if (updateState !== "loading") {
+      update = result.value;
+      updateState = "";
+      updateBanner();
+    }
+    return result;
+  }
+
   async function data(method, options) {
     return (await bridge.nativePromise("ChinishDictionary", method, options || {})).value;
   }
@@ -486,6 +525,20 @@
     panel.append(avatarPicker(avatarButton));
     panel.append(el("h2", m.online));
     m.links.forEach(([label, path]) => panel.append(link(label, path)));
+    const about = el("div", null, "about");
+    const current = el("p", version ? m.version(version) : "", "muted");
+    const status = el("p", null, "muted");
+    status.setAttribute("role", "status");
+    const check = button(m.updateCheck, () => {
+      check.disabled = true;
+      status.textContent = m.updateChecking;
+      checkUpdate().then((result) => {
+        current.textContent = m.version(result.current);
+        status.textContent = result.value ? "" : m.updateNone;
+      }, () => { status.textContent = m.updateOffline; }).then(() => { check.disabled = false; });
+    });
+    about.append(current, check, status);
+    panel.append(about);
     const attribution = el("div", null, "muted small");
     attribution.append(el("h3", m.attribution), el("p", m.sources));
     panel.append(attribution);
@@ -518,6 +571,7 @@
     const panel = el("section");
     app.textContent = "";
     app.append(header, panel, nav);
+    updateBanner();
     if (word) detail(panel, word, token);
     else if (tab === "hsk") hsk(panel);
     else if (tab === "review") review(panel, token);
@@ -537,4 +591,5 @@
     show();
   });
   render();
+  checkUpdate().catch(() => {});
 })();

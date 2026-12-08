@@ -70,6 +70,10 @@ input::-webkit-search-cancel-button { display: none; }
   -webkit-mask: url("assets/brand/external-link.svg") center / contain no-repeat;
   mask: url("assets/brand/external-link.svg") center / contain no-repeat;
 }
+.update { margin: 10px 0; padding: 12px; border: 1px solid var(--color-brand-dark); border-radius: 14px; background: var(--color-brand-soft); }
+.update p { margin: 0 0 8px; }
+.update p:last-child { margin: 0; }
+.about { margin: 16px 0; }
 .word { margin: 10px 0; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); }
 .word > section { padding: 14px; }
 .word > section + section { border-top: 1px solid var(--color-line); }
