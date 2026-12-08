@@ -74,7 +74,7 @@ test("review ratings show retry, success, and queue completion poses", async ({ 
     ["Học lại", "Thử lại nhé!", "thinking"],
     ["Ổn", "Bạn nhớ đúng rồi!", "happy"],
     ["Dễ", "Bạn đã ôn hết thẻ đến hạn!", "celebrate"],
-  ]) {
+  ] as const) {
     await page.getByRole("button", { name: "Xem đáp án" }).click();
     await page.getByRole("button", { name: rating, exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: message })).toBeVisible();
