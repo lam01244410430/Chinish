@@ -57,12 +57,12 @@ it("requires authentication and rejects another account's queue", async () => {
 it("exports scheduling state, applies queued events in order and deduplicates retries", async () => {
   identity.userId = user;
   const initial = await db.reviewCard.findUniqueOrThrow({ where: { id: cardId } });
-  vi.setSystemTime(Date.now() - 3000);
+  vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
   const download = await (await GET()).json();
-  vi.useRealTimers();
   expect(download).toMatchObject({ account: user, cards: [{ id: cardId, reps: 0, word: { simplified: "你好" } }] });
   const { downloadedAt, snapshot } = download;
   const at = new Date(Date.parse(downloadedAt) + 100);
+  vi.setSystemTime(new Date(at.getTime() + 2000));
   const first = {
     account: user, requestId: randomUUID(), cardId, rating: 1,
     previousReview: null, previousDue: initial.due, reviewedAt: at, downloadedAt, snapshot,
