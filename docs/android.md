@@ -13,6 +13,10 @@ Available without a network, as a guest:
 - Pasted sentences, split into the longest dictionary words.
 - Word pages with meanings, Hán-Việt, HSK level, examples, copy and share.
 - HSK 3.0 vocabulary lists.
+- Offline HSK vocabulary games using the website's five lesson question types:
+  meanings, Hanzi to pinyin, pinyin to Hanzi, listening, and matching. Each round
+  starts with optional study cards, retries missed questions and scores only
+  first attempts. Practice does not change web lesson progress or review cards.
 - Review of saved words with the website's FSRS scheduler. Cards live in the
   app's private `study.sqlite` and are not synced; uninstalling the app or
   clearing its data deletes them.
