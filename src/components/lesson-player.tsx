@@ -165,7 +165,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
       if (cancelled || firstHeard.current.has(key) || manuallyPlayed.current.has(key)) return;
       firstHeard.current.add(key);
       if (!ready) { setHasVoice(false); return; }
-      const handle = playSpeech(introWord.simplified, SLOW_SPEECH_RATE, setIntroPlayback, () => setHasVoice(false));
+      const handle = playSpeech(introWord.simplified, SLOW_SPEECH_RATE, setIntroPlayback);
       autoplayHandle.current = handle;
       setHasVoice(Boolean(handle));
     });
@@ -184,7 +184,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
       if (cancelled || firstHeard.current.has(key) || manuallyPlayed.current.has(key)) return;
       firstHeard.current.add(key);
       if (!ready) { setHasVoice(false); return; }
-      const handle = playSpeech(current.prompt.audioText!, SLOW_SPEECH_RATE, setQuestionPlayback, () => setHasVoice(false));
+      const handle = playSpeech(current.prompt.audioText!, SLOW_SPEECH_RATE, setQuestionPlayback);
       autoplayHandle.current = handle;
       setHasVoice(Boolean(handle));
     });

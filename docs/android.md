@@ -1,28 +1,34 @@
 # Chinish Android
 
-The Capacitor app in `mobile/` loads [chinish.vercel.app](https://chinish.vercel.app)
-over HTTPS. Next.js and its database stay on Vercel; the APK does not bundle or
-export the website. It supports Android 6.0 (API 23) and later with an up-to-date
-Android System WebView. Sign-in uses the same first-party Auth.js cookie session
-as the website and currently offers email/password only.
+The Capacitor app in `mobile/` is a local app: every screen, script and the
+dictionary ship inside the APK, and nothing is loaded from the network at
+start-up. The APK does not request the Internet permission. It supports
+Android 10 (API 29) and later with an up-to-date Android System WebView. The
+website and its database are unchanged and stay the data authority.
 
-When offline, the APK opens a bundled Vietnamese dictionary and HSK 3.0
-vocabulary browser. Search supports Han characters, marked or unmarked pinyin,
-Vietnamese with or without accents, and English. Tap **Thử kết nối lại** to
-return to the online site. Lessons, exams, contributions and the leaderboard
-still need Internet access.
+Available without a network, as a guest:
 
-After deploying `/api/review/offline`, sign in and open the app online to
-download your review cards. Offline ratings use the same FSRS scheduler and
-stay on the device until the app reconnects. Sync sends each rating once, skips
-ratings whose cards changed on another device, and refreshes the local cards.
-Clearing app data also clears any unsynced reviews.
+- Dictionary search by Han characters, marked, numbered or plain pinyin
+  (including pinyin prefixes), Vietnamese with or without accents, and English.
+- Pasted sentences, split into the longest dictionary words.
+- Word pages with meanings, Hán-Việt, HSK level, examples, copy and share.
+- HSK 3.0 vocabulary lists.
+- Review of saved words with the website's FSRS scheduler. Cards live in the
+  app's private `study.sqlite` and are not synced; uninstalling the app or
+  clearing its data deletes them.
 
-Mandarin audio in the app uses the Android text-to-speech engine and needs
-Simplified Chinese voice data on the device. The native plugin needs an updated
-System WebView that supports document-start scripts on the production origin.
-A newly built APK uses native speech once the matching web change is deployed.
-Offline playback requires a downloaded, non-network Simplified Chinese voice.
+Lessons, exams, the leaderboard, contributions and accounts open the website
+in the system browser.
+
+Mandarin audio uses the Android text-to-speech engine with an installed
+Simplified Chinese voice that needs no network. If none is installed, the app
+explains how to download one.
+
+The dictionary is a read-only SQLite file (`dictionary.sqlite`, FTS4 for
+meanings, B-tree indexes for characters and pinyin). `manifest.json` next to it
+records the pack id, SHA-256, sizes, row counts, sources and licences; the app
+shows it under **Thêm › Nguồn dữ liệu**. The same local database produces the
+same file byte for byte.
 
 ## Build
 
@@ -44,8 +50,8 @@ cd android
 
 `pnpm data:offline` writes generated assets under `mobile/www/generated/`; these
 are not checked in. The SQLite database ships compressed inside the APK and
-is extracted into the app cache on first use. The public dictionary sources
-and attribution are listed in [the import log](import-log.md) and the offline
+is extracted into the app's private storage on first use. The public dictionary sources
+and attribution are listed in [the import log](import-log.md) and the
 app's **Nguồn dữ liệu** disclosure. The export excludes user contributions
 and does not read user or review tables.
 

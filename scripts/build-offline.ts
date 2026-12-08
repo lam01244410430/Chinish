@@ -1,5 +1,7 @@
 import "dotenv/config";
-import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { PrismaClient } from "@prisma/client";
@@ -78,7 +80,39 @@ async function buildDictionary() {
   } finally {
     sqlite.close();
   }
-  renameSync(temp, path.join(output, "dictionary.sqlite"));
+  const file = path.join(output, "dictionary.sqlite");
+  renameSync(temp, file);
+  writeManifest(file);
+}
+
+/** Describes the pack that ships in the APK: identity, row counts, sizes and licences. */
+function writeManifest(file: string) {
+  const bytes = readFileSync(file);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const sqlite = new DatabaseSync(file, { readOnly: true });
+  const count = (table: string) => Number((sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n);
+  const rows = { word: count("word"), example: count("example"), hsk: count("hsk") };
+  sqlite.close();
+  const manifest = {
+    id: sha256.slice(0, 12),
+    schema: 1,
+    search: "fts4-unicode61",
+    file: "dictionary.sqlite",
+    sha256,
+    bytes: statSync(file).size,
+    gzipBytes: gzipSync(bytes, { level: 9 }).length,
+    rows,
+    wordSources,
+    exampleSources,
+    importLog: createHash("sha256").update(readFileSync("docs/import-log.md")).digest("hex"),
+    licenses: {
+      "CC-CEDICT, CVDICT, English Wiktionary": "CC BY-SA 4.0",
+      "HSK 3.0 (ivankra/hsk30)": "MIT",
+      "Hán Việt (Phong Phan)": "MIT",
+      "Tatoeba": "CC BY 2.0 FR",
+    },
+  };
+  writeFileSync(path.join(output, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 }
 
 async function main() {

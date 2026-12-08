@@ -1,5 +1,9 @@
 package app.chinish;
 
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -24,6 +28,11 @@ public class ChinishSpeechPlugin extends Plugin {
     private int offlineRequest;
     private String offlineUtterance;
     private OfflineSpeechCallback offlineCallback;
+    private AudioFocusRequest focus;
+
+    private AudioManager audio() {
+        return (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+    }
 
     enum OfflineSpeechResult { SUCCESS, UNAVAILABLE, CANCELLED }
 
@@ -33,6 +42,10 @@ public class ChinishSpeechPlugin extends Plugin {
 
     @Override
     public void load() {
+        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .build();
         engine = new TextToSpeech(getContext(), status -> execute(() -> {
             ready = status == TextToSpeech.SUCCESS;
             if (ready) {
@@ -89,6 +102,13 @@ public class ChinishSpeechPlugin extends Plugin {
         });
     }
 
+    /** Speaks with an installed Mandarin voice only, so it behaves the same with or without a network. */
+    @PluginMethod
+    public void speakLocal(PluginCall call) {
+        speakOffline(call.getString("text", ""), result ->
+            call.resolve(new JSObject().put("status", result.name().toLowerCase(Locale.ROOT))));
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         if (isPlaying(call.getString("id"))) stopPlayback();
@@ -120,6 +140,7 @@ public class ChinishSpeechPlugin extends Plugin {
                     engine.setSpeechRate(1.0f);
                     String utterance = "offline:" + request;
                     if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utterance) == TextToSpeech.SUCCESS) {
+                        audio().requestAudioFocus(focus);
                         offlineUtterance = utterance;
                         offlineCallback = callback;
                         return;
@@ -144,7 +165,10 @@ public class ChinishSpeechPlugin extends Plugin {
         OfflineSpeechCallback callback = offlineCallback;
         offlineUtterance = null;
         offlineCallback = null;
-        if (callback != null) callback.complete(result);
+        if (callback != null) {
+            audio().abandonAudioFocusRequest(focus);
+            callback.complete(result);
+        }
     }
 
     private void stopPlayback() {

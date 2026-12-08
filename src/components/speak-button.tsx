@@ -28,26 +28,22 @@ export function SpeakButton({ text, size = 20, className = "", label, large = fa
 
   function play(rate: number) {
     playingRateRef.current = rate;
-    const unavailable = () => {
-      setNoVoice(true);
-      onUnavailable?.(noVoiceLabel);
-      onPlaybackResult?.(false);
-    };
     const handle = playSpeech(text, rate, (state) => {
       setPlaybackState(state);
       onPlaybackState?.(state);
       if (state.status === "idle") playingRateRef.current = null;
-    }, unavailable);
+    });
     handleRef.current = handle;
     playingRateRef.current = handle ? rate : null;
     setNoVoice(!handle);
     if (!handle) {
-      unavailable();
+      onUnavailable?.(noVoiceLabel);
       const idle = { status: "idle" } as const;
       setPlaybackState(idle);
       onPlaybackState?.(idle);
       playingRateRef.current = null;
-    } else onPlaybackResult?.(true);
+    }
+    onPlaybackResult?.(Boolean(handle));
   }
 
   const buttonClass = `${large

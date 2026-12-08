@@ -16,22 +16,25 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-final class OfflineDictionary {
-    private static final int PAGE_SIZE = 24;
+final class Dictionary {
+    private static final int PAGE_SIZE = 20;
+    private static final int MAX_SENTENCE = 100;
+    private static final int MAX_WORD = 12;
     private static final String COLUMNS = "id,simplified,traditional,pinyin,vi,en,hanviet,pos,level,source";
     private final Context context;
     private SQLiteDatabase db;
 
-    OfflineDictionary(Context context) {
+    Dictionary(Context context) {
         this.context = context;
     }
 
     private SQLiteDatabase database() throws IOException {
         if (db != null) return db;
         long installed = new File(context.getPackageCodePath()).lastModified();
-        File cached = new File(context.getCacheDir(), "dictionary-" + installed + ".sqlite");
+        File folder = context.getNoBackupFilesDir();
+        File cached = new File(folder, "dictionary-" + installed + ".sqlite");
         if (!cached.isFile()) {
-            File temp = File.createTempFile("dictionary-", ".tmp", context.getCacheDir());
+            File temp = File.createTempFile("dictionary-", ".tmp", folder);
             try {
                 try (InputStream in = context.getAssets().open("public/generated/dictionary.sqlite");
                      FileOutputStream out = new FileOutputStream(temp)) {
@@ -40,7 +43,7 @@ final class OfflineDictionary {
                     while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
                 }
                 if (!temp.renameTo(cached)) throw new IOException("Cannot cache offline dictionary");
-                File[] older = context.getCacheDir().listFiles((dir, name) ->
+                File[] older = folder.listFiles((dir, name) ->
                     name.startsWith("dictionary-") && name.endsWith(".sqlite") && !name.equals(cached.getName()));
                 if (older != null) for (File file : older) file.delete();
             } finally {
@@ -51,9 +54,9 @@ final class OfflineDictionary {
         return db;
     }
 
-    synchronized JSONArray search(String raw, int offset) throws IOException, JSONException {
+    synchronized JSONObject search(String raw, int offset) throws IOException, JSONException {
         String query = raw.trim().toLowerCase(Locale.ROOT);
-        if (query.isEmpty() || query.length() > 80) return new JSONArray();
+        if (query.isEmpty() || query.length() > MAX_SENTENCE) return page(new JSONArray());
         String rank;
         List<String> params = new ArrayList<>();
         if (containsHan(query)) {
@@ -67,23 +70,69 @@ final class OfflineDictionary {
             String plain = normalized.replace("u\u0308", "v").replace("u:", "v").replaceAll("[^a-z]", "");
             String numbered = query.replaceAll("\\s+", "");
             String phrase = fold.replaceAll("[^a-z0-9]+", " ").trim();
-            if (phrase.isEmpty()) return new JSONArray();
+            if (phrase.isEmpty()) return page(new JSONArray());
             rank = "SELECT rowid AS doc, 0 AS rank FROM word WHERE numbered=?"
                 + " UNION ALL SELECT rowid, 1 FROM word WHERE plain=?"
                 + " UNION ALL SELECT docid, 2 FROM gloss WHERE gloss MATCH ?";
             params.addAll(Arrays.asList(numbered, plain, "\"" + phrase + "\""));
+            if (plain.length() >= 2) {
+                rank += " UNION ALL SELECT rowid, 3 FROM word WHERE plain>? AND plain<?";
+                params.addAll(Arrays.asList(plain, plain + "{"));
+            }
         }
         params.add(Integer.toString(Math.max(0, offset)));
         String sql = "WITH candidates AS (" + rank + "), ranked AS (SELECT doc, MIN(rank) AS rank FROM candidates GROUP BY doc)"
             + " SELECT " + COLUMNS + " FROM ranked JOIN word ON word.rowid=ranked.doc"
-            + " ORDER BY ranked.rank, coalesce(level, 10), length(simplified), simplified, id LIMIT " + PAGE_SIZE + " OFFSET ?";
-        return rows(sql, params.toArray(new String[0]));
+            + " ORDER BY ranked.rank, coalesce(level, 10), length(simplified), simplified, id LIMIT " + (PAGE_SIZE + 1) + " OFFSET ?";
+        return page(rows(sql, params.toArray(new String[0])));
     }
 
-    synchronized JSONArray level(String level, int offset) throws IOException, JSONException {
-        return rows("SELECT " + COLUMNS + " FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
-            + " ORDER BY simplified, id LIMIT " + PAGE_SIZE + " OFFSET ?",
-            new String[]{level, Integer.toString(Math.max(0, offset))});
+    synchronized JSONObject level(String level, int offset) throws IOException, JSONException {
+        return page(rows("SELECT " + COLUMNS + " FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
+            + " ORDER BY simplified, id LIMIT " + (PAGE_SIZE + 1) + " OFFSET ?",
+            new String[]{level, Integer.toString(Math.max(0, offset))}));
+    }
+
+    private static JSONObject page(JSONArray rows) throws JSONException {
+        boolean more = rows.length() > PAGE_SIZE;
+        if (more) rows.remove(PAGE_SIZE);
+        return new JSONObject().put("words", rows).put("more", more);
+    }
+
+    /** Splits a pasted sentence into the longest dictionary words, keeping unknown spans as typed. */
+    synchronized JSONArray segment(String raw) throws IOException, JSONException {
+        String text = raw.trim();
+        if (text.length() > MAX_SENTENCE) text = text.substring(0, text.offsetByCodePoints(0, text.codePointCount(0, MAX_SENTENCE)));
+        int[] points = text.codePoints().toArray();
+        JSONArray parts = new JSONArray();
+        StringBuilder unknown = new StringBuilder();
+        for (int start = 0; start < points.length;) {
+            JSONObject word = null;
+            int length = 0;
+            if (containsHan(new String(points, start, 1))) {
+                for (length = Math.min(MAX_WORD, points.length - start); length > 0; length--) {
+                    String candidate = new String(points, start, length);
+                    JSONArray found = rows("SELECT " + COLUMNS + " FROM word WHERE simplified=?1 OR traditional=?1"
+                        + " ORDER BY coalesce(level, 10), id LIMIT 1", new String[]{candidate});
+                    if (found.length() > 0) {
+                        word = found.getJSONObject(0);
+                        break;
+                    }
+                }
+            }
+            if (word == null) {
+                unknown.appendCodePoint(points[start++]);
+                continue;
+            }
+            if (unknown.length() > 0) {
+                parts.put(new JSONObject().put("text", unknown.toString()));
+                unknown.setLength(0);
+            }
+            parts.put(new JSONObject().put("text", new String(points, start, length)).put("word", word));
+            start += length;
+        }
+        if (unknown.length() > 0) parts.put(new JSONObject().put("text", unknown.toString()));
+        return parts;
     }
 
     private static boolean containsHan(String text) {

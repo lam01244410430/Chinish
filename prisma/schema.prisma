@@ -386,7 +386,6 @@ model ReviewLog {
   elapsedDays   Int        @map("elapsed_days")
   scheduledDays Int        @map("scheduled_days")
   reviewedAt    DateTime   @map("reviewed_at")
-  resultingDue  DateTime?  @map("resulting_due")
 
   @@index([userId, reviewedAt])
   @@map("review_log")

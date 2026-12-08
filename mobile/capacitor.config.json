@@ -2,10 +2,6 @@
   "appId": "app.chinish",
   "appName": "Chinish",
   "webDir": "www",
-  "server": {
-    "url": "https://chinish.vercel.app",
-    "cleartext": false
-  },
   "android": {
     "webContentsDebuggingEnabled": false
   }

@@ -26,97 +26,61 @@ export type PlaybackState =
   | { status: "playing"; range: { start: number; end: number } | null };
 export type PlaybackHandle = { stop(): void };
 
-type NativeSpeech = {
-  isAvailable(options: Record<string, never>): Promise<{ available: boolean }>;
-  speak(options: { text: string; rate: number }, callback: (event?: { status: string; start?: number; end?: number }) => void): string | undefined;
-  stop(options: { id: string }): Promise<void>;
-};
+let active: { onState: (state: PlaybackState) => void } | null = null;
 
-function androidSpeech() {
-  if (typeof window === "undefined") return;
-  const { Capacitor } = window as Window & {
-    Capacitor?: { getPlatform?: () => string; Plugins?: { ChinishSpeech?: NativeSpeech } };
-  };
-  if (Capacitor?.getPlatform?.() === "android") return Capacitor.Plugins?.ChinishSpeech;
-}
-
-let active: PlaybackHandle | null = null;
-
-export function stopSpeech() {
-  active?.stop();
-}
-
-function playback(onState: (state: PlaybackState) => void, cancel: () => void) {
-  stopSpeech();
-  const finish = () => {
-    if (active !== handle) return false;
-    active = null;
-    onState({ status: "idle" });
-    return true;
-  };
-  const handle: PlaybackHandle = {
-    stop() {
-      if (finish()) cancel();
-    },
-  };
-  active = handle;
-  return {
-    handle,
-    finish,
-    playing(range: Extract<PlaybackState, { status: "playing" }>["range"]) {
-      if (active === handle) onState({ status: "playing", range });
-    },
-  };
-}
-
-function rangeFor(text: string, start = -1, end = -1) {
-  return Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start < end && end <= text.length
-    ? { start, end }
-    : null;
-}
-
-export function playSpeech(text: string, rate: number, onState: (state: PlaybackState) => void, onUnavailable?: () => void): PlaybackHandle | null {
-  const native = androidSpeech();
-  if (native) {
-    let id: string | undefined;
-    const owner = playback(onState, () => {
-      if (id) void native.stop({ id }).catch(() => {});
-    });
-    id = native.speak({ text, rate }, (event) => {
-      if (event?.status === "started") owner.playing(null);
-      else if (event?.status === "range") owner.playing(rangeFor(text, event.start, event.end));
-      else if (owner.finish() && event?.status !== "ended") onUnavailable?.();
-    });
-    if (id) return owner.handle;
-    owner.finish();
-    return null;
-  }
+export function playSpeech(text: string, rate: number, onState: (state: PlaybackState) => void): PlaybackHandle | null {
   const voice = zhVoice();
   if (!voice) return null;
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;
   u.rate = rate;
-  const owner = playback(onState, () => window.speechSynthesis.cancel());
-  u.onstart = () => owner.playing(null);
-  u.onboundary = ({ charIndex, charLength }) => {
-    owner.playing(Number.isInteger(charLength) ? rangeFor(text, charIndex, charIndex + charLength) : null);
+  if (active) {
+    const previous = active;
+    active = null;
+    previous.onState({ status: "idle" });
+    window.speechSynthesis.cancel();
+  }
+  const owner = { onState };
+  const handle: PlaybackHandle = {
+    stop() {
+      if (active !== owner) return;
+      active = null;
+      onState({ status: "idle" });
+      window.speechSynthesis.cancel();
+    },
   };
-  u.onend = owner.finish;
-  u.onerror = owner.finish;
+  active = owner;
+  u.onstart = () => {
+    if (active === owner) onState({ status: "playing", range: null });
+  };
+  u.onboundary = (event) => {
+    if (active !== owner) return;
+    const { charIndex, charLength } = event;
+    const valid = Number.isInteger(charIndex) && charIndex >= 0 && charIndex < text.length
+      && Number.isInteger(charLength) && charLength > 0 && charIndex + charLength <= text.length;
+    onState({ status: "playing", range: valid ? { start: charIndex, end: charIndex + charLength } : null });
+  };
+  const finish = () => {
+    if (active !== owner) return;
+    active = null;
+    onState({ status: "idle" });
+  };
+  u.onend = finish;
+  u.onerror = finish;
   window.speechSynthesis.speak(u);
-  return owner.handle;
+  return handle;
 }
 
-/** Returns false if playback cannot be requested. Calls onStart only when audio begins. */
-export function speak(text: string, rate = NORMAL_SPEECH_RATE, onStart?: () => void, onUnavailable?: () => void): boolean {
+/** Speaks Chinese text with the browser voice. Returns false when no Chinese voice exists. */
+export function speak(text: string, rate = NORMAL_SPEECH_RATE, onStart?: () => void): boolean {
   let started = false;
   return Boolean(playSpeech(text, rate, (state) => {
     if (state.status === "playing" && !started) {
       started = true;
       onStart?.();
     }
-  }, onUnavailable));
+  }));
 }
 
 export function glyphHighlight(text: string, state: PlaybackState): { text: string; active: boolean }[] {
@@ -132,8 +96,6 @@ export function glyphHighlight(text: string, state: PlaybackState): { text: stri
 
 /** Voices load asynchronously in some browsers; resolves once the list is known. */
 export function voicesReady(): Promise<boolean> {
-  const native = androidSpeech();
-  if (native) return native.isAvailable({}).then(({ available }) => available, () => false);
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return resolve(false);
     if (window.speechSynthesis.getVoices().length) return resolve(Boolean(zhVoice()));

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { glyphHighlight, playSpeech, speak, stopSpeech, voicesReady, type PlaybackHandle, type PlaybackState } from "@/lib/speech";
+import { glyphHighlight, playSpeech, speak, type PlaybackHandle, type PlaybackState } from "@/lib/speech";
 
 type TestUtterance = {
   text: string;
@@ -124,79 +124,5 @@ describe("speech playback", () => {
     window.speechSynthesis.getVoices = () => [];
     expect(playSpeech("你好", 1, vi.fn())).toBeNull();
     expect(utterances).toHaveLength(0);
-  });
-});
-
-describe("Android speech playback", () => {
-  type Event = { status: string; start?: number; end?: number };
-  let events: Array<(event?: Event) => void>;
-  let isAvailable: ReturnType<typeof vi.fn>;
-  let nativeSpeak: ReturnType<typeof vi.fn>;
-  let nativeStop: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    events = [];
-    isAvailable = vi.fn(async () => ({ available: true }));
-    nativeSpeak = vi.fn((_options: unknown, callback: (event?: Event) => void) => String(events.push(callback)));
-    nativeStop = vi.fn(async () => {});
-    vi.stubGlobal("window", {
-      Capacitor: {
-        getPlatform: () => "android",
-        Plugins: { ChinishSpeech: { isAvailable, speak: nativeSpeak, stop: nativeStop } },
-      },
-    });
-  });
-
-  afterEach(() => {
-    stopSpeech();
-    vi.unstubAllGlobals();
-  });
-
-  it("finds the Android Mandarin voice without a browser speech API", async () => {
-    await expect(voicesReady()).resolves.toBe(true);
-    isAvailable.mockResolvedValue({ available: false });
-    await expect(voicesReady()).resolves.toBe(false);
-  });
-
-  it("plays at the requested rate and highlights only the reported range", () => {
-    const onState = vi.fn();
-    expect(playSpeech("你好", 0.5, onState)).not.toBeNull();
-    expect(nativeSpeak).toHaveBeenCalledWith({ text: "你好", rate: 0.5 }, expect.any(Function));
-    expect(onState).not.toHaveBeenCalled();
-    events[0]!({ status: "started" });
-    events[0]!({ status: "range", start: 1, end: 2 });
-    events[0]!({ status: "ended" });
-    expect(onState.mock.calls).toEqual([
-      [{ status: "playing", range: null }],
-      [{ status: "playing", range: { start: 1, end: 2 } }],
-      [{ status: "idle" }],
-    ]);
-  });
-
-  it("counts an exam play at real start and not on a failed native request", () => {
-    const heard = vi.fn();
-    const unavailable = vi.fn();
-    expect(speak("你好", 1, heard, unavailable)).toBe(true);
-    expect(heard).not.toHaveBeenCalled();
-    events[0]!({ status: "error" });
-    expect(heard).not.toHaveBeenCalled();
-    expect(unavailable).toHaveBeenCalledOnce();
-    speak("你好", 1, heard, unavailable);
-    events[1]!({ status: "started" });
-    events[1]!({ status: "range", start: 0, end: 2 });
-    expect(heard).toHaveBeenCalledOnce();
-  });
-
-  it("stops the correct native request and ignores late callbacks", () => {
-    const first = playSpeech("一", 1, vi.fn());
-    const onState = vi.fn();
-    playSpeech("二", 1, onState);
-    expect(nativeStop).toHaveBeenCalledWith({ id: "1" });
-    first?.stop();
-    events[0]!({ status: "started" });
-    expect(onState).not.toHaveBeenCalled();
-    stopSpeech();
-    expect(nativeStop.mock.calls).toEqual([[{ id: "1" }], [{ id: "2" }]]);
-    expect(onState).toHaveBeenCalledWith({ status: "idle" });
   });
 });

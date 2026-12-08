@@ -1,7 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { LeaderboardVisibility } from "@/components/leaderboard-visibility";
-import { SignOutForm } from "@/components/sign-out-form";
 import { requireUserPage } from "@/lib/session";
 import { signOut } from "@/server/auth";
 import { db } from "@/server/db";
@@ -24,13 +23,14 @@ export default async function ProfilePage() {
           <LocaleSwitch label={t("profile.language")} />
         </div>
         <LeaderboardVisibility initialVisible={user.showOnLeaderboard} />
-        <SignOutForm
+        <form
           action={async () => {
             "use server";
             await signOut({ redirectTo: "/" });
           }}
-          label={t("profile.signOut")}
-        />
+        >
+          <button type="submit" className="btn btn-ghost">{t("profile.signOut")}</button>
+        </form>
       </div>
     </div>
   );
