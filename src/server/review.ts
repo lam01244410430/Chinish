@@ -137,30 +137,32 @@ export async function syncOfflineRating(userId: string, event: OfflineRating, no
   const stale = { status: "conflict" } as const;
 
   return db.$transaction(async (tx) => {
-    if (await tx.reviewLog.findFirst({ where: seen, select: { id: true } })) return applied;
+    const alreadyApplied = () => tx.reviewLog.findFirst({ where: seen, select: { id: true } });
+    const conflictOrRetry = async () => (await alreadyApplied()) ? applied : stale;
+    if (await alreadyApplied()) return applied;
     const card = await tx.reviewCard.findFirst({ where: { id: event.cardId, userId } });
-    if (!card) return stale;
+    if (!card) return conflictOrRetry();
     if (event.previousRequest) {
       const prior = await tx.reviewLog.findFirst({
         where: { id: offlineLogId(userId, event.previousRequest), cardId: card.id, userId },
         select: { reviewedAt: true, resultingDue: true },
       });
-      if (!prior || card.reps !== event.previousReps || card.lastReview?.getTime() !== prior.reviewedAt.getTime()) return stale;
-      if (card.due.getTime() !== (prior.resultingDue ?? event.previousDue).getTime()) return stale;
-      if (!event.previousReview || event.reviewedAt <= event.previousReview) return stale;
+      if (!prior || card.reps !== event.previousReps || card.lastReview?.getTime() !== prior.reviewedAt.getTime()) return conflictOrRetry();
+      if (card.due.getTime() !== (prior.resultingDue ?? event.previousDue).getTime()) return conflictOrRetry();
+      if (!event.previousReview || event.reviewedAt <= event.previousReview) return conflictOrRetry();
     } else if (card.lastReview?.getTime() !== event.previousReview?.getTime()
-      || card.due.getTime() !== event.previousDue.getTime()) return stale;
+      || card.due.getTime() !== event.previousDue.getTime()) return conflictOrRetry();
     const reviewedAt = new Date(Math.min(now.getTime(), Math.max(
       event.downloadedAt.getTime(), event.reviewedAt.getTime(), card.lastReview?.getTime() ?? 0,
     )));
-    if (card.lastReview && (reviewedAt < card.lastReview || (!event.previousRequest && reviewedAt <= card.lastReview))) return stale;
+    if (card.lastReview && (reviewedAt < card.lastReview || (!event.previousRequest && reviewedAt <= card.lastReview))) return conflictOrRetry();
 
     const next = rate(stateOf(card), event.rating, reviewedAt);
     const { count } = await tx.reviewCard.updateMany({
       where: cardVersion(card),
       data: next,
     });
-    if (!count) return await tx.reviewLog.findFirst({ where: seen, select: { id: true } }) ? applied : stale;
+    if (!count) return conflictOrRetry();
     await tx.reviewLog.create({ data: { id, ...logData(card, next, event.rating, reviewedAt), resultingDue: next.due } });
     await recordActivity(tx, userId, 0, now);
     return applied;
