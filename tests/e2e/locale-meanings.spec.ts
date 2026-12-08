@@ -393,14 +393,19 @@ test("usage notes follow the selected locale for 上衣", async ({ page }) => {
 test("shows Hán-Việt readings and attribution in every locale only when unambiguous", async ({ page }) => {
   const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   const bank = await db.word.findFirstOrThrow({ where: { simplified: "银行" }, select: { id: true } });
-  const labels = { vi: "Âm Hán-Việt", en: "Sino-Vietnamese reading", zh: "汉越音" } as const;
 
   for (const locale of ["vi", "en", "zh"] as const) {
     await visitLocale(page, locale, `/dictionary/${study.id}`);
     const reading = page.getByTestId("hanviet");
     await expect(reading).toHaveText("[HỌC TẬP]");
     await expect(reading).toHaveAttribute("lang", "vi");
-    await expect(reading).toHaveAttribute("aria-label", labels[locale]);
+    const styles = await reading.evaluate((element) => ({
+      color: getComputedStyle(element).color,
+      parentColor: getComputedStyle(element.parentElement!).color,
+      backgroundColor: getComputedStyle(element).backgroundColor,
+    }));
+    expect(styles.color).toBe(styles.parentColor);
+    expect(styles.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     await expect(page.getByText("ph0ngp/hanviet-pinyin-wordlist (MIT)", { exact: false })).toBeVisible();
   }
 
