@@ -135,11 +135,15 @@ public class MainActivity extends BridgeActivity {
                 popup.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView popupView, WebResourceRequest request) {
-                        if (request.isForMainFrame()) {
-                            route(view, request.getUrl().toString());
-                            view.removeCallbacks(dispose);
-                            view.post(dispose);
-                        }
+                        if (request.isForMainFrame()) return shouldOverrideUrlLoading(popupView, request.getUrl().toString());
+                        return true;
+                    }
+
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView popupView, String url) {
+                        route(view, url);
+                        view.removeCallbacks(dispose);
+                        view.post(dispose);
                         return true;
                     }
                 });
@@ -174,9 +178,13 @@ public class MainActivity extends BridgeActivity {
             offlinePage.setWebViewClient(new WebViewClient() {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView fallback, WebResourceRequest request) {
-                    if (request.isForMainFrame() && RETRY_URL.equals(request.getUrl().toString())) {
-                        view.reload();
-                    }
+                    if (request.isForMainFrame()) return shouldOverrideUrlLoading(fallback, request.getUrl().toString());
+                    return true;
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView fallback, String url) {
+                    if (RETRY_URL.equals(url)) view.reload();
                     return true;
                 }
             });
