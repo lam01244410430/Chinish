@@ -25,11 +25,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 final class OfflineApp {
     private static final String ENTRY = "https://appassets.androidplatform.net/assets/public/index.html";
     private static final String RETRY = "chinish-retry://reload";
+    private static final Pattern SESSION_COOKIE = Pattern.compile(
+        "(?:^|;\\s*)(?:__Secure-)?authjs\\.session-token(?:\\.\\d+)?=[^;\\s]+");
     private final MainActivity activity;
     private final WebView page;
     private final OfflineDictionary dictionary;
@@ -123,13 +126,13 @@ final class OfflineApp {
     }
 
     private void review(String id, String payload) {
-        if (!connected(activity)) {
-            deliver(id, 0, "");
+        String cookies = sessionCookies();
+        if (!hasSessionCookie(cookies)) {
+            deliver(id, 401, "");
             return;
         }
-        String cookies = CookieManager.getInstance().getCookie(reviewEndpoint.toString());
-        if (cookies == null || cookies.isEmpty()) {
-            deliver(id, 401, "");
+        if (!connected(activity)) {
+            deliver(id, 0, "");
             return;
         }
         HttpURLConnection connection = null;
@@ -169,10 +172,22 @@ final class OfflineApp {
         }
     }
 
+    private String sessionCookies() {
+        return CookieManager.getInstance().getCookie(reviewEndpoint.toString());
+    }
+
+    static boolean hasSessionCookie(String cookies) {
+        return cookies != null && SESSION_COOKIE.matcher(cookies).find();
+    }
+
     private final class LocalApi {
         private final WebView onlinePage;
 
         LocalApi(WebView onlinePage) { this.onlinePage = onlinePage; }
+
+        @JavascriptInterface public boolean hasSession() {
+            return hasSessionCookie(sessionCookies());
+        }
 
         @JavascriptInterface public String search(String query, int offset) {
             try { return dictionary.search(query, offset).toString(); }

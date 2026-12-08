@@ -31,6 +31,25 @@
     return state.current ? state.queues["account:" + state.current] : null;
   }
 
+  function retainAccount(account) {
+    if (state.current !== account) showing = null;
+    let changed = state.current !== account;
+    state.current = account;
+    for (const key of Object.keys(state.queues)) {
+      if (account && key === "account:" + account) continue;
+      const old = state.queues[key];
+      if (!old.pending.length) {
+        delete state.queues[key];
+        changed = true;
+      } else if (old.cards.length) {
+        old.cards = [];
+        old.conflicts = 0;
+        changed = true;
+      }
+    }
+    if (changed) save();
+  }
+
   function request(method, value) {
     return new Promise((resolve) => {
       const id = String(++serial);
@@ -52,6 +71,11 @@
   };
 
   async function sync(manual = false) {
+    if (!api.hasSession()) {
+      retainAccount(null);
+      if (view().tab === "review") render();
+      return;
+    }
     if (syncing) return;
     syncing = true;
     try {
@@ -60,6 +84,10 @@
         const event = cached && cached.pending[0];
         if (event) {
           const upload = await request("review", JSON.stringify(event));
+          if (!api.hasSession()) {
+            retainAccount(null);
+            break;
+          }
           if (upload.status === 200 || upload.status === 400) {
             if (upload.status === 400 || upload.data.status === "conflict") cached.conflicts++;
             cached.pending.shift();
@@ -72,25 +100,18 @@
           }
         }
         const result = await request("review", "");
-        if (result.status === 401) {
-          state.current = null;
-          showing = null;
-          save();
+        if (result.status === 401 || !api.hasSession()) {
+          retainAccount(null);
         } else if (result.status === 200) {
           const { account, cards } = result.data;
           const key = "account:" + account;
           const previous = state.queues[key];
-          if (state.current !== account) showing = null;
-          if (state.current !== account && previous && previous.pending.length) {
-            state.current = account;
-            save();
+          const switched = state.current !== account;
+          retainAccount(account);
+          if (switched && previous && previous.pending.length) {
             continue;
           }
-          state.current = account;
           if (!previous || (!showing && !previous.pending.length)) {
-            for (const other of Object.keys(state.queues)) {
-              if (other !== key && !state.queues[other].pending.length) delete state.queues[other];
-            }
             state.queues[key] = { cards, pending: [], conflicts: previous ? previous.conflicts : 0 };
             save();
           }
@@ -241,6 +262,7 @@
   }
 
   function review(panel) {
+    if (!api.hasSession()) retainAccount(null);
     const cached = queue();
     panel.append(button(m.sync, () => sync(true)));
     if (syncMessage) panel.append(el("p", syncMessage, "muted"));
@@ -324,6 +346,7 @@
   addEventListener("popstate", () => { showing = null; render(); });
   addEventListener("online", () => sync());
   window.refreshOfflineReview = () => sync();
+  retainAccount(api.hasSession() ? state.current : null);
   render();
   sync();
   setInterval(() => sync(), 30000);
