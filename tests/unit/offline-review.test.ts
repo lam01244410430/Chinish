@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/review/offline/route";
 import { db } from "@/server/db";
-import { rateCard, saveWord } from "@/server/review";
+import { addCard, rateCard, saveWord } from "@/server/review";
 import { newCard, rate } from "@/server/srs";
 
 const identity = vi.hoisted(() => ({ userId: null as string | null }));
@@ -111,7 +111,7 @@ it("credits the sync day for streaks and clamps the review timestamp", async () 
   expect(await db.reviewLog.findFirst({ where: { cardId: future!.id } })).toMatchObject({ reviewedAt: today });
 });
 
-it("applies a chain on one card even when clamping changes its intermediate version", async () => {
+it.each([false, true])("checks the server-produced due date in a clamped chain (lesson rescheduled: %s)", async (rescheduled) => {
   const account = await createTestUser();
   identity.userId = account;
   const word = await db.word.findFirstOrThrow({ where: { simplified: "你好" } });
@@ -133,6 +133,14 @@ it("applies a chain on one card even when clamping changes its intermediate vers
   };
   expect(await (await send(second)).json()).toEqual({ status: "conflict" });
   expect(await (await send(first)).json()).toEqual({ status: "applied" });
+  if (rescheduled) {
+    await addCard(db, account, word.id, "lesson_fail", hour(2));
+    expect(await (await send(second)).json()).toEqual({ status: "conflict" });
+    expect(await db.reviewCard.findUniqueOrThrow({ where: { id: initial.id } }))
+      .toMatchObject({ due: hour(2), lastReview: hour(2), reps: 1 });
+    expect(await db.reviewLog.count({ where: { cardId: initial.id } })).toBe(1);
+    return;
+  }
   expect(await (await send(second)).json()).toEqual({ status: "applied" });
   expect(await (await send(second)).json()).toEqual({ status: "applied" });
   expect(await db.reviewCard.findUniqueOrThrow({ where: { id: initial.id } }))

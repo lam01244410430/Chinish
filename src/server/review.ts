@@ -143,9 +143,10 @@ export async function syncOfflineRating(userId: string, event: OfflineRating, no
     if (event.previousRequest) {
       const prior = await tx.reviewLog.findFirst({
         where: { id: offlineLogId(userId, event.previousRequest), cardId: card.id, userId },
-        select: { reviewedAt: true },
+        select: { reviewedAt: true, resultingDue: true },
       });
       if (!prior || card.reps !== event.previousReps || card.lastReview?.getTime() !== prior.reviewedAt.getTime()) return stale;
+      if (card.due.getTime() !== (prior.resultingDue ?? event.previousDue).getTime()) return stale;
       if (!event.previousReview || event.reviewedAt <= event.previousReview) return stale;
     } else if (card.lastReview?.getTime() !== event.previousReview?.getTime()
       || card.due.getTime() !== event.previousDue.getTime()) return stale;
@@ -160,7 +161,7 @@ export async function syncOfflineRating(userId: string, event: OfflineRating, no
       data: next,
     });
     if (!count) return await tx.reviewLog.findFirst({ where: seen, select: { id: true } }) ? applied : stale;
-    await tx.reviewLog.create({ data: { id, ...logData(card, next, event.rating, reviewedAt) } });
+    await tx.reviewLog.create({ data: { id, ...logData(card, next, event.rating, reviewedAt), resultingDue: next.due } });
     await recordActivity(tx, userId, 0, now);
     return applied;
   });
