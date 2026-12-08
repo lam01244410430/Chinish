@@ -162,10 +162,10 @@ HSK POS arrays remain raw HSK codes and are not mixed with canonical keys.
 
 ## Tatoeba examples
 
-- Selected Mandarin sentences: 3716 (667 direct cmn→vie, 3049 via cmn→eng→vie).
-- Pinyin alignment: 3623 aligned; 93 use run-based fallback.
+- Selected Mandarin sentences: 3714 (667 direct cmn→vie, 3047 via cmn→eng→vie).
+- Pinyin alignment: 3621 aligned; 93 use run-based fallback.
 - Words with examples: 3956; HSK words with examples: 2629.
-- Attachments: 20712 before the per-word cap, 9881 after the cap of 10.
+- Attachments: 20711 before the per-word cap, 9881 after the cap of 10.
 - Matching-word ties use ascending word ID order for deterministic TypeScript results; source-file-order prototype assignments can differ.
 
 | HSK band | Words with examples | Words in band |

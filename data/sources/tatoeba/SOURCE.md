@@ -5,6 +5,7 @@
 - Selected sentences: 3716 (667 direct cmn→vie, 3049 via cmn→eng→vie)
 - Subset: `examples.tsv.gz`, one row per selected Mandarin sentence; columns are `cmn_id, cmn_text, cmn_author, hans, latn, vie_id, vie_text, vie_author, via_eng_id, eng_id, eng_text, eng_author`.
 - Hans transcription: `hans` is normalized with `OpenCC.Converter({ from: "t", to: "cn" })` from `opencc-js@1.4.2`; `cmn_text` remains unchanged.
+- Manually reviewed annotation errors are excluded at import via `excluded-sentences.tsv`.
 - Inputs: the seven exports consumed by the Python prototype. The feature brief says eight, but lists and uses seven.
 - Rebuild with `pnpm data:tatoeba`; the script uses `TATOEBA_CACHE_DIR` when set and otherwise downloads the exports.
 - Decompression uses Python 3's standard-library `bz2` module.
