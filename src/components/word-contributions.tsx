@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ThumbsDown, ThumbsUp, UserRound, Reply, ChevronDown } from "lucide-react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ThumbsDown, ThumbsUp, UserRound, Reply } from "lucide-react";
+import { useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ClientApiError } from "@/lib/api";
 import type { OwnContributionStatus, PublicContribution } from "@/server/contributions";
+import { SectionHeading, WordDetailSectionCollapseContext } from "./word-detail";
 import { TonePinyin } from "./tone-pinyin";
 
 type Kind = "COMMENT" | "MEANING" | "EXAMPLE";
@@ -76,18 +77,21 @@ function ContributionItem({ item, wordId, signedIn, isReply = false, replies, re
   );
 }
 
-export function WordContributions({ wordId, initialItems, initialCursor, initialTotal, ownStatuses, signedIn, collapsed = false, onToggleCollapse, collapseLabel = "Collapse", expandLabel = "Expand" }: {
+export function WordContributions({ wordId, initialItems, initialCursor, initialTotal, ownStatuses, signedIn }: {
   wordId: string;
   initialItems: PublicContribution[];
   initialCursor: string | null;
   initialTotal: number;
   ownStatuses: OwnContributionStatus[];
   signedIn: boolean;
-  collapsed?: boolean;
-  onToggleCollapse?: () => void;
-  collapseLabel?: string;
-  expandLabel?: string;
 }) {
+  const sectionCollapse = useContext(WordDetailSectionCollapseContext);
+  const [localCollapsed, setLocalCollapsed] = useState(false);
+  const collapsed = sectionCollapse?.isCollapsed("contributions") ?? localCollapsed;
+  const onToggleCollapse = () => {
+    if (sectionCollapse) sectionCollapse.toggleSection("contributions");
+    else setLocalCollapsed((current) => !current);
+  };
   const t = useTranslations("contributions");
   const locale = useLocale();
   const router = useRouter();
@@ -305,15 +309,9 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
     status === "PENDING" ? parentId ? t("status_pending_reply") : t("status_pending") : status === "APPROVED" ? t("status_approved") : status === "REJECTED" ? t("status_rejected") : t("status_hidden");
 
   return (
-    <section id="contributions" tabIndex={-1} className="card space-y-4 p-4 sm:p-6" aria-label={t("title")}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-bold">{t("titleCount", { count: total })}</h2>
-        <button type="button" className="btn btn-ghost h-9 min-h-9 w-9 !p-0" aria-expanded={!collapsed} aria-controls="contributions-content"
-          aria-label={collapsed ? expandLabel : collapseLabel} title={collapsed ? expandLabel : collapseLabel} onClick={onToggleCollapse}>
-          <ChevronDown size={18} className={`transition-transform ${collapsed ? "" : "rotate-180"}`} />
-        </button>
-      </div>
-      <div id="contributions-content" hidden={collapsed}>
+    <section id="contributions" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("title")}>
+      <SectionHeading id="contributions" label={t("title")} count={total} expanded={!collapsed} onToggle={onToggleCollapse} />
+      <div id="contributions-content" hidden={collapsed} className="ml-1 border-l-2 border-line pl-4">
       <p className="text-sm text-muted">{t("communityNote")}</p>
 
       {ownStatuses.length > 0 && (

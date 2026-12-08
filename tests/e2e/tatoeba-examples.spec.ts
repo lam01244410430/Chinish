@@ -5,6 +5,9 @@ import path from "node:path";
 const db = new PrismaClient();
 const screenshotDir = process.env.TATOEBA_SCREENSHOT_DIR;
 let studyId = "";
+let helloId = "";
+let catId = "";
+let youngerBrotherId = "";
 let longChangId = "";
 let longZhangId = "";
 let leId = "";
@@ -17,6 +20,9 @@ test.beforeAll(async () => {
       select: { id: true },
     })).id;
   studyId = await findWordId("学习", "xue2 xi2");
+  helloId = await findWordId("你好", "ni3 hao3");
+  catId = await findWordId("猫", "mao1");
+  youngerBrotherId = await findWordId("弟弟", "di4 di5");
   longChangId = await findWordId("长", "chang2");
   longZhangId = await findWordId("长", "zhang3");
   leId = await findWordId("了", "le5");
@@ -69,7 +75,55 @@ test("学习 examples appear under a matching Vietnamese meaning with pinyin and
   await expectNoAttribution(example);
   await example.scrollIntoViewIfNeeded();
   await capture(page, "learning-example-1568x880.png");
-  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]').first()).toContainText("學習");
+  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]')).toHaveCount(0);
+});
+
+test("你好 examples use only simplified Chinese text", async ({ page }) => {
+  await visitWord(page, "vi", helloId);
+  await expect(tatoebaExample(page)).toBeVisible();
+  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hans"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]')).toHaveCount(0);
+  await expect(page.getByTestId("tatoeba-example").filter({ hasText: "你好嗎？" })).toHaveCount(0);
+});
+
+test("excludes reviewed Tatoeba annotation errors and keeps the corrected twins", async ({ page }) => {
+  const correctCat = await db.example.findFirst({
+    where: { wordId: catId, sourceRef: { contains: "cmn#4869866" } },
+    select: { textZh: true, pinyin: true, translationVi: true },
+  });
+  const excludedCat = await db.example.findFirst({
+    where: { wordId: catId, sourceRef: { contains: "cmn#4878929" } },
+    select: { id: true },
+  });
+  expect(correctCat).toMatchObject({
+    textZh: "我有两只猫。",
+    pinyin: "Wǒ yǒu liǎng zhī māo.",
+    translationVi: "Tôi có hai con mèo.",
+  });
+  expect(excludedCat).toBeNull();
+
+  await visitWord(page, "vi", catId);
+  const catExample = page.getByTestId("tatoeba-example").filter({ hasText: "Tôi có hai con mèo." });
+  await expect(catExample).toBeVisible();
+  await expect(catExample).toContainText("zhī māo");
+  await expect(page.getByTestId("tatoeba-example").filter({ hasText: "zhǐ māo" })).toHaveCount(0);
+
+  const correctBrother = await db.example.findFirst({
+    where: { wordId: youngerBrotherId, sourceRef: { contains: "cmn#1178261" } },
+    select: { textZh: true, translationVi: true },
+  });
+  const excludedBrother = await db.example.findFirst({
+    where: { wordId: youngerBrotherId, sourceRef: { contains: "cmn#502869" } },
+    select: { id: true },
+  });
+  expect(correctBrother).toMatchObject({
+    textZh: "我弟弟在看电视。",
+    translationVi: "Em trai của tôi đang xem ti vi",
+  });
+  expect(excludedBrother).toBeNull();
+
+  await visitWord(page, "vi", youngerBrotherId);
+  await expect(page.getByTestId("tatoeba-example").filter({ hasText: "Em trai của tôi đang xem ti vi" })).toBeVisible();
 });
 
 test("examples use localized English and Chinese display behavior", async ({ page }) => {

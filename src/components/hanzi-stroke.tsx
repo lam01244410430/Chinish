@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type HanziWriter from "hanzi-writer";
 
 /** Stroke-order animation and tracing practice for one character (data: Make Me a Hanzi). */
-export function HanziStroke({ char, size = 160, autoAnimate = false, showMetadata = false }: { char: string; size?: number; autoAnimate?: boolean; showMetadata?: boolean }) {
+export function HanziStroke({ char, size = 160, autoAnimate = false, showMetadata = false, controlsFullWidth = false }: { char: string; size?: number; autoAnimate?: boolean; showMetadata?: boolean; controlsFullWidth?: boolean }) {
   const t = useTranslations("word");
   const box = useRef<HTMLDivElement>(null);
   const writer = useRef<HanziWriter | null>(null);
@@ -84,7 +84,7 @@ export function HanziStroke({ char, size = 160, autoAnimate = false, showMetadat
   };
 
   return (
-    <div className="inline-flex flex-col items-center gap-2">
+    <div className={`${controlsFullWidth ? "flex w-full" : "inline-flex"} flex-col items-center gap-2`}>
       {showMetadata && metadata && <div className="text-center text-sm text-muted">
         <p>{t("strokeCount", { n: metadata.strokes })}</p>
       </div>}
@@ -111,9 +111,9 @@ export function HanziStroke({ char, size = 160, autoAnimate = false, showMetadat
         )}
       </div>
       {state === "ready" && (
-        <div className="flex gap-2">
-          <button type="button" onClick={animate} className="btn btn-ghost min-h-11 px-2.5 text-xs"><Play size={14} />{t("animate")}</button>
-          <button type="button" onClick={practice} className={`btn min-h-11 px-2.5 text-xs ${mode === "practice" ? "btn-jade" : "btn-ghost"}`}><Pencil size={14} />{t("practice")}</button>
+        <div className={`flex gap-2 ${controlsFullWidth ? "w-full" : ""}`}>
+          <button type="button" onClick={animate} className={`btn btn-ghost min-h-11 text-xs ${controlsFullWidth ? "min-w-0 flex-1 justify-center whitespace-nowrap px-2" : "px-2.5"}`}><Play size={14} />{t("animate")}</button>
+          <button type="button" onClick={practice} className={`btn min-h-11 text-xs ${controlsFullWidth ? "min-w-0 flex-1 justify-center whitespace-nowrap px-2" : "px-2.5"} ${mode === "practice" ? "btn-jade" : "btn-ghost"}`}><Pencil size={14} />{t("practice")}</button>
         </div>
       )}
       <p className="min-h-4 text-xs text-muted" role="status">
