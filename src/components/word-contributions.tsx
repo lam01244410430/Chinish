@@ -313,7 +313,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
           <ChevronDown size={18} className={`transition-transform ${collapsed ? "" : "rotate-180"}`} />
         </button>
       </div>
-      <div id="contributions-content" hidden={collapsed}>
+      <div id="contributions-content" hidden={collapsed} className="ml-1 border-l-2 border-line pl-4">
       <p className="text-sm text-muted">{t("communityNote")}</p>
 
       {ownStatuses.length > 0 && (

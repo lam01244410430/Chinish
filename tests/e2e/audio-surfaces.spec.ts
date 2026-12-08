@@ -105,7 +105,7 @@ test("dictionary title, example, and relation use one-click normal playback", as
     const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
     u.onboundary?.({ charIndex: 4, charLength: 1 });
   });
-  await expect(exampleHan.locator("mark .speech-glyph[data-active='true']")).toHaveCount(1);
+  await expect(exampleHan.locator("[data-testid='example-word-highlight'] .speech-glyph[data-active='true']")).toHaveCount(1);
   await page.evaluate(() => {
     const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;
     u.onboundary?.({ charIndex: 2, charLength: 1 });
@@ -156,6 +156,7 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
 
   const link = card.locator("a");
   const targetUrl = new URL((await link.getAttribute("href"))!, page.url()).href;
+  await link.scrollIntoViewIfNeeded();
   const center = await link.locator(".hanzi").evaluate((hanzi) => {
     const rect = hanzi.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
