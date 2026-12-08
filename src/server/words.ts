@@ -5,9 +5,7 @@ import type { WordDetail, WordSummary } from "./types";
 import { hanVietReading } from "@/lib/hanviet";
 import { hasHan } from "@/lib/pinyin";
 import { sortTatoebaExamples } from "@/lib/tatoeba";
-import { isTatoebaSource, tatoebaSentenceId } from "@/lib/tatoeba-display";
 import { hanziRadical, hanziWordTree } from "./hanzi-tree";
-import { tatoebaHans } from "./tatoeba";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
@@ -149,23 +147,17 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       })),
       synonyms: w.outgoingRelations.filter((r) => r.kind === "SYNONYM").map(toRelation),
       antonyms: w.outgoingRelations.filter((r) => r.kind === "ANTONYM").map(toRelation),
-      examples: sortTatoebaExamples(w.examples.map((e) => {
-        const sentenceId = tatoebaSentenceId(e.source, e.sourceRef, e.id);
-        const hans = sentenceId && isTatoebaSource(e.source)
-          ? tatoebaHans(sentenceId)
-          : undefined;
-        return {
-          id: e.id,
-          textZh: e.textZh,
-          pinyin: e.pinyin,
-          translationEn: e.translationEn,
-          translationVi: e.translationVi,
-          source: e.source,
-          senseId: e.senseId,
-          sourceRef: e.sourceRef,
-          textLanguage: hans !== undefined && e.textZh !== hans ? "zh-Hant" as const : "zh-Hans" as const,
-        };
-      })),
+      examples: sortTatoebaExamples(w.examples.map((e) => ({
+        id: e.id,
+        textZh: e.textZh,
+        pinyin: e.pinyin,
+        translationEn: e.translationEn,
+        translationVi: e.translationVi,
+        source: e.source,
+        senseId: e.senseId,
+        sourceRef: e.sourceRef,
+        textLanguage: "zh-Hans" as const,
+      }))),
     },
     characters,
     related: related.map(toSummary),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTatoebaExamples, normalizeTatoebaPinyin, parseTatoebaSubset, sortTatoebaExamples, tatoebaPinyinMarks, type TatoebaSentence } from "@/lib/tatoeba";
+import { normalizeTatoebaHansColumn } from "../../scripts/tatoeba-hans";
 
 const sentence = (cmnId: string, overrides: Partial<TatoebaSentence> = {}): TatoebaSentence => ({
   cmnId,
@@ -27,6 +28,19 @@ describe("Tatoeba import", () => {
       cmnAuthor: "author",
       vieText: "dịch",
     });
+  });
+
+  it("normalizes only the Hans column while preserving quoted fields", () => {
+    const values = ["42", '甲\t"乙"\n丙', "author", "臺灣，奬菸麼於時乾", "tai2 wan1", "2", "dịch", "translator", "", "", "", ""];
+    const encode = (value: string) => /[\t"\r\n]/.test(value) ? `"${value.replace(/"/g, "\"\"")}"` : value;
+    const original = `${values.map(encode).join("\t")}\n`;
+    const before = parseTatoebaSubset(original)[0]!;
+    const normalized = normalizeTatoebaHansColumn(original);
+    const after = parseTatoebaSubset(normalized)[0]!;
+
+    expect(after.hans).toBe("台湾，奖烟么于时干");
+    expect({ ...after, hans: before.hans }).toEqual(before);
+    expect(normalized).toBe(`${[...values.slice(0, 3), "台湾，奖烟么于时干", ...values.slice(4)].map(encode).join("\t")}\n`);
   });
 
   it("normalizes umlaut spellings and converts numbered syllables to tone marks", () => {
@@ -150,6 +164,7 @@ describe("Tatoeba import", () => {
 
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]?.id).toBe("tatoeba-1-word");
+    expect(result.rows[0]?.textZh).toBe("你好");
     expect(result.attachmentsBeforeCap).toBe(1);
   });
 
@@ -166,15 +181,26 @@ describe("Tatoeba import", () => {
     expect(result.rows[0]).toMatchObject({ id: "tatoeba-10-word", source: "tatoeba" });
   });
 
-  it("does not merge simplified and traditional text variants", () => {
+  it("uses the simplified Hans transcription for traditional source text", () => {
     const result = buildTatoebaExamples([
       { id: "word", simplified: "你好", pinyinNumbered: "ni3 hao3", hskLevel: 1 },
     ], [
-      sentence("1", { cmnText: "你好吗？", hans: "你好吗", latn: "ni3 hao3 ma5" }),
-      sentence("2", { cmnText: "你好嗎？", hans: "你好吗", latn: "ni3 hao3 ma5" }),
+      sentence("1", { cmnText: "你好嗎？", hans: "你好吗？", latn: "ni3 hao3 ma5" }),
     ]);
 
-    expect(result.rows.map(({ textZh }) => textZh)).toEqual(["你好吗？", "你好嗎？"]);
+    expect(result.rows.map(({ textZh }) => textZh)).toEqual(["你好吗？"]);
+  });
+
+  it("merges simplified and traditional twins and keeps the simplified original", () => {
+    const result = buildTatoebaExamples([
+      { id: "word", simplified: "你好", pinyinNumbered: "ni3 hao3", hskLevel: 1 },
+    ], [
+      sentence("1", { cmnText: "你好嗎？", hans: "你好吗？", latn: "ni3 hao3 ma5" }),
+      sentence("2", { cmnText: "你好吗？", hans: "你好吗？", latn: "ni3 hao3 ma5" }),
+    ]);
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({ id: "tatoeba-2-word", textZh: "你好吗？" });
   });
 
   it("applies the per-word cap after punctuation duplicates are removed", () => {
@@ -252,7 +278,6 @@ describe("Tatoeba import", () => {
     ]);
     expect(result.rows.map(({ id }) => id)).toEqual([
       "tatoeba-78-fei-wang",
-      "tatoeba-81-fei-wang",
       "tatoeba-79-fei-wang",
     ]);
     expect(result.alignedSentences).toBe(3);
@@ -270,23 +295,26 @@ describe("Tatoeba import", () => {
     const result = buildTatoebaExamples([
       { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },
     ], [
-      sentence("20", { hans: "学", cmnText: "学乙" }),
-      sentence("3", { hans: "学", cmnText: "学甲" }),
-      sentence("10", { hans: "学", cmnText: "学" }),
-      ...Array.from({ length: 9 }, (_, index) => sentence(String(index + 30), {
-        hans: "学",
-        cmnText: `学${String.fromCodePoint(0x4e00 + index)}`,
-        latn: "Xue2",
-        viaEngId: String(index + 1),
-        engId: String(index + 1),
-        engText: "study",
-      })),
+      sentence("20", { hans: "学甲", cmnText: "学甲", latn: "Xue2" }),
+      sentence("3", { hans: "学乙", cmnText: "学乙", latn: "Xue2" }),
+      sentence("10", { hans: "学丙", cmnText: "学丙", latn: "Xue2" }),
+      ...Array.from({ length: 9 }, (_, index) => {
+        const text = `学${String.fromCodePoint(0x4e00 + index)}`;
+        return sentence(String(index + 30), {
+          hans: text,
+          cmnText: text,
+          latn: "Xue2",
+          viaEngId: String(index + 1),
+          engId: String(index + 1),
+          engText: "study",
+        });
+      }),
     ]);
     expect(result.attachmentsBeforeCap).toBe(12);
     expect(result.attachmentsAfterCap).toBe(10);
     expect(result.rows.slice(0, 3).map(({ id }) => id)).toEqual([
-      "tatoeba-10-word",
       "tatoeba-3-word",
+      "tatoeba-10-word",
       "tatoeba-20-word",
     ]);
     expect(result.rows.slice(3).every(({ source }) => source === "tatoeba-via-en")).toBe(true);

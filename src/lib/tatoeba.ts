@@ -250,18 +250,16 @@ function exampleSourceRef(sentence: TatoebaSentence): string {
 
 function compareAttachments(left: TatoebaSentence, right: TatoebaSentence): number {
   return Number(Boolean(left.viaEngId)) - Number(Boolean(right.viaEngId))
-    || codePointLength(left.cmnText) - codePointLength(right.cmnText)
+    || Number(left.cmnText !== left.hans) - Number(right.cmnText !== right.hans)
     || compareIds(left.cmnId, right.cmnId);
 }
 
 function deduplicateAttachments(sentences: TatoebaSentence[]): TatoebaSentence[] {
   const byText = new Map<string, TatoebaSentence>();
   for (const sentence of sentences) {
-    const text = sentence.cmnText.replace(/[\p{P}\p{S}\s]/gu, "");
+    const text = sentence.hans.replace(/[\p{P}\p{S}\s]/gu, "");
     const current = byText.get(text);
-    if (!current
-      || Number(Boolean(sentence.viaEngId)) < Number(Boolean(current.viaEngId))
-      || (Boolean(sentence.viaEngId) === Boolean(current.viaEngId) && compareIds(sentence.cmnId, current.cmnId) < 0)) {
+    if (!current || compareAttachments(sentence, current) < 0) {
       byText.set(text, sentence);
     }
   }
@@ -389,7 +387,7 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
       rows.push({
         id: `tatoeba-${sentence.cmnId}-${wordId}`,
         wordId,
-        textZh: sentence.cmnText,
+        textZh: sentence.hans,
         pinyin: tatoebaPinyinMarks(sentence.latn),
         translationEn: sentence.engText || null,
         translationVi: sentence.vieText,

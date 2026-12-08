@@ -5,6 +5,7 @@ import path from "node:path";
 const db = new PrismaClient();
 const screenshotDir = process.env.TATOEBA_SCREENSHOT_DIR;
 let studyId = "";
+let helloId = "";
 let longChangId = "";
 let longZhangId = "";
 let leId = "";
@@ -17,6 +18,7 @@ test.beforeAll(async () => {
       select: { id: true },
     })).id;
   studyId = await findWordId("学习", "xue2 xi2");
+  helloId = await findWordId("你好", "ni3 hao3");
   longChangId = await findWordId("长", "chang2");
   longZhangId = await findWordId("长", "zhang3");
   leId = await findWordId("了", "le5");
@@ -69,7 +71,15 @@ test("学习 examples appear under a matching Vietnamese meaning with pinyin and
   await expectNoAttribution(example);
   await example.scrollIntoViewIfNeeded();
   await capture(page, "learning-example-1568x880.png");
-  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]').first()).toContainText("學習");
+  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]')).toHaveCount(0);
+});
+
+test("你好 examples use only simplified Chinese text", async ({ page }) => {
+  await visitWord(page, "vi", helloId);
+  await expect(tatoebaExample(page)).toBeVisible();
+  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hans"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]')).toHaveCount(0);
+  await expect(page.getByTestId("tatoeba-example").filter({ hasText: "你好嗎？" })).toHaveCount(0);
 });
 
 test("examples use localized English and Chinese display behavior", async ({ page }) => {
