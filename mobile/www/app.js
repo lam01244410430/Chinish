@@ -41,13 +41,31 @@
     return { tab: tabNames.includes(tab) ? tab : "dictionary", word };
   }
 
-  // Android Back closes a word, then returns to the dictionary, then leaves the app.
+  const depth = () => (history.state && history.state.depth) || 0;
+  let pending = null;
+
+  // History is the dictionary, then at most one other tab, then opened words,
+  // so Android Back closes words, returns to the dictionary, then leaves the app.
   function navigate(tab, id) {
     const hash = "#" + tab + (id ? "/" + id : "");
-    if (location.hash === hash) return;
-    const current = view();
-    if (id || (current.tab === "dictionary" && !current.word)) history.pushState(null, "", hash);
-    else history.replaceState(null, "", hash);
+    if (location.hash === hash || (!id && !location.hash && tab === "dictionary")) return;
+    const steps = depth();
+    if (id || !steps) {
+      history.pushState({ depth: steps + 1 }, "", hash);
+    } else if (tab === "dictionary") {
+      history.go(-steps);
+      return;
+    } else if (steps > 1) {
+      pending = hash;
+      history.go(1 - steps);
+      return;
+    } else {
+      history.replaceState({ depth: 1 }, "", hash);
+    }
+    show();
+  }
+
+  function show() {
     showing = null;
     render();
     window.scrollTo(0, 0);
@@ -93,7 +111,7 @@
     } catch {
       return;
     }
-    if (token !== generation || parts.filter((part) => part.word).length < 2) return;
+    if (token !== generation || parts.length < 2 || !parts.some((part) => part.word)) return;
     const box = el("div", null, "panel");
     box.append(el("h3", m.sentence));
     const row = el("div", null, "segments");
@@ -107,7 +125,8 @@
       row.append(item);
     });
     box.append(row);
-    container.querySelector(".empty")?.remove();
+    const empty = container.querySelector(".empty");
+    if (empty) empty.remove();
     container.prepend(box);
   }
 
@@ -364,6 +383,10 @@
     else dictionary(panel);
   }
 
-  addEventListener("popstate", () => { showing = null; render(); });
+  addEventListener("popstate", () => {
+    if (pending) history.replaceState({ depth: 1 }, "", pending);
+    pending = null;
+    show();
+  });
   render();
 })();
