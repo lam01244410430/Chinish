@@ -1,0 +1,212 @@
+package app.chinish;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import org.json.JSONObject;
+
+final class OfflineApp {
+    private static final String ENTRY = "https://appassets.androidplatform.net/assets/public/index.html";
+    private static final String RETRY = "chinish-retry://reload";
+    private final MainActivity activity;
+    private final WebView page;
+    private final OfflineDictionary dictionary;
+    private final URL reviewEndpoint;
+    private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private boolean destroyed;
+
+    OfflineApp(MainActivity activity, WebView onlinePage, String serverUrl) {
+        this.activity = activity;
+        this.dictionary = new OfflineDictionary(activity);
+        try {
+            reviewEndpoint = new URL(new URL(serverUrl), "/api/review/offline");
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Invalid Chinish server URL", exception);
+        }
+        page = new WebView(activity);
+        page.setBackgroundColor(activity.getColor(R.color.paper));
+        page.getSettings().setJavaScriptEnabled(true);
+        page.getSettings().setDomStorageEnabled(true);
+        page.getSettings().setAllowFileAccess(false);
+        page.getSettings().setAllowContentAccess(false);
+        WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(activity))
+            .build();
+        page.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (RETRY.equals(url)) onlinePage.reload();
+                return true;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                return !req.isForMainFrame() || shouldOverrideUrlLoading(view, req.getUrl().toString());
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                Uri url = req.getUrl();
+                if ("https".equals(url.getScheme()) && "appassets.androidplatform.net".equals(url.getAuthority())
+                        && url.getPath() != null && url.getPath().startsWith("/assets/public/")) {
+                    WebResourceResponse response = loader.shouldInterceptRequest(url);
+                    if (response != null) return response;
+                }
+                return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+            }
+        });
+        page.addJavascriptInterface(new LocalApi(onlinePage), "ChinishOffline");
+        page.setVisibility(View.GONE);
+        ((ViewGroup) onlinePage.getParent()).addView(page, new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        page.loadUrl(ENTRY);
+    }
+
+    boolean visible() { return page.getVisibility() == View.VISIBLE; }
+
+    void show() {
+        page.setVisibility(View.VISIBLE);
+        refresh();
+    }
+
+    void hide() { page.setVisibility(View.GONE); }
+
+    boolean goBack() {
+        if (!page.canGoBack()) return false;
+        page.goBack();
+        return true;
+    }
+
+    void refresh() {
+        page.evaluateJavascript("window.refreshOfflineReview && window.refreshOfflineReview()", null);
+    }
+
+    static boolean connected(Context context) {
+        ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+        Network active = manager != null ? manager.getActiveNetwork() : null;
+        NetworkCapabilities capabilities = active == null ? null : manager.getNetworkCapabilities(active);
+        return capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+
+    void destroy() {
+        destroyed = true;
+        network.shutdownNow();
+        page.removeJavascriptInterface("ChinishOffline");
+        ((ViewGroup) page.getParent()).removeView(page);
+        page.destroy();
+        dictionary.close();
+    }
+
+    private void deliver(String id, int status, String response) {
+        activity.runOnUiThread(() -> {
+            if (!destroyed) page.evaluateJavascript(
+                "window.offlineReply && window.offlineReply(" + JSONObject.quote(id) + "," + status + ","
+                    + JSONObject.quote(response) + ")", null);
+        });
+    }
+
+    private void review(String id, String payload) {
+        if (!connected(activity)) {
+            deliver(id, 0, "");
+            return;
+        }
+        String cookies = CookieManager.getInstance().getCookie(reviewEndpoint.toString());
+        if (cookies == null || cookies.isEmpty()) {
+            deliver(id, 401, "");
+            return;
+        }
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) reviewEndpoint.openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(6_000);
+            connection.setReadTimeout(8_000);
+            connection.setRequestProperty("Cookie", cookies);
+            connection.setRequestProperty("Accept", "application/json");
+            if (!payload.isEmpty()) {
+                byte[] body = payload.getBytes(StandardCharsets.UTF_8);
+                connection.setRequestMethod("POST");
+                connection.setRequestProperty("Content-Type", "application/json");
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(body.length);
+                try (OutputStream out = connection.getOutputStream()) { out.write(body); }
+            }
+            int status = connection.getResponseCode();
+            if (status != 200) {
+                deliver(id, status, "");
+                return;
+            }
+            try (InputStream in = connection.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    if (out.size() + count > 16 * 1024 * 1024) throw new IOException("Review response too large");
+                    out.write(buffer, 0, count);
+                }
+                deliver(id, status, out.toString("UTF-8"));
+            }
+        } catch (IOException exception) {
+            deliver(id, 0, "");
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private final class LocalApi {
+        private final WebView onlinePage;
+
+        LocalApi(WebView onlinePage) { this.onlinePage = onlinePage; }
+
+        @JavascriptInterface public String search(String query, int offset) {
+            try { return dictionary.search(query, offset).toString(); }
+            catch (Exception exception) { return "null"; }
+        }
+
+        @JavascriptInterface public String level(String level, int offset) {
+            try { return dictionary.level(level, offset).toString(); }
+            catch (Exception exception) { return "null"; }
+        }
+
+        @JavascriptInterface public String detail(String id) {
+            try {
+                JSONObject word = dictionary.detail(id);
+                return word == null ? "null" : word.toString();
+            } catch (Exception exception) { return "null"; }
+        }
+
+        @JavascriptInterface public void retry() {
+            activity.runOnUiThread(onlinePage::reload);
+        }
+
+        @JavascriptInterface public void speak(String id, String text) {
+            activity.runOnUiThread(() -> {
+                ChinishSpeechPlugin speech = activity.speechPlugin();
+                Consumer<Boolean> done = ok -> deliver(id, ok ? 200 : 503, "");
+                if (speech == null || !visible()) done.accept(false);
+                else speech.speakOffline(text, done);
+            });
+        }
+
+        @JavascriptInterface public void review(String id, String payload) {
+            if (payload.length() > 2048 || network.isShutdown()) return;
+            network.execute(() -> OfflineApp.this.review(id, payload));
+        }
+    }
+}

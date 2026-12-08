@@ -4,27 +4,50 @@ The Capacitor app in `mobile/` loads [chinish.vercel.app](https://chinish.vercel
 over HTTPS. Next.js and its database stay on Vercel; the APK does not bundle or
 export the website. It supports Android 6.0 (API 23) and later with an up-to-date
 Android System WebView. Sign-in uses the same first-party Auth.js cookie session
-as the website and currently offers email/password only. Internet access is
-required for learning and dictionary search. The bundled error screen can retry
-failed page loads; it does not cache lessons or replace the site's API errors.
+as the website and currently offers email/password only.
+
+When offline, the APK opens a bundled Vietnamese dictionary and HSK 3.0
+vocabulary browser. Search supports Han characters, marked or unmarked pinyin,
+Vietnamese with or without accents, and English. Tap **Thử kết nối lại** to
+return to the online site. Lessons, exams, contributions and the leaderboard
+still need Internet access.
+
+After deploying `/api/review/offline`, sign in and open the app online to
+download your review cards. Offline ratings use the same FSRS scheduler and
+stay on the device until the app reconnects. Sync sends each rating once, skips
+ratings whose cards changed on another device, and refreshes the local cards.
+Clearing app data also clears any unsynced reviews.
 
 Mandarin audio in the app uses the Android text-to-speech engine and needs
 Simplified Chinese voice data on the device. The native plugin needs an updated
 System WebView that supports document-start scripts on the production origin.
 A newly built APK uses native speech once the matching web change is deployed.
+Offline playback requires a downloaded, non-network Simplified Chinese voice.
 
 ## Build
 
-Use Node.js 22, JDK 21, Android SDK Platform 35, and Build Tools 34.0.0. Set
-`JAVA_HOME` and `ANDROID_HOME` to your local installations, then run from the repo root:
+Use a current Node.js 22 release, pnpm, JDK 21, Android SDK Platform 35, and
+Build Tools 34.0.0. Set `JAVA_HOME` and `ANDROID_HOME` to your local installations
+and `DATABASE_URL` to a **local** PostgreSQL database. From the repo root:
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm db:migrate
+pnpm db:import
+pnpm data:offline
 cd mobile
 npm ci
 npm run sync
 cd android
 ./gradlew testReleaseUnitTest assembleRelease
 ```
+
+`pnpm data:offline` writes generated assets under `mobile/www/generated/`; these
+are not checked in. The SQLite database ships compressed inside the APK and
+is extracted into the app cache on first use. The public dictionary sources
+and attribution are listed in [the import log](import-log.md) and the offline
+app's **Nguồn dữ liệu** disclosure. The export excludes user contributions
+and does not read user or review tables.
 
 With no signing values, the output is `app/build/outputs/apk/release/app-release-unsigned.apk`.
 It is not directly installable. For a signed APK, set all four environment

@@ -5,10 +5,14 @@ on:
   push:
     paths:
       - 'mobile/**'
+      - 'scripts/build-offline.ts'
+      - 'src/server/srs.ts'
       - '.github/workflows/android-apk.yml'
   pull_request:
     paths:
       - 'mobile/**'
+      - 'scripts/build-offline.ts'
+      - 'src/server/srs.ts'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -18,11 +22,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: chinish
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -36,6 +50,15 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+      - name: Generate offline data from repository sources
+        working-directory: .
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/chinish
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm db:migrate
+          pnpm db:import
+          pnpm data:offline
       - run: npm ci
       - run: npm run sync
       - name: Test and build release APK

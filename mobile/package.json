@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "sync": "cap sync android"
+    "sync": "node -e \"require('node:fs').accessSync('www/generated/dictionary.sqlite')\" && cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",

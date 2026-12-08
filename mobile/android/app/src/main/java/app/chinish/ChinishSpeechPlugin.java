@@ -2,6 +2,7 @@ package app.chinish;
 
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -9,6 +10,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
 
 @CapacitorPlugin(name = ChinishSpeechPlugin.NAME)
 public class ChinishSpeechPlugin extends Plugin {
@@ -19,6 +22,7 @@ public class ChinishSpeechPlugin extends Plugin {
     private boolean initialized;
     private boolean ready;
     private PluginCall playing;
+    private int offlineRequest;
 
     @Override
     public void load() {
@@ -64,6 +68,7 @@ public class ChinishSpeechPlugin extends Plugin {
             return;
         }
         finish("ended");
+        offlineRequest++;
         call.setKeepAlive(true);
         playing = call;
         whenInitialized(() -> {
@@ -87,7 +92,32 @@ public class ChinishSpeechPlugin extends Plugin {
         execute(this::stopPlayback);
     }
 
+    void speakOffline(String text, Consumer<Boolean> complete) {
+        execute(() -> {
+            int request = ++offlineRequest;
+            whenInitialized(() -> {
+                if (request != offlineRequest || !ready || text.isEmpty() || text.length() > TextToSpeech.getMaxSpeechInputLength()) {
+                    complete.accept(false);
+                    return;
+                }
+                Set<Voice> voices = engine.getVoices();
+                if (voices != null) for (Voice voice : voices) {
+                    if (voice.isNetworkConnectionRequired() || !MANDARIN.equals(voice.getLocale())) continue;
+                    if (engine.setVoice(voice) != TextToSpeech.SUCCESS) continue;
+                    finish("ended");
+                    engine.setSpeechRate(1.0f);
+                    if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offline") == TextToSpeech.SUCCESS) {
+                        complete.accept(true);
+                        return;
+                    }
+                }
+                complete.accept(false);
+            });
+        });
+    }
+
     private void stopPlayback() {
+        offlineRequest++;
         finish("ended");
         if (ready) engine.stop();
     }

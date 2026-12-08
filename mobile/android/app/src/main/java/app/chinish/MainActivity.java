@@ -1,14 +1,17 @@
 package app.chinish;
 
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Message;
 import android.view.View;
-import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -28,10 +31,17 @@ import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.PluginHandle;
 
 public class MainActivity extends BridgeActivity {
-    private static final String RETRY_URL = "chinish-retry://reload";
-    private WebView offlinePage;
+    private OfflineApp offline;
     private boolean pageFailed;
     private NavigationPolicy navigation;
+    private final BroadcastReceiver connectivity = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (offline == null) return;
+            if (OfflineApp.connected(context)) offline.refresh();
+            else showOfflinePage(bridge.getWebView());
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,7 +71,9 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void handleOnBackPressed() {
                 stopSpeech();
-                if (webView.canGoBack()) webView.goBack();
+                if (offline != null && offline.visible()) {
+                    if (!offline.goBack()) finish();
+                } else if (webView.canGoBack()) webView.goBack();
                 else finish();
             }
         });
@@ -78,6 +90,8 @@ public class MainActivity extends BridgeActivity {
         webView.getSettings().setAllowContentAccess(false);
         webView.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         webView.getSettings().setSupportMultipleWindows(true);
+        offline = new OfflineApp(this, webView, bridge.getServerUrl());
+        if (!OfflineApp.connected(this)) showOfflinePage(webView);
 
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
@@ -122,10 +136,16 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 super.onPageCommitVisible(view, url);
-                if (!pageFailed && offlinePage != null) {
-                    offlinePage.setVisibility(View.GONE);
+                if (!pageFailed) {
+                    offline.hide();
                     view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                 }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (!pageFailed) offline.refresh();
             }
         });
 
@@ -159,10 +179,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void stopSpeech() {
+        ChinishSpeechPlugin speech = speechPlugin();
+        if (speech != null) speech.stopForLifecycle();
+    }
+
+    ChinishSpeechPlugin speechPlugin() {
         PluginHandle handle = bridge.getPlugin(ChinishSpeechPlugin.NAME);
-        if (handle != null && handle.getInstance() instanceof ChinishSpeechPlugin speech) {
-            speech.stopForLifecycle();
-        }
+        return handle != null && handle.getInstance() instanceof ChinishSpeechPlugin speech ? speech : null;
     }
 
     private void route(WebView view, String url) {
@@ -181,38 +204,32 @@ public class MainActivity extends BridgeActivity {
 
     private void showOfflinePage(WebView view) {
         pageFailed = true;
-        if (offlinePage == null) {
-            offlinePage = new WebView(this);
-            offlinePage.setBackgroundColor(getColor(R.color.paper));
-            offlinePage.getSettings().setAllowFileAccess(false);
-            offlinePage.getSettings().setAllowContentAccess(false);
-            offlinePage.setWebViewClient(new WebViewClient() {
-                @Override
-                public boolean shouldOverrideUrlLoading(WebView fallback, WebResourceRequest request) {
-                    if (request.isForMainFrame()) return shouldOverrideUrlLoading(fallback, request.getUrl().toString());
-                    return true;
-                }
-
-                @Override
-                public boolean shouldOverrideUrlLoading(WebView fallback, String url) {
-                    if (RETRY_URL.equals(url)) view.reload();
-                    return true;
-                }
-            });
-            ((ViewGroup) view.getParent()).addView(offlinePage, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            offlinePage.loadUrl("file:///android_asset/public/index.html");
-        }
+        if (!offline.visible()) stopSpeech();
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        offlinePage.setVisibility(View.VISIBLE);
+        offline.show();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        registerReceiver(connectivity, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+    }
+
+    @Override
+    public void onStop() {
+        unregisterReceiver(connectivity);
+        super.onStop();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (offline != null) offline.refresh();
     }
 
     @Override
     public void onDestroy() {
-        if (offlinePage != null) {
-            ((ViewGroup) offlinePage.getParent()).removeView(offlinePage);
-            offlinePage.destroy();
-        }
+        if (offline != null) offline.destroy();
         super.onDestroy();
     }
 }
