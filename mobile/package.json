@@ -1,0 +1,15 @@
+{
+  "name": "chinish-android",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sync": "node -e \"require('node:fs').accessSync('www/generated/dictionary.sqlite')\" && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  }
+}

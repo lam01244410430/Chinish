@@ -1,0 +1,88 @@
+# Chinish Android
+
+The Capacitor app in `mobile/` is a local app: every screen, script and the
+dictionary ship inside the APK, and nothing is loaded from the network at
+start-up. The APK does not request the Internet permission. It supports
+Android 10 (API 29) and later with an up-to-date Android System WebView. The
+website and its database are unchanged and stay the data authority.
+
+Available without a network, as a guest:
+
+- Dictionary search by Han characters, marked, numbered or plain pinyin
+  (including pinyin prefixes), Vietnamese with or without accents, and English.
+- Pasted sentences, split into the longest dictionary words.
+- Word pages with meanings, Hán-Việt, HSK level, examples, copy and share.
+- HSK 3.0 vocabulary lists.
+- Review of saved words with the website's FSRS scheduler. Cards live in the
+  app's private `study.sqlite` and are not synced; uninstalling the app or
+  clearing its data deletes them.
+
+Lessons, exams, the leaderboard, contributions and accounts open the website
+in the system browser.
+
+Mandarin audio uses the Android text-to-speech engine with an installed
+Simplified Chinese voice that needs no network. If none is installed, the app
+explains how to download one.
+
+The dictionary is a read-only SQLite file (`dictionary.sqlite`, FTS4 for
+meanings, B-tree indexes for characters and pinyin). `manifest.json` next to it
+records the pack id, SHA-256, sizes, row counts, sources and licences; the app
+shows it under **Thêm › Nguồn dữ liệu**. The same local database produces the
+same file byte for byte.
+
+## Build
+
+Use a current Node.js 22 release, pnpm, JDK 21, Android SDK Platform 35, and
+Build Tools 34.0.0. Set `JAVA_HOME` and `ANDROID_HOME` to your local installations
+and `DATABASE_URL` to a **local** PostgreSQL database. From the repo root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm db:migrate
+pnpm db:import
+pnpm data:offline
+cd mobile
+npm ci
+npm run sync
+cd android
+./gradlew testReleaseUnitTest assembleRelease
+```
+
+`pnpm data:offline` writes generated assets under `mobile/www/generated/`; these
+are not checked in. The SQLite database ships compressed inside the APK and
+is extracted into the app's private storage on first use. The public dictionary sources
+and attribution are listed in [the import log](import-log.md) and the
+app's **Nguồn dữ liệu** disclosure. The export excludes user contributions
+and does not read user or review tables.
+
+With no signing values, the output is `app/build/outputs/apk/release/app-release-unsigned.apk`.
+It is not directly installable. For a signed APK, set all four environment
+variables (or put the same property names in your private user-level
+`~/.gradle/gradle.properties`):
+
+| Name | Value |
+| --- | --- |
+| `CHINISH_KEYSTORE_PATH` | Absolute path to the release keystore, outside the repository |
+| `CHINISH_KEY_ALIAS` | Name of the signing key |
+| `CHINISH_STORE_PASSWORD` | Keystore password |
+| `CHINISH_KEY_PASSWORD` | Signing key password (same as the store password for PKCS#12) |
+
+To create a key for a **new** installation lineage, run `keytool -genkeypair
+-storetype PKCS12 -keystore /absolute/path/chinish.p12 -alias chinish -keyalg RSA
+-keysize 3072 -validity 10000` and enter the password at the prompt. Back up the
+key and passwords securely; replacing the key prevents existing sideloaded
+installs from updating. Increment `versionCode` in `mobile/android/app/build.gradle`
+for each new release.
+
+Run the same Gradle command to get `app/build/outputs/apk/release/app-release.apk`.
+To check and install it:
+
+```sh
+"$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+"$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/release/app-release.apk
+```
+
+The **Android APK** GitHub Actions workflow builds and uploads the APK. Builds on
+`main` can sign with `CHINISH_KEYSTORE_BASE64` (the base64-encoded keystore) plus
+the three alias/password secrets above. Other branches and pull requests build
+an unsigned artifact.

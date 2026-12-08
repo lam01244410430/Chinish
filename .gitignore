@@ -11,3 +11,4 @@ playwright-report
 coverage
 .vercel
 data/official
+mobile/www/generated/
