@@ -209,7 +209,8 @@
     panel.append(region);
     const timer = setInterval(() => {
       if (!region.isConnected) clearInterval(timer);
-      else if (!paused && !pointerDown && !document.hidden && !region.contains(document.activeElement) && Date.now() >= nextAt) {
+      else if (!paused && !pointerDown && !document.hidden && Date.now() >= nextAt
+        && (document.activeElement === pause || !region.contains(document.activeElement))) {
         select((active + 1) % slides.length);
       }
     }, 1000);

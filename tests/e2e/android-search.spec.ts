@@ -2,6 +2,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("Android word details show the originating query or the word opened from history", async ({ page }) => {
+  await page.clock.install();
   await page.route("http://chinish.test/**", (route) => {
     const file = new URL(route.request().url()).pathname.slice(1) || "index.html";
     if (file.startsWith("generated/") || file === "favicon.ico") return route.fulfill({ status: 404 });
@@ -107,4 +108,15 @@ test("Android word details show the originating query or the word opened from hi
   await menu.click();
   await post.getByRole("button", { name: "Report", exact: true }).click();
   await expect(post.getByText("Report saved on this device; not sent.")).toBeVisible();
+
+  const highlights = page.getByRole("region", { name: "Study highlights" });
+  const play = highlights.getByRole("button", { name: "Play highlights" });
+  const pause = highlights.getByRole("button", { name: "Pause highlights" });
+  if (await pause.isVisible()) await pause.click();
+  const active = highlights.locator('.banner-dot[aria-current="true"]');
+  const before = await active.getAttribute("aria-label");
+  await play.click();
+  await expect(pause).toBeFocused();
+  await page.clock.fastForward(7000);
+  await expect(active).not.toHaveAttribute("aria-label", before!);
 });
