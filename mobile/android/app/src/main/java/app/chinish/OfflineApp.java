@@ -6,6 +6,8 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -15,6 +17,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
+import com.getcapacitor.PluginCall;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -43,6 +46,8 @@ final class OfflineApp {
     private final OfflineDictionary dictionary;
     private final URL reviewEndpoint;
     private final SharedPreferences reviewSession;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private Runnable finishSignOutPreparation;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private boolean destroyed;
 
@@ -105,17 +110,38 @@ final class OfflineApp {
     }
 
     void refresh() {
-        if (sessionFingerprint(sessionCookies()).isEmpty()) CookieManager.getInstance().flush();
+        confirmSignOutIfSessionMissing();
         page.evaluateJavascript("window.refreshOfflineReview && window.refreshOfflineReview()", null);
     }
 
-    synchronized void signOut() {
+    synchronized void noteSignOutRequest() {
         String session = sessionFingerprint(sessionCookies());
-        if (!session.isEmpty() && session.equals(reviewSession.getString("blocked", ""))) return;
-        reviewSession.edit().putString("blocked", session)
+        if (!session.isEmpty()) reviewSession.edit().putString("sign-out-request", session).commit();
+    }
+
+    private synchronized void confirmSignOutIfSessionMissing() {
+        if (!sessionFingerprint(sessionCookies()).isEmpty()) return;
+        String requested = reviewSession.getString("sign-out-request", "");
+        if (requested.isEmpty()) return;
+        CookieManager.getInstance().flush();
+        reviewSession.edit().remove("sign-out-request").putString("blocked", requested)
             .putInt("sign-outs", reviewSession.getInt("sign-outs", 0) + 1).commit();
+    }
+
+    void prepareSignOut(PluginCall call) {
         activity.runOnUiThread(() -> {
-            if (!destroyed) refresh();
+            if (destroyed || finishSignOutPreparation != null) {
+                call.resolve();
+                return;
+            }
+            finishSignOutPreparation = () -> {
+                ui.removeCallbacks(finishSignOutPreparation);
+                finishSignOutPreparation = null;
+                noteSignOutRequest();
+                call.resolve();
+            };
+            ui.postDelayed(finishSignOutPreparation, 4000);
+            page.evaluateJavascript("window.prepareOfflineReviewSignOut && window.prepareOfflineReviewSignOut()", null);
         });
     }
 
@@ -133,6 +159,7 @@ final class OfflineApp {
 
     void destroy() {
         destroyed = true;
+        if (finishSignOutPreparation != null) ui.removeCallbacks(finishSignOutPreparation);
         network.shutdownNow();
         page.removeJavascriptInterface("ChinishOffline");
         ((ViewGroup) page.getParent()).removeView(page);
@@ -235,7 +262,14 @@ final class OfflineApp {
         }
 
         @JavascriptInterface public int signOutGeneration() {
+            confirmSignOutIfSessionMissing();
             return reviewSession.getInt("sign-outs", 0);
+        }
+
+        @JavascriptInterface public void signOutSyncFinished() {
+            activity.runOnUiThread(() -> {
+                if (finishSignOutPreparation != null) finishSignOutPreparation.run();
+            });
         }
 
         @JavascriptInterface public String search(String query, int offset) {

@@ -28,6 +28,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginHandle;
 
 public class MainActivity extends BridgeActivity {
@@ -97,7 +98,7 @@ public class MainActivity extends BridgeActivity {
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (navigation.isSignOut(request.getUrl().toString(), request.getMethod())) offline.signOut();
+                if (navigation.isSignOut(request.getUrl().toString(), request.getMethod())) offline.noteSignOutRequest();
                 return null;
             }
 
@@ -187,8 +188,9 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    void clearOfflineReviewOnSignOut() {
-        if (offline != null) offline.signOut();
+    void prepareOfflineReviewSignOut(PluginCall call) {
+        if (offline != null) offline.prepareSignOut(call);
+        else call.resolve();
     }
 
     private void stopSpeech() {

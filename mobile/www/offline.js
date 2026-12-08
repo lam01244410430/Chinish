@@ -12,7 +12,7 @@
   let query = "";
   let level = "1";
   let showing = null;
-  let syncing = false;
+  let syncInProgress;
   let syncMessage = "";
 
   function readState() {
@@ -86,15 +86,16 @@
     catch { resolve(0, null); }
   };
 
-  async function sync(manual = false) {
+  function sync(manual = false) {
     const current = state.current;
     const session = checkSession();
     if (current !== state.current && view().tab === "review") render();
-    if (!session) {
-      return;
-    }
-    if (syncing) return;
-    syncing = true;
+    if (!session) return Promise.resolve();
+    if (!syncInProgress) syncInProgress = syncQueue(session, manual).finally(() => { syncInProgress = null; });
+    return syncInProgress;
+  }
+
+  async function syncQueue(session, manual) {
     try {
       for (;;) {
         const cached = queue();
@@ -140,7 +141,6 @@
     } catch {
       syncMessage = m.storageError;
     } finally {
-      syncing = false;
       if (view().tab === "review" && !showing) render();
     }
   }
@@ -375,6 +375,13 @@
   addEventListener("popstate", () => { showing = null; render(); });
   addEventListener("online", () => sync());
   window.refreshOfflineReview = () => sync();
+  window.prepareOfflineReviewSignOut = async () => {
+    try {
+      if (queue()?.pending.length || syncInProgress) await sync();
+    } finally {
+      api.signOutSyncFinished();
+    }
+  };
   checkSession();
   render();
   sync();

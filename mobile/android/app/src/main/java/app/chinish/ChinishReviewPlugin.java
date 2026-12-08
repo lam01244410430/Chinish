@@ -8,8 +8,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "ChinishReview")
 public class ChinishReviewPlugin extends Plugin {
     @PluginMethod
-    public void signOut(PluginCall call) {
-        if (getActivity() instanceof MainActivity activity) activity.clearOfflineReviewOnSignOut();
-        call.resolve();
+    public void prepareSignOut(PluginCall call) {
+        if (getActivity() instanceof MainActivity activity) activity.prepareOfflineReviewSignOut(call);
+        else call.resolve();
     }
 }
