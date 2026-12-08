@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, ReviewCard } from "@prisma/client";
 import { db } from "./db";
 import { conflict, notFound } from "./errors";
-import { recordActivity, recordOfflineActivity } from "./progress";
+import { recordActivity } from "./progress";
 import { newCard, rate, type CardState, type Rating } from "./srs";
 
 type Tx = Prisma.TransactionClient;
@@ -147,7 +147,7 @@ export async function syncOfflineRating(userId: string, event: OfflineRating, no
     });
     if (!count) return await tx.reviewLog.findFirst({ where: seen, select: { id: true } }) ? applied : stale;
     await tx.reviewLog.create({ data: { id, ...logData(card, next, event.rating, reviewedAt) } });
-    await recordOfflineActivity(tx, userId, reviewedAt);
+    await recordActivity(tx, userId, 0, now);
     return applied;
   });
 }

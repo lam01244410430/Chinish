@@ -83,7 +83,7 @@ it("exports scheduling state, applies queued events in order and deduplicates re
   expect(await db.reviewLog.count({ where: { cardId } })).toBe(2);
 });
 
-it("credits the UTC review day when a late sync fills a streak gap and clamps the timestamp", async () => {
+it("credits the sync day for streaks and clamps the review timestamp", async () => {
   const account = await createTestUser();
   identity.userId = account;
   const words = await db.word.findMany({ where: { simplified: { in: ["你好", "谢谢", "狗"] } }, distinct: ["simplified"] });
@@ -104,7 +104,7 @@ it("credits the UTC review day when a late sync fills a streak gap and clamps th
     .toEqual({ status: "applied" });
   expect(await db.reviewLog.findFirst({ where: { cardId: offline!.id } })).toMatchObject({ reviewedAt: day(2) });
   expect(await db.userProgress.findUnique({ where: { userId: account } })).toMatchObject({
-    streakCurrent: 3, streakLongest: 3, lastActiveUtcDate: day(3),
+    streakCurrent: 2, streakLongest: 2, lastActiveUtcDate: today,
   });
   expect(await (await send({ ...event, requestId: randomUUID(), cardId: future!.id, reviewedAt: day(5) })).json())
     .toEqual({ status: "applied" });
