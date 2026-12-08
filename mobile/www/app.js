@@ -1,7 +1,5 @@
 (() => {
   "use strict";
-  // Avoids a light first frame; MainActivity corrects it where the query is unsupported.
-  document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
   const bridge = window.Capacitor;
   const m = window.chinishMessages;
   if (!bridge || !bridge.nativePromise || !m) return;
@@ -243,12 +241,18 @@
     }
     // One card like the web word page: sections are divided by rules, not gaps.
     const card = el("article", null, "word");
+    const jumps = el("div", null, "jumps");
     const section = (title, count) => {
       const part = el("section");
       if (title) {
         const heading = el("h3", title);
         if (count) heading.append(el("span", String(count), "count"));
         part.append(heading);
+        part.tabIndex = -1;
+        jumps.append(button(title, () => {
+          part.scrollIntoView();
+          part.focus({ preventScroll: true });
+        }));
       }
       card.append(part);
       return part;
@@ -300,6 +304,9 @@
       } catch {}
     }), button(m.share, () => data("share", { text: summary }).catch(() => {})));
     hero.append(actions, warning, status);
+    const shortcuts = el("section");
+    shortcuts.append(jumps);
+    card.append(shortcuts);
     const senses = (title, items, empty) => {
       if (!items.length && !empty) return;
       const part = section(title, items.length);
@@ -331,6 +338,7 @@
         part.append(row);
       });
     }
+    if (jumps.children.length < 2) shortcuts.remove();
     panel.append(card);
     section().append(link(m.contribute, "/dictionary/" + encodeURIComponent(id)));
   }

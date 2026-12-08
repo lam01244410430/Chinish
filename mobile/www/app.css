@@ -24,6 +24,8 @@
 }
 .dark button.primary { color: #14171d; }
 * { box-sizing: border-box; }
+/* MainActivity adds .themed once the theme is known, so no light frame shows in dark mode. */
+html:not(.themed) body { visibility: hidden; background: none; }
 body { margin: 0; background: var(--color-paper); color: var(--color-ink); font: 16px/1.5 system-ui, sans-serif; }
 main { width: 100%; max-width: 640px; margin: auto; padding: 12px 14px 84px; }
 header h1 { margin: 0 0 10px; font-size: 20px; }
@@ -74,6 +76,9 @@ input::-webkit-search-cancel-button { display: none; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .word .actions { margin: 14px 0 0; }
 .word .link { margin: 0; }
+.jumps { display: flex; flex-wrap: wrap; gap: 8px; }
+.jumps button { min-height: 44px; padding: 6px 14px; border-radius: 999px; font-size: 14px; }
+.word > section:focus { outline: none; }
 .example { margin-left: 2px; padding: 8px 0 8px 12px; border-left: 2px solid var(--color-line); }
 .example + .example { border-top: 1px solid var(--color-line); }
 .example p { margin-bottom: 2px; }

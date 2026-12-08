@@ -114,7 +114,8 @@ public class MainActivity extends BridgeActivity {
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
             == Configuration.UI_MODE_NIGHT_YES;
         bridge.getWebView().evaluateJavascript(
-            "document.documentElement.classList.toggle('dark'," + dark + ")", null);
+            "document.documentElement.classList.toggle('dark'," + dark + ");"
+                + "document.documentElement.classList.add('themed')", null);
     }
 
     private void stopSpeech() {
