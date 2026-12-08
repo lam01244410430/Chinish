@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Chinish</string>
+    <string name="title_activity_main">Chinish</string>
+    <string name="package_name">app.chinish</string>
+    <string name="custom_url_scheme">app.chinish</string>
+</resources>

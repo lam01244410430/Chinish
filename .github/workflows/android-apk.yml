@@ -1,0 +1,58 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-apk.yml'
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - run: npm ci
+      - run: npm run sync
+      - name: Test and build release APK
+        working-directory: mobile/android
+        env:
+          KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CHINISH_KEYSTORE_BASE64 || '' }}
+          CHINISH_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CHINISH_KEY_ALIAS || '' }}
+          CHINISH_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CHINISH_STORE_PASSWORD || '' }}
+          CHINISH_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CHINISH_KEY_PASSWORD || '' }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            umask 077
+            export CHINISH_KEYSTORE_PATH="$RUNNER_TEMP/chinish-release.keystore"
+            trap 'rm -f "$CHINISH_KEYSTORE_PATH"' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$CHINISH_KEYSTORE_PATH"
+          fi
+          ./gradlew testReleaseUnitTest assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chinish-Android-release
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
