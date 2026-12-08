@@ -241,7 +241,29 @@
       panel.append(el("p", m.loadError));
       return;
     }
-    panel.append(han("h2", w.simplified, "big"), el("p", w.pinyin, "pinyin lead"));
+    // One card like the web word page: sections are divided by rules, not gaps.
+    const card = el("article", null, "word");
+    const section = (title, count) => {
+      const part = el("section");
+      if (title) {
+        const heading = el("h3", title);
+        if (count) heading.append(el("span", String(count), "count"));
+        part.append(heading);
+      }
+      card.append(part);
+      return part;
+    };
+    const hero = section();
+    const top = el("div", null, "hero");
+    top.append(han("h2", w.simplified, "big"));
+    if (w.level) top.append(el("span", "HSK " + (w.level === "7" ? "7-9" : w.level), "badge"));
+    hero.append(top, el("p", w.pinyin, "pinyin lead"));
+    if (w.hanviet) hero.append(el("p", "[" + w.hanviet.toLocaleUpperCase("vi") + "]", "hanviet"));
+    if (w.traditional !== w.simplified) {
+      const variant = el("p", m.traditional + ": ", "muted");
+      variant.append(han("span", w.traditional));
+      hero.append(variant);
+    }
     const [speak, warning] = play(w.simplified);
     const status = el("p", null, "muted");
     status.setAttribute("role", "status");
@@ -277,27 +299,40 @@
         status.textContent = m.copied;
       } catch {}
     }), button(m.share, () => data("share", { text: summary }).catch(() => {})));
-    panel.append(actions, warning, status);
-    const facts = el("dl");
-    for (const [name, value] of [
-      [m.vietnamese, w.vi.join("; ") || m.noVietnamese], [m.english, w.en.join("; ")],
-      [m.hanviet, w.hanviet], [m.traditional, w.traditional !== w.simplified ? w.traditional : ""],
-      [m.level, w.level === "7" ? "7-9" : w.level], [m.pos, w.pos.join(" · ")],
-    ]) {
-      if (value) facts.append(el("dt", name), el("dd", value));
+    hero.append(actions, warning, status);
+    const senses = (title, items, empty) => {
+      if (!items.length && !empty) return;
+      const part = section(title, items.length);
+      if (!items.length) part.append(el("p", empty, "muted"));
+      else if (items.length === 1) part.append(el("p", items[0]));
+      else {
+        const rows = el("ol");
+        items.forEach((item) => rows.append(el("li", item)));
+        part.append(rows);
+      }
+      return part;
+    };
+    const vi = senses(m.vietnamese, w.vi, m.noVietnamese);
+    if (w.pos.length) {
+      const tags = el("p", null, "tags");
+      w.pos.forEach((pos) => tags.append(el("span", pos, "badge")));
+      vi.insertBefore(tags, vi.children[1]);
     }
-    panel.append(facts);
-    if (w.examples.length) panel.append(el("h3", m.examples));
-    w.examples.forEach((example) => {
-      const row = el("div", null, "example");
-      row.append(han("p", example.zh));
-      if (example.pinyin) row.append(el("p", example.pinyin, "pinyin"));
-      if (example.vi) row.append(el("p", example.vi));
-      if (example.en) row.append(el("p", example.en, "muted"));
-      if (example.reference) row.append(el("small", example.reference, "muted"));
-      panel.append(row);
-    });
-    panel.append(link(m.contribute, "/dictionary/" + encodeURIComponent(id)));
+    senses(m.english, w.en);
+    if (w.examples.length) {
+      const part = section(m.examples, w.examples.length);
+      w.examples.forEach((example) => {
+        const row = el("div", null, "example");
+        row.append(han("p", example.zh));
+        if (example.pinyin) row.append(el("p", example.pinyin, "pinyin"));
+        if (example.vi) row.append(el("p", example.vi));
+        if (example.en) row.append(el("p", example.en, "muted"));
+        if (example.reference) row.append(el("small", example.reference, "muted"));
+        part.append(row);
+      });
+    }
+    panel.append(card);
+    section().append(link(m.contribute, "/dictionary/" + encodeURIComponent(id)));
   }
 
   function link(label, path) {
