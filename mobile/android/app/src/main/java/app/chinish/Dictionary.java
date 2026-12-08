@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import org.json.JSONArray;
@@ -60,10 +61,17 @@ final class Dictionary {
         String rank;
         List<String> params = new ArrayList<>();
         if (containsHan(query)) {
-            String end = query + new String(Character.toChars(Character.MAX_CODE_POINT));
-            rank = "SELECT rowid AS doc, CASE WHEN simplified=? THEN 0 ELSE 1 END AS rank FROM word WHERE simplified>=? AND simplified<?"
-                + " UNION ALL SELECT rowid, CASE WHEN traditional=? THEN 0 ELSE 1 END FROM word WHERE traditional>=? AND traditional<?";
-            params.addAll(Arrays.asList(query, query, end, query, query, end));
+            // Spellings such as B超 and 卡拉OK are case-sensitive; accept either case as typed.
+            String typed = raw.trim();
+            StringBuilder union = new StringBuilder();
+            for (String form : new LinkedHashSet<>(Arrays.asList(typed, typed.toUpperCase(Locale.ROOT), query))) {
+                String end = form + new String(Character.toChars(Character.MAX_CODE_POINT));
+                if (union.length() > 0) union.append(" UNION ALL ");
+                union.append("SELECT rowid AS doc, CASE WHEN simplified=? THEN 0 ELSE 1 END AS rank FROM word WHERE simplified>=? AND simplified<?"
+                    + " UNION ALL SELECT rowid, CASE WHEN traditional=? THEN 0 ELSE 1 END FROM word WHERE traditional>=? AND traditional<?");
+                params.addAll(Arrays.asList(form, form, end, form, form, end));
+            }
+            rank = union.toString();
         } else {
             String normalized = Normalizer.normalize(query, Normalizer.Form.NFD);
             String fold = normalized.replace("đ", "d").replaceAll("\\p{M}+", "");
