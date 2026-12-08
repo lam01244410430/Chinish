@@ -101,6 +101,11 @@ final class Dictionary {
             new String[]{level, Integer.toString(Math.max(0, offset))}));
     }
 
+    synchronized JSONArray practice(String level) throws IOException, JSONException {
+        return rows("SELECT id,simplified,pinyin,vi FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
+            + " AND vi <> '[]' AND pinyin <> '' ORDER BY random() LIMIT 60", new String[]{level});
+    }
+
     private static JSONObject page(JSONArray rows) throws JSONException {
         boolean more = rows.length() > PAGE_SIZE;
         if (more) rows.remove(PAGE_SIZE);

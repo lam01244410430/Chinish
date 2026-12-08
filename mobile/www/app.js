@@ -8,7 +8,7 @@
   const brandPath = "assets/brand/";
   const avatarKey = "chinish.avatar";
   const defaultAvatar = "ink";
-  const tabNames = ["dictionary", "hsk", "review", "more"];
+  const tabNames = ["dictionary", "hsk", "games", "review", "more"];
   const levels = ["1", "2", "3", "4", "5", "6", "7-9"];
   let query = "";
   let level = "1";
@@ -286,7 +286,7 @@
     list(results, "hsk", 0, ++generation);
   }
 
-  function play(text) {
+  function play(text, onUnavailable) {
     const warning = el("p", null, "muted");
     warning.setAttribute("role", "status");
     const speak = button(m.play, async () => {
@@ -295,7 +295,10 @@
       try {
         status = (await bridge.nativePromise("ChinishSpeech", "speakLocal", { text })).status;
       } catch {}
-      if (status === "unavailable") warning.textContent = m.noVoice;
+      if (status === "unavailable") {
+        warning.textContent = m.noVoice;
+        if (onUnavailable) onUnavailable();
+      }
     });
     return [speak, warning];
   }
@@ -572,7 +575,8 @@
     app.textContent = "";
     app.append(header, panel, nav);
     updateBanner();
-    if (word) detail(panel, word, token);
+    if (tab === "games") window.chinishGames.render(panel, { el, button, han, data, play, levels, m: m.game });
+    else if (word) detail(panel, word, token);
     else if (tab === "hsk") hsk(panel);
     else if (tab === "review") review(panel, token);
     else if (tab === "more") {
