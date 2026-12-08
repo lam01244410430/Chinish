@@ -3,6 +3,15 @@
   const lessonSize = 5;
   const deckSize = 12;
 
+  async function loadLesson(data, level, requested) {
+    const read = (lesson) => data("level", { level, offset: (lesson - 1) * lessonSize, defined: true });
+    const first = await read(requested);
+    const last = Math.max(1, Math.ceil(first.total / lessonSize));
+    const lesson = Math.min(requested, last);
+    const page = lesson === requested ? first : await read(lesson);
+    return { lesson, next: Math.min(lesson + 1, last), words: page.words };
+  }
+
   function lessonOptions(word, words, meanings) {
     const answer = meanings(word);
     const distractors = [...new Set(words.map(meanings).filter((value) => value && value !== answer))].slice(0, 3);
@@ -21,27 +30,30 @@
     const choices = el("div");
     let request = 0;
     function select(level) {
-      let lesson = home.get("lesson." + level, 1);
+      const key = "lesson." + level;
+      const requested = home.get(key, 1);
       choices.textContent = "";
       choices.append(levelButtons(select, level));
       const token = ++request;
       body.textContent = m.studyLoading;
-      const offset = learning ? (lesson - 1) * lessonSize : 0;
-      const load = learning ? data("level", { level, offset, defined: true }).then((page) => page.words)
-        : data("practice", { level });
-      load.then((words) => {
+      const load = learning ? loadLesson(data, level, requested)
+        : data("practice", { level }).then((words) => ({ words }));
+      load.then(({ lesson, next, words }) => {
         if (!body.isConnected || token !== request) return;
         const usable = words.filter((word) => meanings(word));
         if (!usable.length) {
           body.textContent = m.studyEmpty;
           return;
         }
-        if (learning) lessonView(body, ui, usable, lesson, () => {
-          home.set("lesson." + level, ++lesson);
-          body.textContent = "";
-          body.append(el("h3", m.lessonDone), button(m.continue, () => select(level), "primary wide"));
-        });
-        else flashcards(body, ui, usable.slice(0, deckSize), () => select(level));
+        if (learning) {
+          if (lesson !== requested) home.set(key, lesson);
+          lessonView(body, ui, usable, lesson, () => {
+            home.set(key, next);
+            const finished = lesson === next;
+            body.textContent = "";
+            body.append(el("h3", finished ? m.levelDone : m.lessonDone), button(finished ? m.again : m.continue, () => select(level), "primary wide"));
+          });
+        } else flashcards(body, ui, usable.slice(0, deckSize), () => select(level));
       }, () => {
         if (body.isConnected && token === request) body.textContent = m.loadError;
       });
@@ -156,5 +168,5 @@
     show();
   }
 
-  window.chinishStudy = { render, lessonOptions };
+  window.chinishStudy = { render, lessonOptions, loadLesson };
 })();

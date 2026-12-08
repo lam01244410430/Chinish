@@ -64,3 +64,21 @@ describe("Android locale bundles", () => {
     expect(Object.keys(vi.game).sort()).toEqual(Object.keys(en.game).sort());
   });
 });
+
+describe("Android lesson paging", () => {
+  it("asks for filtered offsets and keeps the partial final lesson revisitable", async () => {
+    type Read = (method: string, options: { level: string; offset: number; defined: boolean }) => Promise<{ total: number; words: string[] }>;
+    const { loadLesson } = load<{ loadLesson(data: Read, level: string, requested: number): Promise<unknown> }>("study.js", "chinishStudy");
+    const offsets: number[] = [];
+    const defined = Array.from({ length: 11 }, (_, index) => String(index + 1));
+    const read: Read = async (method, options) => {
+      expect(method).toBe("level");
+      expect(options).toMatchObject({ level: "2", defined: true });
+      offsets.push(options.offset);
+      return { total: defined.length, words: defined.slice(options.offset, options.offset + 20) };
+    };
+    await expect(loadLesson(read, "2", 2)).resolves.toMatchObject({ lesson: 2, next: 3 });
+    await expect(loadLesson(read, "2", 4)).resolves.toEqual({ lesson: 3, next: 3, words: ["11"] });
+    expect(offsets).toEqual([5, 15, 10]);
+  });
+});

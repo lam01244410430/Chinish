@@ -2,6 +2,7 @@ package app.chinish;
 
 import android.content.Context;
 import android.database.Cursor;
+import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -96,10 +97,12 @@ final class Dictionary {
     }
 
     synchronized JSONObject level(String level, int offset, boolean defined) throws IOException, JSONException {
-        return page(rows("SELECT " + COLUMNS + " FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
-            + (defined ? " AND (vi <> '[]' OR en <> '[]')" : "")
-            + " ORDER BY simplified, id LIMIT " + (PAGE_SIZE + 1) + " OFFSET ?",
+        String where = " FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
+            + (defined ? " AND (vi <> '[]' OR en <> '[]')" : "");
+        JSONObject result = page(rows("SELECT " + COLUMNS + where + " ORDER BY simplified, id LIMIT " + (PAGE_SIZE + 1) + " OFFSET ?",
             new String[]{level, Integer.toString(Math.max(0, offset))}));
+        if (defined) result.put("total", DatabaseUtils.longForQuery(database(), "SELECT COUNT(*)" + where, new String[]{level}));
+        return result;
     }
 
     synchronized JSONArray practice(String level) throws IOException, JSONException {

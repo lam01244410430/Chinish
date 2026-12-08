@@ -94,5 +94,6 @@ window.chinishVi = {
   flashcards: "Flashcard", flip: "Chạm để lật", again: "Học lại", gotIt: "Đã nhớ", finished: "Hoàn thành bộ thẻ!",
   studyChoice: "Chọn cấp HSK để bắt đầu.", studyLoading: "Đang tải từ vựng…", studyEmpty: "Chưa có từ vựng cho cấp này.",
   lesson: (n) => "Bài " + n, lessonDone: "Xong rồi! Bài tiếp theo đã mở.", continue: "Tiếp tục",
+  levelDone: "Bạn đã hoàn thành cấp này!",
   check: "Kiểm tra", right: "Chính xác!", tryAgain: "Chưa đúng, thử lại nhé!", chooseMeaning: "Chọn nghĩa đúng",
 };

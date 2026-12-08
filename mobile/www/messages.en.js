@@ -53,5 +53,6 @@ window.chinishEn = {
   flashcards: "Flashcards", flip: "Tap to flip", again: "Study again", gotIt: "Got it", finished: "Deck complete!",
   studyChoice: "Choose a HSK level to start.", studyLoading: "Loading vocabulary…", studyEmpty: "No vocabulary for this level yet.",
   lesson: (n) => "Lesson " + n, lessonDone: "Well done! The next lesson is unlocked.", continue: "Continue",
+  levelDone: "You finished this level!",
   check: "Check", right: "Correct!", tryAgain: "Not quite. Try again!", chooseMeaning: "Choose the correct meaning",
 };
