@@ -49,7 +49,7 @@ public class DictionaryPlugin extends Plugin {
 
     @PluginMethod
     public void level(PluginCall call) {
-        run(call, () -> dictionary.level(call.getString("level", ""), call.getInt("offset", 0)));
+        run(call, () -> dictionary.level(call.getString("level", ""), call.getInt("offset", 0), call.getBoolean("defined", false)));
     }
 
     @PluginMethod

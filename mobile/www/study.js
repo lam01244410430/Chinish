@@ -27,7 +27,7 @@
       const token = ++request;
       body.textContent = m.studyLoading;
       const offset = learning ? (lesson - 1) * lessonSize : 0;
-      const load = learning ? data("level", { level, offset }).then((page) => page.words)
+      const load = learning ? data("level", { level, offset, defined: true }).then((page) => page.words)
         : data("practice", { level });
       load.then((words) => {
         if (!body.isConnected || token !== request) return;

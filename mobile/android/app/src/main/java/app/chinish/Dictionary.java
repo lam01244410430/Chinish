@@ -95,8 +95,9 @@ final class Dictionary {
         return page(rows(sql, params.toArray(new String[0])));
     }
 
-    synchronized JSONObject level(String level, int offset) throws IOException, JSONException {
+    synchronized JSONObject level(String level, int offset, boolean defined) throws IOException, JSONException {
         return page(rows("SELECT " + COLUMNS + " FROM word WHERE id IN (SELECT word FROM hsk WHERE level=?)"
+            + (defined ? " AND (vi <> '[]' OR en <> '[]')" : "")
             + " ORDER BY simplified, id LIMIT " + (PAGE_SIZE + 1) + " OFFSET ?",
             new String[]{level, Integer.toString(Math.max(0, offset))}));
     }
