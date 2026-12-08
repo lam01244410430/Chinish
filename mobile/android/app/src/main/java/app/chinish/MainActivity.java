@@ -119,6 +119,7 @@ public class MainActivity extends BridgeActivity {
                 stopSpeech();
                 super.onPageStarted(view, url, favicon);
                 pageFailed = false;
+                offline.refresh();
             }
 
             @Override
@@ -146,6 +147,12 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (!pageFailed) offline.refresh();
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                offline.refresh();
             }
         });
 

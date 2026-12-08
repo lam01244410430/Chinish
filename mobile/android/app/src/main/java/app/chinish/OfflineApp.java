@@ -22,8 +22,13 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
@@ -31,7 +36,7 @@ final class OfflineApp {
     private static final String ENTRY = "https://appassets.androidplatform.net/assets/public/index.html";
     private static final String RETRY = "chinish-retry://reload";
     private static final Pattern SESSION_COOKIE = Pattern.compile(
-        "(?:^|;\\s*)(?:__Secure-)?authjs\\.session-token(?:\\.\\d+)?=[^;\\s]+");
+        "(?:^|;\\s*)((?:__Secure-)?authjs\\.session-token(?:\\.\\d+)?=[^;\\s]+)");
     private final MainActivity activity;
     private final WebView page;
     private final OfflineDictionary dictionary;
@@ -97,6 +102,7 @@ final class OfflineApp {
     }
 
     void refresh() {
+        if (sessionFingerprint(sessionCookies()).isEmpty()) CookieManager.getInstance().flush();
         page.evaluateJavascript("window.refreshOfflineReview && window.refreshOfflineReview()", null);
     }
 
@@ -126,7 +132,8 @@ final class OfflineApp {
 
     private void review(String id, String payload) {
         String cookies = sessionCookies();
-        if (!hasSessionCookie(cookies)) {
+        String session = sessionFingerprint(cookies);
+        if (session.isEmpty()) {
             deliver(id, 401, "");
             return;
         }
@@ -162,7 +169,8 @@ final class OfflineApp {
                     if (out.size() + count > 16 * 1024 * 1024) throw new IOException("Review response too large");
                     out.write(buffer, 0, count);
                 }
-                deliver(id, status, out.toString("UTF-8"));
+                if (!session.equals(sessionFingerprint(sessionCookies()))) deliver(id, 0, "");
+                else deliver(id, status, out.toString("UTF-8"));
             }
         } catch (IOException exception) {
             deliver(id, 0, "");
@@ -175,8 +183,28 @@ final class OfflineApp {
         return CookieManager.getInstance().getCookie(reviewEndpoint.toString());
     }
 
-    static boolean hasSessionCookie(String cookies) {
-        return cookies != null && SESSION_COOKIE.matcher(cookies).find();
+    static String sessionFingerprint(String cookies) {
+        if (cookies == null) return "";
+        Matcher matcher = SESSION_COOKIE.matcher(cookies);
+        ArrayList<String> parts = new ArrayList<>();
+        while (matcher.find()) parts.add(matcher.group(1));
+        if (parts.isEmpty()) return "";
+        Collections.sort(parts);
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (String part : parts) {
+                digest.update(part.getBytes(StandardCharsets.UTF_8));
+                digest.update((byte) 0);
+            }
+            StringBuilder fingerprint = new StringBuilder(64);
+            for (byte value : digest.digest()) {
+                fingerprint.append(Character.forDigit((value & 0xff) >>> 4, 16));
+                fingerprint.append(Character.forDigit(value & 0x0f, 16));
+            }
+            return fingerprint.toString();
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     private final class LocalApi {
@@ -184,8 +212,8 @@ final class OfflineApp {
 
         LocalApi(WebView onlinePage) { this.onlinePage = onlinePage; }
 
-        @JavascriptInterface public boolean hasSession() {
-            return hasSessionCookie(sessionCookies());
+        @JavascriptInterface public String sessionFingerprint() {
+            return OfflineApp.sessionFingerprint(sessionCookies());
         }
 
         @JavascriptInterface public String search(String query, int offset) {

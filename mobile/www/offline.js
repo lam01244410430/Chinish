@@ -31,10 +31,11 @@
     return state.current ? state.queues["account:" + state.current] : null;
   }
 
-  function retainAccount(account) {
+  function retainAccount(account, session = "") {
     if (state.current !== account) showing = null;
-    let changed = state.current !== account;
+    let changed = state.current !== account || state.session !== session;
     state.current = account;
+    state.session = session;
     for (const key of Object.keys(state.queues)) {
       if (account && key === "account:" + account) continue;
       const old = state.queues[key];
@@ -48,6 +49,12 @@
       }
     }
     if (changed) save();
+  }
+
+  function checkSession() {
+    const session = api.sessionFingerprint();
+    if (!session || state.session !== session) retainAccount(null);
+    return session;
   }
 
   function request(method, value) {
@@ -71,9 +78,10 @@
   };
 
   async function sync(manual = false) {
-    if (!api.hasSession()) {
-      retainAccount(null);
-      if (view().tab === "review") render();
+    const current = state.current;
+    const session = checkSession();
+    if (current !== state.current && view().tab === "review") render();
+    if (!session) {
       return;
     }
     if (syncing) return;
@@ -84,8 +92,7 @@
         const event = cached && cached.pending[0];
         if (event) {
           const upload = await request("review", JSON.stringify(event));
-          if (!api.hasSession()) {
-            retainAccount(null);
+          if (checkSession() !== session) {
             break;
           }
           if (upload.status === 200 || upload.status === 400) {
@@ -100,14 +107,15 @@
           }
         }
         const result = await request("review", "");
-        if (result.status === 401 || !api.hasSession()) {
+        if (checkSession() !== session) break;
+        if (result.status === 401) {
           retainAccount(null);
         } else if (result.status === 200) {
           const { account, cards, downloadedAt, snapshot } = result.data;
           const key = "account:" + account;
           const previous = state.queues[key];
           const switched = state.current !== account;
-          retainAccount(account);
+          retainAccount(account, session);
           if (switched && previous && previous.pending.length) {
             continue;
           }
@@ -263,7 +271,7 @@
   }
 
   function review(panel) {
-    if (!api.hasSession()) retainAccount(null);
+    checkSession();
     const cached = queue();
     panel.append(button(m.sync, () => sync(true)));
     if (syncMessage) panel.append(el("p", syncMessage, "muted"));
@@ -291,6 +299,10 @@
     play(panel, card.word.simplified);
     const controls = el("div", null, "ratings");
     m.ratings.forEach((label, index) => controls.append(button(label, () => {
+      if (!checkSession() || queue() !== cached) {
+        render();
+        return;
+      }
       const now = new Date(Math.max(Date.now(), (Date.parse(card.lastReview) || 0) + 1));
       const before = { ...card };
       const event = {
@@ -353,7 +365,7 @@
   addEventListener("popstate", () => { showing = null; render(); });
   addEventListener("online", () => sync());
   window.refreshOfflineReview = () => sync();
-  retainAccount(api.hasSession() ? state.current : null);
+  checkSession();
   render();
   sync();
   setInterval(() => sync(), 30000);
