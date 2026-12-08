@@ -140,6 +140,64 @@ describe("Tatoeba import", () => {
     expect(result.fallbackSentences).toBe(1);
   });
 
+  it("deduplicates sentence text that differs only by punctuation, symbols, or whitespace", () => {
+    const result = buildTatoebaExamples([
+      { id: "word", simplified: "你好", pinyinNumbered: "ni3 hao3", hskLevel: 1 },
+    ], [
+      sentence("2", { cmnText: "你好！", hans: "你好", latn: "ni3 hao3" }),
+      sentence("1", { cmnText: "你 好。", hans: "你好", latn: "ni3 hao3" }),
+    ]);
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]?.id).toBe("tatoeba-1-word");
+    expect(result.attachmentsBeforeCap).toBe(1);
+  });
+
+  it("prefers direct translations and then the lowest sentence ID for duplicate text", () => {
+    const result = buildTatoebaExamples([
+      { id: "word", simplified: "你好", pinyinNumbered: "ni3 hao3", hskLevel: 1 },
+    ], [
+      sentence("1", { cmnText: "你好？", hans: "你好", latn: "ni3 hao3", viaEngId: "101", engId: "101" }),
+      sentence("20", { cmnText: "你好！", hans: "你好", latn: "ni3 hao3" }),
+      sentence("10", { cmnText: "你好。", hans: "你好", latn: "ni3 hao3" }),
+    ]);
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({ id: "tatoeba-10-word", source: "tatoeba" });
+  });
+
+  it("does not merge simplified and traditional text variants", () => {
+    const result = buildTatoebaExamples([
+      { id: "word", simplified: "你好", pinyinNumbered: "ni3 hao3", hskLevel: 1 },
+    ], [
+      sentence("1", { cmnText: "你好吗？", hans: "你好吗", latn: "ni3 hao3 ma5" }),
+      sentence("2", { cmnText: "你好嗎？", hans: "你好吗", latn: "ni3 hao3 ma5" }),
+    ]);
+
+    expect(result.rows.map(({ textZh }) => textZh)).toEqual(["你好吗？", "你好嗎？"]);
+  });
+
+  it("applies the per-word cap after punctuation duplicates are removed", () => {
+    const duplicates = Array.from({ length: 11 }, (_, index) => sentence(String(index + 1), {
+      cmnText: "学习甲",
+      hans: "学习甲",
+      latn: "xue2 xi2 jia3",
+    }));
+    const distinct = Array.from({ length: 10 }, (_, index) => {
+      const text = `学习${String.fromCodePoint(0x4e00 + index)}`;
+      return sentence(String(index + 12), { cmnText: text, hans: text, latn: "xue2 xi2 jia3" });
+    });
+    const result = buildTatoebaExamples([
+      { id: "word", simplified: "学", pinyinNumbered: "xue2", hskLevel: 1 },
+    ], [...duplicates, ...distinct]);
+    const normalized = result.rows.map(({ textZh }) => textZh.replace(/[\p{P}\p{S}\s]/gu, ""));
+
+    expect(result.attachmentsBeforeCap).toBe(11);
+    expect(result.attachmentsAfterCap).toBe(10);
+    expect(normalized).toHaveLength(10);
+    expect(new Set(normalized).size).toBe(10);
+  });
+
   it("does not match 早上 inside the marked Zǎoshanghǎo segment", () => {
     const result = buildTatoebaExamples([
       { id: "zao-shang", simplified: "早上", pinyinNumbered: "zao3shang5", hskLevel: 1 },
@@ -160,8 +218,6 @@ describe("Tatoeba import", () => {
     ]);
     expect(result.rows.map(({ wordId }) => wordId)).toEqual([
       "nan-peng-you",
-      "nan-peng-you",
-      "you",
       "you",
     ]);
     expect(result.fallbackSentences).toBe(2);
@@ -177,9 +233,9 @@ describe("Tatoeba import", () => {
         latn: "Wo3 bu4 tai4 e4",
       }),
       sentence("76", {
-        cmnText: "我不太饿",
-        hans: "我不太饿",
-        latn: "Wo3 bu4tai4 e4",
+        cmnText: "我不太想饿",
+        hans: "我不太想饿",
+        latn: "Wo3 bu4tai4 xiang3 e4",
       }),
     ]);
     expect(result.rows.map(({ wordId }) => wordId)).toEqual(["bu-tai", "bu-tai"]);
@@ -190,14 +246,14 @@ describe("Tatoeba import", () => {
       { id: "fei-wang", simplified: "飞往", pinyinNumbered: "fēiwǎng", hskLevel: 2 },
     ], [
       sentence("78", { cmnText: "飞往", hans: "飞往", latn: "fei1wang3" }),
-      sentence("79", { cmnText: "飞往", hans: "飞往", latn: "fei1 wang3" }),
+      sentence("79", { cmnText: "他飞往", hans: "他飞往", latn: "Ta1 fei1 wang3" }),
       sentence("80", { cmnText: "飞往", hans: "飞往", latn: "fei1wang2" }),
-      sentence("81", { cmnText: "飞往", hans: "飞往", latn: "Fei1 Wang3 Taro1" }),
+      sentence("81", { cmnText: "飛往", hans: "飞往", latn: "Fei1 Wang3 Taro1" }),
     ]);
     expect(result.rows.map(({ id }) => id)).toEqual([
       "tatoeba-78-fei-wang",
-      "tatoeba-79-fei-wang",
       "tatoeba-81-fei-wang",
+      "tatoeba-79-fei-wang",
     ]);
     expect(result.alignedSentences).toBe(3);
     expect(result.fallbackSentences).toBe(1);
@@ -219,7 +275,7 @@ describe("Tatoeba import", () => {
       sentence("10", { hans: "学", cmnText: "学" }),
       ...Array.from({ length: 9 }, (_, index) => sentence(String(index + 30), {
         hans: "学",
-        cmnText: "学",
+        cmnText: `学${String.fromCodePoint(0x4e00 + index)}`,
         latn: "Xue2",
         viaEngId: String(index + 1),
         engId: String(index + 1),

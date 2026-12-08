@@ -254,6 +254,20 @@ function compareAttachments(left: TatoebaSentence, right: TatoebaSentence): numb
     || compareIds(left.cmnId, right.cmnId);
 }
 
+function deduplicateAttachments(sentences: TatoebaSentence[]): TatoebaSentence[] {
+  const byText = new Map<string, TatoebaSentence>();
+  for (const sentence of sentences) {
+    const text = sentence.cmnText.replace(/[\p{P}\p{S}\s]/gu, "");
+    const current = byText.get(text);
+    if (!current
+      || Number(Boolean(sentence.viaEngId)) < Number(Boolean(current.viaEngId))
+      || (Boolean(sentence.viaEngId) === Boolean(current.viaEngId) && compareIds(sentence.cmnId, current.cmnId) < 0)) {
+      byText.set(text, sentence);
+    }
+  }
+  return [...byText.values()];
+}
+
 export function sortTatoebaExamples<T extends { id: string; textZh: string; source: string; sourceRef: string | null }>(examples: T[]): T[] {
   return [...examples].sort((left, right) => {
     const leftIsTatoeba = isTatoebaSource(left.source);
@@ -278,7 +292,6 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
   const readings = new Map(words.map((word) => [word.id, pinyinSignature(word.pinyinNumbered)]));
 
   const attached = new Map<string, TatoebaSentence[]>();
-  let attachmentsBeforeCap = 0;
   let alignedSentences = 0;
   let fallbackSentences = 0;
   for (const sentence of sentences) {
@@ -303,7 +316,6 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
       const wordAttachments = attached.get(word.id);
       if (wordAttachments) wordAttachments.push(sentence);
       else attached.set(word.id, [sentence]);
-      attachmentsBeforeCap++;
     };
     for (let start = 0; start < characters.length; start++) {
       for (let length = 1; length <= 12 && start + length <= characters.length; length++) {
@@ -368,9 +380,12 @@ export function buildTatoebaExamples(words: TatoebaWord[], sentences: TatoebaSen
   }
 
   const rows: TatoebaExampleRow[] = [];
+  let attachmentsBeforeCap = 0;
   let attachmentsAfterCap = 0;
   for (const [wordId, examples] of [...attached].sort(([left], [right]) => compareText(left, right))) {
-    for (const sentence of examples.sort(compareAttachments).slice(0, 10)) {
+    const distinctExamples = deduplicateAttachments(examples);
+    attachmentsBeforeCap += distinctExamples.length;
+    for (const sentence of distinctExamples.sort(compareAttachments).slice(0, 10)) {
       rows.push({
         id: `tatoeba-${sentence.cmnId}-${wordId}`,
         wordId,
