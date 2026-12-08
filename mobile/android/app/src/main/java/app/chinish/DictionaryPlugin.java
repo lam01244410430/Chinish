@@ -53,6 +53,11 @@ public class DictionaryPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void practice(PluginCall call) {
+        run(call, () -> dictionary.practice(call.getString("level", "")));
+    }
+
+    @PluginMethod
     public void detail(PluginCall call) {
         run(call, () -> dictionary.detail(call.getString("id", "")));
     }
