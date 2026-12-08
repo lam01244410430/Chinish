@@ -1082,10 +1082,7 @@ test("search input remains clickable beneath the Gooey navigation padding", asyn
 
   for (const { width, height } of [{ width: 1440, height: 900 }, { width: 320, height: 568 }]) {
     await page.setViewportSize({ width, height });
-    const box = await search.boundingBox();
-    expect(box).not.toBeNull();
-    if (!box) throw new Error("Search input is not visible");
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await search.click();
     await expect(search).toBeFocused();
     expect(await search.evaluate((input) => document.activeElement === input)).toBe(true);
   }

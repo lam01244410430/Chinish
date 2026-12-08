@@ -65,20 +65,17 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
   });
   return (
     <div data-testid={isTatoebaSource(example.source) ? "tatoeba-example" : "dictionary-example"} data-source={isTatoebaSource(example.source) ? example.source : undefined} className="example-block min-w-0">
-      <div className="flex min-w-0 items-start gap-2">
-        <SpeakButton
-          text={example.textZh}
-          size={16}
-          compact
-          className="!h-8 !min-h-8 !w-8 !min-w-8 !rounded-none !bg-transparent !text-ink hover:!bg-transparent hover:!text-ink"
-          onPlaybackState={setPlaybackState}
-        />
-        <p className="hanzi wrap-anywhere min-w-0 max-w-[75ch] flex-1 text-lg font-bold text-ink" lang={example.textLanguage ?? "zh-Hans"}>
-          {highlightedParts}
-        </p>
-      </div>
-      {example.pinyin && <p className="ml-10 mt-1 wrap-anywhere text-sm text-muted" lang="zh-Latn">{example.pinyin}</p>}
-      {translation && <p className="ml-10 mt-1 wrap-anywhere max-w-[75ch] text-sm font-normal text-ink" lang={translationLanguage ?? undefined}>{translation}</p>}
+      <SpeakButton
+        text={example.textZh}
+        size={16}
+        className="!h-8 !min-h-8 !w-8 !min-w-8 !rounded-none !bg-transparent !text-ink hover:!bg-transparent hover:!text-ink"
+        onPlaybackState={setPlaybackState}
+      />
+      <p className="example-sentence hanzi wrap-anywhere min-w-0 max-w-[75ch] text-lg font-bold text-ink" lang={example.textLanguage ?? "zh-Hans"}>
+        {highlightedParts}
+      </p>
+      {example.pinyin && <p className="example-pinyin wrap-anywhere text-sm text-muted" lang="zh-Latn">{example.pinyin}</p>}
+      {translation && <p className="example-translation wrap-anywhere max-w-[75ch] text-sm font-normal text-ink" lang={translationLanguage ?? undefined}>{translation}</p>}
     </div>
   );
 }

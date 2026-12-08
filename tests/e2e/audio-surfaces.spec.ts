@@ -170,6 +170,31 @@ test("missing Mandarin voice shows the no-voice status and plays nothing", async
   await expect(page).toHaveURL(targetUrl);
 });
 
+test("example no-voice status sits below the sentence on mobile", async ({ page }) => {
+  await stubSpeech(page, []);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/dictionary/${audioWordId}`);
+
+  const example = page.locator("#examples .example-block").first();
+  const sentence = example.locator(".example-sentence");
+  await example.getByRole("button", { name: "Nghe", exact: true }).click();
+  const warning = example.getByRole("status");
+  await expect(warning).toContainText("Trình duyệt này không có giọng đọc tiếng Trung.");
+
+  const layout = await example.evaluate((block) => {
+    const sentenceBox = block.querySelector(".example-sentence")!.getBoundingClientRect();
+    const warningBox = block.querySelector<HTMLElement>("[role='status']")!.getBoundingClientRect();
+    const blockBox = block.getBoundingClientRect();
+    return {
+      belowSentence: warningBox.top >= sentenceBox.bottom,
+      alignedWithSentence: Math.abs(warningBox.left - sentenceBox.left) <= 1,
+      withinExample: warningBox.right <= blockBox.right + 1,
+    };
+  });
+  expect(layout).toEqual({ belowSentence: true, alignedWithSentence: true, withinExample: true });
+  await expect(sentence).toBeVisible();
+});
+
 test("mini-card no-voice message clears when playback succeeds", async ({ page }) => {
   await stubSpeech(page, []);
   await page.goto(`/dictionary/${audioWordId}`);
