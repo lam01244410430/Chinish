@@ -1,6 +1,7 @@
 package app.chinish;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -41,11 +42,13 @@ final class OfflineApp {
     private final WebView page;
     private final OfflineDictionary dictionary;
     private final URL reviewEndpoint;
+    private final SharedPreferences reviewSession;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private boolean destroyed;
 
     OfflineApp(MainActivity activity, WebView onlinePage, String serverUrl) {
         this.activity = activity;
+        reviewSession = activity.getSharedPreferences("offline-review-session", Context.MODE_PRIVATE);
         this.dictionary = new OfflineDictionary(activity);
         try {
             reviewEndpoint = new URL(new URL(serverUrl), "/api/review/offline");
@@ -106,6 +109,21 @@ final class OfflineApp {
         page.evaluateJavascript("window.refreshOfflineReview && window.refreshOfflineReview()", null);
     }
 
+    synchronized void signOut() {
+        String session = sessionFingerprint(sessionCookies());
+        if (!session.isEmpty() && session.equals(reviewSession.getString("blocked", ""))) return;
+        reviewSession.edit().putString("blocked", session)
+            .putInt("sign-outs", reviewSession.getInt("sign-outs", 0) + 1).commit();
+        activity.runOnUiThread(() -> {
+            if (!destroyed) refresh();
+        });
+    }
+
+    private String activeSession(String cookies) {
+        String session = sessionFingerprint(cookies);
+        return session.equals(reviewSession.getString("blocked", "")) ? "" : session;
+    }
+
     static boolean connected(Context context) {
         ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
         Network active = manager != null ? manager.getActiveNetwork() : null;
@@ -132,7 +150,7 @@ final class OfflineApp {
 
     private void review(String id, String payload) {
         String cookies = sessionCookies();
-        String session = sessionFingerprint(cookies);
+        String session = activeSession(cookies);
         if (session.isEmpty()) {
             deliver(id, 401, "");
             return;
@@ -169,7 +187,7 @@ final class OfflineApp {
                     if (out.size() + count > 16 * 1024 * 1024) throw new IOException("Review response too large");
                     out.write(buffer, 0, count);
                 }
-                if (!session.equals(sessionFingerprint(sessionCookies()))) deliver(id, 0, "");
+                if (!session.equals(activeSession(sessionCookies()))) deliver(id, 0, "");
                 else deliver(id, status, out.toString("UTF-8"));
             }
         } catch (IOException exception) {
@@ -213,7 +231,11 @@ final class OfflineApp {
         LocalApi(WebView onlinePage) { this.onlinePage = onlinePage; }
 
         @JavascriptInterface public String sessionFingerprint() {
-            return OfflineApp.sessionFingerprint(sessionCookies());
+            return activeSession(sessionCookies());
+        }
+
+        @JavascriptInterface public int signOutGeneration() {
+            return reviewSession.getInt("sign-outs", 0);
         }
 
         @JavascriptInterface public String search(String query, int offset) {

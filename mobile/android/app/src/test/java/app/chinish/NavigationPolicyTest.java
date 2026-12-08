@@ -2,6 +2,8 @@ package app.chinish;
 
 import static app.chinish.NavigationPolicy.Destination.*;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -25,5 +27,15 @@ public class NavigationPolicyTest {
         assertEquals(BLOCK, policy.destination("chinish-retry://reload"));
         assertEquals(BLOCK, policy.destination("https://chinish.vercel.app@example.org/"));
         assertEquals(BLOCK, policy.destination("not a URL"));
+    }
+
+    @Test
+    public void recognizesOnlySignOutPostsToTheConfiguredOrigin() {
+        assertTrue(policy.isSignOut("https://CHINISH.vercel.app:443/api/auth/signout?callbackUrl=%2F", "POST"));
+        assertTrue(policy.isSignOut("https://chinish.vercel.app/api/auth/signout/", "POST"));
+        assertFalse(policy.isSignOut("https://chinish.vercel.app/api/auth/signout", "GET"));
+        assertFalse(policy.isSignOut("https://chinish.vercel.app/api/auth/session", "POST"));
+        assertFalse(policy.isSignOut("https://chinish.vercel.app.example.org/api/auth/signout", "POST"));
+        assertFalse(policy.isSignOut("https://chinish.vercel.app:444/api/auth/signout", "POST"));
     }
 }

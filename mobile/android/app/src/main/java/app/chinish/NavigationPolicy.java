@@ -12,6 +12,24 @@ final class NavigationPolicy {
         site = URI.create(siteUrl);
     }
 
+    boolean isSignOut(String url, String method) {
+        if (!"POST".equalsIgnoreCase(method)) return false;
+        try {
+            URI target = new URI(url);
+            String path = target.getPath();
+            return target.getRawUserInfo() == null && target.getHost() != null
+                && site.getScheme().equalsIgnoreCase(target.getScheme())
+                && site.getHost().equalsIgnoreCase(target.getHost()) && port(site) == port(target)
+                && ("/api/auth/signout".equals(path) || "/api/auth/signout/".equals(path));
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static int port(URI uri) {
+        return uri.getPort() != -1 ? uri.getPort() : "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
     Destination destination(String url) {
         URI target;
         try {

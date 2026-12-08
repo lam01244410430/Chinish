@@ -52,6 +52,15 @@
   }
 
   function checkSession() {
+    const generation = api.signOutGeneration();
+    if ((state.signOutGeneration || 0) !== generation) {
+      const account = state.current || state.lastVerifiedAccount;
+      if (account) delete state.queues["account:" + account];
+      state.lastVerifiedAccount = null;
+      state.signOutGeneration = generation;
+      retainAccount(null);
+      save();
+    }
     const session = api.sessionFingerprint();
     if (!session || state.session !== session) retainAccount(null);
     return session;
@@ -115,6 +124,7 @@
           const key = "account:" + account;
           const previous = state.queues[key];
           const switched = state.current !== account;
+          state.lastVerifiedAccount = account;
           retainAccount(account, session);
           if (switched && previous && previous.pending.length) {
             continue;

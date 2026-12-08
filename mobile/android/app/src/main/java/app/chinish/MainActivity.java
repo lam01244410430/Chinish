@@ -47,6 +47,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(ChinishSpeechPlugin.class);
+        registerPlugin(ChinishReviewPlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
 
@@ -96,6 +97,7 @@ public class MainActivity extends BridgeActivity {
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (navigation.isSignOut(request.getUrl().toString(), request.getMethod())) offline.signOut();
                 return null;
             }
 
@@ -183,6 +185,10 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+    }
+
+    void clearOfflineReviewOnSignOut() {
+        if (offline != null) offline.signOut();
     }
 
     private void stopSpeech() {

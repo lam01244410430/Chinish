@@ -33,6 +33,31 @@ async function expectMobileHeader(page: Page) {
   }
 }
 
+test("Android profile sign-out clears offline reviews before the server action", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { Capacitor: {
+      getPlatform: () => "android",
+      Plugins: { ChinishReview: { signOut: async () => { sessionStorage.setItem("offline-review-cleared", "yes"); } } },
+    } });
+  });
+  const email = `e2e-signout-${Date.now()}@example.com`;
+  try {
+    await page.goto("/signup");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Mật khẩu").fill("password123");
+    await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+    await expect(page).not.toHaveURL(/\/signup/);
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Đăng xuất" }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    expect(await page.evaluate(() => sessionStorage.getItem("offline-review-cleared"))).toBe("yes");
+    await page.goto("/profile");
+    await expect(page).toHaveURL(/\/login/);
+  } finally {
+    await db.user.deleteMany({ where: { email } });
+  }
+});
+
 test("search, word detail, lesson and review", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
