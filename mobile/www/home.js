@@ -263,17 +263,48 @@
     byline.append(el("strong", m.admin), meta);
     const menu = el("div", null, "post-menu");
     menu.hidden = true;
+    const menuGroup = el("div", null, "post-menu-group");
+    const menuButton = iconButton("menu", m.postOptions, () => {
+      if (!menu.hidden) {
+        closeMenu();
+        return;
+      }
+      menu.hidden = false;
+      menuButton.setAttribute("aria-expanded", "true");
+      document.addEventListener("click", closeOutside, true);
+      document.addEventListener("keydown", closeOnEscape);
+      window.addEventListener("popstate", closeMenu);
+    });
+    menuButton.setAttribute("aria-expanded", "false");
+    function closeMenu() {
+      menu.hidden = true;
+      menuButton.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", closeOutside, true);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("popstate", closeMenu);
+    }
+    function closeOutside(event) {
+      if (!menuGroup.contains(event.target)) closeMenu();
+    }
+    function closeOnEscape(event) {
+      if (event.key !== "Escape") return;
+      closeMenu();
+      menuButton.focus();
+    }
     const status = el("p", null, "muted");
     status.setAttribute("role", "status");
     menu.append(button(m.report, () => {
-      menu.hidden = true;
+      closeMenu();
+      menuButton.focus();
       set(key + ".reported", true);
       status.textContent = m.reported;
     }), button(m.block, () => {
+      closeMenu();
       set(key + ".blocked", true);
       post.remove();
     }));
-    header.append(avatar, byline, iconButton("menu", m.postOptions, () => { menu.hidden = !menu.hidden; }));
+    menuGroup.append(menuButton, menu);
+    header.append(avatar, byline, menuGroup);
     const actions = el("div", null, "actions");
     const like = iconButton("heart", m.like, () => {
       const value = !get(key + ".like", false);
@@ -299,7 +330,7 @@
       input.value = "";
     }), el("small", m.localComments, "muted"));
     actions.append(like, iconButton("comment", m.comment, () => { comments.hidden = !comments.hidden; }));
-    post.append(header, menu, el("h3", m.announcementTitle), el("p", m.announcement), actions, comments, status);
+    post.append(header, el("h3", m.announcementTitle), el("p", m.announcement), actions, comments, status);
     if (!get(key + ".blocked", false)) track.append(post);
     track.append(el("p", m.communityEmpty, "muted community-post"));
     section.append(el("h2", m.community), track);

@@ -599,19 +599,27 @@
     data("pack").then((pack) => attribution.append(el("p", m.pack(pack))), () => {});
   }
 
-  function accountBadge() {
-    const avatar = el("span", null, "account-avatar");
-    avatar.append(home.icon("user"));
-    const account = el("span", null, "account-copy");
-    account.append(el("strong", m.guestName), el("small", m.guestRank));
-    return [avatar, account];
+  function accountAvatar() {
+    const avatar = el("img", null, "account-avatar");
+    avatar.src = "assets/brand/avatar-ink.svg";
+    avatar.alt = "";
+    return avatar;
+  }
+
+  function signIn() {
+    const anchor = link(m.signIn, "/login");
+    anchor.className = "account-sign-in";
+    anchor.title = m.signInWeb;
+    return anchor;
   }
 
   async function me(panel, token) {
     const header = el("div", null, "me-heading");
     header.append(iconButton("back", m.back, () => depth() ? history.back() : navigate("dictionary")), el("h2", m.me));
     const profile = el("div", null, "me-profile");
-    profile.append(...accountBadge());
+    const account = el("div", null, "account-copy");
+    account.append(signIn(), el("small", m.signInWeb));
+    profile.append(accountAvatar(), account);
     const shortcuts = el("div", null, "levels");
     shortcuts.append(button(m.history, () => navigate("history")), button(m.settings, () => navigate("more")),
       button(m.review, () => navigate("review")));
@@ -668,9 +676,9 @@
     heading.append(mark, m.title);
     if (atHome) {
       const account = button(null, () => navigate("me"), "account-entry");
-      account.setAttribute("aria-label", m.me + " · " + m.guestName);
-      account.append(...accountBadge());
-      header.append(account, iconButton("settings", m.settings, () => navigate("more")));
+      account.setAttribute("aria-label", m.me);
+      account.append(accountAvatar());
+      header.append(account, signIn(), iconButton("settings", m.settings, () => navigate("more")));
     } else if (!word && tab !== "search" && tab !== "me") header.append(heading);
     const nav = el("nav");
     tabNames.forEach((name) => {

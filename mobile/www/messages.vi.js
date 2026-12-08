@@ -75,7 +75,7 @@ window.chinishVi = {
   attribution: "Nguồn dữ liệu",
   sources: "HSK 3.0 (ivankra/hsk30, MIT); CC-CEDICT, CVDICT và English Wiktionary (CC BY-SA 4.0); Hán Việt (Phong Phan, MIT); ví dụ và bản dịch từ Tatoeba (CC BY 2.0 FR).",
   pack: (p) => "Gói từ điển " + p.id + ": " + p.rows.word + " từ, " + p.rows.example + " ví dụ, " + p.rows.hsk + " mục HSK.",
-  language: "Ngôn ngữ ứng dụng", settings: "Cài đặt", guestName: "Khách", guestRank: "Hạng: chưa xếp",
+  language: "Ngôn ngữ ứng dụng", settings: "Cài đặt", signIn: "Đăng nhập", signInWeb: "Mở Chinish trong trình duyệt. Cần kết nối Internet.",
   close: "Đóng",
   utilities: "Tiện ích", learn: "Học ngay", learnNote: "Từng bước một", vocabulary: "Từ vựng",
   history: "Lịch sử tra từ", recent: "Tra cứu gần đây", noHistory: "Chưa có từ nào được tra.",
