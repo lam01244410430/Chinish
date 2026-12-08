@@ -71,6 +71,16 @@ describe("offline Android vocabulary rounds", () => {
     expect(round.score()).toEqual({ correct: 9, total: 10, bestCombo: 9, stars: 2 });
   });
 
+  it("uses the web lesson's first gloss so overlapping meanings cannot both become options", () => {
+    const round = createRound([
+      { id: "dong-de", simplified: "懂得", pinyin: "dǒng de", vi: ["hiểu; biết; thấu hiểu"] },
+      { id: "dong", simplified: "懂", pinyin: "dǒng", vi: ["hiểu"] },
+      ...entries,
+    ], seededRng(7))!;
+    const translations = round.study.filter((word) => word.id === "dong-de" || word.id === "dong");
+    expect(translations).toEqual([expect.objectContaining({ id: "dong-de", meaningVi: "hiểu" })]);
+  });
+
   it("returns no round when there are too few usable words", () => {
     expect(createRound(entries.slice(0, 9), seededRng(5))).toBeNull();
   });
