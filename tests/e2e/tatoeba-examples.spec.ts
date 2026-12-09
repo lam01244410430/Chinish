@@ -53,6 +53,19 @@ function tatoebaViaEnglishExample(page: Page) {
   return page.locator('[data-testid="tatoeba-example"][data-source="tatoeba-via-en"]').first();
 }
 
+async function revealExample(page: Page, example: Locator) {
+  const disclosures = page.locator('[data-example-disclosure] > button[aria-expanded="false"]');
+  while (!(await example.isVisible()) && await disclosures.count() > 0) {
+    await disclosures.first().click();
+  }
+  const more = page.locator("[data-example-more]:visible");
+  for (let index = 0; !(await example.isVisible()) && index < await more.count(); index++) {
+    const button = more.nth(index);
+    while (!(await example.isVisible()) && await button.isEnabled()) await button.click();
+  }
+  await expect(example).toBeVisible();
+}
+
 async function expectNoAttribution(example: Locator) {
   await expect(example).not.toContainText(/Tatoeba|CC BY 2\.0 FR|#\d+|translated via English|dịch qua tiếng Anh/);
   await expect(example.locator("p.text-xs")).toHaveCount(0);
@@ -67,8 +80,9 @@ test("学习 examples appear under a matching Vietnamese meaning with pinyin and
   await page.setViewportSize({ width: 1568, height: 880 });
   await visitWord(page, "vi", studyId);
   const example = page.locator(".word-meanings-card").getByTestId("tatoeba-example").filter({ hasText: "Tôi không thích học." });
+  await expect(page.locator(".word-meanings-card li [data-example-id]:visible").first()).toBeVisible();
+  await revealExample(page, example);
   await expect(example).toHaveCount(1);
-  await expect(example).toBeVisible();
   await expect(example.locator('p[lang="zh-Hans"]')).toContainText("学习");
   await expect(example).toContainText("xuéxí");
   await expect(example.locator('p[lang="vi"]')).toContainText("Tôi không thích học.");
@@ -104,7 +118,7 @@ test("excludes reviewed Tatoeba annotation errors and keeps the corrected twins"
 
   await visitWord(page, "vi", catId);
   const catExample = page.getByTestId("tatoeba-example").filter({ hasText: "Tôi có hai con mèo." });
-  await expect(catExample).toBeVisible();
+  await revealExample(page, catExample);
   await expect(catExample).toContainText("zhī māo");
   await expect(page.getByTestId("tatoeba-example").filter({ hasText: "zhǐ māo" })).toHaveCount(0);
 
@@ -123,19 +137,19 @@ test("excludes reviewed Tatoeba annotation errors and keeps the corrected twins"
   expect(excludedBrother).toBeNull();
 
   await visitWord(page, "vi", youngerBrotherId);
-  await expect(page.getByTestId("tatoeba-example").filter({ hasText: "Em trai của tôi đang xem ti vi" })).toBeVisible();
+  await revealExample(page, page.getByTestId("tatoeba-example").filter({ hasText: "Em trai của tôi đang xem ti vi" }));
 });
 
 test("examples use localized English and Chinese display behavior", async ({ page }) => {
   await visitWord(page, "en", studyId);
   const englishExample = page.getByTestId("tatoeba-example").filter({ hasText: "Everyone must learn on their own in the end." });
-  await expect(englishExample).toBeVisible();
+  await revealExample(page, englishExample);
   await expect(englishExample.locator('p[lang="en"]')).toContainText("Everyone must learn on their own in the end.");
   await expectNoAttribution(englishExample);
 
   await visitWord(page, "en", viaEnglishWordId);
   const viaEnglishExample = tatoebaViaEnglishExample(page);
-  await expect(viaEnglishExample).toBeVisible();
+  await revealExample(page, viaEnglishExample);
   await expectNoAttribution(viaEnglishExample);
 
   await visitWord(page, "zh", studyId);

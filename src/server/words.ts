@@ -1,9 +1,11 @@
 import { db } from "./db";
 import { notFound } from "./errors";
 import { toSummary } from "./search";
-import type { WordDetail, WordSummary } from "./types";
+import type { WordClassifier, WordDetail, WordSummary } from "./types";
 import { hanVietReading } from "@/lib/hanviet";
-import { hasHan } from "@/lib/pinyin";
+import { dictionaryDisplayMeanings, normalizeDisplayPinyin, parseClassifierAnnotation } from "@/lib/dictionary";
+import { normalizeWordPos } from "@/lib/pos";
+import { hasHan, numberedToMarks } from "@/lib/pinyin";
 import { sortTatoebaExamples } from "@/lib/tatoeba";
 import { hanziRadical, hanziWordTree } from "./hanzi-tree";
 
@@ -30,7 +32,6 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   const w = await db.word.findUnique({
     where: { id },
     include: {
-      examples: { orderBy: { id: "asc" } },
       senses: { orderBy: [{ ordinal: "asc" }, { id: "asc" }] },
       outgoingRelations: {
         include: { relatedWord: true },
@@ -43,6 +44,54 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     },
   });
   if (!w) throw notFound("Word");
+
+  const examples = await db.$queryRaw<Omit<WordDetail["examples"][number], "textLanguage">[]>`
+    SELECT e.id, e.text_zh AS "textZh", e.pinyin, e.translation_en AS "translationEn",
+           e.translation_vi AS "translationVi", e.source, e.sense_id AS "senseId", e.source_ref AS "sourceRef"
+    FROM word AS w JOIN example AS e ON e.word_id = w.id
+    WHERE w.id = ${id}
+    ORDER BY e.id ASC`;
+  const classifiers = new Map<string, WordClassifier>();
+  if ([...w.pos, ...w.senses.flatMap((sense) => sense.pos ? [sense.pos] : [])].some((pos) => normalizeWordPos(pos) === "noun")) {
+    for (const language of ["vi", "en"] as const) {
+      const vi = language === "vi";
+      const legacy = vi ? w.meaningVi : w.meaningEn;
+      const annotations = [
+        ...legacy.map((text) => ({ text, language, source: w.source, sourceRef: null })),
+        ...w.senses.flatMap((sense) => {
+          const text = vi ? sense.meaningVi : sense.meaningEn;
+          return text ? [{ text, language, source: sense.source, sourceRef: sense.sourceRef }] : [];
+        }),
+      ];
+      for (const annotation of annotations) {
+        for (const spelling of parseClassifierAnnotation(annotation.text) ?? []) {
+          const key = `${spelling.traditional}|${spelling.simplified}[${spelling.pinyinNumbered}]`;
+          const existing = classifiers.get(key);
+          if (existing) existing.annotations.push(annotation);
+          else classifiers.set(key, {
+            ...spelling, wordId: null, pinyin: numberedToMarks(spelling.pinyinNumbered), annotations: [annotation],
+          });
+        }
+      }
+    }
+  }
+  const explicitClassifiers = [...classifiers.values()];
+  if (explicitClassifiers.length) {
+    const candidates = await db.word.findMany({
+      where: { OR: explicitClassifiers.map(({ traditional, simplified }) => ({ traditional, simplified })) },
+      select: { id: true, traditional: true, simplified: true, pinyinNumbered: true, pinyinMarks: true },
+      orderBy: { id: "asc" },
+    });
+    for (const entry of explicitClassifiers) {
+      const match = candidates.find((candidate) => candidate.simplified === entry.simplified
+        && candidate.traditional === entry.traditional
+        && normalizeDisplayPinyin(candidate.pinyinNumbered) === entry.pinyinNumbered);
+      if (match) {
+        entry.wordId = match.id;
+        entry.pinyin = normalizeDisplayPinyin(match.pinyinMarks);
+      }
+    }
+  }
 
   const simplifiedPositions = [...w.simplified].filter(hasHan);
   const traditionalPositions = [...w.traditional].filter(hasHan);
@@ -110,11 +159,15 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       || [...a.simplified].length - [...b.simplified].length
       || (a.simplified < b.simplified ? -1 : a.simplified > b.simplified ? 1 : 0))
     .slice(0, 12)
-    .map(toSummaryFromWord);
+    .map((row) => ({ ...toSummaryFromWord(row), pinyin: normalizeDisplayPinyin(row.pinyinMarks) }));
   const radicals = [...w.simplified].flatMap((char) => {
     const radical = hanziRadical(char);
     return radical ? [radical] : [];
   });
+  const characterRadicals = Object.fromEntries([...new Set([...w.simplified, ...w.traditional])].flatMap((char) => {
+    const radical = hanziRadical(char);
+    return radical ? [[char, radical]] : [];
+  }));
   const tree = hanziWordTree(w.simplified);
   const toRelation = (r: (typeof w.outgoingRelations)[number]) => ({
     word: toSummaryFromWord(r.relatedWord),
@@ -131,6 +184,9 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       pinyinNumbered: w.pinyinNumbered,
       hanViet: hanVietReading(w.traditional, w.pinyinNumbered),
       radicals,
+      characterRadicals,
+      classifiers: explicitClassifiers,
+      displayMeanings: { vi: dictionaryDisplayMeanings(w.meaningVi), en: dictionaryDisplayMeanings(w.meaningEn) },
       tree,
       pos: w.pos,
       meaningEn: w.meaningEn,
@@ -147,17 +203,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       })),
       synonyms: w.outgoingRelations.filter((r) => r.kind === "SYNONYM").map(toRelation),
       antonyms: w.outgoingRelations.filter((r) => r.kind === "ANTONYM").map(toRelation),
-      examples: sortTatoebaExamples(w.examples.map((e) => ({
-        id: e.id,
-        textZh: e.textZh,
-        pinyin: e.pinyin,
-        translationEn: e.translationEn,
-        translationVi: e.translationVi,
-        source: e.source,
-        senseId: e.senseId,
-        sourceRef: e.sourceRef,
-        textLanguage: "zh-Hans" as const,
-      }))),
+      examples: sortTatoebaExamples(examples.map((example) => ({ ...example, textLanguage: "zh-Hans" as const }))),
     },
     characters,
     related: related.map(toSummary),

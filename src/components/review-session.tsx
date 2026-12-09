@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import { sfx } from "@/lib/sfx";
 import { HskBadge } from "./hsk-badge";
+import flipStyles from "./review-flip.module.css";
 import { SpeakButton } from "./speak-button";
 
 type Card = { id: string; word: { id: string; simplified: string; traditional: string; pinyin: string; meaningEn: string[]; meaningVi: string[]; hskLevel: number | null } };
@@ -124,21 +125,29 @@ export function ReviewSession() {
         <h1 className="text-2xl font-extrabold">{t("title")}</h1>
         <span className="text-sm font-semibold text-muted" data-testid="review-left">{t("due", { n: left })}</span>
       </div>
-      <div key={card.id} className="card animate-rise flex min-h-72 flex-col items-center justify-center gap-4 p-8 text-center" data-testid="review-card">
-        <HskBadge level={w.hskLevel} />
-        <p className="hanzi text-7xl font-medium" lang="zh-Hans">
-          {glyphHighlight(w.simplified, playbackState).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
-        </p>
-        {shown && (
-          <div className="animate-rise flex flex-col items-center gap-2" data-testid="review-answer">
-            <p className="flex flex-wrap items-center justify-center gap-2 text-2xl font-semibold text-brand">
-              <span className="wrap-anywhere min-w-0">{w.pinyin}</span>
-              <SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} />
-            </p>
-            <ul className="space-y-1">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
-            <Link href={`/dictionary/${w.id}`} className="text-sm font-semibold text-brand">{tc("more")}</Link>
+      <div key={card.id} className="card animate-rise min-h-72 p-8 text-center" data-testid="review-card">
+        <div className={flipStyles.scene}>
+          <div className={flipStyles.inner} data-flipped={shown ? "true" : undefined}>
+            <div className={flipStyles.face} aria-hidden={shown || undefined} inert={shown ? true : undefined}>
+              <div className="flex min-h-56 flex-col items-center justify-center gap-4">
+                <HskBadge level={w.hskLevel} />
+                <p className="hanzi text-7xl font-medium" lang="zh-Hans">
+                  {glyphHighlight(w.simplified, playbackState).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+                </p>
+              </div>
+            </div>
+            <div className={`${flipStyles.face} ${flipStyles.back}`} aria-hidden={!shown || undefined} inert={!shown ? true : undefined}>
+              <div className="flex min-h-56 flex-col items-center justify-center gap-2" data-testid="review-answer">
+                <p className="flex flex-wrap items-center justify-center gap-2 text-2xl font-semibold text-brand">
+                  <span className="wrap-anywhere min-w-0">{w.pinyin}</span>
+                  <SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} />
+                </p>
+                <ul className="space-y-1">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
+                <Link href={`/dictionary/${w.id}`} className="text-sm font-semibold text-brand">{tc("more")}</Link>
+              </div>
+            </div>
           </div>
-        )}
+        </div>
       </div>
       {shown ? (
         <div className="grid grid-cols-4 gap-2">

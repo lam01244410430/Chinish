@@ -50,6 +50,31 @@ body { background: var(--color-paper); color: var(--color-ink); }
   }
 }
 
+/* Home landing shell (Piece A): 64px header on dictionary-wide pages at
+ * desktop widths; on the home landing below 640px the header is one row
+ * (logo + locale pill + auth) — the nav and the dashboard progress chip
+ * hide, other pages keep their wrapping nav. */
+@media (min-width: 1024px) {
+  body:has(main > [data-dictionary-wide]) header .site-container {
+    height: 64px;
+    min-height: 64px;
+  }
+}
+@media (max-width: 639px) {
+  body:has(main > [data-home-landing]) header .site-container {
+    flex-wrap: nowrap;
+    /* The 56px one-row header: drop the vertical padding so the 44px
+     * controls define the row instead of 44px + 16px padding. */
+    padding-block: 0;
+  }
+  body:has(main > [data-home-landing]) header nav {
+    display: none;
+  }
+  body:has(main > [data-home-landing]) header a[href="/dashboard"] {
+    display: none;
+  }
+}
+
 /* Learn path road: a dashed center spine with zig-zag stops. The node lane
  * is max-w-xl, so the 72 px offsets at sm+ and 24 px below it stay inside
  * the page; below 360 px the lane runs straight. */

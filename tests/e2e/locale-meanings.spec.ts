@@ -357,8 +357,9 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
     const sourceCard = page.locator("section.card").first();
     await expect(sourceCard.locator("p.hanzi")).toHaveText(sentence);
     await expect(sourceCard).toContainText("cè");
-    await expect(page.getByText("EN", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("VI", { exact: true })).toHaveCount(0);
+    // The header locale pill always shows VI/EN/中文; only the page content must follow the locale.
+    await expect(page.locator("main").getByText("EN", { exact: true })).toHaveCount(0);
+    await expect(page.locator("main").getByText("VI", { exact: true })).toHaveCount(0);
     if (locale === "vi") {
       await expect(page.locator("body")).toContainText(text.legacyVi);
       await expect(page.locator("body")).not.toContainText(text.legacyEn);

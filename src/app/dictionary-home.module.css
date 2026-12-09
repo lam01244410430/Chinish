@@ -1,0 +1,160 @@
+/* Piece A: dictionary home landing.
+ *
+ * One DOM, two layouts. Desktop (>=1200px): three grid columns
+ * 300px / minmax(0,1fr) / 300px with 16px gaps, wrappers as flex columns.
+ * Mobile: the grid becomes a single flex column and the wrappers turn into
+ * display:contents, so the six sections reorder (recents, HSK, utilities,
+ * streak, community, exam board) without duplicating markup. */
+
+.landing { display: flex; flex-direction: column; gap: 16px; }
+
+.search { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.clearNote { color: var(--color-muted); font-size: 12px; text-align: center; }
+
+.grid { display: flex; flex-direction: column; gap: 16px; }
+.left, .center, .right { display: contents; }
+.recents { order: 1; }
+.hskBands { order: 2; }
+.utilities { order: 3; }
+.streak { order: 4; }
+.community { order: 5; }
+.examBoard { order: 6; }
+
+@media (min-width: 1200px) {
+  .landing { gap: 40px; }
+  .grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  .left, .center, .right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+}
+
+/* Mobile search pill is 48px (the shared home pill is 64px on desktop);
+ * the pill is the search form's first div, selected structurally so this
+ * module never depends on the search component's hashed class names. */
+@media (max-width: 1199px) {
+  .search [role="search"] > div { min-height: 48px; }
+}
+
+.cardTitle { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.titleMobile { display: none; }
+@media (max-width: 1199px) {
+  .titleDesktop { display: none; }
+  .titleMobile { display: inline; }
+}
+.sectionNote { margin-top: 8px; color: var(--color-muted); font-size: 14px; }
+
+/* ------------------------------------------------------------- Recents */
+
+.recentChips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 12px 0 0; padding: 0; }
+.recentChip { display: flex; min-width: 0; align-items: center; gap: 2px; border: 1px solid var(--color-line); border-radius: 999px; background: #fff; padding: 2px 2px 2px 10px; }
+.recentLookup { display: flex; min-width: 0; flex: 1; align-items: center; gap: 6px; color: var(--color-ink); font-size: 14px; }
+.recentLookup svg { flex: none; color: var(--color-muted); }
+.recentLookup span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recentRemove { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 999px; color: var(--color-muted); }
+.recentRemove:hover { background: var(--color-paper); color: var(--color-ink); }
+
+/* ------------------------------------------------------------ HSK bands */
+
+.hskGrid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.hskPill { border: 1px solid var(--color-line); border-radius: 999px; background: #fff; padding: 6px 14px; font-size: 14px; font-weight: 700; color: var(--color-ink); }
+.hskPill:hover { border-color: var(--color-brand); color: var(--color-brand); }
+
+/* ------------------------------------------------------------ Utilities */
+
+.banner { display: none; }
+@media (min-width: 1200px) {
+  .banner { display: flex; min-height: 160px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+  .bannerTitle { color: var(--color-muted); font-size: 15px; font-weight: 600; }
+  .bannerBody { color: var(--color-muted); font-size: 13px; }
+}
+
+.utilityStack { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.utilityCard { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; padding: 14px 16px; color: var(--color-ink); }
+a.utilityCard:hover { border-color: var(--color-brand); }
+.utilityMark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--color-brand); color: #fff; font-family: var(--font-hanzi); font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+.utilityTitle { font-size: 16px; font-weight: 700; }
+.utilityDesc { color: var(--color-muted); font-size: 14px; }
+
+.historyList { list-style: none; margin: 4px 0 0; padding: 0; }
+.historyRow { display: flex; align-items: flex-start; gap: 8px; padding: 10px 0; border-top: 1px solid var(--color-line); }
+.historyRow:first-child { border-top: 0; }
+.historyText { min-width: 0; flex: 1; }
+.historyWord { display: inline; font-family: var(--font-hanzi); font-size: 15px; font-weight: 600; color: var(--color-ink); }
+.historyWord:hover { color: var(--color-brand); }
+.historyMeta { color: var(--color-muted); font-size: 13px; }
+.historyMeta time { white-space: nowrap; }
+.historyActions { display: flex; flex: none; align-items: center; gap: 4px; }
+
+/* --------------------------------------------------------------- Streak */
+
+.streakTop { display: flex; align-items: flex-start; gap: 12px; }
+.streakMessage { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--color-brand-dark); }
+.streakMessageEmpty { color: var(--color-muted); }
+.weekRow { display: flex; justify-content: space-between; margin-top: 16px; list-style: none; padding: 0; }
+.weekDay { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--color-muted); }
+.weekDayToday { color: var(--color-ink); }
+.weekDayFlame { display: grid; place-items: center; width: 28px; height: 28px; }
+.weekDayFlameLit { color: #f97316; }
+.weekDayFlameUnlit { color: #d0d5dd; }
+.milestone { margin-top: 16px; }
+.milestoneLabel { font-size: 14px; font-weight: 700; }
+.progressTrack { height: 8px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: var(--color-line); }
+.progressFill { height: 100%; border-radius: 999px; background: var(--color-brand); }
+.progressText { margin-top: 6px; color: var(--color-muted); font-size: 13px; }
+
+/* ------------------------------------------------------------ Community */
+
+.scrollRow { display: flex; gap: 12px; margin: 12px -4px 0; overflow-x: auto; padding: 4px; scroll-snap-type: x proximity; overscroll-behavior-inline: contain; }
+.postCard { display: flex; flex: 0 0 248px; flex-direction: column; scroll-snap-align: start; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; padding: 12px 14px; }
+@media (max-width: 1199px) {
+  .postCard { flex-basis: 280px; }
+}
+.postHead { display: flex; align-items: center; gap: 8px; }
+.postAvatar { width: 32px; height: 32px; flex: none; border-radius: 999px; object-fit: cover; background: var(--color-paper); }
+.postAuthor { min-width: 0; flex: 1; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postTime { color: var(--color-muted); font-size: 12px; }
+.postMenuButton { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-right: -8px; border-radius: 999px; color: var(--color-muted); }
+.postMenuButton:hover { background: var(--color-paper); color: var(--color-ink); }
+.postBody { display: -webkit-box; margin-top: 10px; flex: 1; overflow: hidden; font-size: 14px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.postActions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.postAction { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--color-muted); }
+.postAction:hover { color: var(--color-ink); }
+.postActionLiked { color: var(--color-brand); }
+.postActionLiked svg { fill: currentColor; }
+.heartBounce { display: inline-flex; animation: homeHeartBounce 0.3s ease-out; }
+@keyframes homeHeartBounce { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.menuOverlay { position: fixed; z-index: 60; width: 120px; overflow: hidden; border: 1px solid var(--color-line); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 12%); }
+.menuItem { display: block; width: 100%; padding: 9px 12px; text-align: left; font-size: 14px; font-weight: 600; }
+.menuItemReport { color: var(--color-ink); }
+.menuItemBlock { color: var(--color-brand); }
+.menuItem:hover { background: var(--color-paper); }
+.postNotice { margin-top: 8px; font-size: 13px; color: var(--color-muted); }
+
+/* ---------------------------------------------------------- Exam board */
+
+.examChips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.examChip { border: 1px solid var(--color-line); border-radius: 999px; background: #fff; padding: 6px 14px; font-size: 14px; font-weight: 700; color: var(--color-ink); }
+.examChip[aria-pressed="true"] { border-color: var(--color-brand); background: var(--color-brand); color: #fff; }
+.swap { animation: homeSwap 0.25s ease-out; }
+@keyframes homeSwap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.examList { margin-top: 12px; }
+.examRow { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--color-line); padding: 10px 4px; }
+.examRow:first-child { border-top: 0; }
+.examRowRank1 { background: #fffbeb; border-radius: 10px; padding-inline: 8px; margin-inline: -8px; }
+.medal { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 999px; color: #fff; font-size: 14px; font-weight: 700; }
+.examAvatar { width: 32px; height: 32px; flex: none; border-radius: 999px; object-fit: cover; background: var(--color-paper); }
+.examName { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.examNameText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
+.examDetail { color: var(--color-muted); font-size: 12px; }
+.examScore { flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.examScoreRank1 { color: var(--color-brand); }
+.examLinks { display: flex; gap: 16px; margin-top: 12px; }
+.examLink { font-size: 14px; font-weight: 600; color: var(--color-brand); }
+
+/* ------------------------------------------------------- Animation notes */
+
+.animationNotes { border-radius: 12px; background: var(--color-paper); padding: 16px; }
+.animationNotes h2 { font-size: 15px; font-weight: 700; }
+.animationNotes ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--color-muted); line-height: 1.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .heartBounce, .swap { animation: none; }
+}
