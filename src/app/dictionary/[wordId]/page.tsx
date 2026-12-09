@@ -1,6 +1,11 @@
 import { notFound } from "next/navigation";
-import { getLocale } from "next-intl/server";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { SearchBox } from "@/components/search-box";
+import { DictionaryWordTypeTabs } from "@/components/dictionary-word-type-tabs";
+import { RecordDictionaryLookup } from "@/components/record-dictionary-lookup";
+import { TIER_ONE_WORD_TYPES } from "@/lib/word-types";
+import styles from "@/components/word-detail.module.css";
 import { WordDetail } from "@/components/word-detail";
 import { WordContributions } from "@/components/word-contributions";
 import { currentUserId } from "@/server/auth";
@@ -13,18 +18,28 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
   const { wordId } = await params;
   const userId = await currentUserId();
   const locale = await getLocale();
-  const [data, allowedBrowseTypes] = await Promise.all([
+  const [data, allowedBrowseTypes, messages, search] = await Promise.all([
     getWord(wordId, userId).catch((e) => {
       if (e instanceof ApiError && e.status === 404) notFound();
       throw e;
     }),
     getAllowedBrowseTypes(),
+    getMessages(),
+    getTranslations("search"),
   ]);
   const approved = await listApprovedContributions(wordId, locale, { viewerId: userId });
   const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
-    <div data-dictionary-wide className="flex w-full flex-col gap-4">
-      <SearchBox />
+    <div data-dictionary-wide className={`flex w-full flex-col gap-4 ${styles.page}`}>
+      {/* Keep the established dictionary field label on the detail search. */}
+      <NextIntlClientProvider messages={{
+        search: messages.search,
+        dictionarySearch: { ...messages.dictionarySearch as Record<string, string>, placeholder: search("placeholder") },
+      }}>
+        <SearchBox key={data.word.id} variant="detail" backHref="/dictionary" defaultValue={data.word.simplified} />
+      </NextIntlClientProvider>
+      <DictionaryWordTypeTabs availableTypes={TIER_ONE_WORD_TYPES.filter((type) => allowedBrowseTypes.includes(type))} />
+      <RecordDictionaryLookup word={data.word} />
       <WordDetail
         key={data.word.id}
         {...data}
