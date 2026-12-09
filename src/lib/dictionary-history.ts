@@ -11,6 +11,10 @@ const NATIVE_SELECTION_KEY = "chinish.web.dictionary.pendingLookup.v1";
 const VISIT_KEY = "chinishDictionaryLookup";
 const LIMIT = 24;
 const EMPTY: readonly DictionaryHistoryItem[] = [];
+const STREAK_DAYS_KEY = "chinish.web.dictionary.streak-days.v1";
+const STREAK_DAYS_LIMIT = 400;
+const DAY_STRING = /^\d{4}-\d{2}-\d{2}$/;
+const EMPTY_DAYS: readonly string[] = [];
 const WORD_ID = /^[0-9a-f]{16}$/;
 const HAN_LABEL = /^\p{Script=Han}+$/u;
 const INVALID_UNICODE = /[\uD800-\uDFFF]/u;
@@ -21,6 +25,9 @@ let items = EMPTY;
 let serialized: string | null | undefined;
 let memoryOnly = false;
 let pendingSelection: { id: string; at: number } | undefined;
+let streakDays = EMPTY_DAYS;
+let streakDaysSerialized: string | null | undefined;
+let version = 0;
 
 export function isHanLookupLabel(label: string) {
   return HAN_LABEL.test(label);
@@ -69,11 +76,12 @@ function snapshot() {
 }
 
 function notify() {
+  version += 1;
   listeners.forEach((listener) => listener());
 }
 
 function onStorage(event: StorageEvent) {
-  if (event.key === STORAGE_KEY || event.key === null) notify();
+  if (event.key === STORAGE_KEY || event.key === STREAK_DAYS_KEY || event.key === null) notify();
 }
 
 function subscribe(listener: () => void) {
@@ -102,6 +110,69 @@ function remove(wordId: string) {
   const current = snapshot();
   const next = current.filter((item) => item.wordId !== wordId);
   if (next.length !== current.length) persist(next);
+}
+
+function validDayString(value: string) {
+  if (!DAY_STRING.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
+}
+
+function normalizeStreakDays(values: readonly unknown[]): readonly string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string" || !validDayString(value) || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+  }
+  return result.sort().slice(-STREAK_DAYS_LIMIT);
+}
+
+export function readStreakDays(raw: string | null): readonly string[] {
+  if (!raw) return EMPTY_DAYS;
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!Array.isArray(data)) return EMPTY_DAYS;
+    return normalizeStreakDays(data);
+  } catch {
+    return EMPTY_DAYS;
+  }
+}
+
+function snapshotStreakDays() {
+  if (!memoryOnly) {
+    try {
+      const raw = window.localStorage.getItem(STREAK_DAYS_KEY);
+      if (raw !== streakDaysSerialized) {
+        streakDaysSerialized = raw;
+        streakDays = readStreakDays(raw);
+      }
+    } catch {
+      memoryOnly = true;
+    }
+  }
+  return streakDays;
+}
+
+function persistStreakDays(next: readonly string[]) {
+  streakDays = next;
+  if (!memoryOnly) {
+    try {
+      streakDaysSerialized = JSON.stringify(next);
+      window.localStorage.setItem(STREAK_DAYS_KEY, streakDaysSerialized);
+    } catch {
+      memoryOnly = true;
+    }
+  }
+  notify();
+}
+
+function recordStreakDay(at: Date) {
+  const day = at.toISOString().slice(0, 10);
+  const current = snapshotStreakDays();
+  if (current.includes(day)) return;
+  persistStreakDays(normalizeStreakDays([...current, day]));
 }
 
 export function useDictionaryHistory() {
@@ -141,8 +212,10 @@ export function recordDictionaryLookup(word: DictionaryLookup, source: "selectio
       // The local history write can still succeed when session storage is unavailable.
     }
   }
-  const next = { wordId: word.id, hanzi: word.simplified, pinyin: word.pinyin, lookedUpAt: new Date(now).toISOString() };
+  const at = new Date(now);
+  const next = { wordId: word.id, hanzi: word.simplified, pinyin: word.pinyin, lookedUpAt: at.toISOString() };
   persist([next, ...snapshot().filter((item) => item.wordId !== word.id)].slice(0, LIMIT));
+  recordStreakDay(at);
 }
 
 const MILESTONES = [3, 7, 10, 30, 50, 100, 200, 300] as const;
@@ -162,13 +235,26 @@ export type DictionaryStreak = {
   week: { date: string; lit: boolean; isToday: boolean }[];
 };
 
-export function deriveDictionaryStreak(historyItems: readonly DictionaryHistoryItem[], now = new Date()): DictionaryStreak {
-  const today = utcDay(now);
-  const days = new Set(historyItems.flatMap(({ lookedUpAt }) => {
+function historyDays(historyItems: readonly DictionaryHistoryItem[], today: number): Set<number> {
+  return new Set(historyItems.flatMap(({ lookedUpAt }) => {
     if (!validDate(lookedUpAt)) return [];
     const day = utcDay(new Date(lookedUpAt));
     return day <= today ? [day] : [];
   }));
+}
+
+function streakDayKeysToSet(dayKeys: readonly string[], today: number): Set<number> {
+  const days = new Set<number>();
+  for (const key of dayKeys) {
+    if (!validDayString(key)) continue;
+    const day = utcDay(new Date(`${key}T00:00:00Z`));
+    if (day <= today) days.add(day);
+  }
+  return days;
+}
+
+function computeStreak(days: Set<number>, now: Date): DictionaryStreak {
+  const today = utcDay(now);
   const litToday = days.has(today);
   const start = litToday ? today : today - 1;
   let count = 0;
@@ -186,4 +272,24 @@ export function deriveDictionaryStreak(historyItems: readonly DictionaryHistoryI
       return { date: new Date(day * UTC_DAY_MS).toISOString().slice(0, 10), lit: days.has(day), isToday: day === today };
     }),
   };
+}
+
+export function deriveDictionaryStreak(
+  historyItems: readonly DictionaryHistoryItem[],
+  now = new Date(),
+  streakDayKeys?: readonly string[],
+): DictionaryStreak {
+  const today = utcDay(now);
+  const keyDays = streakDayKeys === undefined ? undefined : streakDayKeysToSet(streakDayKeys, today);
+  const days = keyDays !== undefined && keyDays.size > 0 ? keyDays : historyDays(historyItems, today);
+  return computeStreak(days, now);
+}
+
+export function getDictionaryStreak(now = new Date()): DictionaryStreak {
+  return deriveDictionaryStreak(snapshot(), now, snapshotStreakDays());
+}
+
+export function useDictionaryStreak() {
+  useSyncExternalStore(subscribe, () => version, () => 0);
+  return getDictionaryStreak();
 }
