@@ -53,3 +53,25 @@ test("suggest endpoint: at most one item, blank returns empty", async ({ page })
   expect(miss.ok()).toBe(true);
   expect((await miss.json()).items).toEqual([]);
 });
+
+test("word detail projection preserves source arrays and links the explicit classifier", async ({ request }) => {
+  const response = await request.get("/api/words/b5e0b7b682ffb8da");
+  expect(response.ok()).toBe(true);
+  const { word, compounds } = await response.json();
+  expect(word.meaningVi).toEqual(["số phận; định mệnh", "LT:個|个[ge4]"]);
+  expect(word.displayMeanings.vi).toEqual(["số phận; định mệnh"]);
+  expect(word.classifiers).toEqual([expect.objectContaining({
+    wordId: "5ec98750aec66186", traditional: "個", simplified: "个", pinyin: "gè",
+  })]);
+  expect(word.characterRadicals).toEqual({
+    命: { char: "口", hanViet: "khẩu" },
+    运: { char: "辶", hanViet: "sước" },
+    運: { char: "辶", hanViet: "sước" },
+  });
+  expect(word.examples).toEqual([]);
+  expect(compounds).toContainEqual(expect.objectContaining({
+    id: "b9c39e695be02a1a",
+    pinyin: "zhèn yā fǎn gé mìng yùn dòng",
+    meaningVi: "Chiến dịch Trấn áp Phản cách mạng (chiến dịch chính trị của CHND Trung Hoa từ 1950-1952), viết tắt thành 鎮反運動|镇反运动[Zhen4 fan3 Yun4 dong4]",
+  }));
+});

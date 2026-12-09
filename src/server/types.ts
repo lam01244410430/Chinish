@@ -19,6 +19,21 @@ export type WordSenseDetail = {
   meaningEn: string | null;
   source: string;
   sourceRef: string;
+  definitionZh?: string | null;
+};
+
+export type CharacterRadical = { char: string; hanViet: string | null };
+
+export type ClassifierSpelling = {
+  traditional: string;
+  simplified: string;
+  pinyinNumbered: string;
+};
+
+export type WordClassifier = ClassifierSpelling & {
+  wordId: string | null;
+  pinyin: string;
+  annotations: { text: string; language: "vi" | "en"; source: string; sourceRef: string | null }[];
 };
 
 export type WordRelationDetail = { word: WordSummary; source: string; sourceRef: string };
@@ -34,7 +49,10 @@ export type WordDetail = {
   meaningEn: string[];
   meaningVi: string[];
   hskLevel: number | null;
-  radicals: { char: string; hanViet: string | null }[];
+  radicals: CharacterRadical[];
+  characterRadicals?: Record<string, CharacterRadical>;
+  classifiers?: WordClassifier[];
+  displayMeanings?: { vi: string[]; en: string[] };
   tree: HanziTreeNode | null;
   senses: WordSenseDetail[];
   synonyms: WordRelationDetail[];

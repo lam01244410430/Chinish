@@ -3,18 +3,31 @@
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { ChinishIcon } from "./chinish-icons";
+import styles from "./dictionary-search.module.css";
 
-export function SaveButton({ wordId, initialSaved, signedIn, compact = false }: { wordId: string; initialSaved: boolean; signedIn: boolean; compact?: boolean }) {
+export function SaveButton({ wordId, initialSaved, signedIn, compact = false, variant, pending = false }: { wordId: string; initialSaved: boolean; signedIn: boolean; compact?: boolean; variant?: "pill"; pending?: boolean }) {
   const t = useTranslations();
   const router = useRouter();
   const [saved, setSaved] = useState(initialSaved);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const request = useRef(false);
+  const status = useRef(initialSaved);
+  useEffect(() => {
+    if (status.current === initialSaved) return;
+    status.current = initialSaved;
+    if (!request.current) setSaved(initialSaved);
+  }, [initialSaved]);
+
   async function toggle() {
+    if (request.current || pending) return;
     if (!signedIn) return router.push(`/login?next=/dictionary/${wordId}`);
+    const initialStatus = status.current;
+    request.current = true;
     setBusy(true);
     setFailed(false);
     try {
@@ -22,8 +35,10 @@ export function SaveButton({ wordId, initialSaved, signedIn, compact = false }: 
       setSaved(!saved);
       router.refresh();
     } catch {
+      if (status.current !== initialStatus) setSaved(status.current);
       setFailed(true);
     } finally {
+      request.current = false;
       setBusy(false);
     }
   }
@@ -31,8 +46,8 @@ export function SaveButton({ wordId, initialSaved, signedIn, compact = false }: 
   const label = saved ? t("word.saved") : t("word.save");
   return (
     <span className="inline-flex items-center gap-2">
-      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} aria-label={compact ? label : undefined} title={compact ? label : undefined} className={`btn ${compact ? "h-9 min-h-9 w-9 !p-0" : "min-h-11"} ${saved ? "btn-jade" : "btn-ghost"}`}>
-        {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
+      <button type="button" onClick={toggle} disabled={busy || pending} aria-pressed={pending ? undefined : saved} aria-label={compact ? label : undefined} title={compact ? label : undefined} className={`btn ${compact ? "h-9 min-h-9 w-9 !p-0" : "min-h-11"} ${saved ? "btn-jade" : "btn-ghost"} ${variant ? `rounded-full! ${styles.iconPress}` : ""}`}>
+        {variant ? <ChinishIcon name={saved ? "bookmark-filled" : "bookmark"} size={18} /> : saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
         {compact ? <span className="sr-only">{label}</span> : label}
       </button>
       {failed && <span role="alert" className="text-xs text-brand">{t("common.error")}</span>}

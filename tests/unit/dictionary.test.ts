@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { deriveDictionaryStreak } from "@/lib/dictionary-history";
 import { toneOf } from "@/lib/pinyin";
-import { assignExamplesToMeanings, buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, MAX_EXAMPLES_PER_MEANING, normalizeDictionaryQuery, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
+import { assignExamplesToMeanings, buildSentenceView, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, MAX_EXAMPLES_PER_MEANING, normalizeDictionaryQuery, normalizeDisplayPinyin, parseClassifierAnnotation, segmentKnownWords, searchGroup, wordCharacters } from "@/lib/dictionary";
 import type { WordSummary } from "@/server/types";
 
 const word = (id: string, simplified: string, pinyin: string, meaningVi: string | null = null, meaningEn: string | null = null): WordSummary => ({ id, simplified, traditional: simplified, pinyin, hanViet: null, meaningEn, meaningVi, hskLevel: null });
@@ -210,4 +211,30 @@ it("uses only matching-script entries when word syllables cannot be aligned", ()
     { char: "學", entry: matching, pinyin: "xué" },
     { char: "習", entry: null, pinyin: undefined },
   ]);
+});
+
+describe("source-backed dictionary projections", () => {
+  it("extracts only complete classifier entries and keeps ordinary usage text", () => {
+    const classifier = "LT:個|个[ge4]";
+    const mixed = "lượng từ: 件[jian4], dùng với áo";
+    const unknown = "CL:未知";
+    expect(parseClassifierAnnotation(classifier)).toEqual([{ traditional: "個", simplified: "个", pinyinNumbered: "ge4" }]);
+    expect(parseClassifierAnnotation("lượng từ: 件[Jian4]")).toEqual([{ traditional: "件", simplified: "件", pinyinNumbered: "jian4" }]);
+    expect(parseClassifierAnnotation("CL:個|个[ge4],件[jian4]")).toHaveLength(2);
+    expect(filterLegacyMeanings([], ["số phận; định mệnh", classifier, mixed], [unknown]))
+      .toEqual({ vi: ["số phận; định mệnh", mixed], en: [unknown] });
+    expect(dictionaryGloss("vi", null, classifier)).toBeNull();
+    expect(normalizeDisplayPinyin(" Zhèn   yā Fǎn gé mìng Yùn dòng ")).toBe("zhèn yā fǎn gé mìng yùn dòng");
+  });
+
+  it("derives live UTC streaks and milestones from distinct days", () => {
+    const items = ["2026-12-08T00:01:00.000Z", "2026-12-08T21:50:00.000Z", "2026-12-07T08:12:00.000Z", "2026-12-06T09:12:00.000Z"]
+      .map((lookedUpAt) => ({ wordId: "1234567890abcdef", hanzi: "学", pinyin: "xué", lookedUpAt }));
+    const lit = deriveDictionaryStreak(items, new Date("2026-12-08T22:00:00Z"));
+    expect(lit).toMatchObject({ tier: 3, count: 3, previousCount: 2, litToday: true, milestoneJustReached: true, nextMilestone: 7, remainingDays: 4 });
+    expect(lit.week.filter((day) => day.lit).map((day) => day.date)).toEqual(["2026-12-07", "2026-12-08"]);
+    expect(deriveDictionaryStreak(items, new Date("2026-12-09T01:00:00Z"))).toMatchObject({ count: 3, litToday: false, milestoneJustReached: false });
+    expect(deriveDictionaryStreak(items, new Date("2026-12-10T00:00:00Z"))).toMatchObject({ count: 0, hasHistory: true });
+    expect(deriveDictionaryStreak([], new Date("2026-12-10T00:00:00Z"))).toMatchObject({ count: 0, hasHistory: false });
+  });
 });

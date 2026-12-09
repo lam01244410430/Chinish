@@ -1,0 +1,113 @@
+.home, .detail {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.home { max-width: 640px; }
+
+.pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding-inline: 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
+}
+
+.home .pill { min-height: 64px; }
+
+.query {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding-inline: 4px;
+  color: var(--color-ink);
+  text-align: left;
+  font-size: 1rem;
+  outline-offset: -2px;
+}
+
+.query::-webkit-search-cancel-button { appearance: none; }
+
+.control {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.control:hover, .control[aria-pressed="true"], .control[aria-expanded="true"] {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+}
+
+.control:focus-visible, .query:focus-visible {
+  outline: 2px solid var(--color-brand);
+}
+
+.iconPress { transition: transform 0.2s ease-out; }
+.iconPress:active { transform: scale(0.94); }
+
+.options { z-index: 30; }
+
+.status, .handwriting {
+  position: absolute;
+  z-index: 45;
+  top: 100%;
+  right: 0;
+  width: min(100%, 320px);
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  font-size: 0.875rem;
+}
+
+.handwriting canvas {
+  display: block;
+  width: min(100%, 240px);
+  height: auto;
+  margin: 8px auto;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-ink);
+  touch-action: none;
+}
+
+.inkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 4px;
+}
+
+.inkActions button {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 6px;
+  border-radius: 8px;
+  background: var(--color-paper);
+}
+
+.inkActions button:disabled { opacity: 0.5; }
+
+@media (max-width: 639px) {
+  .home .pill { min-height: 48px; }
+  .pill { padding-inline: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconPress { transition: none; }
+  .iconPress:active { transform: none; }
+}
