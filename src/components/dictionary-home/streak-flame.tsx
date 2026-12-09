@@ -55,6 +55,7 @@ export function StreakFlame({ streak }: { streak: DictionaryStreak }) {
   const [displayCount, setDisplayCount] = useState(count);
   const [burst, setBurst] = useState(false);
   const initialCountRef = useRef<number | null>(null);
+  const textRef = useRef<SVGTextElement | null>(null);
 
   // Count-up (0.5s) on a real increase; the final value is set immediately
   // on hydration and under reduced motion.
@@ -102,7 +103,14 @@ export function StreakFlame({ streak }: { streak: DictionaryStreak }) {
       try {
         const canvas = document.createElement("canvas").getContext("2d");
         if (!canvas) return;
-        canvas.font = "700 20px var(--font-noto-sc), sans-serif";
+        // Canvas font does NOT accept CSS var(): the literal var() string
+        // silently fell back to 10px sans-serif, so the baseline was
+        // computed from 10px metrics while the glyph renders at 20px and
+        // the number sat ~4px too high. Resolve the real family from the
+        // rendered text element instead.
+        const el = textRef.current;
+        const family = el ? getComputedStyle(el).fontFamily : "sans-serif";
+        canvas.font = `700 20px ${family}`;
         const m = canvas.measureText(String(displayCount));
         const ascent = m.actualBoundingBoxAscent ?? 14;
         const descent = m.actualBoundingBoxDescent ?? 0;
@@ -149,7 +157,7 @@ export function StreakFlame({ streak }: { streak: DictionaryStreak }) {
           ) : null}
         </g>
         {count > 0 ? (
-          <text x={32} y={baselineY} textAnchor="middle" className={`${styles.number} ${litToday ? "" : styles.numberUnlit}`}>
+          <text ref={textRef} x={32} y={baselineY} textAnchor="middle" className={`${styles.number} ${litToday ? "" : styles.numberUnlit}`}>
             {displayCount}
           </text>
         ) : null}
