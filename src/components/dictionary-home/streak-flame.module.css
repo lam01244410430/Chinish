@@ -1,0 +1,27 @@
+/* Team-built streak flame (Piece A): 64px desktop, 72px mobile envelope,
+ * ~1.6s idle loop with phase offsets, 0.8s milestone burst, still pose when
+ * unlit or under reduced motion. The number is SVG text inside the flame
+ * (see streak-flame.tsx); "ngày" sits directly below it. */
+
+.flameWrap { position: relative; width: 72px; height: 72px; flex: none; margin-inline: auto; }
+@media (min-width: 1200px) {
+  .flameWrap { width: 64px; height: 64px; }
+}
+.flameSvg { display: block; width: 100%; height: 100%; overflow: visible; }
+.flameBody { transform-box: fill-box; transform-origin: 50% 100%; }
+.flameBodyAnimated { animation: flameSway 1.6s ease-in-out infinite; }
+.tongueAnimated { animation: flameSway 1.6s ease-in-out -0.8s infinite; }
+.ember { animation: emberRise 1.6s ease-out infinite; }
+.emberDelay1 { animation-delay: -0.5s; }
+.emberDelay2 { animation-delay: -1s; }
+.burst { animation: flameBurst 0.8s ease-out; }
+@keyframes flameSway { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-1.5px) scaleY(1.04); } }
+@keyframes emberRise { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translateY(-10px); opacity: 0; } }
+@keyframes flameBurst { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.number { font-family: var(--font-hanzi); font-size: 20px; font-weight: 700; fill: #ea580c; font-variant-numeric: tabular-nums; }
+.numberUnlit { fill: #667085; }
+.dayUnit { margin-top: -4px; text-align: center; color: var(--color-brand); font-size: 11px; font-weight: 700; line-height: 1.2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flameBodyAnimated, .tongueAnimated, .ember, .burst { animation: none; }
+}

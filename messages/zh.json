@@ -441,6 +441,7 @@
     "lookup": "查询{hanzi}",
     "removeRecent": "从历史记录中删除{hanzi}",
     "historySaveUnavailable": "无法加载收藏状态，请重试。",
+    "hskVocabulary": "HSK 词汇",
     "hskCount": "HSK {level} · {count} 个词条",
     "hskUnavailable": "无法加载 HSK 词汇。",
     "streakTitle": "连续查词",

@@ -443,6 +443,7 @@
     "lookup": "Look up {hanzi}",
     "removeRecent": "Remove {hanzi} from history",
     "historySaveUnavailable": "Could not load saved status. Try again.",
+    "hskVocabulary": "HSK vocabulary",
     "hskCount": "HSK {level} · {count, plural, one {# entry} other {# entries}}",
     "hskUnavailable": "Could not load HSK vocabulary.",
     "streakTitle": "Lookup streak",

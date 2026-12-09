@@ -289,7 +289,29 @@ export function getDictionaryStreak(now = new Date()): DictionaryStreak {
   return deriveDictionaryStreak(snapshot(), now, snapshotStreakDays());
 }
 
-export function useDictionaryStreak() {
-  useSyncExternalStore(subscribe, () => version, () => 0);
-  return getDictionaryStreak();
+function emptyStreak(now = new Date()): DictionaryStreak {
+  return deriveDictionaryStreak([], now);
+}
+
+// The streak snapshot for useSyncExternalStore. getSnapshot must return a
+// stable reference while the store is unchanged, so the value is cached by
+// store version + UTC day (the streak rolls over at UTC midnight).
+let streakCache: { key: string; value: DictionaryStreak } | null = null;
+function snapshotStreak(): DictionaryStreak {
+  const key = `${version}:${utcDay(new Date())}`;
+  if (streakCache === null || streakCache.key !== key) {
+    streakCache = { key, value: getDictionaryStreak() };
+  }
+  return streakCache.value;
+}
+
+export function useDictionaryStreak(): DictionaryStreak {
+  // The streak itself is the store snapshot: during hydration React uses
+  // the server snapshot (the empty streak), so the first client render
+  // matches the server HTML and the real streak arrives in the
+  // post-hydration render. Reading localStorage directly during render
+  // (the previous implementation) hydrated a different streak than the
+  // server rendered — React error #418 — for any returning user with
+  // local history.
+  return useSyncExternalStore(subscribe, snapshotStreak, () => emptyStreak());
 }

@@ -119,7 +119,7 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
   const recents = open && !composing && variant === "home" && query === "" ? historyItems.filter(({ hanzi }) => isHanLookupLabel(hanzi)).slice(0, 4) : [];
   const options = suggestion ? [suggestion] : recents;
   const gloss = suggestion ? dictionaryGloss(locale, suggestion.meaningEn, suggestion.meaningVi) : null;
-  const placeholder = variant ? ux("placeholder") : t("placeholder");
+  const placeholder = variant === "detail" ? ux("placeholder") : t("placeholder");
 
   function closeSuggestions() {
     requestRef.current?.abort();

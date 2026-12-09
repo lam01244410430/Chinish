@@ -21,6 +21,16 @@
 
 .home .pill { min-height: 64px; }
 
+.home .query {
+  min-height: 56px;
+  font-size: 1.125rem;
+}
+
+.home .control {
+  min-height: 56px;
+  min-width: 56px;
+}
+
 .query {
   flex: 1 1 0;
   min-width: 0;
@@ -104,6 +114,8 @@
 
 @media (max-width: 639px) {
   .home .pill { min-height: 48px; }
+  .home .query { min-height: 42px; font-size: 1rem; }
+  .home .control { min-height: 44px; min-width: 44px; }
   .pill { padding-inline: 4px; }
 }
 

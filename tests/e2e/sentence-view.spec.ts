@@ -201,7 +201,8 @@ test("sentence view: Han audio, locale-matched glosses, pinyin line, supplementa
   await page.goto(`/dictionary?q=${encodeURIComponent("佤好")}`);
   await expect(page.getByTestId("untranslated")).toContainText("佤");
   await expect(page.getByText("Wa ethnic group")).toHaveCount(0);
-  await expect(page.getByText("EN", { exact: true })).toHaveCount(0);
+  // The header locale pill always shows VI/EN/中文; only the page content must follow the locale.
+  await expect(page.locator("main").getByText("EN", { exact: true })).toHaveCount(0);
   const phraseRow = page.locator("li", { hasText: "佤" }).first();
   await expect(phraseRow).toContainText("Wǎ");
 });
@@ -278,7 +279,9 @@ test("search bar: centered max width, aligned controls, dropdown alignment, no o
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
-  // Home hero (large variant) keeps both controls the same height.
+  // Home pill (64px) keeps the input and its controls the same height (56px).
+  // The search icon is an in-flow button in the pill, not an overlaid icon,
+  // so the input needs no 44px icon padding (the old pl-11).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const homeSearch = page.getByRole("combobox", { name: "Nhập chữ Hán" });
@@ -293,5 +296,5 @@ test("search bar: centered max width, aligned controls, dropdown alignment, no o
   expect(homeButtonBox?.height).toBe(56);
   expect(homeStyle.fontSize).toBe("18px");
   expect(homeStyle.paddingTop).toBe("0px");
-  expect(homeStyle.paddingLeft).toBe("44px");
+  expect(homeStyle.paddingLeft).toBe("4px");
 });

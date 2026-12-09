@@ -106,9 +106,9 @@ test("locale switch preserves an open contribution draft and filters approved me
     const draft = `Draft preserved across locale switch ${stamp}`;
     await page.locator("#contribution-body").fill(draft);
 
-    const localeSwitch = page.locator("header select");
-    await expect(localeSwitch).toHaveValue("vi");
-    await localeSwitch.selectOption("en");
+    const localeSwitch = page.locator("header").getByRole("button", { name: "Tiếng Việt" });
+    await expect(localeSwitch).toHaveAttribute("aria-pressed", "true");
+    await page.locator("header").getByRole("button", { name: "English" }).click();
 
     await expect(contributions).not.toContainText(viMeaning);
     await expect(contributions.locator("form")).toBeVisible();

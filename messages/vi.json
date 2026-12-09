@@ -443,6 +443,7 @@
     "lookup": "Tra từ {hanzi}",
     "removeRecent": "Xoá {hanzi} khỏi lịch sử",
     "historySaveUnavailable": "Chưa tải được trạng thái lưu. Hãy thử lại.",
+    "hskVocabulary": "Từ vựng HSK",
     "hskCount": "HSK {level} · {count, plural, other {# mục từ}}",
     "hskUnavailable": "Chưa tải được từ vựng HSK.",
     "streakTitle": "Chuỗi tra từ",
