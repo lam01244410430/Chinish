@@ -499,8 +499,6 @@
     "saved": "Đã lưu từ",
     "unsaved": "Đã bỏ lưu từ",
     "saveFailed": "Không cập nhật được trạng thái lưu.",
-    "unlock": "Mở khóa",
-    "collapse": "Thu gọn",
     "classifiers": "Lượng từ",
     "classifier": "Lượng từ",
     "pinyin": "Bính âm",
@@ -515,7 +513,6 @@
     "noExpandedContent": "Chưa có nội dung mở rộng",
     "wordLevelContent": "Nội dung chung của từ",
     "reportError": "Báo lỗi",
-    "reportErrorUnavailable": "Tính năng báo lỗi chưa khả dụng.",
-    "pressEffectNote": "Hiệu ứng nhấn 0.2s"
+    "reportErrorUnavailable": "Tính năng báo lỗi chưa khả dụng."
   }
 }

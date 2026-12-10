@@ -497,8 +497,6 @@
     "saved": "词语已收藏",
     "unsaved": "已取消收藏",
     "saveFailed": "无法更新收藏状态。",
-    "unlock": "展开",
-    "collapse": "收起",
     "classifiers": "量词",
     "classifier": "量词",
     "pinyin": "拼音",
@@ -513,7 +511,6 @@
     "noExpandedContent": "暂无扩展内容",
     "wordLevelContent": "词条补充内容",
     "reportError": "报告错误",
-    "reportErrorUnavailable": "暂不支持报告错误。",
-    "pressEffectNote": "0.2 秒按压效果"
+    "reportErrorUnavailable": "暂不支持报告错误。"
   }
 }
