@@ -18,7 +18,6 @@ export default async function Home() {
   const userId = await currentUserId();
   const locale = await getLocale();
   const t = await getTranslations("dictionaryHome");
-  const tSearch = await getTranslations("dictionarySearch");
   const [hsk, community, exam] = await Promise.all([
     getHskCounts(),
     getHomeCommunity(userId),
@@ -28,7 +27,6 @@ export default async function Home() {
     <div data-dictionary-wide data-home-landing className={styles.landing}>
       <section className={styles.search}>
         <SearchBox variant="home" />
-        <p className={styles.clearNote}>{tSearch("clearNote")}</p>
       </section>
 
       <div className={styles.grid}>
@@ -65,15 +63,6 @@ export default async function Home() {
           <HomeExamBoard initial={exam} />
         </div>
       </div>
-
-      <section className={styles.animationNotes} aria-labelledby="home-animation-title">
-        <h2 id="home-animation-title">{t("animationTitle")}</h2>
-        <ul>
-          <li>{t("animationFlame")}</li>
-          <li>{t("animationControls")}</li>
-          <li>{t("animationFlashcard")}</li>
-        </ul>
-      </section>
     </div>
   );
 }

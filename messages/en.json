@@ -400,7 +400,6 @@
   "dictionarySearch": {
     "placeholder": "Look up a word",
     "clear": "Clear search",
-    "clearNote": "× appears when you enter text",
     "back": "Go back",
     "recents": "Recent lookups",
     "mic": "Speak",
@@ -475,10 +474,6 @@
     "examRank": "Rank {rank}",
     "examLink": "Take a mock exam",
     "leaderboardLink": "View leaderboard",
-    "animationTitle": "Animation notes",
-    "animationFlame": "The flame moves gently and bursts at milestones, starting at day 3.",
-    "animationControls": "A successful like bounces lightly. Content fades and slides when switching sections. Action buttons respond when pressed.",
-    "animationFlashcard": "A flashcard flips when you reveal the answer.",
     "footerAttribution": "Data sources: HSK 3.0 (ivankra/hsk30) · CC-CEDICT · Tatoeba — Chinish © 2026",
     "exams": {
       "HSK": "HSK",

@@ -60,6 +60,17 @@ body { background: var(--color-paper); color: var(--color-ink); }
     min-height: 64px;
   }
 }
+
+/* Home landing canvas (fix): the approved mockup is a 1200px canvas; the
+ * 88rem dictionary-wide shell stretches the home grid to 1344px on wide
+ * screens (centre column 712px instead of 568px). Cap the home header to
+ * the same 1200px so it aligns with the landing. Other dictionary pages
+ * keep the 88rem shell. */
+@media (min-width: 1200px) {
+  body:has(main > [data-home-landing]) header .site-container {
+    max-width: 1200px;
+  }
+}
 @media (max-width: 639px) {
   body:has(main > [data-home-landing]) header .site-container {
     flex-wrap: nowrap;
