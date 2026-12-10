@@ -30,15 +30,17 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
   const approved = await listApprovedContributions(wordId, locale, { viewerId: userId });
   const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
-    <div data-dictionary-wide className={`flex w-full flex-col gap-4 ${styles.page}`}>
-      {/* Keep the established dictionary field label on the detail search. */}
-      <NextIntlClientProvider messages={{
-        search: messages.search,
-        dictionarySearch: { ...messages.dictionarySearch as Record<string, string>, placeholder: search("placeholder") },
-      }}>
-        <SearchBox key={data.word.id} variant="detail" backHref="/dictionary" defaultValue={data.word.simplified} />
-      </NextIntlClientProvider>
-      <DictionaryWordTypeTabs availableTypes={TIER_ONE_WORD_TYPES.filter((type) => allowedBrowseTypes.includes(type))} />
+    <div data-dictionary-wide data-word-detail className={`flex w-full flex-col gap-4 ${styles.page}`}>
+      <div className={`flex w-full min-w-0 flex-col gap-4 ${styles.queryBand}`}>
+        {/* Keep the established dictionary field label on the detail search. */}
+        <NextIntlClientProvider messages={{
+          search: messages.search,
+          dictionarySearch: { ...messages.dictionarySearch as Record<string, string>, placeholder: search("placeholder") },
+        }}>
+          <SearchBox key={data.word.id} variant="detail" backHref="/dictionary" defaultValue={data.word.simplified} />
+        </NextIntlClientProvider>
+        <DictionaryWordTypeTabs availableTypes={TIER_ONE_WORD_TYPES.filter((type) => allowedBrowseTypes.includes(type))} />
+      </div>
       <RecordDictionaryLookup word={data.word} />
       <WordDetail
         key={data.word.id}

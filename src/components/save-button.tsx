@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { ChinishIcon } from "./chinish-icons";
 import styles from "./dictionary-search.module.css";
 
-export function SaveButton({ wordId, initialSaved, signedIn, compact = false, variant, pending = false }: { wordId: string; initialSaved: boolean; signedIn: boolean; compact?: boolean; variant?: "pill"; pending?: boolean }) {
+export function SaveButton({ wordId, initialSaved, signedIn, compact = false, variant, pending = false, onStatus }: { wordId: string; initialSaved: boolean; signedIn: boolean; compact?: boolean; variant?: "pill"; pending?: boolean; onStatus?: (status: "saved" | "unsaved" | "saveFailed") => void }) {
   const t = useTranslations();
   const router = useRouter();
   const [saved, setSaved] = useState(initialSaved);
@@ -33,10 +33,12 @@ export function SaveButton({ wordId, initialSaved, signedIn, compact = false, va
     try {
       await api("/api/review/cards", { method: saved ? "DELETE" : "POST", body: { wordId } });
       setSaved(!saved);
+      onStatus?.(saved ? "unsaved" : "saved");
       router.refresh();
     } catch {
       if (status.current !== initialStatus) setSaved(status.current);
-      setFailed(true);
+      if (onStatus) onStatus("saveFailed");
+      else setFailed(true);
     } finally {
       request.current = false;
       setBusy(false);
