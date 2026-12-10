@@ -795,8 +795,15 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     const measure = () => {
       const headerHeight = header?.getBoundingClientRect().height ?? 0;
       const navHeight = window.matchMedia("(min-width: 1024px)").matches ? 0 : stickyNav.getBoundingClientRect().height;
-      stickyOffsetRef.current = headerHeight + navHeight;
+      // The site header is a floating card (`sticky top-3 sm:top-4`), so when stuck its
+      // bottom edge sits headerHeight + 12px (mobile) / + 16px (sm and up) below the
+      // viewport top. Every consumer that clears the header — scroll-margin, sticky nav
+      // and rails, the scroll-spy reading line — must include that top gap, or anchor
+      // targets land hidden underneath the header.
+      const headerTopOffset = window.matchMedia("(min-width: 640px)").matches ? 16 : 12;
+      stickyOffsetRef.current = headerHeight + headerTopOffset + navHeight;
       grid.style.setProperty("--word-detail-header-height", `${headerHeight}px`);
+      grid.style.setProperty("--word-detail-header-top-offset", `${headerTopOffset}px`);
       grid.style.setProperty("--word-detail-nav-height", `${navHeight}px`);
       observeSections();
       updateActiveFromScroll();

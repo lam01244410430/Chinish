@@ -60,10 +60,15 @@ for (const width of [1920, 1440, 390]) {
     });
     const canvas = width === 390 ? layout.clientWidth - 32 : layout.clientWidth * 0.9;
     expect(layout.scrollWidth).toBe(layout.clientWidth);
-    for (const box of [layout.canvas, layout.grid, layout.search, layout.tabs]) {
+    for (const box of [layout.canvas, layout.grid, layout.tabs]) {
       expect(Math.abs(box.width - canvas)).toBeLessThanOrEqual(2);
       expect(Math.abs(box.x - (layout.clientWidth - canvas) / 2)).toBeLessThanOrEqual(2);
     }
+    // Round 2: the detail search is 53.3% of canvas (like home), centered —
+    // no longer full canvas width.
+    const expectedSearch = width === 390 ? canvas : canvas * 0.533;
+    expect(Math.abs(layout.search.width - expectedSearch)).toBeLessThanOrEqual(2);
+    expect(Math.abs((layout.search.x + layout.search.width / 2) - (layout.clientWidth / 2))).toBeLessThanOrEqual(2);
     expect(Math.abs(layout.shell.width - (width === 390 ? layout.clientWidth : canvas))).toBeLessThanOrEqual(2);
     expect(layout.padding).toBe(width === 390 ? "16px" : "0px");
     const tracks = width === 390 ? [canvas] : [271, 995, 402].map((track) => track * canvas / 1728);

@@ -106,9 +106,12 @@ test("locale switch preserves an open contribution draft and filters approved me
     const draft = `Draft preserved across locale switch ${stamp}`;
     await page.locator("#contribution-body").fill(draft);
 
-    const localeSwitch = page.locator("header").getByRole("button", { name: "Tiếng Việt" });
-    await expect(localeSwitch).toHaveAttribute("aria-pressed", "true");
-    await page.locator("header").getByRole("button", { name: "English" }).click();
+    // Round 2 replaced the three-segment language pill (buttons with aria-pressed)
+    // with an icon-only dropdown: open it via the "Ngôn ngữ giao diện" trigger and
+    // pick the full language name from the menu.
+    await page.locator("header").getByRole("button", { name: "Ngôn ngữ giao diện" }).click();
+    await expect(page.getByRole("menuitemradio", { name: "Tiếng Việt" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("menuitemradio", { name: "English" }).click();
 
     await expect(contributions).not.toContainText(viMeaning);
     await expect(contributions.locator("form")).toBeVisible();

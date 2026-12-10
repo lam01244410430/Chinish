@@ -178,6 +178,8 @@ for (const { width, height } of [
           await expect(pill).not.toHaveCSS("box-shadow", "none");
         } else {
           await expect(form).toHaveAttribute("data-search-surface", "word-detail");
+          const canvas = (await page.locator("[data-word-detail]").boundingBox())!;
+          expect(Math.abs(formBox.width - canvas.width * (width >= 1200 ? 0.533 : 1))).toBeLessThanOrEqual(2);
           await expectFrameless(pill);
         }
         const expectedHeight = home
@@ -198,7 +200,8 @@ for (const { width, height } of [
         }
 
         await submit.focus();
-        await expect(submit).toHaveCSS("outline-width", "2px");
+        await expect(submit).toHaveCSS("outline-style", "none");
+        await expect(submit).toHaveCSS("background-color", "rgb(253, 236, 236)");
         await page.keyboard.press("Tab");
         await expectTypingState(home ? "" : "亲切");
         if (!home) {
@@ -216,7 +219,8 @@ for (const { width, height } of [
         } else {
           await page.keyboard.press("Tab");
           await expect(clear).toBeFocused();
-          await expect(clear).toHaveCSS("outline-width", "2px");
+          await expect(clear).toHaveCSS("outline-style", "none");
+          await expect(clear).toHaveCSS("background-color", "rgb(253, 236, 236)");
           await page.keyboard.press("Enter");
         }
         await expectTypingState("");
