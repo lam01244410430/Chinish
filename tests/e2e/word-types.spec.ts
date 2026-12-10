@@ -69,6 +69,21 @@ test("word-type browse navigation is localized, query-preserving, and paginated"
   expect(await scrollArea.evaluate((element) => element.scrollWidth)).toBeGreaterThan(
     await scrollArea.evaluate((element) => element.clientWidth),
   );
+  // No vertical scrollbar: the GooeyNav canvas overflows the pill vertically
+  // (72px margin), which used to make this horizontal scroll container
+  // vertically scrollable too (scrollHeight 107 vs clientHeight 40 on live).
+  // (scrollHeight still counts clipped overflow, so assert the behavior:
+  // overflow-y is clip and the box cannot be scrolled vertically at all —
+  // overflow-y: hidden would still allow programmatic/keyboard scrolling.)
+  expect(await scrollArea.evaluate((element) => getComputedStyle(element).overflowY)).toBe(
+    "clip",
+  );
+  expect(
+    await scrollArea.evaluate((element) => {
+      element.scrollTop = 50;
+      return element.scrollTop;
+    }),
+  ).toBe(0);
   await page.setViewportSize({ width: 320, height: 700 });
   await page.reload();
   await expectNoHorizontalOverflow(page);
