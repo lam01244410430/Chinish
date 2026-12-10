@@ -22,7 +22,7 @@ export async function DictionaryWordTypeTabs({ availableTypes, selected, query =
   const label = search("categoryNavigation");
   const activeIndex = selected ? availableTypes.indexOf(selected) + 1 : 0;
   return (
-    <div className="w-full min-w-0 max-w-full overflow-x-auto sm:flex sm:justify-center"
+    <div className="w-full min-w-0 max-w-full overflow-x-auto overflow-y-clip sm:flex sm:justify-center"
       data-testid="word-type-navigation-scroll" tabIndex={0} aria-label={label}>
       <GooeyNav ariaLabel={label} items={items} activeIndex={activeIndex} theme="light" size="sm"
         hoverEffect={false} noWrap className="max-w-full"
