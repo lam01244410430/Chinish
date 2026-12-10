@@ -27,7 +27,7 @@ export function LocaleSwitch({ label }: { label: string }) {
           onClick={() => switchTo(l)}
           aria-pressed={locale === l}
           aria-label={LOCALE_NAMES[l]}
-          className={`min-h-10 rounded-full px-2.5 text-sm font-bold sm:min-h-8 ${locale === l ? "bg-brand text-white" : "text-muted hover:text-ink"}`}
+          className={`min-h-10 rounded-full px-2 text-sm font-bold sm:min-h-8 sm:px-2.5 ${locale === l ? "bg-brand text-white" : "text-muted hover:text-ink"}`}
         >
           {SHORT_LABEL[l]}
         </button>

@@ -468,7 +468,10 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
     withinTwo(b.header.y, desktop ? 16 : 12);
     withinTwo(b.headerInner.width, b.header.width);
     withinTwo(b.headerInner.x, b.header.x);
-    expect(b.headerInner.padding).toBe(desktop ? 24 : 16);
+    // Mobile inner padding is 8px: the 90% card at 390px leaves only
+    // ~319px at px-4, but the guest row needs ~337px (logo text + locale
+    // pill + login) — px-4 clipped the logo behind the locale pill.
+    expect(b.headerInner.padding).toBe(desktop ? 24 : 8);
     withinTwo(b.headerInner.height, desktop ? width * 0.04792 : 56);
     expect(b.header.border).toBe(0);
     const pillWidth = desktop ? landingWidth * 0.533 : landingWidth;

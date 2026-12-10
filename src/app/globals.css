@@ -73,6 +73,22 @@ body header[data-site-header] > .site-container {
   }
 }
 
+/* Mobile floating header (below 640px): the 90% card leaves only ~319px
+ * for the guest row (logo + locale pill + login) at 390px, while the
+ * natural widths need ~337px — the logo text was clipped behind the
+ * locale pill and the locale "zh" segment wrapped. Squeeze horizontally
+ * only, just enough to fit: inner padding 16px -> 8px and the login
+ * button's .btn px-4 -> 8px (its px-2 utility loses to .btn, hence the
+ * rule). Padding at >=640px is unchanged. */
+@media (max-width: 639px) {
+  body header[data-site-header] > .site-container {
+    padding-inline: 0.5rem;
+  }
+  body header[data-site-header] a[href="/login"] {
+    padding-inline: 0.5rem;
+  }
+}
+
 /* Give the hero paint a width that excludes the viewport scrollbar. */
 body:has(main > [data-home-landing]) {
   container-type: inline-size;
