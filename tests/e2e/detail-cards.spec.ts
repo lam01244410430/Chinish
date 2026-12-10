@@ -21,8 +21,12 @@ async function capture(page: Page, filename: string, fullPage = false) {
   if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/${filename}`, fullPage });
 }
 
+// Poll, not a one-shot read: right after setViewportSize the renderer can still report
+// the pre-resize layout (scrollWidth 330 at a 320 viewport) for <100ms before the next
+// layout pass settles it to 320. The property under test is the steady state, so wait
+// for it; a genuine overflow still fails once the poll times out.
 async function expectNoHorizontalOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
 async function expandHanziTree(page: Page) {
@@ -325,9 +329,9 @@ test("detail cards render in order with numbered senses, relations and highlight
   await capture(page, "detail-320x568.png", true);
   await expectNoHorizontalOverflow(page);
 
-  // Narrow viewport: no horizontal overflow.
+  // Narrow viewport: no horizontal overflow (polled: same post-resize reflow race).
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("no-POS meanings follow the mobile TOC order and collapse with their content", async ({ page }) => {
@@ -1071,8 +1075,8 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await expect(compounds.locator("#compounds-content")).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 568 });
-  const pageFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-  expect(pageFits).toBe(true);
+  // Polled: same post-resize reflow race as expectNoHorizontalOverflow (see above).
+  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator("#related").scrollIntoViewIfNeeded();
   await capture(page, "word-detail-lower-1440x900.png");
