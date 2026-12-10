@@ -54,7 +54,7 @@ function tatoebaViaEnglishExample(page: Page) {
 }
 
 async function revealExample(page: Page, example: Locator) {
-  const disclosures = page.locator('[data-example-disclosure] > button[aria-expanded="false"]');
+  const disclosures = page.locator('[data-example-toggle][aria-expanded="false"]:visible');
   while (!(await example.isVisible()) && await disclosures.count() > 0) {
     await disclosures.first().click();
   }
@@ -64,6 +64,10 @@ async function revealExample(page: Page, example: Locator) {
     while (!(await example.isVisible()) && await button.isEnabled()) await button.click();
   }
   await expect(example).toBeVisible();
+  const ids = await page.locator("[data-example-id]").evaluateAll((rows) =>
+    rows.map((row) => row.getAttribute("data-example-id")),
+  );
+  expect(new Set(ids).size).toBe(ids.length);
 }
 
 async function expectNoAttribution(example: Locator) {
