@@ -11,7 +11,7 @@ import { HomeStreak } from "@/components/dictionary-home/home-streak";
 import { HomeUtilities } from "@/components/dictionary-home/home-utilities";
 
 // The dictionary IS the landing page: guests and signed-in users alike land
-// here (no redirect to /learn, no hero/intro cards). The three home loaders
+// here (no redirect to /learn). The three home loaders
 // run in parallel and fail independently, so one bad source never blanks
 // the page; the footer attribution stays on every render.
 export default async function Home() {
@@ -29,8 +29,8 @@ export default async function Home() {
         <SearchBox variant="home" />
       </section>
 
-      <div className={styles.grid}>
-        <div className={styles.left}>
+      <div className={styles.grid} data-testid="home-grid">
+        <div className={styles.right}>
           <HomeRecents />
           <section className={`${styles.hskBands} card p-4`} aria-labelledby="home-hsk-title" data-testid="home-hsk-bands">
             <h2 id="home-hsk-title" className={styles.cardTitle}>{t("hskVocabulary")}</h2>
@@ -58,7 +58,7 @@ export default async function Home() {
           <HomeCommunity initial={community} signedIn={userId !== null} />
         </div>
 
-        <div className={styles.right}>
+        <div className={styles.left}>
           <HomeStreak />
           <HomeExamBoard initial={exam} />
         </div>

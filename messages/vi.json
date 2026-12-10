@@ -427,13 +427,17 @@
     "hskEmpty": "Chưa có từ vựng HSK {level}."
   },
   "dictionaryHome": {
-    "bannerTitle": "Banner — để gắn thêm nội dung sau",
-    "bannerBody": "Khung trống — gắn banner sau này",
+    "bannerTitle": "Học tiếng Trung mỗi ngày",
+    "bannerBody": "Tra từ, học từ, ôn tập — tất cả trong một nơi.",
+    "bannerCta": "Bắt đầu học",
     "utilitiesTitle": "Tiện ích",
     "learnNow": "Học ngay",
-    "learnDescription": "Học tiếng Trung theo lộ trình.",
+    "learnDescription": "Mỗi ngày một bài nhỏ, chơi mà học.",
     "vocabulary": "Từ vựng",
     "reviewDescription": "Ôn từ đã lưu bằng thẻ ghi nhớ.",
+    "reviewDescriptionShort": "Ôn từ đã lưu.",
+    "examDescription": "Thi thử HSK, HSKK, TOCFL, BCT, YCT.",
+    "examDescriptionShort": "HSK, HSKK, TOCFL, BCT, YCT",
     "lookupHistory": "Lịch sử tra từ",
     "historyDescription": "Xem lại các từ đã tra trên thiết bị này.",
     "history": "Lịch sử",
@@ -495,8 +499,6 @@
     "saved": "Đã lưu từ",
     "unsaved": "Đã bỏ lưu từ",
     "saveFailed": "Không cập nhật được trạng thái lưu.",
-    "unlock": "Mở khóa",
-    "collapse": "Thu gọn",
     "classifiers": "Lượng từ",
     "classifier": "Lượng từ",
     "pinyin": "Bính âm",
@@ -506,10 +508,11 @@
     "playStrokes": "Xem nét",
     "practiceStrokes": "Luyện viết",
     "noExamples": "Chưa có ví dụ",
+    "showExamples": "Xem ví dụ",
+    "moreExamples": "Xem thêm {count} ví dụ",
     "noExpandedContent": "Chưa có nội dung mở rộng",
     "wordLevelContent": "Nội dung chung của từ",
     "reportError": "Báo lỗi",
-    "reportErrorUnavailable": "Tính năng báo lỗi chưa khả dụng.",
-    "pressEffectNote": "Hiệu ứng nhấn 0.2s"
+    "reportErrorUnavailable": "Tính năng báo lỗi chưa khả dụng."
   }
 }

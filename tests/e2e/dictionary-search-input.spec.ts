@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 const historyKey = "chinish.web.dictionary.history.v1";
 const browse = "/dictionary?mode=results&level=1";
@@ -93,4 +93,175 @@ test("handwriting loads on demand and selection stays editable until submitted",
   expect(await page.evaluate((key) => localStorage.getItem(key), historyKey)).toBeNull();
   await page.getByRole("button", { name: "Tra từ", exact: true }).click();
   await expect(page).toHaveURL(/\/dictionary\/[0-9a-f]{16}$/);
+});
+
+const wordDetail = "/dictionary/64a74d3b06bb6bd3";
+
+async function expectFrameless(field: Locator) {
+  await expect(field).toHaveCSS("box-shadow", "none");
+  await expect(field).toHaveCSS("outline-style", "none");
+  const visibleBorder = await field.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return ["top", "right", "bottom", "left"].some((side) =>
+      parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0
+      && style.getPropertyValue(`border-${side}-color`) !== "rgba(0, 0, 0, 0)",
+    );
+  });
+  expect(visibleBorder).toBe(false);
+}
+
+async function expectFocusMarker(pill: Locator, forcedColors: boolean) {
+  const marker = await pill.evaluate((element) => {
+    const query = element.querySelector("input[type=search]")!;
+    const frame = getComputedStyle(element);
+    const marker = getComputedStyle(element, "::after");
+    const textStart = query.getBoundingClientRect().left + parseFloat(getComputedStyle(query).paddingLeft);
+    const markerEdge = element.getBoundingClientRect().left + parseFloat(frame.borderLeftWidth)
+      + parseFloat(marker.left) + parseFloat(marker.width);
+    return {
+      focusVisible: query.matches(":focus-visible"),
+      content: marker.content,
+      width: marker.width,
+      height: marker.height,
+      color: marker.backgroundColor,
+      surface: frame.backgroundColor,
+      textGap: textStart - markerEdge,
+    };
+  });
+
+  expect(marker).toMatchObject({ focusVisible: true, content: '""', width: "2px", height: "18px" });
+  expect(marker.textGap).toBeGreaterThanOrEqual(0);
+  expect(marker.textGap).toBeLessThanOrEqual(4);
+  expect(marker.color).not.toBe("rgba(0, 0, 0, 0)");
+  expect(marker.color).not.toBe(marker.surface);
+  if (!forcedColors) expect(marker.color).toBe("rgb(179, 37, 44)");
+}
+
+for (const { width, height } of [
+  { width: 1920, height: 1080 },
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`search at ${width}px`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width === 390 });
+
+    for (const surface of ["home", "detail"] as const) {
+      test(`${surface} search stays frameless and stable while typing`, async ({ page }) => {
+        const home = surface === "home";
+        await page.goto(home ? "/" : wordDetail);
+        await page.evaluate(() => document.fonts.ready);
+        const form = page.locator(`form[data-search-variant="${surface}"]`);
+        const pill = form.locator("[data-search-pill]");
+        const input = form.getByRole("combobox", { name: "Nhập chữ Hán, pinyin, tiếng Việt hoặc tiếng Anh" });
+        const submit = form.getByRole("button", { name: "Tra từ", exact: true });
+        const clear = form.getByRole("button", { name: "Xoá nội dung tra từ" });
+
+        await expect(input).toHaveValue(home ? "" : "亲切");
+        await expect(input).not.toBeFocused();
+        await expect(clear).toHaveCount(home ? 0 : 1);
+        if (home) {
+          await expect(pill).not.toHaveAttribute("data-has-query");
+        } else {
+          await expect(pill).toHaveAttribute("data-has-query", "");
+        }
+        expect(await pill.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
+        const formBox = (await form.boundingBox())!;
+        const pillBox = (await pill.boundingBox())!;
+        const { x, y, height: inputHeight } = (await input.boundingBox())!;
+
+        if (home) {
+          const canvas = (await page.locator("[data-home-landing]").boundingBox())!;
+          expect(Math.abs(formBox.width - canvas.width * (width >= 1200 ? 0.533 : 1))).toBeLessThanOrEqual(2);
+          await expect(pill).toHaveCSS("background-color", "rgb(255, 255, 255)");
+          await expect(pill).toHaveCSS("border-top-width", "1px");
+          await expect(pill).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+          await expect(pill).not.toHaveCSS("box-shadow", "none");
+        } else {
+          await expect(form).toHaveAttribute("data-search-surface", "word-detail");
+          await expectFrameless(pill);
+        }
+        const expectedHeight = home
+          ? (width < 1200 ? 48 : Math.min(92, Math.max(64, width * 0.04792)))
+          : Math.min(70, Math.max(56, width * 0.03646));
+        expect(Math.abs(pillBox.height - expectedHeight)).toBeLessThanOrEqual(2);
+
+        async function expectTypingState(value: string) {
+          await expect(input).toBeFocused();
+          await expect(input).toHaveValue(value);
+          await expect(clear).toHaveCount(value.length ? 1 : 0);
+          await expectFrameless(pill);
+          await expectFrameless(input);
+          await expectFocusMarker(pill, false);
+          expect(await form.boundingBox()).toEqual(formBox);
+          expect(await pill.boundingBox()).toEqual(pillBox);
+          expect(await input.boundingBox()).toMatchObject({ x, y, height: inputHeight });
+        }
+
+        await submit.focus();
+        await expect(submit).toHaveCSS("outline-width", "2px");
+        await page.keyboard.press("Tab");
+        await expectTypingState(home ? "" : "亲切");
+        if (!home) {
+          await input.fill("");
+          await expectTypingState("");
+        }
+        await input.pressSequentially(" ");
+        await expectTypingState(" ");
+        await expect(pill).toHaveAttribute("data-has-query", "");
+        await input.fill("你好");
+        await expectTypingState("你好");
+
+        if (width === 390) {
+          await clear.tap();
+        } else {
+          await page.keyboard.press("Tab");
+          await expect(clear).toBeFocused();
+          await expect(clear).toHaveCSS("outline-width", "2px");
+          await page.keyboard.press("Enter");
+        }
+        await expectTypingState("");
+        await expect(pill).not.toHaveAttribute("data-has-query");
+      });
+    }
+  });
+}
+
+for (const { path, surface } of [
+  { path: "/", surface: "home" },
+  { path: wordDetail, surface: "detail" },
+]) {
+  test(`${surface} search marker survives forced colors`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.goto(path);
+    const form = page.locator(`form[data-search-variant="${surface}"]`);
+    const pill = form.locator("[data-search-pill]");
+    const input = form.getByRole("combobox");
+    await form.getByRole("button", { name: "Tra từ", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(input).toBeFocused();
+    for (const value of ["", "你好"]) {
+      await input.fill(value);
+      await expectFrameless(pill);
+      await expectFrameless(input);
+      await expectFocusMarker(pill, true);
+    }
+  });
+}
+
+test("HSK browse keeps its search border and keyboard outline", async ({ page }) => {
+  await page.goto(browse);
+  const form = page.locator('form[data-search-variant="detail"]');
+  const pill = form.locator("[data-search-pill]");
+  const input = form.getByRole("combobox", { name: "Tra từ" });
+  await expect(form).not.toHaveAttribute("data-search-surface");
+  await form.getByRole("button", { name: "Tra từ", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+  await input.fill("你好");
+  await expect(input).toHaveCSS("outline-style", "solid");
+  await expect(input).toHaveCSS("outline-width", "2px");
+  await expect(pill).toHaveCSS("border-top-width", "1px");
+  await expect(pill).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(pill).not.toHaveCSS("box-shadow", "none");
+  expect(await pill.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
 });

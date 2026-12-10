@@ -18,11 +18,11 @@ export async function Header() {
     { href: "/leaderboard", label: t("nav.leaderboard"), icon: Trophy },
   ];
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+    <header data-site-header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
       <div className="site-container mx-auto flex min-h-14 flex-wrap items-center gap-x-0 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-3 sm:py-0">
         <Link href="/" aria-label="Chinish" className="mr-1 flex min-h-11 min-w-11 items-center gap-2 text-lg font-extrabold text-brand">
           <Image src="/brand/chinish/launcher.svg" alt="" width={32} height={32} className="h-8 w-8" priority />
-          <span className="hidden sm:inline">Chinish</span>
+          <span data-site-name className="hidden sm:inline">Chinish</span>
         </Link>
         <nav className="order-last flex w-full items-center justify-between gap-0.5 sm:order-none sm:w-auto sm:flex-1 sm:justify-start sm:gap-1" aria-label="Main">
           {links.map(({ href, label, icon: Icon, badge }) => (

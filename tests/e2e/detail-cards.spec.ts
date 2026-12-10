@@ -259,7 +259,7 @@ test("detail cards render in order with numbered senses, relations and highlight
   });
   expect(wide.nav.right).toBeLessThanOrEqual(wide.main.left);
   expect(wide.characters.left).toBeGreaterThanOrEqual(wide.meanings.right);
-  expect(wide.wrapper.width).toBeGreaterThanOrEqual(Math.min(1440, 88 * 16) - 64 - 2);
+  expect(Math.abs(wide.wrapper.width - 1296)).toBeLessThanOrEqual(2);
 
   await page.setViewportSize({ width: 1100, height: 800 });
   await capture(page, "detail-1100x800.png", true);
@@ -286,6 +286,8 @@ test("detail cards render in order with numbered senses, relations and highlight
 
   for (const size of [
     { width: 1024, height: 800 },
+    { width: 1199, height: 800 },
+    { width: 1200, height: 800 },
     { width: 1279, height: 800 },
     { width: 1280, height: 800 },
     { width: 1920, height: 1080 },
@@ -880,7 +882,7 @@ test("word detail header aligns actions and displays both scripts with its radic
       speak: document.querySelector('h1')!.closest("section")!.querySelector(".speak-button")!.getBoundingClientRect().top,
       save: document.querySelector('h1')!.closest("section")!.querySelector("button[aria-pressed]")!.getBoundingClientRect().top,
     }));
-    expect(tops.speak).toBeGreaterThan(tops.word);
+    expect(tops.speak).toBeLessThanOrEqual(tops.word + 2);
     expect(Math.abs(tops.save - tops.speak)).toBeLessThanOrEqual(2);
     if (viewport.width === 360) {
       const glyphTops = await page.locator("h1 .speech-glyph").evaluateAll((glyphs) =>
@@ -917,24 +919,35 @@ test("Hanzi tree starts collapsed and toggles with click and Enter", async ({ pa
   await expect(tree).toBeVisible();
 });
 
-test("long headwords wrap before header actions on narrow screens", async ({ page }) => {
+test("long headwords wrap without overlapping header actions at narrow widths and doubled text size", async ({ page }) => {
   const words = await Promise.all([
     db.word.findFirstOrThrow({ where: { simplified: "一分耕耘，一分收获" }, select: { id: true } }),
     db.word.findFirstOrThrow({ where: { simplified: "中华人民共和国" }, select: { id: true } }),
   ]);
-  await page.setViewportSize({ width: 360, height: 780 });
   for (const word of words) {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/dictionary/${word.id}`);
-    await expectNoHorizontalOverflow(page);
-    const boxes = await page.locator(".word-detail-main h1").first().evaluate((heading) => {
-      const card = heading.closest("section")!;
-      const actions = card.querySelector(".speak-button")!;
-      return {
-        wordBottom: heading.getBoundingClientRect().bottom,
-        actionsTop: actions.getBoundingClientRect().top,
-      };
-    });
-    expect(boxes.wordBottom).toBeLessThanOrEqual(boxes.actionsTop);
+    for (const doubled of [false, true]) {
+      if (doubled) await page.addStyleTag({ content: "html { font-size: 200%; }" });
+      await expectNoHorizontalOverflow(page);
+      const boxes = await page.locator("#vocabulary").evaluate((card) => {
+        const title = card.querySelector("h1")!.getBoundingClientRect();
+        const reading = card.querySelector('[data-testid="pinyin"]')!.getBoundingClientRect();
+        const bounds = card.getBoundingClientRect();
+        const buttons = Array.from(card.querySelectorAll("[data-headword-actions] button"), (button) => button.getBoundingClientRect());
+        return { title, reading, bounds, buttons };
+      });
+      expect(boxes.buttons).toHaveLength(4);
+      for (const [index, button] of boxes.buttons.entries()) {
+        expect(button.width).toBeGreaterThanOrEqual(24);
+        expect(button.height).toBeGreaterThanOrEqual(24);
+        expect(button.right).toBeLessThan(boxes.bounds.right);
+        expect(button.bottom).toBeLessThanOrEqual(boxes.reading.top);
+        if (index > 0) expect(boxes.buttons[index - 1]!.right).toBeLessThan(button.left);
+        if (doubled) expect(button.bottom).toBeLessThanOrEqual(boxes.title.top);
+        else expect(boxes.title.right).toBeLessThan(button.left);
+      }
+    }
   }
 });
 
@@ -1154,10 +1167,10 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await expect(page.locator("#examples")).toHaveCount(0);
   await expect(page.locator("#pos-noun [data-testid='example-word-highlight']")).toHaveCount(1);
   await expect(page.locator("#pos-noun [data-testid='example-word-highlight']").first()).toHaveText("测癸");
-  const unlock = page.locator("#pos-noun").getByRole("button", { name: /^(Mở khóa|Thu gọn)$/ });
-  await unlock.click();
-  await expect(unlock).toBeFocused();
-  await expect(unlock).toHaveAttribute("aria-expanded", "true");
+  const row = page.locator("#pos-noun [data-example-toggle]");
+  await row.click();
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#pos-noun")).toContainText("Chưa có nội dung mở rộng");
   // Null-POS senses stay in an untitled card.
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");

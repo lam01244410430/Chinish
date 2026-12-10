@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 // Piece A: dictionary home landing — layout, history, streak, community
 // menu, exam board, shell, and signed-out/empty states. Fixtures use a
@@ -160,14 +161,15 @@ test("home landing: desktop layout, real HSK counts, exam medals, empty states",
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.locator("[data-home-landing]")).toBeVisible();
-  // No hero/intro cards: the old landing copy is gone.
-  await expect(page.locator("main")).not.toContainText("Học tiếng Trung mỗi ngày");
+  const banner = page.getByTestId("home-banner");
+  await expect(banner.getByRole("heading")).toHaveText("Học tiếng Trung mỗi ngày");
+  await expect(banner).toContainText("Tra từ, học từ, ôn tập — tất cả trong một nơi.");
+  await expect(banner.getByRole("link", { name: "Bắt đầu học" })).toHaveAttribute("href", "/learn");
+  const utilities = page.getByTestId("home-utility-grid");
+  await expect(utilities.getByRole("link", { name: "Học ngay Mỗi ngày một bài nhỏ, chơi mà học." })).toHaveAttribute("href", "/learn");
+  await expect(utilities.getByRole("link", { name: "Ôn tập Ôn từ đã lưu bằng thẻ ghi nhớ." })).toHaveAttribute("href", "/review");
+  await expect(utilities.getByRole("link", { name: "Thi thử Thi thử HSK, HSKK, TOCFL, BCT, YCT." })).toHaveAttribute("href", "/exam");
   await expect(page.locator("main")).not.toContainText("Chào mừng");
-  // Search pill is 640px wide and centred at 1440px.
-  const pill = page.locator("[data-home-landing] [role='search'] > div").first();
-  const pillBox = await pill.boundingBox();
-  expect(pillBox?.width).toBeGreaterThan(600);
-  expect(pillBox?.width).toBeLessThan(660);
   // No word/sentence-count line under the search bar.
   await expect(page.locator("main")).not.toContainText("mục từ");
   // HSK bands carry the real counts (vi grouping: 5636 renders as 5.636).
@@ -256,23 +258,33 @@ test("home landing: recent delete syncs to the history panel", async ({ browser 
 test("home landing: community menu, honest unavailable feedback, exam tabs", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/");
   const community = page.getByTestId("home-community");
   await expect(community).toContainText(`Bài hỏi đáp ${stamp} số 1`);
   await expect(community).toContainText(`Bài hỏi đáp ${stamp} số 2`);
   await expect(community).toContainText(`Bài hỏi đáp ${stamp} số 3`);
+  const scroller = page.getByTestId("home-community-scroll");
+  const clip = (await scroller.boundingBox())!;
+  const second = (await scroller.locator("article").nth(1).boundingBox())!;
+  const third = (await scroller.locator("article").nth(2).boundingBox())!;
+  expect(second.x + second.width).toBeLessThan(clip.x + clip.width);
+  expect(third.x).toBeLessThan(clip.x + clip.width);
+  expect(third.x + third.width).toBeGreaterThan(clip.x + clip.width);
   // First card carries the real like + reply counts.
   const first = community.locator("article").first();
   await expect(first).toContainText("Thích 1");
   await expect(first).toContainText("Bình luận 1");
   // Open the ⋮ menu and screenshot it.
-  await first.getByRole("button", { name: /Quản trị viên|Admin Chinish/ }).click();
+  const menuButton = first.getByRole("button", { name: /Quản trị viên|Admin Chinish/ });
+  await menuButton.click();
   await expect(page.getByRole("menuitem", { name: "Báo xấu" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Chặn" })).toBeVisible();
   await page.screenshot({ path: "test-results/dictionary-home/menu-open.png" });
   await page.getByRole("menuitem", { name: "Báo xấu" }).click();
   await expect(first).toContainText("Tính năng báo xấu chưa khả dụng.");
   await expect(page.getByRole("menuitem", { name: "Báo xấu" })).toHaveCount(0);
+  await expect(menuButton).toBeFocused();
   // Exam tabs: non-HSK exams are honest empty states; HSK returns the rows.
   const board = page.getByTestId("home-exam-board");
   await board.getByRole("button", { name: "HSKK", exact: true }).click();
@@ -305,6 +317,257 @@ test("home landing: signed-in save flow via the history panel", async ({ page })
   await expect(rowAfter.getByRole("button", { name: /Lưu để ôn|Đã lưu/ })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("home landing: mobile utility links preserve guest return paths", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/learn", "/review", "/exam"]) {
+    await page.goto("/");
+    await page.getByTestId("home-utility-grid").locator(`a[href="${path}"]`).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === path);
+  }
+});
+
+async function renderedLines(locator: Locator) {
+  await expect(locator).toBeVisible();
+  return locator.evaluate(async (element) => {
+    await document.fonts.ready;
+    const node = element.firstChild!;
+    const range = document.createRange();
+    const lines = new Map<number, string>();
+    for (let i = 0; i < node.textContent!.length; i++) {
+      range.setStart(node, i);
+      range.setEnd(node, i + 1);
+      const top = range.getBoundingClientRect().top;
+      lines.set(top, (lines.get(top) ?? "") + node.textContent![i]);
+    }
+    return [...lines.values()].map((line) => line.trim());
+  });
+}
+
+const geometrySelectors = {
+  main: "main.site-main",
+  landing: "[data-home-landing]",
+  grid: '[data-testid="home-grid"]',
+  form: '[data-search-variant="home"]',
+  pill: '[data-search-variant="home"] [data-search-pill]',
+  header: "header[data-site-header]",
+  headerInner: "header[data-site-header] > .site-container",
+  utilitySection: '[data-testid="home-utilities"]',
+  utilities: '[data-testid="home-utility-grid"]',
+  learn: '[data-testid="home-utility-grid"] > :first-child',
+  rightStack: '[data-testid="home-utility-stack"]',
+  play: '[data-testid="home-learn-play"]',
+  banner: '[data-testid="home-banner"]',
+  history: '[data-testid="home-history-panel"]',
+  recents: '[data-testid="home-recents"]',
+  hsk: '[data-testid="home-hsk-bands"]',
+  streak: '[data-testid="home-streak"]',
+  board: '[data-testid="home-exam-board"]',
+  community: '[data-testid="home-community"]',
+};
+
+function measureHome(page: Page) {
+  return page.evaluate(async (selectors) => {
+    await document.fonts.ready;
+    const boxes = Object.fromEntries(Object.entries(selectors).map(([name, selector]) => {
+      const element = document.querySelector(selector)!;
+      const { x, y, width, height, bottom, right } = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const columns = Array.from(element.children, (child) => {
+        const { x, width, right } = child.getBoundingClientRect();
+        return { x, width, right };
+      }).filter(({ width }) => width > 0).sort((a, b) => a.x - b.x);
+      return [name, {
+        x, y, width, height, bottom, right, columns,
+        padding: parseFloat(style.paddingInlineStart),
+        rowGap: parseFloat(style.rowGap),
+        tracks: style.gridTemplateColumns,
+        border: parseFloat(style.borderBottomWidth),
+        maxWidth: style.maxWidth,
+        scrollWidth: element.scrollWidth,
+      }];
+    })) as Record<keyof typeof selectors, {
+      x: number; y: number; width: number; height: number; bottom: number; right: number;
+      columns: { x: number; width: number; right: number }[];
+      padding: number; rowGap: number; tracks: string; border: number;
+      maxWidth: string; scrollWidth: number;
+    }>;
+    return {
+      viewport: innerWidth,
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      boxes,
+    };
+  }, geometrySelectors);
+}
+
+function withinTwo(actual: number, expected: number) {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(2);
+}
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`home landing: geometry at ${viewport.width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const measured = await measureHome(page);
+    const { boxes: b, clientWidth: width } = measured;
+    await writeFile(testInfo.outputPath("geometry.json"), JSON.stringify(measured, null, 2));
+    const desktop = width >= 1200;
+    const landingWidth = desktop ? width * 0.9 : width - 32;
+    const utilityWidth = desktop ? landingWidth * 0.48 : landingWidth;
+
+    expect(measured.scrollWidth).toBe(width);
+    withinTwo(b.main.width, width);
+    withinTwo(b.main.scrollWidth, width);
+    expect(b.main.padding).toBe(desktop ? 0 : 16);
+    if (desktop) expect(b.main.maxWidth).toBe("none");
+    withinTwo(b.landing.width, landingWidth);
+    withinTwo(b.grid.width, landingWidth);
+    withinTwo(b.landing.x, (width - landingWidth) / 2);
+    withinTwo(b.grid.x, b.landing.x);
+    const tracks = b.grid.tracks.split(" ").map(parseFloat);
+    expect(tracks).toHaveLength(desktop ? 3 : 1);
+    withinTwo(tracks[0]!, desktop ? landingWidth * 0.25 : landingWidth);
+    if (desktop) {
+      withinTwo(tracks[1]!, utilityWidth);
+      withinTwo(tracks[2]!, landingWidth * 0.25);
+      const [left, center, right] = b.grid.columns;
+      withinTwo(center!.x - left!.right, landingWidth * 0.01);
+      withinTwo(right!.x - center!.right, landingWidth * 0.01);
+      b.grid.columns.forEach((column, i) => withinTwo(column.width, tracks[i]!));
+      withinTwo(b.streak.x, b.grid.x);
+      withinTwo(b.board.x, b.streak.x);
+      withinTwo(b.utilities.x, center!.x);
+      withinTwo(b.recents.x, right!.x);
+      withinTwo(b.hsk.x, b.recents.x);
+      withinTwo(b.banner.x, b.utilities.x);
+      withinTwo(b.banner.width, utilityWidth);
+      withinTwo(b.banner.y, b.streak.y);
+      withinTwo(b.banner.y, b.recents.y);
+      const sectionGap = Math.max(40, Math.min(width * 0.02969, 57));
+      withinTwo(b.grid.y - b.form.bottom, sectionGap);
+      withinTwo(b.utilitySection.y - b.banner.bottom, sectionGap);
+      withinTwo(b.history.y - b.utilitySection.bottom, sectionGap);
+      withinTwo(b.community.y - b.history.bottom, sectionGap);
+      expect(b.board.y).toBeGreaterThan(b.streak.bottom);
+      withinTwo(b.hsk.y - b.recents.bottom, Math.max(16, Math.min(width * 0.01198, 23)));
+    } else {
+      expect(b.grid.rowGap).toBe(16);
+    }
+    expect(b.history.y).toBeGreaterThan(b.utilities.bottom);
+    withinTwo(b.utilities.width, utilityWidth);
+    const utilityGap = desktop ? utilityWidth * 0.0277 : 12;
+    withinTwo(b.rightStack.x - b.learn.right, utilityGap);
+    withinTwo(b.learn.width, (utilityWidth - utilityGap) / 2);
+    withinTwo(b.rightStack.width, b.learn.width);
+    withinTwo(b.play.width, desktop ? 104 : 48);
+    withinTwo(b.play.height, b.play.width);
+    withinTwo(b.header.width, width);
+    withinTwo(b.headerInner.width, desktop ? width * 0.952083 : width);
+    withinTwo(b.headerInner.x, (width - b.headerInner.width) / 2);
+    expect(b.headerInner.padding).toBe(desktop ? 0 : 16);
+    withinTwo(b.headerInner.height, desktop ? width * 0.04792 : 56);
+    expect(b.header.border).toBe(1);
+    const pillWidth = desktop ? landingWidth * 0.533 : landingWidth;
+    withinTwo(b.form.width, pillWidth);
+    withinTwo(b.pill.width, pillWidth);
+    withinTwo(b.pill.x, (width - pillWidth) / 2);
+    withinTwo(b.pill.height, desktop ? width * 0.04792 : 48);
+
+    const input = page.getByRole("combobox", { name: "Nhập chữ Hán" });
+    await expect(input).not.toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath("home.png"), fullPage: true });
+    await page.getByTestId("home-utility-grid").screenshot({ path: testInfo.outputPath("utilities.png") });
+    await page.getByTestId("home-hsk-bands").getByRole("link").last().focus();
+    const destinations = page.getByTestId("home-utility-grid").getByRole("link");
+    if (desktop) {
+      await page.keyboard.press("Tab");
+      await expect(page.getByTestId("home-banner").getByRole("link")).toBeFocused();
+    }
+    for (const link of await destinations.all()) {
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+    }
+    await input.focus();
+    const pill = page.locator(geometrySelectors.pill);
+    for (const state of ["empty-focus", "typed-focus"]) {
+      if (state === "typed-focus") await input.fill("命运");
+      const box = (await pill.boundingBox())!;
+      withinTwo(box.width, b.pill.width);
+      withinTwo(box.height, b.pill.height);
+      withinTwo(box.x, b.pill.x);
+      withinTwo(box.y + await page.evaluate(() => scrollY), b.pill.y);
+      await expect(pill).toHaveCSS("box-shadow", "none");
+      await expect(pill).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      await pill.screenshot({ path: testInfo.outputPath(`search-${state}.png`) });
+    }
+  });
+}
+
+test("home landing: flame glyph alignment at desktop and mobile widths", async ({ page }, testInfo) => {
+  const measurements = [];
+  for (const width of [1920, 1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const flame = page.getByTestId("streak-flame");
+    await expect(flame).toHaveAttribute("data-lit", "false");
+    await expect(flame.locator("path").first()).toHaveAttribute("fill", "#d0d5dd");
+    await flame.screenshot({ path: testInfo.outputPath(`neutral-${width}.png`) });
+    for (const count of [5, 10, 100, 300]) {
+      await page.evaluate(([key, days]) => localStorage.setItem(key, JSON.stringify(days)), [STREAK_DAYS_KEY, lastUtcDays(count)] as const);
+      await page.reload();
+      const number = flame.locator("text");
+      await expect(flame).toHaveAttribute("data-lit", "true");
+      await expect(number).toHaveText(String(count));
+      const measure = () => number.evaluate(async (element) => {
+        await document.fonts.ready;
+        const text = element as SVGTextElement;
+        const style = getComputedStyle(text);
+        const canvas = document.createElement("canvas").getContext("2d")!;
+        canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const glyph = canvas.measureText(text.textContent!);
+        const svg = text.ownerSVGElement!;
+        const envelope = svg.getBoundingClientRect().width;
+        const center = text.y.baseVal.getItem(0).value + (glyph.actualBoundingBoxDescent - glyph.actualBoundingBoxAscent) / 2;
+        return { envelope, offset: (center - 52) * envelope / svg.viewBox.baseVal.width };
+      });
+      await expect.poll(async () => Math.abs((await measure()).offset)).toBeLessThanOrEqual(2);
+      const measured = await measure();
+      expect(measured.envelope).toBe(width >= 1200 ? 64 : 72);
+      measurements.push({ width, count, ...measured });
+      await flame.screenshot({ path: testInfo.outputPath(`lit-${width}-${count}.png`) });
+    }
+    await page.evaluate((key) => localStorage.removeItem(key), STREAK_DAYS_KEY);
+  }
+  await writeFile(testInfo.outputPath("flame-geometry.json"), JSON.stringify(measurements, null, 2));
+});
+
+test("home landing: shell at desktop breakpoints", async ({ page }) => {
+  for (const width of [1024, 1199, 1200, 1279, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const { boxes: b, scrollWidth, clientWidth } = await measureHome(page);
+    expect(scrollWidth).toBe(clientWidth);
+    const desktop = width >= 1200;
+    expect(b.grid.tracks.split(" ")).toHaveLength(desktop ? 3 : 1);
+    withinTwo(b.landing.width, desktop ? clientWidth * 0.9 : clientWidth - 48);
+    if (desktop) await expect(page.getByTestId("home-banner")).toBeVisible();
+    else await expect(page.getByTestId("home-banner")).toBeHidden();
+  }
+
+  for (const width of [1920, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const { path, desktopWidth } of [
+      { path: "/dictionary?mode=results&level=1", desktopWidth: 1408 },
+      { path: "/login", desktopWidth: 1024 },
+    ]) {
+      await page.goto(path);
+      const main = page.locator("main.site-main");
+      withinTwo((await main.boundingBox())!.width, width === 390 ? 390 : desktopWidth);
+      await expect(main).toHaveCSS("padding-inline-start", width === 1920 && desktopWidth === 1408 ? "32px" : "16px");
+    }
+  }
+});
+
 test("home landing: mobile flow, one-row header, no overflow", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
@@ -318,15 +581,22 @@ test("home landing: mobile flow, one-row header, no overflow", async ({ browser 
     const headerBox = await page.locator("header").boundingBox();
     expect(headerBox?.height).toBeLessThanOrEqual(60);
     await expect(page.locator("header nav")).toBeHidden();
-    // No banner on mobile.
-    await expect(page.locator("[data-home-landing] [aria-label='Banner — để gắn thêm nội dung sau']")).toBeHidden();
-    // Single-column order: recents, HSK, utilities, streak, community, exam.
-    const order = ["home-recents", "home-hsk-bands", "home-utilities", "home-streak", "home-community", "home-exam-board"];
-    const tops: number[] = [];
+    await expect(page.getByTestId("home-banner")).toBeHidden();
+    await expect(page.getByRole("link", { name: "Bắt đầu học" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Chinish" })).toHaveText("Chinish");
+    const utilities = page.getByTestId("home-utility-grid");
+    const description = (text: string) => utilities.getByText(text, { exact: true });
+    expect(await renderedLines(description("Mỗi ngày một bài nhỏ, chơi mà học."))).toHaveLength(2);
+    expect(await renderedLines(description("Ôn từ đã lưu."))).toEqual(["Ôn từ đã lưu."]);
+    expect(await renderedLines(description("HSK, HSKK, TOCFL, BCT, YCT"))).toEqual(["HSK, HSKK, TOCFL,", "BCT, YCT"]);
+
+    const order = ["home-recents", "home-hsk-bands", "home-utility-grid", "home-history-panel", "home-streak", "home-community", "home-exam-board"];
+    const tops = [(await page.locator('[data-search-variant="home"]').boundingBox())!.y];
     for (const id of order) {
       const box = await page.getByTestId(id).boundingBox();
       tops.push(box?.y ?? -1);
     }
+    tops.push((await page.locator("footer").boundingBox())!.y);
     for (let i = 1; i < tops.length; i++) expect(tops[i]!).toBeGreaterThan(tops[i - 1]!);
     await page.screenshot({ path: "test-results/dictionary-home/home-390.png" });
     expect(errors).toEqual([]);
