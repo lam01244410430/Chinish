@@ -58,15 +58,24 @@ body { background: var(--color-paper); color: var(--color-ink); }
   }
 }
 
+/* Floating site header: the inner container fills the 90% header card on
+ * every page, with the normal px-4 / sm:px-6 horizontal padding. This
+ * overrides the base .site-container max-width and the dictionary-wide
+ * shell widths/padding, which apply to page content only. */
+body header[data-site-header] > .site-container {
+  width: 100%;
+  max-width: none;
+  padding-inline: 1rem;
+}
+@media (min-width: 640px) {
+  body header[data-site-header] > .site-container {
+    padding-inline: 1.5rem;
+  }
+}
+
 /* Give the hero paint a width that excludes the viewport scrollbar. */
 body:has(main > [data-home-landing]) {
   container-type: inline-size;
-}
-
-body:has(main > :is([data-home-landing], [data-word-detail])) header[data-site-header] {
-  background: #fff;
-  border-bottom: 1px solid #e5e7eb;
-  box-shadow: 0 2px 12px rgb(15 23 42 / 8%);
 }
 
 @media (min-width: 1200px) {
@@ -76,17 +85,11 @@ body:has(main > :is([data-home-landing], [data-word-detail])) header[data-site-h
     padding-inline: 0;
   }
   body:has(main > [data-home-landing]) header[data-site-header] > .site-container {
-    width: 95.2083%;
-    max-width: none;
-    padding-inline: 0;
     height: clamp(64px, 4.792vw, 92px);
   }
 }
 @media (min-width: 1280px) {
   body:has(main > [data-word-detail]) header[data-site-header] > .site-container {
-    width: 95.2083%;
-    max-width: none;
-    padding-inline: 0;
     height: clamp(64px, 4.792vw, 92px);
   }
 }

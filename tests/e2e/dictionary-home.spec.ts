@@ -461,12 +461,16 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
     withinTwo(b.rightStack.width, b.learn.width);
     withinTwo(b.play.width, desktop ? 104 : 48);
     withinTwo(b.play.height, b.play.width);
-    withinTwo(b.header.width, width);
-    withinTwo(b.headerInner.width, desktop ? width * 0.952083 : width);
-    withinTwo(b.headerInner.x, (width - b.headerInner.width) / 2);
-    expect(b.headerInner.padding).toBe(desktop ? 0 : 16);
+    // Floating header card: 90% of the viewport, centred, sticky with a
+    // 16px desktop / 12px mobile top gap; inner fills the card.
+    withinTwo(b.header.width, width * 0.9);
+    withinTwo(b.header.x, width * 0.05);
+    withinTwo(b.header.y, desktop ? 16 : 12);
+    withinTwo(b.headerInner.width, b.header.width);
+    withinTwo(b.headerInner.x, b.header.x);
+    expect(b.headerInner.padding).toBe(desktop ? 24 : 16);
     withinTwo(b.headerInner.height, desktop ? width * 0.04792 : 56);
-    expect(b.header.border).toBe(1);
+    expect(b.header.border).toBe(0);
     const pillWidth = desktop ? landingWidth * 0.533 : landingWidth;
     withinTwo(b.form.width, pillWidth);
     withinTwo(b.pill.width, pillWidth);
