@@ -1,15 +1,17 @@
 "use client";
 
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, Languages } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { LOCALE_COOKIE, LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/locales";
 
-// Three-segment pill [VI] [EN] [中文]: the active locale is the red
-// segment, the others are plain. Same semantics as the old select — a
-// `locale` cookie plus router.refresh() — so switching never loses client
-// state (e.g. an open contribution draft).
-const SHORT_LABEL: Record<Locale, string> = { vi: "VI", en: "EN", zh: "中文" };
-
+// Language switcher: an icon-only dropdown (shadcn/ui Dropdown Menu pattern,
+// built on its @radix-ui/react-dropdown-menu primitive in the project's own
+// styling). The site is for learning Chinese, so no 中文 text button — a
+// `Languages` icon opens a menu with the full locale names. Same semantics
+// as the old three-segment pill: a `locale` cookie plus router.refresh(),
+// so switching never loses client state (e.g. an open contribution draft).
 export function LocaleSwitch({ label }: { label: string }) {
   const locale = useLocale();
   const router = useRouter();
@@ -19,19 +21,41 @@ export function LocaleSwitch({ label }: { label: string }) {
     router.refresh();
   }
   return (
-    <div className="inline-flex min-h-11 items-center rounded-full border border-line bg-white p-0.5 sm:min-h-9" role="group" aria-label={label}>
-      {LOCALES.map((l) => (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
         <button
-          key={l}
           type="button"
-          onClick={() => switchTo(l)}
-          aria-pressed={locale === l}
-          aria-label={LOCALE_NAMES[l]}
-          className={`min-h-10 rounded-full px-2 text-sm font-bold sm:min-h-8 sm:px-2.5 ${locale === l ? "bg-brand text-white" : "text-muted hover:text-ink"}`}
+          aria-label={label}
+          title={label}
+          className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-white text-muted transition-colors hover:bg-paper hover:text-ink data-[state=open]:bg-paper data-[state=open]:text-ink"
         >
-          {SHORT_LABEL[l]}
+          <Languages size={18} aria-hidden />
         </button>
-      ))}
-    </div>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          sideOffset={8}
+          align="end"
+          className="z-50 min-w-44 overflow-hidden rounded-xl border border-line bg-white p-1 shadow-lg"
+        >
+          <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => switchTo(value as Locale)}>
+            {LOCALES.map((l) => (
+              <DropdownMenu.RadioItem
+                key={l}
+                value={l}
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink outline-none select-none data-[highlighted]:bg-paper"
+              >
+                <span className="grid w-4 shrink-0 place-items-center">
+                  <DropdownMenu.ItemIndicator>
+                    <Check size={16} className="text-brand" aria-hidden />
+                  </DropdownMenu.ItemIndicator>
+                </span>
+                {LOCALE_NAMES[l]}
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

@@ -28,7 +28,7 @@
 [data-search-surface="word-detail"] .pill { --leading-controls: 2; }
 
 @media (min-width: 1200px) {
-  .home { width: 53.3%; }
+  .home, .detail { width: 53.3%; }
   .home .pill { min-height: clamp(64px, 4.792vw, 92px); }
 }
 
@@ -71,7 +71,12 @@
 }
 
 .control:focus-visible {
-  outline: 2px solid var(--color-brand);
+  /* No red outline on the search/back/clear/mic/pen controls: keyboard
+   * focus is shown with the same brand-soft background as hover
+   * instead. The input 2x18px focus marker is untouched. */
+  outline: none;
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
 }
 
 .query:focus-visible {
