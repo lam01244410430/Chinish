@@ -50,39 +50,63 @@ body { background: var(--color-paper); color: var(--color-ink); }
   }
 }
 
-/* Home landing shell (Piece A): 64px header on dictionary-wide pages at
- * desktop widths; on the home landing below 640px the header is one row
- * (logo + locale pill + auth) — the nav and the dashboard progress chip
- * hide, other pages keep their wrapping nav. */
+/* Dictionary headers start with a 64px desktop row. */
 @media (min-width: 1024px) {
-  body:has(main > [data-dictionary-wide]) header .site-container {
+  body:has(main > [data-dictionary-wide]) header[data-site-header] .site-container {
     height: 64px;
     min-height: 64px;
   }
 }
 
-/* Home landing canvas (fix): the approved mockup is a 1200px canvas; the
- * 88rem dictionary-wide shell stretches the home grid to 1344px on wide
- * screens (centre column 712px instead of 568px). Cap the home header to
- * the same 1200px so it aligns with the landing. Other dictionary pages
- * keep the 88rem shell. */
+/* Give the hero paint a width that excludes the viewport scrollbar. */
+body:has(main > [data-home-landing]) {
+  container-type: inline-size;
+}
+
+body:has(main > :is([data-home-landing], [data-word-detail])) header[data-site-header] {
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 2px 12px rgb(15 23 42 / 8%);
+}
+
 @media (min-width: 1200px) {
-  body:has(main > [data-home-landing]) header .site-container {
-    max-width: 1200px;
+  body:has(main > [data-home-landing]) main.site-main {
+    width: 100%;
+    max-width: none;
+    padding-inline: 0;
+  }
+  body:has(main > [data-home-landing]) header[data-site-header] > .site-container {
+    width: 95.2083%;
+    max-width: none;
+    padding-inline: 0;
+    height: clamp(64px, 4.792vw, 92px);
+  }
+}
+@media (min-width: 1280px) {
+  body:has(main > [data-word-detail]) header[data-site-header] > .site-container {
+    width: 95.2083%;
+    max-width: none;
+    padding-inline: 0;
+    height: clamp(64px, 4.792vw, 92px);
   }
 }
 @media (max-width: 639px) {
-  body:has(main > [data-home-landing]) header .site-container {
+  body:has(main > [data-home-landing]) header[data-site-header] > .site-container {
     flex-wrap: nowrap;
     /* The 56px one-row header: drop the vertical padding so the 44px
      * controls define the row instead of 44px + 16px padding. */
     padding-block: 0;
   }
-  body:has(main > [data-home-landing]) header nav {
+  body:has(main > [data-home-landing]) header[data-site-header] :is(nav, a[href="/dashboard"]) {
     display: none;
   }
-  body:has(main > [data-home-landing]) header a[href="/dashboard"] {
-    display: none;
+  body:has(main > [data-home-landing]) header[data-site-header] a[href="/"] {
+    margin-inline-end: auto;
+  }
+}
+@media (min-width: 375px) and (max-width: 639px) {
+  body:has(main > [data-home-landing]) header[data-site-header] [data-site-name] {
+    display: inline;
   }
 }
 

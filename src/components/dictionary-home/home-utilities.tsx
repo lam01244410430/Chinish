@@ -6,19 +6,15 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useDictionaryHistory } from "@/lib/dictionary-history";
 import styles from "@/app/dictionary-home.module.css";
+import { ChinishIcon } from "../chinish-icons";
 import { SaveButton } from "../save-button";
 import { SpeakButton } from "../speak-button";
 
-// Centre column: the empty banner slot, the utilities cards, and the local
-// "Lịch sử tra từ" panel. The banner is a placeholder for future content —
-// no link, image, or ad. Học ngay links to /learn (which handles its own
-// auth redirect); Từ vựng links to the flashcard review. The history panel
-// reads the same local store as the recents card, with real Nghe/Lưu
-// buttons per row. Save state comes from a bounded batch status call; while
-// it is pending the buttons are disabled rather than showing a wrong state,
-// and on error the history stays usable and saving can retry.
+// Recents and detailed history share the local store. Save state comes
+// from a bounded batch status call, with pending and retry states per row.
 export function HomeUtilities({ signedIn, locale }: { signedIn: boolean; locale: string }) {
   const t = useTranslations("dictionaryHome");
+  const nav = useTranslations("nav");
   const { items } = useDictionaryHistory();
   const history = useMemo(() => items.slice(0, 4), [items]);
   const idsKey = history.map((item) => item.wordId).join(",");
@@ -57,63 +53,89 @@ export function HomeUtilities({ signedIn, locale }: { signedIn: boolean; locale:
   );
 
   return (
-    <div className={styles.utilities} data-testid="home-utilities">
-      <section className={`${styles.banner} card`} aria-label={t("bannerTitle")}>
-        <p className={styles.bannerTitle}>{t("bannerTitle")}</p>
-        <p className={styles.bannerBody}>{t("bannerBody")}</p>
+    <>
+      <section className={styles.banner} aria-labelledby="home-banner-title" data-testid="home-banner">
+        <div className={styles.bannerCopy}>
+          <h2 id="home-banner-title" className={styles.bannerTitle}>{t("bannerTitle")}</h2>
+          <p className={styles.bannerBody}>{t("bannerBody")}</p>
+          <Link className={styles.bannerCta} href="/learn">{t("bannerCta")}</Link>
+        </div>
+        <span className={styles.bannerHan} aria-hidden>学 汉 词</span>
       </section>
 
-      <section className="card p-4" aria-labelledby="home-utilities-title">
+      <section className={styles.utilities} aria-labelledby="home-utilities-title" data-testid="home-utilities">
         <h2 id="home-utilities-title" className={styles.cardTitle}>{t("utilitiesTitle")}</h2>
-        <div className={styles.utilityStack}>
-          <Link href="/learn" className={styles.utilityCard}>
+        <div className={styles.utilityGrid} data-testid="home-utility-grid">
+          <Link href="/learn" className={styles.learnCard}>
+            <span className={styles.learnHan} aria-hidden><span>学</span><span>词</span></span>
+            <span className={styles.learnPlay} data-testid="home-learn-play" aria-hidden>
+              <ChinishIcon name="player-play" />
+            </span>
             <span className={styles.utilityTitle}>{t("learnNow")}</span>
             <span className={styles.utilityDesc}>{t("learnDescription")}</span>
           </Link>
-          <Link href="/review" className={styles.utilityCard}>
-            <span className={styles.utilityMark} aria-hidden>汉</span>
-            <span className={styles.utilityTitle}>{t("vocabulary")}</span>
-            <span className={styles.utilityDesc}>{t("reviewDescription")}</span>
-          </Link>
-          <div className={styles.utilityCard} data-testid="home-history-panel">
-            <span className={styles.utilityTitle}>{t("lookupHistory")}</span>
-            {history.length === 0 ? (
-              <span className={styles.utilityDesc}>{t("recentsEmpty")}</span>
-            ) : (
-              <ul className={styles.historyList}>
-                {history.map((item) => (
-                  <li key={item.wordId} className={styles.historyRow}>
-                    <div className={styles.historyText}>
-                      <Link href={`/dictionary/${item.wordId}`} className={styles.historyWord}>
-                        {item.hanzi}
-                        {item.pinyin ? ` [${item.pinyin}]` : ""}
-                      </Link>
-                      <span className={styles.historyMeta}>
-                        {" · "}
-                        <time dateTime={item.lookedUpAt}>
-                          {timeFormat.format(new Date(item.lookedUpAt))}
-                        </time>
-                      </span>
-                    </div>
-                    <div className={styles.historyActions}>
-                      <SpeakButton text={item.hanzi} compact variant="pill" />
-                      <SaveButton
-                        wordId={item.wordId}
-                        initialSaved={savedIds?.has(item.wordId) ?? false}
-                        signedIn={signedIn}
-                        compact
-                        variant="pill"
-                        pending={signedIn && savedIds === null && !saveError}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {saveError ? <span className={styles.utilityDesc}>{t("historySaveUnavailable")}</span> : null}
+          <div className={styles.utilityStack} data-testid="home-utility-stack">
+            <Link href="/review" className={styles.utilityCard}>
+              <span className={styles.utilityMark} aria-hidden>汉</span>
+              <span className={styles.utilityCopy}>
+                <span className={styles.utilityTitle}>{nav("review")}</span>
+                <span className={styles.utilityDesc}>
+                  <span className={styles.titleDesktop}>{t("reviewDescription")}</span>
+                  <span className={styles.titleMobile}>{t("reviewDescriptionShort")}</span>
+                </span>
+              </span>
+            </Link>
+            <Link href="/exam" className={styles.utilityCard}>
+              <span className={styles.utilityMark} aria-hidden>试</span>
+              <span className={styles.utilityCopy}>
+                <span className={styles.utilityTitle}>{nav("exam")}</span>
+                <span className={styles.utilityDesc}>
+                  <span className={styles.titleDesktop}>{t("examDescription")}</span>
+                  <span className={styles.titleMobile}>{t("examDescriptionShort")}</span>
+                </span>
+              </span>
+            </Link>
           </div>
         </div>
       </section>
-    </div>
+
+      <section className={`${styles.history} card p-4`} aria-labelledby="home-history-title" data-testid="home-history-panel">
+        <h2 id="home-history-title" className={styles.utilityTitle}>{t("lookupHistory")}</h2>
+        {history.length === 0 ? (
+          <span className={styles.utilityDesc}>{t("recentsEmpty")}</span>
+        ) : (
+          <ul className={styles.historyList}>
+            {history.map((item) => (
+              <li key={item.wordId} className={styles.historyRow}>
+                <div className={styles.historyText}>
+                  <Link href={`/dictionary/${item.wordId}`} className={styles.historyWord}>
+                    {item.hanzi}
+                    {item.pinyin ? ` [${item.pinyin}]` : ""}
+                  </Link>
+                  <span className={styles.historyMeta}>
+                    {" · "}
+                    <time dateTime={item.lookedUpAt}>
+                      {timeFormat.format(new Date(item.lookedUpAt))}
+                    </time>
+                  </span>
+                </div>
+                <div className={styles.historyActions}>
+                  <SpeakButton text={item.hanzi} compact variant="pill" />
+                  <SaveButton
+                    wordId={item.wordId}
+                    initialSaved={savedIds?.has(item.wordId) ?? false}
+                    signedIn={signedIn}
+                    compact
+                    variant="pill"
+                    pending={signedIn && savedIds === null && !saveError}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {saveError ? <span className={styles.utilityDesc}>{t("historySaveUnavailable")}</span> : null}
+      </section>
+    </>
   );
 }
