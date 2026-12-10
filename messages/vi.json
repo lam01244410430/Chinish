@@ -400,7 +400,6 @@
   "dictionarySearch": {
     "placeholder": "Tra từ",
     "clear": "Xoá nội dung tra từ",
-    "clearNote": "× chỉ hiện khi đã nhập dữ liệu",
     "back": "Quay lại",
     "recents": "Tra cứu gần đây",
     "mic": "Nói",
@@ -475,10 +474,6 @@
     "examRank": "Hạng {rank}",
     "examLink": "Thi thử",
     "leaderboardLink": "Xem bảng xếp hạng",
-    "animationTitle": "Ghi chú animation (cho bản code sau)",
-    "animationFlame": "Lửa chuyển động nhẹ và bùng lên khi đạt mốc, bắt đầu từ ngày thứ 3.",
-    "animationControls": "Nút thích nảy nhẹ khi thành công. Khi chuyển mục, nội dung hiện dần và trượt nhẹ. Các nút thao tác phản hồi khi nhấn.",
-    "animationFlashcard": "Thẻ ghi nhớ lật khi mở đáp án.",
     "footerAttribution": "Nguồn dữ liệu: HSK 3.0 (ivankra/hsk30) · CC-CEDICT · Tatoeba — Chinish © 2026",
     "exams": {
       "HSK": "HSK",

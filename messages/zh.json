@@ -398,7 +398,6 @@
   "dictionarySearch": {
     "placeholder": "查词",
     "clear": "清除查询",
-    "clearNote": "输入文字后才显示 ×",
     "back": "返回",
     "recents": "最近查询",
     "mic": "语音输入",
@@ -473,10 +472,6 @@
     "examRank": "第 {rank} 名",
     "examLink": "参加模拟考试",
     "leaderboardLink": "查看排行榜",
-    "animationTitle": "动画说明",
-    "animationFlame": "火焰轻柔摆动，从第 3 天起在里程碑时燃起。",
-    "animationControls": "点赞成功时按钮轻微弹跳。切换内容时会淡入并轻微滑动。操作按钮按下时会反馈。",
-    "animationFlashcard": "显示答案时闪卡翻转。",
     "footerAttribution": "数据来源：HSK 3.0（ivankra/hsk30）· CC-CEDICT · Tatoeba — Chinish © 2026",
     "exams": {
       "HSK": "HSK",
