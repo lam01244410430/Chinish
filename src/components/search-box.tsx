@@ -156,6 +156,8 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
 
   return (
     <form action="/dictionary" role="search" className={variant ? styles[variant] : "mx-auto flex w-full max-w-3xl gap-2"}
+      data-search-variant={variant}
+      data-search-surface={variant === "detail" && backHref ? "word-detail" : undefined}
       onPointerDown={() => { imeConfirmRef.current = false; }}
       onSubmit={(event) => {
         if (composingRef.current || imeConfirmRef.current) {
@@ -176,7 +178,8 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
         if (!event.currentTarget.contains(event.relatedTarget)) closeSuggestions();
       }}>
       {browseType && <input type="hidden" name="type" value={browseType} />}
-      <div className={variant ? styles.pill : "relative min-w-0 flex-1"}>
+      <div className={variant ? styles.pill : "relative min-w-0 flex-1"}
+        data-search-pill="" data-has-query={query.length > 0 ? "" : undefined}>
         {variant === "detail" && backHref && <Link href={backHref} className={styles.control}
           aria-label={ux("back")} title={ux("back")} onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !canReturnWithinApp()) return;
