@@ -192,7 +192,7 @@ test("VI 亲切 shows one gloss group and progressively reveals its three source
   expect(await exampleIds()).toEqual(ids);
 });
 
-test("English and Chinese retain standalone 亲切 examples and locale omissions", async ({ page }) => {
+test("English and Chinese show English 亲切 example translations, never Vietnamese", async ({ page }) => {
   for (const locale of ["en", "zh"]) {
     // Leave the detail route so the next visit loads a new document with the new locale.
     await page.goto(fatePath);
@@ -210,7 +210,12 @@ test("English and Chinese retain standalone 亲切 examples and locale omissions
     await standalone.locator("[data-example-more]").click();
     await expect(examples).toHaveCount(3);
     await expect(examples.locator('p[lang="vi"]')).toHaveCount(0);
-    if (locale === "zh") await expect(examples.locator(".example-translation")).toHaveCount(0);
+    if (locale === "zh") {
+      // Chinese UI is a Chinese–English dictionary (Lam 2026-12-11 18:30):
+      // example translations are English, never Vietnamese.
+      await expect(examples.locator(".example-translation")).toHaveCount(2);
+      await expect(examples.filter({ hasText: "That old guy is really nice." }).locator('p[lang="en"]')).toHaveText("That old guy is really nice.");
+    }
     else {
       const translated = examples.filter({ hasText: "That old guy is really nice." });
       await expect(translated.locator('p[lang="en"]')).toHaveText("That old guy is really nice.");

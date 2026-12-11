@@ -159,7 +159,10 @@ test("examples use localized English and Chinese display behavior", async ({ pag
   await visitWord(page, "zh", studyId);
   const chineseExample = tatoebaExample(page);
   await expect(chineseExample).toBeVisible();
-  await expect(chineseExample.locator('p[lang="vi"], p[lang="en"]')).toHaveCount(0);
+  await expect(chineseExample.locator('p[lang="vi"]')).toHaveCount(0);
+  // Chinese UI is a Chinese–English dictionary (Lam 2026-12-11 18:30):
+  // the example translation is English.
+  await expect(chineseExample.locator('p[lang="en"]')).toContainText("I don't like studying.");
   await expectNoAttribution(chineseExample);
 });
 

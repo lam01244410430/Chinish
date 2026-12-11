@@ -33,7 +33,9 @@ test("daily word matches the detail example and is shared across locales and vie
       const localized = await other.newPage();
       for (const [locale, gloss] of [
         ["en", stored.meaningEn.find((value) => value.trim()) ?? "No English definition is available."],
-        ["zh", "暂无中文释义。"],
+        // Chinese UI is a Chinese–English dictionary (Lam 2026-12-11 18:30):
+        // the Chinese word of the day shows the English gloss.
+        ["zh", stored.meaningEn.find((value) => value.trim()) ?? "暂无中文释义。"],
       ] as const) {
         await other.addCookies([{ url: baseURL!, name: "locale", value: locale }]);
         await localized.goto("/");
