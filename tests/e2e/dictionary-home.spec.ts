@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import type { ExerciseKey } from "../../src/server/types";
 
 // Piece A: dictionary home landing — layout, history, streak, community
 // menu, exam board, shell, and signed-out/empty states. Fixtures use a
@@ -166,7 +167,7 @@ test("home landing: desktop layout, real HSK counts, exam medals, empty states",
   await expect(banner).toContainText("Tra từ, học từ, ôn tập — tất cả trong một nơi.");
   await expect(banner.getByRole("link", { name: "Bắt đầu học" })).toHaveAttribute("href", "/learn");
   const utilities = page.getByTestId("home-utility-grid");
-  await expect(utilities.getByRole("link", { name: "Học ngay Mỗi ngày một bài nhỏ, chơi mà học." })).toHaveAttribute("href", "/learn");
+  await expect(utilities.getByTestId("home-learn-card")).toHaveAttribute("href", "/login?next=%2F%23home-utilities-title");
   await expect(utilities.getByRole("link", { name: "Ôn tập Ôn từ đã lưu bằng thẻ ghi nhớ." })).toHaveAttribute("href", "/review");
   await expect(utilities.getByRole("link", { name: "Thi thử Thi thử HSK, HSKK, TOCFL, BCT, YCT." })).toHaveAttribute("href", "/exam");
   await expect(page.locator("main")).not.toContainText("Chào mừng");
@@ -319,10 +320,14 @@ test("home landing: signed-in save flow via the history panel", async ({ page })
 
 test("home landing: mobile utility links preserve guest return paths", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/learn", "/review", "/exam"]) {
+  for (const [href, next] of [
+    ["/login?next=%2F%23home-utilities-title", "/#home-utilities-title"],
+    ["/review", "/review"],
+    ["/exam", "/exam"],
+  ]) {
     await page.goto("/");
-    await page.getByTestId("home-utility-grid").locator(`a[href="${path}"]`).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === path);
+    await page.getByTestId("home-utility-grid").locator(`a[href="${href}"]`).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === next);
   }
 });
 
@@ -363,6 +368,11 @@ const geometrySelectors = {
   streak: '[data-testid="home-streak"]',
   board: '[data-testid="home-exam-board"]',
   community: '[data-testid="home-community"]',
+  left: '[data-home-column="left"]',
+  center: '[data-home-column="center"]',
+  right: '[data-home-column="right"]',
+  saved: '[data-testid="home-recent-saved-words"]',
+  daily: '[data-testid="home-word-of-day"]',
 };
 
 function measureHome(page: Page) {
@@ -384,17 +394,22 @@ function measureHome(page: Page) {
         border: parseFloat(style.borderBottomWidth),
         maxWidth: style.maxWidth,
         scrollWidth: element.scrollWidth,
+        display: style.display,
+        columnGap: style.columnGap,
+        state: element.getAttribute("data-home-state"),
       }];
     })) as Record<keyof typeof selectors, {
       x: number; y: number; width: number; height: number; bottom: number; right: number;
       columns: { x: number; width: number; right: number }[];
       padding: number; rowGap: number; tracks: string; border: number;
-      maxWidth: string; scrollWidth: number;
+      maxWidth: string; scrollWidth: number; display: string; columnGap: string; state: string | null;
     }>;
     return {
       viewport: innerWidth,
       clientWidth: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      scrollbarWidth: innerWidth - document.documentElement.clientWidth,
       boxes,
     };
   }, geometrySelectors);
@@ -416,6 +431,11 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
     const utilityWidth = desktop ? landingWidth * 0.48 : landingWidth;
 
     expect(measured.scrollWidth).toBe(width);
+    expect(measured.bodyScrollWidth).toBe(width);
+    for (const card of [b.saved, b.daily]) {
+      expect(card.height).toBeGreaterThan(0);
+      expect(card.scrollWidth).toBeLessThanOrEqual(card.width + 1);
+    }
     withinTwo(b.main.width, width);
     withinTwo(b.main.scrollWidth, width);
     expect(b.main.padding).toBe(desktop ? 0 : 16);
@@ -449,9 +469,21 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
       withinTwo(b.history.y - b.utilitySection.bottom, sectionGap);
       withinTwo(b.community.y - b.history.bottom, sectionGap);
       expect(b.board.y).toBeGreaterThan(b.streak.bottom);
-      withinTwo(b.hsk.y - b.recents.bottom, Math.max(16, Math.min(width * 0.01198, 23)));
+      const rightGap = Math.max(16, Math.min(width * 0.01198, 23));
+      withinTwo(b.hsk.y - b.recents.bottom, rightGap);
+      withinTwo(b.saved.y - b.hsk.bottom, rightGap);
+      withinTwo(b.daily.y - b.board.bottom, sectionGap);
+      withinTwo(b.saved.x, b.right.x);
+      withinTwo(b.saved.width, b.right.width);
+      withinTwo(b.daily.x, b.left.x);
+      withinTwo(b.daily.width, b.left.width);
     } else {
       expect(b.grid.rowGap).toBe(16);
+      for (const column of [b.left, b.center, b.right]) expect(column.display).toBe("contents");
+      withinTwo(b.saved.y - b.hsk.bottom, 16);
+      withinTwo(b.daily.y - b.board.bottom, 16);
+      withinTwo(b.saved.width, landingWidth);
+      withinTwo(b.daily.width, landingWidth);
     }
     expect(b.history.y).toBeGreaterThan(b.utilities.bottom);
     withinTwo(b.utilities.width, utilityWidth);
@@ -484,7 +516,12 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
     await expect(input).not.toBeFocused();
     await page.screenshot({ path: testInfo.outputPath("home.png"), fullPage: true });
     await page.getByTestId("home-utility-grid").screenshot({ path: testInfo.outputPath("utilities.png") });
+    for (const section of ["home-recent-saved-words", "home-word-of-day", "home-learn-card"]) {
+      await page.getByTestId(section).screenshot({ path: testInfo.outputPath(`${section}.png`) });
+    }
     await page.getByTestId("home-hsk-bands").getByRole("link").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("home-recent-saved-action")).toBeFocused();
     const destinations = page.getByTestId("home-utility-grid").getByRole("link");
     if (desktop) {
       await page.keyboard.press("Tab");
@@ -593,11 +630,11 @@ test("home landing: mobile flow, one-row header, no overflow", async ({ browser 
     await expect(page.getByRole("link", { name: "Chinish" })).toHaveText("Chinish");
     const utilities = page.getByTestId("home-utility-grid");
     const description = (text: string) => utilities.getByText(text, { exact: true });
-    expect(await renderedLines(description("Mỗi ngày một bài nhỏ, chơi mà học."))).toHaveLength(2);
+    await expect(description("Đăng nhập để xem bài học đang làm.")).toBeVisible();
     expect(await renderedLines(description("Ôn từ đã lưu."))).toEqual(["Ôn từ đã lưu."]);
     expect(await renderedLines(description("HSK, HSKK, TOCFL, BCT, YCT"))).toEqual(["HSK, HSKK, TOCFL,", "BCT, YCT"]);
 
-    const order = ["home-recents", "home-hsk-bands", "home-utility-grid", "home-history-panel", "home-streak", "home-community", "home-exam-board"];
+    const order = ["home-recents", "home-hsk-bands", "home-recent-saved-words", "home-utility-grid", "home-history-panel", "home-streak", "home-community", "home-exam-board", "home-word-of-day"];
     const tops = [(await page.locator('[data-search-variant="home"]').boundingBox())!.y];
     for (const id of order) {
       const box = await page.getByTestId(id).boundingBox();
@@ -628,4 +665,58 @@ test("home landing: desktop screenshot with real data", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("home-exam-board")).toContainText("Thí sinh A");
   await page.screenshot({ path: "test-results/dictionary-home/home-1440.png" });
+});
+
+test("home landing: saved words and in-progress learning at capture widths", async ({ page, baseURL }, testInfo) => {
+  await login(page, `${prefix}c@example.com`);
+  await page.goto("/learn/lesson/hsk1-u1-l1");
+  await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: cId } });
+  const key = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys[0]!;
+  expect(await page.request.post("/api/lessons/hsk1-u1-l1/answer", { data: {
+    attemptId: attempt.id, exerciseIndex: 0, answer: key.type === "matching" ? key.pairs : key.correct,
+  } })).toBeOK();
+  for (const word of words) {
+    const saved = await page.request.post("/api/review/cards", { data: { wordId: word.id } });
+    expect(saved).toBeOK();
+  }
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.getByTestId("home-learn-card")).toHaveAttribute("data-home-state", "resume");
+    await expect(page.getByTestId("home-learn-progress")).toHaveText("Đã trả lời 1/10 câu (10%)");
+    await expect(page.getByTestId("home-recent-saved-word")).toHaveCount(4);
+    const measured = await measureHome(page);
+    expect(measured.scrollWidth).toBe(measured.clientWidth);
+    await writeFile(testInfo.outputPath(`geometry-member-${viewport.width}.json`), JSON.stringify(measured, null, 2));
+    await page.screenshot({ path: testInfo.outputPath(`home-member-${viewport.width}.png`), fullPage: true });
+    for (const section of ["home-recent-saved-words", "home-word-of-day", "home-learn-card"]) {
+      await page.getByTestId(section).screenshot({ path: testInfo.outputPath(`${section}-member-${viewport.width}.png`) });
+    }
+  }
+  for (const locale of ["en", "zh"]) {
+    await page.context().addCookies([{ url: baseURL!, name: "locale", value: locale }]);
+    await page.goto("/");
+    const measured = await measureHome(page);
+    expect(measured.scrollWidth).toBe(measured.clientWidth);
+    await writeFile(testInfo.outputPath(`geometry-member-390-${locale}.json`), JSON.stringify(measured, null, 2));
+    await page.screenshot({ path: testInfo.outputPath(`home-member-390-${locale}.png`), fullPage: true });
+  }
+  await page.context().clearCookies();
+  await login(page, `${prefix}e@example.com`);
+  for (const locale of ["vi", "en", "zh"]) {
+    await page.context().addCookies([{ url: baseURL!, name: "locale", value: locale }]);
+    await page.goto("/");
+    await expect(page.getByTestId("home-learn-card")).toHaveAttribute("data-home-state", "empty");
+    await expect(page.getByTestId("home-recent-saved-words")).toHaveAttribute("data-home-state", "empty");
+    await writeFile(testInfo.outputPath(`geometry-empty-390-${locale}.json`), JSON.stringify(await measureHome(page), null, 2));
+    await page.screenshot({ path: testInfo.outputPath(`home-empty-390-${locale}.png`), fullPage: true });
+  }
+  await db.reviewCard.create({ data: { userId: eId, wordId: words[0]!.id, due: new Date(), origin: "saved" } });
+  await page.context().addCookies([{ url: baseURL!, name: "locale", value: "vi" }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByTestId("home-recent-saved-words")).toHaveAttribute("data-home-state", "legacy");
+  await writeFile(testInfo.outputPath("geometry-legacy-1440.json"), JSON.stringify(await measureHome(page), null, 2));
+  await page.screenshot({ path: testInfo.outputPath("home-legacy-1440.png"), fullPage: true });
 });

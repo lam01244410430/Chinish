@@ -10,6 +10,7 @@ import { sfx } from "@/lib/sfx";
 import { requestLesson } from "@/lib/lesson-stream";
 import { glyphHighlight, playSpeech, SLOW_SPEECH_RATE, voicesReady, type PlaybackHandle, type PlaybackState } from "@/lib/speech";
 import type { Answer, Exercise, Label, MatchingExercise, LessonAnswerFeedback } from "@/server/types";
+import type { HomeLessonRestore } from "@/server/lessons";
 import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
 import { LessonFeedback } from "./lesson-feedback";
@@ -23,7 +24,47 @@ type Result = { score: number; correct: number; total: number; passed: boolean; 
 
 const PAIR_COLORS = ["bg-sky-100 border-sky-400", "bg-violet-100 border-violet-400", "bg-amber-100 border-amber-400", "bg-teal-100 border-teal-400"];
 
-export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: string }) {
+function matchesAnswer(left: Answer, right: Answer): boolean {
+  if (typeof left === "string" || typeof right === "string") return left === right;
+  return !!left && !!right && Object.keys(left).length === Object.keys(right).length
+    && Object.entries(left).every(([id, match]) => right[id] === match);
+}
+
+type Snapshot = {
+  data: Started; phase: "intro" | "quiz"; queue: number[]; introAt: number; retrying: boolean;
+  answers: Record<string, Answer>; keys: [number, Feedback][]; wrongOnce: number[];
+  feedback: Feedback | null; bestCombo: number | null; choice: string | null; pairs: Record<string, string>;
+};
+
+function matchingSnapshot(storageKey: string, restore: HomeLessonRestore, unanswered: number[], wrong: number[]): Snapshot | null {
+  try {
+    const draft = JSON.parse(localStorage.getItem(storageKey) ?? "null") as Snapshot | null;
+    if (!draft || draft.data?.attemptId !== restore.attemptId || !Array.isArray(draft.data.words)
+      || !Array.isArray(draft.queue) || !Array.isArray(draft.keys) || !Array.isArray(draft.wrongOnce)
+      || !draft.answers || Object.keys(draft.answers).length !== Object.keys(restore.answers).length
+      || !Object.entries(restore.answers).every(([index, saved]) => matchesAnswer(saved.answer, draft.answers[index]!))) return null;
+    const current = draft.queue[0];
+    const ordinaryQueue = draft.feedback ? [current, ...unanswered] : unanswered;
+    if (draft.phase === "intro") {
+      if (unanswered.length !== restore.exercises.length || !draft.data.words[draft.introAt]) return null;
+    } else if (draft.phase !== "quiz" || !draft.queue.length) {
+      return null;
+    }
+    if (draft.retrying) {
+      if (unanswered.length || draft.queue.some((index) => !wrong.includes(index))) return null;
+    } else if (draft.queue.length !== ordinaryQueue.length || draft.queue.some((index, i) => index !== ordinaryQueue[i])
+      || (draft.feedback && (current === undefined || restore.answers[current]?.correct !== draft.feedback.correct))) {
+      return null;
+    }
+    if (new Set(draft.queue).size !== draft.queue.length || draft.wrongOnce.some((index) => !wrong.includes(index))
+      || draft.keys.some(([index, feedback]) => restore.answers[index]?.correct !== feedback.correct)) return null;
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; userId: string; restore?: HomeLessonRestore }) {
   const t = useTranslations("lesson");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -41,7 +82,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState(false);
   const [combo, setCombo] = useState(0);
-  const [bestCombo, setBestCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState<number | null>(0);
   const [missed, setMissed] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const [saveError, setSaveError] = useState(false);
@@ -80,6 +121,27 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     setBusy(false);
     setError(false);
     setData(null);
+    if (restore) {
+      const unanswered = restore.exercises.map((exercise) => exercise.index).filter((index) => !restore.answers[index]);
+      const wrong = restore.exercises.map((exercise) => exercise.index).filter((index) => restore.answers[index]?.correct === false);
+      const draft = matchingSnapshot(storageKey, restore, unanswered, wrong);
+      ledger.current = Object.fromEntries(Object.entries(restore.answers).map(([index, saved]) => [index, saved.answer]));
+      keys.current = new Map(draft?.keys);
+      wrongOnce.current = draft?.retrying ? draft.wrongOnce : unanswered.length ? wrong : draft?.feedback ? wrong : [];
+      setData({ attemptId: restore.attemptId, exercises: restore.exercises, words: draft?.data.words ?? [] });
+      setQueue(draft?.queue ?? (unanswered.length ? unanswered : wrong));
+      setPhase(draft?.phase ?? "quiz");
+      setIntroAt(draft?.introAt ?? 0);
+      setRetrying(draft?.retrying ?? (!unanswered.length && wrong.length > 0));
+      setFeedback(draft?.feedback ?? null);
+      feedbackRef.current = draft?.feedback ?? null;
+      setResult(null);
+      setMissed(wrong.length);
+      setBestCombo(draft?.bestCombo ?? null);
+      setChoice(draft?.choice ?? null);
+      setPairs(draft?.pairs ?? {});
+      return;
+    }
     if (resume) {
       try {
         const snapshot = JSON.parse(localStorage.getItem(storageKey) ?? "null");
@@ -141,9 +203,13 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
         setPairs({});
       })
       .catch(() => { if (generation.current === epoch) setError(true); });
-  }, [lessonId, storageKey]);
+  }, [lessonId, restore, storageKey]);
 
-  useEffect(() => { void load(true); }, [load]);
+  const invalidateLoad = useCallback(() => { generation.current++; }, []);
+  useEffect(() => {
+    void load(true);
+    return invalidateLoad;
+  }, [invalidateLoad, load]);
   useEffect(() => {
     if (!data) return;
     try {
@@ -254,7 +320,7 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     if (fb.correct) {
       const c = combo + 1;
       setCombo(c);
-      setBestCombo((b) => Math.max(b, c));
+      setBestCombo((b) => b === null ? null : Math.max(b, c));
     } else {
       setCombo(0);
       wrongOnce.current.push(current!.index);
@@ -270,25 +336,30 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     const known = keys.current.get(current.index);
     if (known) {
       // Retry round: graded locally; the server keeps the first answer for the score.
-      const key = known.correctAnswer;
-      const correct = typeof key === "string" ? answer === key : Object.entries(key).every(([l, r]) => (answer as Record<string, string>)[l] === r);
-      showFeedback({ ...known, correct });
+      showFeedback({ ...known, correct: matchesAnswer(known.correctAnswer, answer) });
       return;
     }
     const index = current.index;
     const epoch = generation.current;
+    const persistedRetry = retrying && Object.hasOwn(ledger.current, index);
     ledger.current[index] ??= answer;
     runJob(`answer:${index}`, async () => {
       let received = keys.current.has(index);
+      const receive = (fb: Feedback) => {
+        if (generation.current !== epoch || received) return;
+        received = true;
+        keys.current.set(index, fb);
+        if (!persistedRetry && !fb.correct) setMissed((m) => m + 1);
+        showFeedback(persistedRetry ? { ...fb, correct: matchesAnswer(fb.correctAnswer, answer) } : fb);
+      };
       try {
         await requestLesson<Feedback>(`/api/lessons/${lessonId}/answer`, { attemptId: data.attemptId, exerciseIndex: index, answer: ledger.current[index] },
-          (fb) => {
-            if (generation.current !== epoch || received) return;
-            received = true;
-            keys.current.set(index, fb);
-            if (!fb.correct) setMissed((m) => m + 1);
-            showFeedback(fb);
-          }, (saved) => { if (generation.current === epoch) keys.current.set(index, saved); });
+          (fb) => { if (!restore) receive(fb); },
+          (saved) => {
+            // Another browser can win the first answer. Use the confirmed grade on a restored attempt.
+            if (restore) receive(saved);
+            if (generation.current === epoch) keys.current.set(index, saved);
+          });
       } catch (error) {
         if (generation.current === epoch && !received) {
           setRequestError(true);
@@ -327,6 +398,13 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
     }
     actionLock.current = false;
   }
+
+  if (attemptClosed && restore) return (
+    <div className="flex flex-col items-center gap-4 py-24 text-center" role="alert" data-testid="lesson-resume-stale">
+      <p className="font-bold">{t("homeResumeStale")}</p>
+      <Link href="/learn" className="btn btn-ghost">{t("backToPath")}</Link>
+    </div>
+  );
 
   const saveStatus = attemptClosed ? <div className="mb-4 rounded-xl border border-line bg-white p-3 text-sm" role="alert">
     <p>{t("attemptClosed")}</p>
@@ -375,11 +453,11 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
         <p className="text-3xl" aria-label={`${starCount}/3`} role="img">{"★".repeat(starCount).padEnd(3, "☆")}</p>
         <h1 className="text-2xl font-extrabold">{result.passed ? t("passed") : t("failed")}</h1>
         {!result.passed && <p className="text-muted">{t("failedDesc")}</p>}
-        <div className="grid w-full grid-cols-3 gap-3">
+        <div className={`grid w-full gap-3 ${bestCombo === null ? "grid-cols-2" : "grid-cols-3"}`}>
           {[
             [t("score"), `${result.correct}/${result.total}`],
             [t("xp"), `+${result.xpEarned}`],
-            [t("bestCombo"), String(bestCombo)],
+            ...(bestCombo === null ? [] : [[t("bestCombo"), String(bestCombo)]]),
           ].map(([label, value]) => (
             <div key={label} className="card animate-rise p-3">
               <p className="text-xl font-extrabold">{value}</p>
@@ -390,7 +468,8 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
         {missed > 0 && <p className="text-sm text-muted">{t("addedToReview", { n: missed })}</p>}
         <div className="flex w-full flex-col gap-3">
           {resultSaved && result.passed && result.nextLessonId && <a href={`/learn/lesson/${result.nextLessonId}`} className="btn btn-jade py-3 text-base">{t("nextLesson")}</a>}
-          <button type="button" className={`btn py-3 text-base ${result.passed ? "btn-ghost" : "btn-primary"}`} onClick={() => load()} disabled={!resultSaved}>{t("retry")}</button>
+          {restore ? resultSaved && <a href={`/learn/lesson/${lessonId}`} className="btn btn-ghost py-3 text-base">{t("retry")}</a>
+            : <button type="button" className={`btn py-3 text-base ${result.passed ? "btn-ghost" : "btn-primary"}`} onClick={() => load()} disabled={!resultSaved}>{t("retry")}</button>}
           <a href="/learn" className="btn btn-ghost py-3 text-base">{t("backToPath")}</a>
         </div>
       </div>
@@ -450,6 +529,13 @@ export function LessonPlayer({ lessonId, userId }: { lessonId: string; userId: s
   }
 
   if (!current) {
+    if (phase === "quiz" && data.exercises.every((exercise) => Object.hasOwn(ledger.current, exercise.index))) return (
+      <div className="py-12 text-center">
+        <button type="button" className="btn btn-primary" data-testid="lesson-resume-submit" onClick={() => finish(data.attemptId)}>
+          {t("homeResumeSubmit")}
+        </button>
+      </div>
+    );
     return <div className="py-24 text-center text-muted" role="status">{tc("loading")}</div>;
   }
 
