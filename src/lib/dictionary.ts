@@ -42,9 +42,13 @@ export function dictionaryDisplayMeanings(meanings: readonly string[]): string[]
 
 export type SentenceToken = { text: string; word?: WordSummary };
 
+/** Language of dictionary meanings/explanations. The Chinese UI is a
+ *  Chinese–English dictionary (Lam 2026-12-11 18:30): headwords stay
+ *  Chinese, meanings are the English glosses already in the DB
+ *  (CC-CEDICT `meaning_en`). */
 export function dictionaryMeaningLanguage(locale: string): "vi" | "en" | null {
   if (locale === "vi") return "vi";
-  if (locale === "en") return "en";
+  if (locale === "en" || locale === "zh") return "en";
   return null;
 }
 

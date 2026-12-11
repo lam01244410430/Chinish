@@ -281,27 +281,33 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("#contributions")).toContainText(text.contributionExampleEn);
       await expect(page.locator("#contributions")).not.toContainText(text.contributionExampleVi);
     } else {
-      await expect(page.locator("#pos-noun")).toHaveCount(0);
+      // Chinese UI is a Chinese–English dictionary (Lam 2026-12-11 18:30):
+      // headwords stay Chinese, meanings/explanations are English.
+      await expect(page.locator("#pos-noun h2")).toContainText("名词");
       await expect(page.locator("#pos-verb h2")).toContainText("动词");
-      await expect(page.locator('.word-detail-nav-sidebar a[href="#pos-verb"]')).toBeVisible();
-      await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
-      await expect(meanings.getByText("暂无释义。", { exact: true })).toBeVisible();
+      await expect(page.locator("#pos-noun")).toContainText(text.curatedEn);
+      await expect(page.locator("#meanings-extra")).toContainText(text.legacyEn);
+      await expect(page.locator("#pos-verb")).toContainText(text.englishOnly);
+      await expect(meanings.getByText("暂无释义。", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("英语释义", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("越南语释义", { exact: true })).toHaveCount(0);
-      await expect(page.locator("#usage")).toHaveCount(0);
-      await expect(page.locator("#synonyms")).not.toContainText(text.relationEn);
+      await expect(page.locator("#meanings-extra ol")).toHaveAttribute("lang", "en");
+      await expect(page.locator('.word-detail-nav-sidebar a[href="#pos-verb"]')).toBeVisible();
+      await expect(page.locator("#usage")).toContainText(text.usageEn);
+      await expect(page.locator("#synonyms")).toContainText(text.relationEn);
       await expect(page.locator("#antonyms")).not.toContainText(text.relationVi);
-      await expect(page.locator("#related")).not.toContainText(text.relatedEn);
-      await expect(page.locator("#alternates")).not.toContainText(text.alternateEn);
-      await expect(page.locator("#same-spelling")).not.toContainText(text.sameSpellingEn);
-      await expect(page.locator("#examples")).not.toContainText(text.wordExampleEn);
+      await expect(page.locator("#related")).toContainText(text.relatedEn);
+      await expect(page.locator("#alternates")).toContainText(text.alternateEn);
+      await expect(page.locator("#same-spelling")).toContainText(text.sameSpellingEn);
+      await expect(page.locator("#examples")).toContainText(text.wordExampleEn);
       await expect(page.locator("#examples")).not.toContainText(text.wordExampleVi);
-      await expect(page.locator("#contributions")).not.toContainText(text.contributionEn);
-      await expect(page.locator("#contributions")).not.toContainText(text.contributionExampleEn);
+      await expect(page.locator("#contributions")).toContainText(text.contributionEn);
+      await expect(page.locator("#contributions")).toContainText("English");
+      await expect(page.locator("#contributions")).toContainText(text.contributionExampleEn);
       await expect(page.locator("#contributions")).not.toContainText(text.contributionExampleVi);
     }
 
-    const hiddenTexts = locale === "vi" ? enOnlyTexts : locale === "en" ? viOnlyTexts : [...viOnlyTexts, ...enOnlyTexts];
+    const hiddenTexts = locale === "vi" ? enOnlyTexts : viOnlyTexts;
     for (const hiddenText of hiddenTexts) await expect(page.locator("body")).not.toContainText(hiddenText);
 
     const response = await page.request.get(`/api/words/${mainId}/contributions`);
@@ -310,10 +316,10 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       items: { id: string; translationVi: string | null; translationEn: string | null }[];
     };
     const meaningContribution = contributionData.items.find((item) => item.id === meaningContributionId);
-    expect(Boolean(meaningContribution)).toBe(locale === "en");
+    expect(Boolean(meaningContribution)).toBe(locale !== "vi");
     const exampleContribution = contributionData.items.find((item) => item.id === exampleContributionId);
     expect(exampleContribution?.translationVi).toBe(locale === "vi" ? text.contributionExampleVi : null);
-    expect(exampleContribution?.translationEn).toBe(locale === "en" ? text.contributionExampleEn : null);
+    expect(exampleContribution?.translationEn).toBe(locale !== "vi" ? text.contributionExampleEn : null);
   }
 
   const wa = await db.word.findUniqueOrThrow({ where: { id: waId }, select: { simplified: true } });
@@ -323,7 +329,7 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
     await expect(header).toContainText(wa.simplified);
     await expect(header).toContainText(waPinyin);
     const meanings = page.locator("#meanings");
-    if (locale === "en") {
+    if (locale !== "vi") {
       await expect(meanings).toContainText("Wa ethnic group");
       await expect(meanings.getByText("English", { exact: true })).toHaveCount(0);
     } else {
@@ -346,8 +352,8 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(option).toContainText(text.legacyEn);
       await expect(option).not.toContainText(text.legacyVi);
     } else {
+      await expect(option).toContainText(text.legacyEn);
       await expect(option).not.toContainText(text.legacyVi);
-      await expect(option).not.toContainText(text.legacyEn);
     }
   }
 
@@ -367,8 +373,8 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("body")).toContainText(text.legacyEn);
       await expect(page.locator("body")).not.toContainText(text.legacyVi);
     } else {
+      await expect(page.locator("body")).toContainText(text.legacyEn);
       await expect(page.locator("body")).not.toContainText(text.legacyVi);
-      await expect(page.locator("body")).not.toContainText(text.legacyEn);
     }
   }
 });

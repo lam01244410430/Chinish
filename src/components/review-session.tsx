@@ -117,6 +117,9 @@ export function ReviewSession() {
   }
 
   const w = card.word;
+  // Meanings follow the dictionary language: Vietnamese UI → Vietnamese,
+  // English and Chinese UI → English (the Chinese UI is a Chinese–English
+  // dictionary; the DB stores no Chinese glosses). Lam 2026-12-11 18:30.
   const primary = locale === "vi" ? (w.meaningVi.length ? w.meaningVi : w.meaningEn) : w.meaningEn.length ? w.meaningEn : w.meaningVi;
   const left = queue.dueCount - at;
   return (

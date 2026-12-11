@@ -23,14 +23,15 @@ export async function HomeWordOfDay({ result }: { result: HomeWordOfDayResult })
             <span className={styles.dailyWordLevel}>HSK {result.word.level === 7 ? "7–9" : result.word.level}</span>
           </div>
           <p data-testid="home-daily-word-gloss">
-            {(locale === "vi" ? result.word.glossVi : locale === "en" ? result.word.glossEn : null) ?? t("wordOfDayNoGloss")}
+            {/* Chinese UI is a Chinese–English dictionary: English gloss (Lam 2026-12-11 18:30). */}
+            {(locale === "vi" ? result.word.glossVi : result.word.glossEn) ?? t("wordOfDayNoGloss")}
           </p>
           {result.example ? (
             <div className={styles.dailyWordExample} data-testid="home-daily-word-example" data-example-id={result.example.id}>
               <p lang="zh" className="hanzi">{result.example.textZh}</p>
               {result.example.pinyin && <p className={styles.sectionNote} lang="zh-Latn">{result.example.pinyin}</p>}
               {locale === "vi" && result.example.translationVi && <p className={styles.sectionNote}>{result.example.translationVi}</p>}
-              {locale === "en" && result.example.translationEn && <p className={styles.sectionNote}>{result.example.translationEn}</p>}
+              {(locale === "en" || locale === "zh") && result.example.translationEn && <p className={styles.sectionNote}>{result.example.translationEn}</p>}
             </div>
           ) : <p className={styles.sectionNote} data-testid="home-daily-word-no-example">{t("wordOfDayNoExample")}</p>}
         </div>

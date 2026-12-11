@@ -99,7 +99,8 @@ function toPublic(row: ContributionRow, locale?: string): PublicContribution {
     language: row.language,
     pinyin: row.pinyin,
     translationVi: locale === undefined || locale === "vi" ? row.translationVi : null,
-    translationEn: locale === undefined || locale === "en" ? row.translationEn : null,
+    // Chinese UI is a Chinese–English dictionary: English translations (Lam 2026-12-11 18:30).
+    translationEn: locale === undefined || locale === "en" || locale === "zh" ? row.translationEn : null,
     sourceNote: row.sourceNote,
     createdAt: row.createdAt.toISOString(),
     replyCount: 0,

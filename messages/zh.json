@@ -159,6 +159,8 @@
     "addedToReview": "{n} 个错词已加入复习。",
     "quit": "退出",
     "reviewTag": "复习",
+    "attemptClosed": "该作答已在其他标签页提交，请开始新的作答以继续。",
+    "startNewAttempt": "开始新的作答",
     "loadError": "无法打开课程。",
     "listenFallback": "没有语音，请看拼音：",
     "correctWord": "正确词语",

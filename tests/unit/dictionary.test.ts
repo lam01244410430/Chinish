@@ -35,14 +35,15 @@ describe("dictionary presentation", () => {
     expect(result.general).toEqual(examples.slice(MAX_EXAMPLES_PER_MEANING));
   });
   it("maps UI locales to the available dictionary meaning languages", () => {
-    expect(["vi", "en", "zh", "fr"].map(dictionaryMeaningLanguage)).toEqual(["vi", "en", null, null]);
+    expect(["vi", "en", "zh", "fr"].map(dictionaryMeaningLanguage)).toEqual(["vi", "en", "en", null]);
   });
   it("never falls back to a different meaning language", () => {
     expect(dictionaryGloss("vi", "English gloss", "Nghĩa Việt")).toBe("Nghĩa Việt");
     expect(dictionaryGloss("vi", "English gloss", null)).toBeNull();
     expect(dictionaryGloss("en", "English gloss", "Nghĩa Việt")).toBe("English gloss");
     expect(dictionaryGloss("en", null, "Nghĩa Việt")).toBeNull();
-    expect(dictionaryGloss("zh", "English gloss", "Nghĩa Việt")).toBeNull();
+    // Chinese UI is a Chinese–English dictionary (Lam 2026-12-11 18:30): zh reads the English gloss.
+    expect(dictionaryGloss("zh", "English gloss", "Nghĩa Việt")).toBe("English gloss");
     expect(dictionaryGloss("fr", "English gloss", "Nghĩa Việt")).toBeNull();
   });
   it("recognizes all five tones including uppercase and umlauts", () => {

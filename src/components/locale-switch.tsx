@@ -21,7 +21,12 @@ export function LocaleSwitch({ label }: { label: string }) {
     router.refresh();
   }
   return (
-    <DropdownMenu.Root>
+    // Non-modal: a modal dropdown scroll-locks the body (Radix injects
+    // margin-right = scrollbar width on body[data-scroll-locked]). On the
+    // homepage the viewport scrollbar stays put, so that margin just
+    // narrows the page and shifts the floating header left. Non-modal
+    // still closes on outside click / Escape.
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
