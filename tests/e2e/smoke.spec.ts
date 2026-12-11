@@ -33,6 +33,21 @@ async function expectMobileHeader(page: Page) {
   }
 }
 
+/** The panda mascot stands at the current (first unlocked) lesson on its map. */
+async function expectMascotAt(page: Page, node: import("@playwright/test").Locator) {
+  const mascot = page.getByTestId("learn-mascot");
+  await expect(mascot).toHaveCount(1);
+  const mascotBox = await mascot.boundingBox();
+  const nodeBox = await node.boundingBox();
+  expect(mascotBox).not.toBeNull();
+  expect(nodeBox).not.toBeNull();
+  const dist = Math.hypot(
+    mascotBox!.x + mascotBox!.width / 2 - (nodeBox!.x + nodeBox!.width / 2),
+    mascotBox!.y + mascotBox!.height / 2 - (nodeBox!.y + nodeBox!.height / 2),
+  );
+  expect(dist).toBeLessThan(200);
+}
+
 test("search, word detail, lesson and review", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -78,7 +93,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.getByRole("button", { name: "Lưu để ôn" }).click();
   await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
 
-  // Path: only the first lesson is unlocked, with the car on that stop.
+  // Path: only the first lesson is unlocked, with the panda mascot on that stop.
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/learn");
   const nodes = page.getByTestId("lesson-node");
@@ -89,13 +104,14 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await captureHeader(page, "header-signed-in-320x568.png");
   await expect(page.locator('[data-testid="lesson-node"][data-status="unlocked"]')).toHaveCount(1);
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
-  await expect(page.getByTestId("learn-car")).toHaveCount(1);
-  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
+  await expectMascotAt(page, nodes.first());
   await expect(nodes.nth(1).getByRole("link")).toHaveCount(0);
-  await expect(nodes.first().getByRole("link", { name: "Bài 1" })).toHaveAttribute("aria-current", "step");
+  // The unlocked stop IS the link in the map design (no inner link element).
+  await expect(nodes.first()).toHaveAttribute("aria-label", "Bài 1");
+  await expect(nodes.first()).toHaveAttribute("aria-current", "step");
 
-  // Fail the lesson: next stays locked, car stays on the first stop.
-  await nodes.first().getByRole("link").click();
+  // Fail the lesson: next stays locked, mascot stays on the first stop.
+  await nodes.first().click();
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
   await expect(page.getByTestId("lesson-quiz")).toBeVisible();
@@ -109,23 +125,22 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "false");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
-  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
+  await expectMascotAt(page, nodes.first());
 
-  // Pass it: next unlocks, car moves to the second stop, first is completed with 3 stars.
-  await nodes.first().getByRole("link").click();
+  // Pass it: next unlocks, mascot moves to the second stop, first is completed with 3 stars.
+  await nodes.first().click();
   await playLesson(page, 0, user.id);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "true");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.first()).toHaveAttribute("data-status", "completed");
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "unlocked");
-  await expect(nodes.nth(1).getByTestId("learn-car")).toHaveCount(1);
-  await expect(page.getByTestId("learn-car")).toHaveCount(1);
+  await expectMascotAt(page, nodes.nth(1));
   await expect(nodes.first().getByRole("img", { name: "3/3" })).toBeVisible();
   // The completed stop is jade (plan §6); only its stars are gold.
-  await expect(nodes.first().getByRole("link")).toHaveClass(/bg-jade/);
+  await expect(nodes.first().locator(".learn-loc-icon")).toHaveCSS("border-color", "rgb(18, 163, 127)");
 
   // The completed stop can be replayed.
-  await nodes.first().getByRole("link").click();
+  await nodes.first().click();
   await expect(page.getByText("Từ mới")).toBeVisible();
   await page.goto("/learn");
 
@@ -139,7 +154,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.goto("/learn?level=7");
   await expect(page.getByText("Sắp ra mắt")).toBeVisible();
   await expect(page.getByTestId("lesson-node")).toHaveCount(0);
-  await expect(page.getByTestId("learn-car")).toHaveCount(0);
+  await expect(page.getByTestId("learn-mascot")).toHaveCount(0);
 
   // Guests are redirected to login.
   const guestCtx = await page.context().browser()!.newContext({ viewport: { width: 320, height: 568 } });

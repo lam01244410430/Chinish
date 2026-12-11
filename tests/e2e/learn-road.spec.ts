@@ -9,8 +9,10 @@ test.afterAll(async () => {
   if (createdEmails.length) await db.user.deleteMany({ where: { email: { in: createdEmails } } });
 });
 
-/** Learn road visuals (plan §6): narrow viewports, reduced motion, zig-zag positions. */
-test("learn road: narrow viewports, reduced motion, zig-zag positions", async ({ page }) => {
+/** Learn map visuals (mockup v3): narrow viewports, reduced motion, the panda
+ * mascot standing at the current lesson. The old vertical zig-zag road is
+ * replaced by one map panel per unit (see learn-worlds.spec.ts for road order). */
+test("learn road: narrow viewports, reduced motion, mascot on the current stop", async ({ page }) => {
   const email = `road-${Date.now()}@example.com`;
   createdEmails.push(email);
   await page.goto("/signup");
@@ -20,48 +22,42 @@ test("learn road: narrow viewports, reduced motion, zig-zag positions", async ({
   await page.waitForURL(/\/learn/);
   await expect(page.getByTestId("lesson-node")).toHaveCount(50);
 
-  // 320px: straight lane, no horizontal overflow, car still on the first stop.
+  // 320px: no horizontal overflow, mascot still on the first stop.
   await page.setViewportSize({ width: 320, height: 700 });
-  await expect(page.getByTestId("learn-car")).toHaveCount(1);
+  await expect(page.getByTestId("learn-mascot")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // 390px: no horizontal overflow either.
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  // Reduced motion is the default in this config: the node animation is
-  // shortened to ~0.01ms by the global rule (name stays "rise").
+  // Reduced motion is the default in this config, so the motion toggle
+  // defaults OFF and the current-node pulse is truly stopped (not just
+  // shortened): computed animation-name is "none".
   await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.getByTestId("motion-toggle")).toHaveAttribute("aria-checked", "false");
   const reduced = await page
-    .locator('[data-testid="lesson-node"][data-status="unlocked"] a')
+    .locator('[data-testid="lesson-node"][data-status="unlocked"] .learn-loc-icon')
     .first()
     .evaluate((el) => {
       const cs = getComputedStyle(el);
-      const raw = cs.animationDuration;
-      const ms = parseFloat(raw) * (raw.includes("ms") ? 1 : 1000);
-      return { name: cs.animationName, ms };
+      return { name: cs.animationName };
     });
-  expect(reduced.name).toBe("rise");
-  expect(reduced.ms).toBeCloseTo(0.01, 2);
+  expect(reduced.name).toBe("none");
 
-  // Zig-zag: the first five node wraps sit center, right, center, left, center.
-  const centers = await page.locator('[data-testid="lesson-node"] .learn-node-wrap').evaluateAll((els) =>
-    els.slice(0, 5).map((el) => {
-      const r = el.getBoundingClientRect();
-      return r.left + r.width / 2;
-    }));
-  const listCenter = await page.locator("ol.learn-road").first().evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return r.left + r.width / 2;
-  });
-  expect(Math.abs(centers[0]! - listCenter)).toBeLessThan(5);
-  expect(centers[1]!).toBeGreaterThan(listCenter + 20);
-  expect(Math.abs(centers[2]! - listCenter)).toBeLessThan(5);
-  expect(centers[3]!).toBeLessThan(listCenter - 20);
-  expect(Math.abs(centers[4]! - listCenter)).toBeLessThan(5);
+  // Mascot stands at the current (first unlocked) lesson, not anywhere else.
+  const mascotBox = await page.getByTestId("learn-mascot").boundingBox();
+  const nodeBox = await page.locator('[data-testid="lesson-node"][data-status="unlocked"]').first().boundingBox();
+  expect(mascotBox).not.toBeNull();
+  expect(nodeBox).not.toBeNull();
+  const dist = Math.hypot(
+    mascotBox!.x + mascotBox!.width / 2 - (nodeBox!.x + nodeBox!.width / 2),
+    mascotBox!.y + mascotBox!.height / 2 - (nodeBox!.y + nodeBox!.height / 2),
+  );
+  expect(dist).toBeLessThan(200);
 });
 
-test("learn road: car animates when motion is allowed", async ({ browser }) => {
+test("learn road: current-node pulse animates when motion is allowed", async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: "no-preference" });
   const page = await ctx.newPage();
   const email = `road-motion-${Date.now()}@example.com`;
@@ -72,7 +68,7 @@ test("learn road: car animates when motion is allowed", async ({ browser }) => {
   await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
   await page.waitForURL(/\/learn/);
   const motion = await page
-    .locator('[data-testid="lesson-node"][data-status="unlocked"] a')
+    .locator('[data-testid="lesson-node"][data-status="unlocked"] .learn-loc-icon')
     .first()
     .evaluate((el) => {
       const cs = getComputedStyle(el);
@@ -80,7 +76,7 @@ test("learn road: car animates when motion is allowed", async ({ browser }) => {
       const ms = parseFloat(raw) * (raw.includes("ms") ? 1 : 1000);
       return { name: cs.animationName, ms };
     });
-  expect(motion.name).toBe("rise");
-  expect(motion.ms).toBeCloseTo(300, 0);
+  expect(motion.name).toBe("learn-currentpulse");
+  expect(motion.ms).toBeCloseTo(1800, 0);
   await ctx.close();
 });

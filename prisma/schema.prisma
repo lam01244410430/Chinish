@@ -213,6 +213,7 @@ model User {
   emailVerified         DateTime?                  @map("email_verified")
   name                  String?
   showOnLeaderboard     Boolean                    @default(false) @map("show_on_leaderboard")
+  motionEnabled         Boolean?                   @map("motion_enabled")
   image                 String?
   locale                String                     @default("vi")
   passwordHash          String?                    @map("password_hash")

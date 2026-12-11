@@ -550,6 +550,8 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
       <div className="mb-1 flex items-center gap-2">
         {retrying && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{t("retryRound")}</span>}
         {current.type !== "matching" && current.review && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">{t("reviewTag")}</span>}
+        {current.type === "listening" && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800" data-testid="listen-badge">{t("listenBadge")}</span>}
+        {current.type === "matching" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800" data-testid="boss-question">{t("bossQuestion")}</span>}
       </div>
       <h1 className="mb-5 text-xl font-extrabold">{t(`q_${current.type}`)}</h1>
 

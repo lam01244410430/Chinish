@@ -131,30 +131,123 @@ body:has(main > [data-home-landing]) {
   }
 }
 
-/* Learn path road: a dashed center spine with zig-zag stops. The node lane
- * is max-w-xl, so the 72 px offsets at sm+ and 24 px below it stay inside
- * the page; below 360 px the lane runs straight. */
-.learn-road { position: relative; }
-.learn-road::before {
-  content: ""; position: absolute; top: 12px; bottom: 12px; left: 50%;
-  border-left: 3px dashed var(--color-line);
+/* Learn world maps (mockup v3): one top-down map panel per unit, lessons as
+ * locations along ONE serpentine dirt road in strict lesson order. The map
+ * ground is a real Kenney CC0 tile map (public/learn/worlds/); the only
+ * non-tile layers are CSS colour treatments + CSS ambient motion.
+ * REMOVE-BG EXCEPTION (route-scoped, /learn only): the web remove-background
+ * rule (plain white) stands everywhere else; only `.learn-map` panels on the
+ * Learn route carry world backgrounds. No other page's background changes. */
+.learn-map { position: relative; margin-top: 16px; border-radius: 20px; overflow: hidden;
+  border: 1px solid var(--color-line); box-shadow: 0 10px 30px rgba(29,36,51,.14);
+  aspect-ratio: 900 / 560; background: #8fbf6f; }
+.learn-map-bg { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; }
+/* dusk tint (HSK 3-5) / hell vignette (HSK 6, 7-9): CSS colour treatments over the real tiles */
+.learn-dusk-tint { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(43,32,72,.42), rgba(43,32,72,.18) 55%, rgba(20,14,38,.34)); }
+.learn-hell-vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(12,4,2,.55) 100%); }
+.learn-map-locs { position: absolute; inset: 0; z-index: 2; }
+
+/* lesson location on the map */
+.learn-loc { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 2; }
+.learn-loc-icon { position: relative; width: 72px; height: 72px; border-radius: 16px; background: rgba(255,255,255,.92);
+  border: 2px solid rgba(255,255,255,.9); box-shadow: 0 4px 12px rgba(29,36,51,.28);
+  display: flex; align-items: center; justify-content: center; padding: 5px; }
+.learn-loc-icon img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.learn-loc-num { position: absolute; top: -9px; left: -9px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--color-brand); color: #fff; font-size: 13px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff; box-shadow: 0 2px 6px rgba(29,36,51,.35); }
+.learn-loc--completed .learn-loc-icon { border-color: var(--color-jade); }
+.learn-loc--current .learn-loc-icon { border-color: var(--color-brand); background: #fff;
+  box-shadow: 0 0 0 4px rgba(217,54,62,.45), 0 6px 16px rgba(29,36,51,.3);
+  animation: learn-currentpulse 1.8s ease-in-out infinite; }
+.learn-loc--locked { opacity: .82; }
+.learn-loc--locked .learn-loc-icon { background: rgba(226,232,240,.9); border-color: #94a3b8; }
+.learn-loc--locked .learn-loc-icon img { filter: grayscale(.7); opacity: .75; }
+.learn-loc--boss .learn-loc-icon { width: 84px; height: 84px; border-radius: 18px;
+  box-shadow: 0 0 0 4px var(--color-gold), 0 6px 18px rgba(245,179,1,.5); }
+.learn-loc--level-boss .learn-loc-icon {
+  box-shadow: 0 0 0 4px var(--color-gold), 0 0 0 9px rgba(245,179,1,.35), 0 6px 18px rgba(245,179,1,.5); }
+@keyframes learn-currentpulse { 0%,100% { box-shadow: 0 0 0 4px rgba(217,54,62,.45), 0 6px 16px rgba(29,36,51,.3); } 50% { box-shadow: 0 0 0 8px rgba(217,54,62,.25), 0 6px 16px rgba(29,36,51,.3); } }
+.learn-loc-badge { position: absolute; top: -6px; right: -14px; width: 26px; height: 26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(29,36,51,.3); }
+.learn-loc-badge--done { background: var(--color-jade); color: #fff; }
+.learn-loc-badge--locked { background: #94a3b8; color: #fff; }
+.learn-loc-name { font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.55); white-space: nowrap; }
+.learn-loc-sub { font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+.learn-loc-sub--completed { color: #a7f3d0; }
+.learn-loc-sub--locked { color: #e2e8f0; }
+.learn-loc-stars { color: var(--color-gold); font-size: 14px; letter-spacing: 2px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.learn-loc-preview { font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+.learn-boss-tag { font-size: 11px; font-weight: 800; color: #92400e; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 2px 8px; white-space: nowrap; box-shadow: 0 2px 6px rgba(29,36,51,.25); }
+
+/* direction chevrons on the road (sequence is the structure) */
+.learn-road-chevron { position: absolute; z-index: 2; font-size: 34px; font-weight: 800; color: #fff;
+  text-shadow: 0 0 6px rgba(0,0,0,.7), 0 1px 3px rgba(0,0,0,.6); line-height: 1; pointer-events: none; }
+
+/* mascot travelling the map */
+.learn-mascot { position: absolute; z-index: 3; width: 96px; transform: translate(-50%, -78%);
+  animation: learn-bob 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(29,36,51,.3)); }
+.learn-mascot img { width: 100%; display: block; }
+.learn-bubble { position: absolute; left: 84px; top: -4px; background: #fff; border: 1px solid var(--color-line); border-radius: 12px; padding: 6px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(29,36,51,.12); }
+.learn-mascot--flip .learn-bubble { left: auto; right: 84px; }
+@keyframes learn-bob { 0%,100% { margin-top: 0; } 50% { margin-top: -6px; } }
+
+/* compass (top-down map cue) */
+.learn-compass { position: absolute; right: 14px; top: 14px; z-index: 4; width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255,255,255,.92); border: 1px solid var(--color-line); display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 800; color: var(--color-brand); box-shadow: 0 2px 8px rgba(29,36,51,.2); }
+.learn-compass::after { content: ""; position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: var(--color-brand); }
+
+/* coming-soon teaser card, centred on the world map */
+.learn-teaser { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+/* ---------- ambient motion (top-down appropriate) ---------- */
+/* cloud shadows drifting over the rice map */
+.learn-cloud-shadow { position: absolute; z-index: 1; width: 320px; height: 130px; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255,255,255,.34), rgba(255,255,255,0) 70%);
+  filter: blur(4px); animation: learn-shadowdrift linear infinite; pointer-events: none; }
+.learn-cloud-s1 { top: 8%; left: -340px; animation-duration: 70s; }
+.learn-cloud-s2 { top: 52%; left: -340px; width: 260px; height: 110px; animation-duration: 95s; animation-delay: -45s; }
+@keyframes learn-shadowdrift { from { transform: translateX(0); } to { transform: translateX(calc(1060px + 700px)); } }
+
+/* lantern dots pulsing on the dusk city map */
+.learn-lantern-dot { position: absolute; z-index: 1; width: 10px; height: 10px; border-radius: 50%; background: #f5b301;
+  box-shadow: 0 0 14px 6px rgba(245,179,1,.55); animation: learn-glowpulse 2.8s ease-in-out infinite; pointer-events: none; }
+@keyframes learn-glowpulse { 0%,100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.15); } }
+
+/* embers rising over the hell map */
+.learn-ember { position: absolute; z-index: 1; bottom: 4%; border-radius: 50%;
+  background: radial-gradient(circle, #ffd27a, #e06428 60%, transparent 75%);
+  animation: learn-rise linear infinite; pointer-events: none; }
+@keyframes learn-rise { 0% { transform: translateY(0) scale(1); opacity: 0; } 12% { opacity: 1; } 100% { transform: translateY(-420px) translateX(18px) scale(.4); opacity: 0; } }
+
+/* ---------- motion OFF: animation truly stops, static frame remains ---------- */
+html.motion-off .learn-map *, html.motion-off .learn-mascot { animation: none !important; }
+html.motion-off .learn-cloud-s2, html.motion-off .learn-ember { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .learn-cloud-s2, .learn-ember { display: none; }
 }
-.learn-row { position: relative; display: flex; justify-content: center; min-height: 118px; padding-block: 6px; }
-.learn-row--shifted::before {
-  content: ""; position: absolute; top: 40px; width: 72px;
-  border-top: 3px dashed var(--color-line);
-}
-.learn-row--right::before { left: 50%; }
-.learn-row--left::before { right: 50%; }
-.learn-node-wrap {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  transform: translateX(calc(var(--shift, 0) * 72px));
-  background: #fff; padding-inline: 8px;
-}
-.learn-car {
-  position: absolute; right: -16px; bottom: -4px; color: var(--color-ink);
-  background: #fff; border: 2px solid var(--color-line); border-radius: 9999px; padding: 3px;
-}
+
+/* motion toggle (Learn header row) */
+.learn-motion-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--color-muted); }
+.learn-switch { width: 48px; height: 28px; border-radius: 999px; border: none; cursor: pointer; position: relative; background: var(--color-brand); transition: background .2s; flex: none; }
+.learn-switch-knob { position: absolute; top: 3px; left: 25px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .2s; }
+html.motion-off .learn-switch { background: #9ca3af; }
+html.motion-off .learn-switch-knob { left: 3px; }
+.learn-switch-state { font-weight: 800; color: var(--color-ink); min-width: 28px; }
+
+/* legend under the maps */
+.learn-legend { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--color-muted); }
+.learn-legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.learn-legend-dot--done { background: var(--color-jade); }
+.learn-legend-dot--current { background: var(--color-brand); }
+.learn-legend-dot--locked { background: #94a3b8; }
+.learn-legend-note { margin-left: auto; font-size: 12px; color: var(--color-muted); }
+
 .speech-glyph[data-active="true"] { background: var(--color-brand-soft); border-radius: 4px; transition: background-color 120ms; }
 mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: #fff; }
 .speak-button[data-playing="true"] { outline: 4px solid color-mix(in srgb, var(--color-brand) 35%, transparent); outline-offset: 2px; }
@@ -162,12 +255,28 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   .speech-glyph[data-active="true"] { transition: none !important; }
 }
 @media (max-width: 639px) {
-  .learn-node-wrap { transform: translateX(calc(var(--shift, 0) * 24px)); }
-  .learn-row--shifted::before { width: 24px; }
-}
-@media (max-width: 359px) {
-  .learn-node-wrap { transform: none; }
-  .learn-row--shifted::before { display: none; }
+  .learn-map { border-radius: 16px; }
+  .learn-loc-icon { width: 46px; height: 46px; border-radius: 11px; padding: 3px; }
+  .learn-loc--boss .learn-loc-icon { width: 54px; height: 54px; }
+  .learn-loc-name { font-size: 10px; }
+  .learn-loc-place, .learn-loc-sub, .learn-loc-preview { display: none; }
+  .learn-loc-stars { font-size: 10px; }
+  .learn-boss-tag { display: none; }
+  .learn-loc-num { width: 17px; height: 17px; font-size: 10px; top: -6px; left: -6px; }
+  .learn-road-chevron { font-size: 22px; }
+  .learn-compass { display: none; }
+  .learn-loc-badge { width: 19px; height: 19px; top: -5px; right: -9px; }
+  .learn-loc-badge svg { width: 11px; height: 11px; }
+  .learn-mascot { width: 52px; transform: translate(-28%, -78%); }
+  .learn-bubble { display: none; }
+  .learn-cloud-shadow { width: 200px; height: 80px; }
+  /* The location column is centred on its waypoint; on the short mobile map
+   * the top rows number badge would clip above the panel and the bosss
+   * labels below it, so nudge the outer rows inward (markers stay on the road). */
+  .learn-loc[data-slot="0"], .learn-loc[data-slot="1"] { margin-top: 14px; }
+  .learn-loc[data-slot="4"] { margin-top: -10px; }
+  .learn-legend { gap: 12px; font-size: 12px; }
+  .learn-legend-note { margin-left: 0; }
 }
 .hanzi { font-family: var(--font-hanzi); }
 .practice-square {
