@@ -333,3 +333,5 @@
 @media (prefers-reduced-motion: reduce) {
   .heartBounce, .swap { animation: none; }
 }
+
+.recentSavedWords { min-width: 0; }

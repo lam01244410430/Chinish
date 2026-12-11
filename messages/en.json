@@ -429,6 +429,11 @@
     "hskEmpty": "No HSK {level} vocabulary yet."
   },
   "dictionaryHome": {
+    "recentSavedWordsTitle": "Recently saved words",
+    "recentSavedWordsGuest": "Log in to see your saved words.",
+    "recentSavedWordsEmpty": "You haven’t saved any words yet.",
+    "recentSavedWordsLegacy": "Save times are unavailable for your saved words.",
+    "recentSavedWordsUnavailable": "Saved words are unavailable.",
     "continueLearningTitle": "Continue learning",
     "continueLearningGuest": "Log in to see your current lesson.",
     "continueLearningEmpty": "You haven’t started a lesson yet.",

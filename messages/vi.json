@@ -429,6 +429,11 @@
     "hskEmpty": "Chưa có từ vựng HSK {level}."
   },
   "dictionaryHome": {
+    "recentSavedWordsTitle": "Từ đã lưu gần đây",
+    "recentSavedWordsGuest": "Đăng nhập để xem từ bạn đã lưu.",
+    "recentSavedWordsEmpty": "Bạn chưa lưu từ nào.",
+    "recentSavedWordsLegacy": "Chưa có từ nào có thể xếp theo thời gian lưu.",
+    "recentSavedWordsUnavailable": "Chưa tải được từ đã lưu.",
     "continueLearningTitle": "Tiếp tục học",
     "continueLearningGuest": "Đăng nhập để xem bài học đang làm.",
     "continueLearningEmpty": "Bạn chưa bắt đầu bài học nào.",

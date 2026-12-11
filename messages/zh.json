@@ -427,6 +427,11 @@
     "hskEmpty": "暂无 HSK {level} 词汇。"
   },
   "dictionaryHome": {
+    "recentSavedWordsTitle": "最近收藏的词语",
+    "recentSavedWordsGuest": "登录后查看你收藏的词语。",
+    "recentSavedWordsEmpty": "你还没有收藏任何词语。",
+    "recentSavedWordsLegacy": "暂无可按收藏时间排序的词语。",
+    "recentSavedWordsUnavailable": "暂时无法加载已收藏的词语。",
     "continueLearningTitle": "继续学习",
     "continueLearningGuest": "登录后查看正在学习的课程。",
     "continueLearningEmpty": "你还没有开始任何课程。",
