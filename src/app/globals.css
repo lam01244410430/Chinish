@@ -34,7 +34,7 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-body { background: var(--color-paper); color: var(--color-ink); }
+body { background: #fff; color: var(--color-ink); }
 
 /* Dictionary routes mark their wrapper; a body-level :has() also reaches header/footer, which sit outside <main>. */
 .site-main, .site-container { max-width: 64rem; }
@@ -149,7 +149,7 @@ body:has(main > [data-home-landing]) {
 .learn-node-wrap {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
   transform: translateX(calc(var(--shift, 0) * 72px));
-  background: var(--color-paper); padding-inline: 8px;
+  background: #fff; padding-inline: 8px;
 }
 .learn-car {
   position: absolute; right: -16px; bottom: -4px; color: var(--color-ink);
@@ -161,10 +161,6 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 @media (prefers-reduced-motion: reduce) {
   .speech-glyph[data-active="true"] { transition: none !important; }
 }
-.learn-shrub { position: absolute; top: 56px; width: 34px; height: 20px; border-radius: 50% 50% 0 0; background: var(--color-jade); opacity: 0.22; }
-.learn-shrub::after { content: ""; position: absolute; right: -12px; bottom: 0; width: 20px; height: 13px; border-radius: 50% 50% 0 0; background: var(--color-jade); opacity: 0.6; }
-.learn-shrub--left { left: 6px; }
-.learn-shrub--right { right: 6px; }
 @media (max-width: 639px) {
   .learn-node-wrap { transform: translateX(calc(var(--shift, 0) * 24px)); }
   .learn-row--shifted::before { width: 24px; }
@@ -172,7 +168,6 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 @media (max-width: 359px) {
   .learn-node-wrap { transform: none; }
   .learn-row--shifted::before { display: none; }
-  .learn-shrub { display: none; }
 }
 .hanzi { font-family: var(--font-hanzi); }
 .practice-square {
@@ -212,7 +207,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   position: sticky;
   top: calc(var(--word-detail-header-height, 0px) + var(--word-detail-header-top-offset, 0px));
   z-index: 20;
-  background: var(--color-paper);
+  background: #fff;
   overflow-x: clip;
 }
 .word-detail-nav-sidebar { display: none; }
