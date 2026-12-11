@@ -207,7 +207,7 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
         <div className="text-sm opacity-90">{t("candidate")}: {candidate}</div>
         <div className="ml-auto flex items-center gap-4">
           <div className="text-sm"><span className="hanzi">{SECTION_ZH[sec.kind]}</span> · {t(sec.kind)}</div>
-          <div className={`rounded px-3 py-1 font-mono text-lg font-bold ${left <= 60 ? "bg-brand" : "bg-ink"}`} role="timer" data-testid="exam-timer">{clock(left)}</div>
+          <div className={`rounded px-3 py-1 font-mono text-lg font-bold text-white ${left <= 60 ? "bg-brand" : "bg-ink"}`} role="timer" data-testid="exam-timer">{clock(left)}</div>
         </div>
       </header>
 
