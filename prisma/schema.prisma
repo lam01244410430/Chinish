@@ -216,6 +216,8 @@ model User {
   image                 String?
   locale                String                     @default("vi")
   passwordHash          String?                    @map("password_hash")
+  motionOff             Boolean                    @default(false) @map("motion_off")
+  motionPreferenceSet   Boolean                    @default(false) @map("motion_preference_set")
   createdAt             DateTime                   @default(now()) @map("created_at")
   accounts              Account[]
   sessions              Session[]

@@ -78,7 +78,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.getByRole("button", { name: "Lưu để ôn" }).click();
   await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
 
-  // Path: only the first lesson is unlocked, with the car on that stop.
+  // Path: only the first lesson is unlocked, with the panda on that stop.
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/learn");
   const nodes = page.getByTestId("lesson-node");
@@ -89,12 +89,11 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await captureHeader(page, "header-signed-in-320x568.png");
   await expect(page.locator('[data-testid="lesson-node"][data-status="unlocked"]')).toHaveCount(1);
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
-  await expect(page.getByTestId("learn-car")).toHaveCount(1);
-  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.first().getByTestId("learn-panda")).toBeHidden();
   await expect(nodes.nth(1).getByRole("link")).toHaveCount(0);
   await expect(nodes.first().getByRole("link", { name: "Bài 1" })).toHaveAttribute("aria-current", "step");
 
-  // Fail the lesson: next stays locked, car stays on the first stop.
+  // Fail the lesson: next stays locked, panda stays on the first stop.
   await nodes.first().getByRole("link").click();
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
@@ -109,20 +108,20 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "false");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
-  await expect(nodes.first().getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.first().getByTestId("learn-panda")).toHaveCount(1);
 
-  // Pass it: next unlocks, car moves to the second stop, first is completed with 3 stars.
+  // Pass it: next unlocks, panda moves to the second stop, first is completed with 3 stars.
   await nodes.first().getByRole("link").click();
   await playLesson(page, 0, user.id);
   await expect(page.getByTestId("lesson-result")).toHaveAttribute("data-passed", "true");
   await page.getByRole("link", { name: "Về lộ trình" }).click();
   await expect(nodes.first()).toHaveAttribute("data-status", "completed");
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "unlocked");
-  await expect(nodes.nth(1).getByTestId("learn-car")).toHaveCount(1);
-  await expect(page.getByTestId("learn-car")).toHaveCount(1);
+  await expect(nodes.nth(1).getByTestId("learn-panda")).toHaveCount(1);
+  await expect(page.getByTestId("learn-panda")).toHaveCount(1);
   await expect(nodes.first().getByRole("img", { name: "3/3" })).toBeVisible();
-  // The completed stop is jade (plan §6); only its stars are gold.
-  await expect(nodes.first().getByRole("link")).toHaveClass(/bg-jade/);
+  // The completed stop has a jade ring.
+  await expect(nodes.first().getByRole("link")).toHaveCSS("border-top-color", "rgb(18, 163, 127)");
 
   // The completed stop can be replayed.
   await nodes.first().getByRole("link").click();
@@ -135,11 +134,12 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("lesson-quiz")).toHaveCount(0);
   await page.goto("/learn");
 
-  // A coming-soon level has no road or linked stops.
+  // A coming-soon world has a locked map and no lesson links.
   await page.goto("/learn?level=7");
   await expect(page.getByText("Sắp ra mắt")).toBeVisible();
-  await expect(page.getByTestId("lesson-node")).toHaveCount(0);
-  await expect(page.getByTestId("learn-car")).toHaveCount(0);
+  await expect(nodes).toHaveCount(15);
+  await expect(nodes.getByRole("link")).toHaveCount(0);
+  await expect(page.getByTestId("learn-panda")).toHaveCount(0);
 
   // Guests are redirected to login.
   const guestCtx = await page.context().browser()!.newContext({ viewport: { width: 320, height: 568 } });
