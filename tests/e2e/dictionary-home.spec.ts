@@ -516,7 +516,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
       withinTwo(b.banner.width, utilityWidth);
       withinTwo(b.banner.y, b.streak.y);
       withinTwo(b.banner.y, b.recents.y);
-      const sectionGap = Math.max(40, Math.min(width * 0.02969, 57));
+      const sectionGap = Math.max(20, Math.min(width * 0.0125, 24));
       withinTwo(b.grid.y - b.form.bottom, sectionGap);
       withinTwo(b.utilitySection.y - b.banner.bottom, sectionGap);
       withinTwo(b.history.y - b.utilitySection.bottom, sectionGap);

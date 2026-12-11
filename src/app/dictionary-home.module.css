@@ -49,11 +49,11 @@
 
 @media (min-width: 1200px) {
   .landing {
-    --section-gap: clamp(40px, 2.969vw, 57px);
+    --section-gap: clamp(20px, 1.25vw, 24px);
     width: 90%;
   }
 
-  .search { padding-block-start: clamp(16px, 1.667vw, 32px); }
+  .search { padding-block-start: clamp(12px, 1.042vw, 20px); }
   .search::before { inset-block-end: calc(var(--section-gap) / -2); }
 
   .grid {

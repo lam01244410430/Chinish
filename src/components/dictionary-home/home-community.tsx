@@ -17,6 +17,10 @@ import { ChinishIcon } from "../chinish-icons";
 // Báo xấu / Chặn have no backend in V1, so they answer honestly that the
 // feature is unavailable instead of faking success.
 const MENU_WIDTH = 120;
+// The menu holds exactly two items and measures ~80px tall (measured
+// 120x80 at 1920px). Used only until the menu is mounted and its real
+// height can be read.
+const MENU_HEIGHT_FALLBACK = 80;
 // The 12 offline Devin avatars (ChinishAvatar); the hash picks one
 // deterministically per author id — no real identity is bound to a mockup name.
 const AVATARS: ChinishAvatar[] = ["ink", "bamboo", "lantern", "moon", "peach", "cloud", "scholar", "lotus", "tea", "plum", "ocean", "spark"];
@@ -71,7 +75,16 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
       const button = menuButtonRefs.current.get(openMenuId);
       if (!button) return;
       const rect = button.getBoundingClientRect();
-      setMenuPos({ top: rect.bottom + 4, left: Math.max(8, rect.right - MENU_WIDTH) });
+      // Never render the menu below the viewport: when the button sits
+      // near the bottom edge the menu would open off-screen, and a
+      // position:fixed menu cannot be scrolled into view. Flip it above
+      // the button when there is no room below.
+      const height = menuRef.current?.offsetHeight ?? MENU_HEIGHT_FALLBACK;
+      let top = rect.bottom + 4;
+      if (top + height > window.innerHeight - 8) {
+        top = Math.max(8, rect.top - 4 - height);
+      }
+      setMenuPos({ top, left: Math.max(8, rect.right - MENU_WIDTH) });
     };
     reposition();
     window.addEventListener("scroll", reposition, true);
