@@ -92,10 +92,14 @@ test("handwriting loads on demand and selection stays editable until submitted",
   await expect(candidates.getByRole("button").first()).toHaveAttribute("aria-label", "一 (giống nhất)");
   await expect(candidates.getByRole("button").first()).toHaveCSS("background-color", "rgb(217, 54, 62)");
   await candidate.click();
-  await expect(canvas).toHaveCount(0);
+  // Selecting keeps the panel open now: the strokes clear, the character
+  // appends to the query, and drawing can continue in the same panel.
+  await expect(canvas).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Tra từ" })).toHaveValue("一");
-  await expect(page.getByRole("combobox", { name: "Tra từ" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Tra từ" })).not.toBeFocused();
   expect(await page.evaluate((key) => localStorage.getItem(key), historyKey)).toBeNull();
+  await page.getByRole("button", { name: "Trở về nhập chữ" }).click();
+  await expect(canvas).toHaveCount(0);
   await page.getByRole("button", { name: "Tra từ", exact: true }).click();
   await expect(page).toHaveURL(/\/dictionary\/[0-9a-f]{16}$/);
 });
@@ -123,6 +127,75 @@ test("handwriting two-stroke character ranks first among candidates", async ({ p
   const candidate = candidates.getByRole("button", { name: "人" });
   await expect(candidate).toBeVisible();
   await expect(candidates.getByRole("button").first()).toHaveText("人");
+});
+
+test("handwriting reveals the second character only after the first is chosen", async ({ page }) => {
+  await page.goto(browse);
+  await page.getByRole("button", { name: "Viết", exact: true }).click();
+  const canvas = page.getByLabel("Ô viết chữ Hán");
+  await expect(canvas).toBeVisible();
+  // Wait for the templates so candidates can be computed.
+  await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("Missing canvas");
+  const bounds = box;
+  // Strokes traced from the templates themselves (64x64 box, see
+  // tests/unit/handwriting.test.ts): 你 in the left half, 好 in the right.
+  const ni: [number, number][][] = [
+    [[19, 2], [20, 11], [14, 20], [7, 29], [0, 36]],
+    [[16, 21], [17, 31], [16, 42], [15, 52], [15, 62]],
+    [[38, 0], [40, 8], [36, 16], [32, 24], [26, 31]],
+    [[35, 23], [43, 21], [52, 19], [58, 22], [53, 29]],
+    [[40, 29], [44, 39], [44, 50], [43, 61], [33, 58]],
+    [[30, 40], [29, 44], [28, 47], [27, 50], [26, 53]],
+    [[52, 40], [56, 42], [59, 45], [62, 49], [63, 53]],
+  ];
+  const hao: [number, number][][] = [
+    [[16, 5], [17, 18], [13, 31], [16, 42], [26, 51]],
+    [[23, 22], [24, 31], [21, 40], [14, 49], [5, 54]],
+    [[0, 29], [5, 30], [11, 28], [17, 27], [22, 25]],
+    [[30, 15], [38, 14], [46, 12], [47, 17], [42, 23]],
+    [[39, 23], [44, 33], [46, 44], [44, 55], [34, 55]],
+    [[27, 34], [36, 33], [45, 32], [54, 31], [63, 32]],
+  ];
+  function place(strokes: [number, number][][], x0: number): [number, number][][] {
+    return strokes.map((stroke) => stroke.map(([x, y]) =>
+      [x0 + (x / 64) * 0.4, 0.05 + (y / 64) * 0.9] as [number, number]));
+  }
+  async function draw(strokes: [number, number][][]) {
+    for (const points of strokes) {
+      const [first, ...rest] = points;
+      if (!first) throw new Error("Empty stroke");
+      await page.mouse.move(bounds.x + bounds.width * first[0], bounds.y + bounds.height * first[1]);
+      await page.mouse.down();
+      for (const [x, y] of rest) {
+        await page.mouse.move(bounds.x + bounds.width * x, bounds.y + bounds.height * y, { steps: 5 });
+      }
+      await page.mouse.up();
+    }
+  }
+  await draw(place(ni, 0.05));
+  await draw(place(hao, 0.55));
+  const first = page.getByRole("group", { name: "Chữ gợi ý 1", exact: true });
+  const second = page.getByRole("group", { name: "Chữ gợi ý 2", exact: true });
+  await expect(first.getByRole("button", { name: "你" })).toBeVisible();
+  await expect(first.getByRole("button").first()).toHaveText("你");
+  // Sequential reveal: only the first character's row shows until it is
+  // chosen — the second row stays hidden even though 好's strokes are
+  // already on the canvas.
+  await expect(second).toHaveCount(0);
+  // Tapping 你 keeps the panel open, appends to the query, and reveals the
+  // next row, leaving 好's strokes on the canvas for the next tap.
+  await first.getByRole("button", { name: "你" }).click();
+  await expect(canvas).toBeVisible();
+  const input = page.getByRole("combobox", { name: "Tra từ" });
+  await expect(input).toHaveValue("你");
+  const remaining = page.getByRole("group", { name: "Chữ gợi ý", exact: true });
+  await expect(remaining.getByRole("button", { name: "好" })).toBeVisible();
+  await expect(remaining.getByRole("button").first()).toHaveText("好");
+  await remaining.getByRole("button", { name: "好" }).click();
+  await expect(input).toHaveValue("你好");
+  await expect(canvas).toBeVisible();
 });
 
 const wordDetail = "/dictionary/64a74d3b06bb6bd3";

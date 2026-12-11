@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { normalizeDictionaryQuery } from "@/lib/dictionary";
-import { recognizeHandwriting, type HandwritingTemplates, type InkPoint } from "@/lib/handwriting-recognition";
+import { recognizeHandwritingGroups, type HandwritingTemplates, type InkPoint } from "@/lib/handwriting-recognition";
 import { ChinishIcon } from "./chinish-icons";
 import styles from "./dictionary-search.module.css";
 
@@ -22,8 +22,11 @@ type RecognitionWindow = Window & {
   webkitSpeechRecognition?: new () => BrowserRecognition;
 };
 
-export function DictionarySearchInputs({ onInsert, stopRef }: {
+export function DictionarySearchInputs({ onInsert, onAppend, stopRef }: {
   onInsert: (text: string) => void;
+  // Handwriting appends instead of replacing, so a second character can be
+  // added after the first without losing it.
+  onAppend: (text: string) => void;
   stopRef: { current: (() => void) | null };
 }) {
   const t = useTranslations("dictionarySearch");
@@ -114,8 +117,7 @@ export function DictionarySearchInputs({ onInsert, stopRef }: {
         setMode(null);
         pen.current?.focus();
       }} onSelect={(hanzi) => {
-        setMode(null);
-        onInsert(hanzi);
+        onAppend(hanzi);
       }} />}
     </>
   );
@@ -129,7 +131,13 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
   const [templates, setTemplates] = useState<HandwritingTemplates>();
   const [failed, setFailed] = useState(false);
   const [completed, setCompleted] = useState<InkPoint[][]>([]);
-  const candidates = templates ? recognizeHandwriting(completed, templates) : [];
+  const groups = templates ? recognizeHandwritingGroups(completed, templates) : [];
+  // Sequential reveal: only the first character's candidates are shown.
+  // The next group's row appears after a candidate is chosen — choosing
+  // clears that group's strokes, so the next group becomes the first one
+  // left and its row shows. Later groups' strokes stay on the canvas
+  // meanwhile.
+  const visibleGroupIndex = groups.findIndex((group) => group.candidates.length > 0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -214,6 +222,16 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
     draw();
   }
 
+  function selectCandidate(hanzi: string, groupIndex: number) {
+    onSelect(hanzi);
+    // Clear only the strokes that were just recognised, and keep the panel
+    // open, so the next character can be drawn right away. The canvas keeps
+    // focus so Escape still closes the panel from here.
+    const taken = new Set(groups[groupIndex]?.strokes ?? []);
+    updateInk(strokes.current.filter((stroke) => !taken.has(stroke)));
+    canvas.current?.focus();
+  }
+
   return (
     <section id={id} className={styles.handwriting} aria-label={t("pen")} onKeyDown={(event) => {
       if (event.key === "Escape") {
@@ -222,7 +240,7 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
       }
     }}>
       <p>{t("drawHint")}</p>
-      <canvas ref={canvas} aria-label={t("drawCanvas")} width={560} height={560}
+      <canvas ref={canvas} aria-label={t("drawCanvas")} width={560} height={560} tabIndex={-1}
         onPointerDown={(event) => {
           if (pointer.current !== null || event.button !== 0 || strokes.current.length >= 48) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -245,12 +263,13 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
           <p role="status">{t("drawError")}</p>
         ) : !templates ? (
           <p role="status">{t("drawLoading")}</p>
-        ) : candidates.length > 0 ? (
-          <div className={styles.inkCandidates} role="group" aria-label={t("drawCandidates")}>
-            {candidates.map((candidate, index) => <button type="button"
+        ) : visibleGroupIndex >= 0 ? (
+          <div key={visibleGroupIndex} className={styles.inkCandidates} role="group"
+            aria-label={groups.length === 1 ? t("drawCandidates") : `${t("drawCandidates")} ${visibleGroupIndex + 1}`}>
+            {groups[visibleGroupIndex]!.candidates.map((candidate, index) => <button type="button"
               className={`hanzi ${index === 0 ? styles.inkBest : styles.inkCandidate}`} key={candidate}
               aria-label={index === 0 ? `${candidate} (${t("drawBest")})` : candidate}
-              onClick={() => onSelect(candidate)}>{candidate}</button>)}
+              onClick={() => selectCandidate(candidate, visibleGroupIndex)}>{candidate}</button>)}
           </div>
         ) : completed.length > 0 ? (
           <p role="status">{t("drawNoCandidates")}</p>

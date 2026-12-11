@@ -413,7 +413,7 @@
     "speechListening": "Listening for Mandarin. Recognition depends on your browser and may require a connection.",
     "speechNetwork": "Speech recognition may require a connection. You can still type to search.",
     "speechCancelled": "Speech recognition stopped.",
-    "drawHint": "Draw one Chinese character, then choose a match.",
+    "drawHint": "Draw one or more Chinese characters, then choose a match. Choosing this one reveals the next character’s suggestions.",
     "drawCanvas": "Chinese handwriting canvas",
     "drawUndo": "Undo stroke",
     "drawClear": "Clear strokes",
