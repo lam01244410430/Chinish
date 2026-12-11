@@ -143,13 +143,49 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
     return () => controller.abort();
   }, []);
 
+  // The canvas fills the panel, so its backing store must follow its
+  // displayed size (devicePixelRatio-aware). Stored strokes live in backing
+  // coordinates, so rescale them to the new backing size on resize instead
+  // of letting the browser stretch the bitmap.
+  const canvasSize = useRef<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    function resize() {
+      const rect = element!.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return;
+      const dpr = window.devicePixelRatio || 1;
+      const next = { width: Math.max(1, Math.round(rect.width * dpr)), height: Math.max(1, Math.round(rect.height * dpr)) };
+      const prev = canvasSize.current;
+      if (prev && prev.width === next.width && prev.height === next.height) return;
+      if (prev && strokes.current.length) {
+        const scaleX = next.width / prev.width;
+        const scaleY = next.height / prev.height;
+        strokes.current = strokes.current.map((stroke) =>
+          stroke.map(([x, y]) => [x * scaleX, y * scaleY] as InkPoint));
+        setCompleted([...strokes.current]);
+      }
+      canvasSize.current = next;
+      element!.width = next.width;
+      element!.height = next.height;
+      draw();
+    }
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    return () => observer.disconnect();
+    // draw/strokes are refs; resize only needs to run on mount + resizes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function draw() {
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!element || !context) return;
     context.clearRect(0, 0, element.width, element.height);
     context.strokeStyle = context.fillStyle = getComputedStyle(element).color;
-    context.lineWidth = 9;
+    // 5 CSS px wide at any size/DPR (backing width / displayed width = DPR).
+    context.lineWidth = 5 * (element.width / element.getBoundingClientRect().width || 1);
     context.lineCap = context.lineJoin = "round";
     for (const stroke of strokes.current) {
       context.beginPath();
@@ -203,18 +239,30 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
         onPointerUp={(event) => { if (pointer.current === event.pointerId) updateInk(strokes.current); }}
         onPointerCancel={(event) => { if (pointer.current === event.pointerId) updateInk(strokes.current.slice(0, -1)); }}
       />
-      <div className={styles.inkActions}>
-        <button type="button" disabled={!completed.length} onClick={() => updateInk(strokes.current.slice(0, -1))}>{t("drawUndo")}</button>
-        <button type="button" disabled={!completed.length} onClick={() => updateInk([])}>{t("drawClear")}</button>
-        <button type="button" onClick={onClose}>{t("drawClose")}</button>
+      <div className={styles.inkRecognize}>
+        <h3>{t("drawRecognize")}</h3>
+        {failed ? (
+          <p role="status">{t("drawError")}</p>
+        ) : !templates ? (
+          <p role="status">{t("drawLoading")}</p>
+        ) : candidates.length > 0 ? (
+          <div className={styles.inkCandidates} role="group" aria-label={t("drawCandidates")}>
+            {candidates.map((candidate, index) => <button type="button"
+              className={`hanzi ${index === 0 ? styles.inkBest : styles.inkCandidate}`} key={candidate}
+              aria-label={index === 0 ? `${candidate} (${t("drawBest")})` : candidate}
+              onClick={() => onSelect(candidate)}>{candidate}</button>)}
+          </div>
+        ) : completed.length > 0 ? (
+          <p role="status">{t("drawNoCandidates")}</p>
+        ) : (
+          <p role="status">{t("drawCandidatesEmpty")}</p>
+        )}
       </div>
-      {candidates.length > 0 && <div className={styles.inkActions} role="group" aria-label={t("drawCandidates")}>
-        {candidates.map((candidate) => <button type="button" className="hanzi" key={candidate}
-          onClick={() => onSelect(candidate)}>{candidate}</button>)}
-      </div>}
-      <p role="status">
-        {failed ? t("drawError") : !templates ? t("drawLoading") : completed.length > 0 && candidates.length === 0 ? t("drawNoCandidates") : ""}
-      </p>
+      <div className={styles.inkActions}>
+        <button type="button" className="btn btn-ghost" disabled={!completed.length} onClick={() => updateInk(strokes.current.slice(0, -1))}><ChinishIcon name="arrow-back-up" size={18} />{t("drawUndo")}</button>
+        <button type="button" className={`btn ${styles.inkDanger}`} disabled={!completed.length} onClick={() => updateInk([])}><ChinishIcon name="trash" size={18} />{t("drawClear")}</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}><ChinishIcon name="x" size={18} />{t("drawClose")}</button>
+      </div>
     </section>
   );
 }
