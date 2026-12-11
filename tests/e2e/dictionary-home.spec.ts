@@ -504,13 +504,13 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
     // ~319px at px-4, but the guest row needs ~337px (logo text + locale
     // pill + login) — px-4 clipped the logo behind the locale pill.
     expect(b.headerInner.padding).toBe(desktop ? 24 : 8);
-    withinTwo(b.headerInner.height, desktop ? width * 0.04792 : 56);
+    withinTwo(b.headerInner.height, desktop ? Math.min(64, Math.max(56, width * 0.03333)) : 56);
     expect(b.header.border).toBe(0);
     const pillWidth = desktop ? landingWidth * 0.533 : landingWidth;
     withinTwo(b.form.width, pillWidth);
     withinTwo(b.pill.width, pillWidth);
     withinTwo(b.pill.x, (width - pillWidth) / 2);
-    withinTwo(b.pill.height, desktop ? width * 0.04792 : 48);
+    withinTwo(b.pill.height, desktop ? Math.min(64, Math.max(52, width * 0.03333)) : 44);
 
     const input = page.getByRole("combobox", { name: "Nhập chữ Hán" });
     await expect(input).not.toBeFocused();
