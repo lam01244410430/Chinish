@@ -127,6 +127,8 @@
     "replay": "Replay"
   },
   "lesson": {
+    "homeResumeStale": "This attempt is no longer open.",
+    "homeResumeSubmit": "Submit lesson",
     "introTitle": "New words",
     "introSub": "Look through them first, then recall them in practice.",
     "next": "Next",
@@ -427,6 +429,17 @@
     "hskEmpty": "No HSK {level} vocabulary yet."
   },
   "dictionaryHome": {
+    "continueLearningTitle": "Continue learning",
+    "continueLearningGuest": "Log in to see your current lesson.",
+    "continueLearningEmpty": "You haven’t started a lesson yet.",
+    "continueLearningLesson": "HSK {level} · Unit {unit, number} · Lesson {lesson, number}",
+    "continueLearningProgress": "Answered {answered, number} of {total, number} questions ({percent, number}%)",
+    "continueLearningResume": "Resume lesson",
+    "continueLearningNext": "Open the next lesson",
+    "continueLearningRetry": "Retry this lesson",
+    "continueLearningComplete": "You’ve completed all available lessons.",
+    "continueLearningUnavailable": "Learning progress is unavailable.",
+    "continueLearningPath": "View learning path",
     "bannerTitle": "Learn Chinese every day",
     "bannerBody": "Look up words, learn words, review — all in one place.",
     "bannerCta": "Start learning",

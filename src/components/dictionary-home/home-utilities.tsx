@@ -6,13 +6,14 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useDictionaryHistory } from "@/lib/dictionary-history";
 import styles from "@/app/dictionary-home.module.css";
+import type { HomeContinueLearning } from "@/server/path";
 import { ChinishIcon } from "../chinish-icons";
 import { SaveButton } from "../save-button";
 import { SpeakButton } from "../speak-button";
 
 // Recents and detailed history share the local store. Save state comes
 // from a bounded batch status call, with pending and retry states per row.
-export function HomeUtilities({ signedIn, locale }: { signedIn: boolean; locale: string }) {
+export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean; locale: string; resume?: HomeContinueLearning }) {
   const t = useTranslations("dictionaryHome");
   const nav = useTranslations("nav");
   const { items } = useDictionaryHistory();
@@ -52,6 +53,23 @@ export function HomeUtilities({ signedIn, locale }: { signedIn: boolean; locale:
     [locale],
   );
 
+  const lesson = resume && "lesson" in resume ? resume.lesson : null;
+  const lessonPath = lesson ? `/learn/lesson/${lesson.id}` : "/learn";
+  const learnHref = resume?.state === "guest" ? "/login?next=%2F%23home-utilities-title"
+    : resume?.state === "resume" ? `${lessonPath}?attempt=${encodeURIComponent(resume.attemptId)}` : lessonPath;
+  const learnDescription = lesson ? t("continueLearningLesson", {
+    level: lesson.level === 7 ? "7–9" : lesson.level, unit: lesson.unit, lesson: lesson.index,
+  }) : t(resume?.state === "guest" ? "continueLearningGuest"
+    : resume?.state === "empty" ? "continueLearningEmpty"
+    : resume?.state === "complete" ? "continueLearningComplete"
+    : resume?.state === "unavailable" ? "continueLearningUnavailable"
+    : "learnDescription");
+  const learnAction = resume?.state === "resume" ? t("continueLearningResume")
+    : resume?.state === "next" ? t("continueLearningNext")
+    : resume?.state === "retry" ? t("continueLearningRetry")
+    : resume?.state === "complete" || resume?.state === "unavailable" ? t("continueLearningPath")
+    : resume?.state === "guest" ? nav("login") : null;
+
   return (
     <>
       <section className={styles.banner} aria-labelledby="home-banner-title" data-testid="home-banner">
@@ -66,13 +84,18 @@ export function HomeUtilities({ signedIn, locale }: { signedIn: boolean; locale:
       <section className={styles.utilities} aria-labelledby="home-utilities-title" data-testid="home-utilities">
         <h2 id="home-utilities-title" className={styles.cardTitle}>{t("utilitiesTitle")}</h2>
         <div className={styles.utilityGrid} data-testid="home-utility-grid">
-          <Link href="/learn" className={styles.learnCard}>
+          <Link href={learnHref} className={styles.learnCard} prefetch={resume?.state === "resume" ? false : undefined}
+            data-testid="home-learn-card" data-home-state={resume?.state}>
             <span className={styles.learnHan} aria-hidden><span>学</span><span>词</span></span>
             <span className={styles.learnPlay} data-testid="home-learn-play" aria-hidden>
               <ChinishIcon name="player-play" />
             </span>
             <span className={styles.utilityTitle}>{t("learnNow")}</span>
-            <span className={styles.utilityDesc}>{t("learnDescription")}</span>
+            <span className={styles.utilityDesc} data-testid={lesson ? "home-learn-lesson" : undefined}>{learnDescription}</span>
+            {resume?.state === "resume" && <span className={styles.utilityDesc} data-testid="home-learn-progress">
+              {t("continueLearningProgress", { answered: resume.answered, total: resume.total, percent: resume.percent })}
+            </span>}
+            {learnAction && <span className={styles.utilityDesc}>{learnAction}</span>}
           </Link>
           <div className={styles.utilityStack} data-testid="home-utility-stack">
             <Link href="/review" className={styles.utilityCard}>

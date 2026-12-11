@@ -2,6 +2,7 @@ import { db } from "./db";
 import { ApiError, badRequest, forbidden, notFound } from "./errors";
 import { generateExercises, isCorrect, seededRng, shuffle, type LessonWordData } from "./exercises";
 import { getLessonStatuses } from "./path";
+import { readLessonLedger, type StoredAnswers } from "./lesson-ledger";
 import { PASS_SCORE, XP_PER_CORRECT } from "./path-plan";
 import { recordActivity } from "./progress";
 import { addCard } from "./review";
@@ -10,7 +11,7 @@ import type { Answer, Exercise, ExerciseKey, LessonAnswerFeedback } from "./type
 const REVIEW_PER_LESSON = 2;
 
 type Stored = { exercises: Exercise[]; keys: ExerciseKey[] };
-type StoredAnswers = Record<string, { answer: Answer; correct: boolean }>;
+export type HomeLessonRestore = { attemptId: string; exercises: Exercise[]; answers: StoredAnswers };
 
 const shortMeaning = (senses: string[]) => senses[0]?.split(";")[0]?.trim() || null;
 
@@ -62,6 +63,24 @@ async function loadAttempt(userId: string, lessonId: string, attemptId: string) 
 export async function getLessonAttemptStatus(userId: string, lessonId: string, attemptId: string) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
   return { closed: Boolean(attempt.completedAt) };
+}
+
+export async function getHomeLessonAttempt(userId: string, lessonId: string, attemptId: string): Promise<HomeLessonRestore | null> {
+  try {
+    const attempt = await loadAttempt(userId, lessonId, attemptId);
+    if (attempt.completedAt) return null;
+    if ((await getLessonStatuses(userId)).get(lessonId)?.status !== "unlocked") return null;
+    const stored = attempt.exercises as unknown as Stored | null;
+    const exercises = stored?.exercises;
+    const answers = readLessonLedger(attempt.total, attempt.answers);
+    if (!answers || !Array.isArray(exercises) || !Array.isArray(stored?.keys)
+      || exercises.length !== attempt.total || stored.keys.length !== attempt.total
+      || exercises.some((exercise, index) => exercise?.index !== index)) return null;
+    return { attemptId, exercises, answers };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 const attemptClosed = () => new ApiError(409, "attempt_closed", "Attempt is already submitted");

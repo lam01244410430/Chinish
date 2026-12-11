@@ -80,6 +80,13 @@
   .titleMobile { display: inline; }
 }
 .sectionNote { margin-top: 8px; color: var(--color-muted); font-size: 14px; }
+.newCardBody { display: grid; gap: 10px; margin-block-start: 8px; min-width: 0; overflow-wrap: anywhere; }
+.newCardBody .sectionNote { margin: 0; }
+.newCardAction { justify-self: start; color: var(--color-brand-dark); font-size: 14px; font-weight: 700; }
+.newCardAction:hover, .newCardList a:hover { text-decoration: underline; }
+.newCardList { list-style: none; margin: 0; padding: 0; }
+.newCardList li + li { border-block-start: 1px solid var(--color-line); }
+.newCardList a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-block: 8px; }
 
 /* ------------------------------------------------------------- Recents */
 

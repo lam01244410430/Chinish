@@ -127,6 +127,8 @@
     "replay": "重练"
   },
   "lesson": {
+    "homeResumeStale": "本次作答已无法继续。",
+    "homeResumeSubmit": "提交作答",
     "introTitle": "生词",
     "introSub": "先浏览，再在练习中回忆。",
     "next": "下一个",
@@ -425,6 +427,17 @@
     "hskEmpty": "暂无 HSK {level} 词汇。"
   },
   "dictionaryHome": {
+    "continueLearningTitle": "继续学习",
+    "continueLearningGuest": "登录后查看正在学习的课程。",
+    "continueLearningEmpty": "你还没有开始任何课程。",
+    "continueLearningLesson": "HSK {level} · 第 {unit, number} 单元 · 第 {lesson, number} 课",
+    "continueLearningProgress": "已回答 {answered, number}/{total, number} 题（{percent, number}%）",
+    "continueLearningResume": "继续本课",
+    "continueLearningNext": "打开下一课",
+    "continueLearningRetry": "重学本课",
+    "continueLearningComplete": "你已完成目前开放的所有课程。",
+    "continueLearningUnavailable": "暂时无法加载学习进度。",
+    "continueLearningPath": "查看学习路线",
     "bannerTitle": "每天学中文",
     "bannerBody": "查词、学词、复习——全在一个地方。",
     "bannerCta": "开始学习",
