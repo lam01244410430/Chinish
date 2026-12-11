@@ -211,6 +211,8 @@
 
 .inkCandidates { display: flex; gap: 8px; overflow-x: auto; }
 
+.inkCandidates + .inkCandidates { margin-top: 8px; }
+
 .inkCandidate,
 .inkBest {
   flex: 0 0 auto;

@@ -128,14 +128,14 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
     setResult(undefined);
   }
 
-  function changeQuery(value: string) {
+  function changeQuery(value: string, openSuggestions = true) {
     if (normalizeDictionaryQuery(value) !== key) {
       requestRef.current?.abort();
       setResult(undefined);
     }
     setQuery(value);
     setActive(-1);
-    setOpen(true);
+    setOpen(openSuggestions);
   }
 
   function select(option: (typeof options)[number]) {
@@ -239,6 +239,12 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
             if (composingRef.current) return;
             changeQuery(text);
             input.current?.focus();
+          }} onAppend={(text) => {
+            if (composingRef.current) return;
+            // Keep the suggestion listbox closed while the panel is open, or
+            // it would cover the canvas when the next character is drawn.
+            // Focus stays in the panel (the canvas), not the input.
+            changeQuery(query + text, false);
           }} />}
         {options.length > 0 && <ul id={id} role="listbox" aria-label={suggestion ? t("suggestions") : ux("recents")}
           className={`absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg ${variant ? styles.options : ""}`}>
