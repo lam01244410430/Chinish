@@ -138,8 +138,11 @@ function lastUtcDays(n: number): string[] {
   return days;
 }
 
-async function seededContext(browser: Browser) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+async function seededContext(browser: Browser, motion?: "no-preference") {
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    ...(motion ? { reducedMotion: motion } : {}),
+  });
   const history = words.map((w, i) => ({
     wordId: w.id,
     hanzi: w.simplified,
@@ -205,7 +208,7 @@ test("home landing: desktop layout, real HSK counts, exam medals, empty states",
 });
 
 test("home landing: seeded history + 5-day streak", async ({ browser }) => {
-  const ctx = await seededContext(browser);
+  const ctx = await seededContext(browser, "no-preference");
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -232,7 +235,57 @@ test("home landing: seeded history + 5-day streak", async ({ browser }) => {
     const weekStart = monday.toISOString().slice(0, 10);
     const expectedLit = lastUtcDays(5).filter((day) => day >= weekStart).length;
     await expect(streak.locator("[aria-label*='đã tra từ']")).toHaveCount(expectedLit);
+    // Week-row animation (reused Piece A flame + new strip): lit cells pop
+    // in staggered, unlit cells stay static, today pulses, and the flame
+    // itself keeps its approved 1.6s sway.
+    const weekCells = streak.locator("ol li");
+    await expect(weekCells).toHaveCount(7);
+    const todayIndex = (now.getUTCDay() + 6) % 7;
+    // Lit cells are the seeded days ending today (indices
+    // todayIndex - expectedLit + 1 .. todayIndex), not the last
+    // `expectedLit` cells of the week.
+    for (let i = 0; i < 7; i++) {
+      const flame = weekCells.nth(i).locator("span").first();
+      const lit = i <= todayIndex && i > todayIndex - expectedLit;
+      await expect(flame).toHaveCSS("animation-name", lit ? /weekDayPop/ : "none");
+    }
+    await expect(weekCells.nth(todayIndex)).toHaveCSS("animation-name", /weekDayPulse/);
+    await expect(streak.getByTestId("streak-flame").locator("g").first()).toHaveCSS("animation-name", /flameSway/);
     expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("home landing: complete week pops the Sunday cell", async ({ browser }) => {
+  // Freeze the clock on a Sunday at noon UTC so the whole Mon–Sun week is
+  // past, then seed exactly that week's 7 days: all lit, count 7, tier 7.
+  const now = new Date();
+  const sunday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 7) % 7), 12));
+  const monday = new Date(sunday.getTime() - 6 * 86_400_000);
+  const weekDays = Array.from({ length: 7 }, (_, i) => new Date(monday.getTime() + i * 86_400_000).toISOString().slice(0, 10));
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+  await ctx.addInitScript(({ key, days }) => {
+    window.localStorage.setItem(key, JSON.stringify(days));
+  }, { key: STREAK_DAYS_KEY, days: weekDays });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.clock.setFixedTime(sunday);
+    await page.goto("/");
+    const streak = page.getByTestId("home-streak");
+    await expect(streak).toContainText("Đã giữ 7/10 ngày");
+    await expect(streak.getByTestId("streak-flame")).toHaveAttribute("data-tier", "7");
+    const cells = streak.locator("ol li");
+    await expect(cells.nth(6).locator("span").first()).toHaveCSS("animation-name", /weekDayMilestonePop/);
+    // The other lit cells keep the plain staggered pop.
+    await expect(cells.nth(0).locator("span").first()).toHaveCSS("animation-name", /weekDayPop/);
+    // Freezing the clock moves the client date (last Sunday) away from the
+    // server-rendered date, so the date-driven SSR content (word of day)
+    // hydrates with different text: React error #418. That is a
+    // clock-freeze artifact, not a product error — fail on anything else.
+    expect(errors.filter((e) => !e.includes("Minified React error #418"))).toEqual([]);
   } finally {
     await ctx.close();
   }

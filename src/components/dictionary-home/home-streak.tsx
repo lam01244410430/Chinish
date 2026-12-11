@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { useDictionaryStreak } from "@/lib/dictionary-history";
 import styles from "@/app/dictionary-home.module.css";
@@ -16,6 +17,10 @@ export function HomeStreak() {
   const t = useTranslations("dictionaryHome");
   const streak = useDictionaryStreak();
   const { count, litToday, hasHistory, nextMilestone, remainingDays, milestoneJustReached, week } = streak;
+  // Week complete (Mon–Sun all lit): the Sunday cell gets the stronger
+  // milestone pop. Computed here, not in CSS, so it only fires on a real
+  // complete week.
+  const isWeekComplete = week.length === 7 && week.every((day) => day.lit);
 
   let message: string;
   let messageClass = styles.streakMessage;
@@ -39,8 +44,13 @@ export function HomeStreak() {
       </div>
       <ol className={styles.weekRow}>
         {week.map((day, i) => (
-          <li key={day.date} className={`${styles.weekDay} ${day.isToday ? styles.weekDayToday : ""}`}>
+          <li
+            key={day.date}
+            className={`${styles.weekDay} ${day.isToday ? styles.weekDayToday : ""} ${isWeekComplete && i === 6 ? styles.weekDayMilestone : ""}`}
+            style={{ "--i": i } as CSSProperties}
+          >
             <span
+              key={`${day.date}-${day.lit ? "lit" : "unlit"}`}
               className={`${styles.weekDayFlame} ${day.lit ? styles.weekDayFlameLit : styles.weekDayFlameUnlit}`}
               title={t(day.lit ? "streakDayLit" : "streakDayUnlit", { day: WEEKDAY_LABELS[i] ?? "" })}
               aria-label={t(day.lit ? "streakDayLit" : "streakDayUnlit", { day: WEEKDAY_LABELS[i] ?? "" })}
