@@ -132,6 +132,12 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
   const [failed, setFailed] = useState(false);
   const [completed, setCompleted] = useState<InkPoint[][]>([]);
   const groups = templates ? recognizeHandwritingGroups(completed, templates) : [];
+  // Sequential reveal: only the first character's candidates are shown.
+  // The next group's row appears after a candidate is chosen — choosing
+  // clears that group's strokes, so the next group becomes the first one
+  // left and its row shows. Later groups' strokes stay on the canvas
+  // meanwhile.
+  const visibleGroupIndex = groups.findIndex((group) => group.candidates.length > 0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -257,16 +263,14 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
           <p role="status">{t("drawError")}</p>
         ) : !templates ? (
           <p role="status">{t("drawLoading")}</p>
-        ) : groups.some((group) => group.candidates.length > 0) ? (
-          groups.map((group, groupIndex) => group.candidates.length === 0 ? null : (
-            <div key={groupIndex} className={styles.inkCandidates} role="group"
-              aria-label={groups.length === 1 ? t("drawCandidates") : `${t("drawCandidates")} ${groupIndex + 1}`}>
-              {group.candidates.map((candidate, index) => <button type="button"
-                className={`hanzi ${index === 0 ? styles.inkBest : styles.inkCandidate}`} key={candidate}
-                aria-label={index === 0 ? `${candidate} (${t("drawBest")})` : candidate}
-                onClick={() => selectCandidate(candidate, groupIndex)}>{candidate}</button>)}
-            </div>
-          ))
+        ) : visibleGroupIndex >= 0 ? (
+          <div key={visibleGroupIndex} className={styles.inkCandidates} role="group"
+            aria-label={groups.length === 1 ? t("drawCandidates") : `${t("drawCandidates")} ${visibleGroupIndex + 1}`}>
+            {groups[visibleGroupIndex]!.candidates.map((candidate, index) => <button type="button"
+              className={`hanzi ${index === 0 ? styles.inkBest : styles.inkCandidate}`} key={candidate}
+              aria-label={index === 0 ? `${candidate} (${t("drawBest")})` : candidate}
+              onClick={() => selectCandidate(candidate, visibleGroupIndex)}>{candidate}</button>)}
+          </div>
         ) : completed.length > 0 ? (
           <p role="status">{t("drawNoCandidates")}</p>
         ) : (

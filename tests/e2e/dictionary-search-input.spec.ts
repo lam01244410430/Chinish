@@ -129,7 +129,7 @@ test("handwriting two-stroke character ranks first among candidates", async ({ p
   await expect(candidates.getByRole("button").first()).toHaveText("人");
 });
 
-test("handwriting recognises two characters side by side and keeps the panel open", async ({ page }) => {
+test("handwriting reveals the second character only after the first is chosen", async ({ page }) => {
   await page.goto(browse);
   await page.getByRole("button", { name: "Viết", exact: true }).click();
   const canvas = page.getByLabel("Ô viết chữ Hán");
@@ -180,16 +180,19 @@ test("handwriting recognises two characters side by side and keeps the panel ope
   const second = page.getByRole("group", { name: "Chữ gợi ý 2", exact: true });
   await expect(first.getByRole("button", { name: "你" })).toBeVisible();
   await expect(first.getByRole("button").first()).toHaveText("你");
-  await expect(second.getByRole("button", { name: "好" })).toBeVisible();
-  await expect(second.getByRole("button").first()).toHaveText("好");
-  // Tapping 你 keeps the panel open, appends to the query, and leaves 好's
-  // strokes on the canvas for the next tap.
+  // Sequential reveal: only the first character's row shows until it is
+  // chosen — the second row stays hidden even though 好's strokes are
+  // already on the canvas.
+  await expect(second).toHaveCount(0);
+  // Tapping 你 keeps the panel open, appends to the query, and reveals the
+  // next row, leaving 好's strokes on the canvas for the next tap.
   await first.getByRole("button", { name: "你" }).click();
   await expect(canvas).toBeVisible();
   const input = page.getByRole("combobox", { name: "Tra từ" });
   await expect(input).toHaveValue("你");
   const remaining = page.getByRole("group", { name: "Chữ gợi ý", exact: true });
   await expect(remaining.getByRole("button", { name: "好" })).toBeVisible();
+  await expect(remaining.getByRole("button").first()).toHaveText("好");
   await remaining.getByRole("button", { name: "好" }).click();
   await expect(input).toHaveValue("你好");
   await expect(canvas).toBeVisible();

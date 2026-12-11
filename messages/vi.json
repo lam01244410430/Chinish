@@ -413,7 +413,7 @@
     "speechListening": "Đang nghe tiếng Quan thoại. Nhận dạng phụ thuộc vào trình duyệt và có thể cần mạng.",
     "speechNetwork": "Dịch vụ nhận dạng giọng nói có thể cần mạng. Bạn vẫn có thể gõ để tra từ.",
     "speechCancelled": "Đã dừng nhận dạng giọng nói.",
-    "drawHint": "Viết một hoặc nhiều chữ Hán rồi chọn chữ phù hợp.",
+    "drawHint": "Viết một hoặc nhiều chữ Hán rồi chọn chữ phù hợp. Chọn xong chữ này sẽ hiện gợi ý chữ tiếp theo.",
     "drawCanvas": "Ô viết chữ Hán",
     "drawUndo": "Hoàn tác nét",
     "drawClear": "Xoá nét",

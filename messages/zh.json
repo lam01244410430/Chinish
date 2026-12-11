@@ -411,7 +411,7 @@
     "speechListening": "正在听取普通话。识别取决于浏览器，可能需要联网。",
     "speechNetwork": "语音识别可能需要联网。你仍可输入文字查词。",
     "speechCancelled": "语音识别已停止。",
-    "drawHint": "手写一个或多个汉字，然后选择候选字。",
+    "drawHint": "手写一个或多个汉字，然后选择候选字。选定当前字后会显示下一个字的候选。",
     "drawCanvas": "汉字手写区",
     "drawUndo": "撤销笔画",
     "drawClear": "清除笔画",
