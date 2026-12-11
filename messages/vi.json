@@ -429,6 +429,11 @@
     "hskEmpty": "Chưa có từ vựng HSK {level}."
   },
   "dictionaryHome": {
+    "wordOfDayTitle": "Từ mới mỗi ngày",
+    "wordOfDayEmpty": "Chưa có từ mới hôm nay.",
+    "wordOfDayUnavailable": "Chưa tải được từ mới hôm nay.",
+    "wordOfDayNoGloss": "Chưa có nghĩa tiếng Việt.",
+    "wordOfDayNoExample": "Chưa có ví dụ",
     "recentSavedWordsTitle": "Từ đã lưu gần đây",
     "recentSavedWordsGuest": "Đăng nhập để xem từ bạn đã lưu.",
     "recentSavedWordsEmpty": "Bạn chưa lưu từ nào.",

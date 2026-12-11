@@ -429,6 +429,11 @@
     "hskEmpty": "No HSK {level} vocabulary yet."
   },
   "dictionaryHome": {
+    "wordOfDayTitle": "Word of the day",
+    "wordOfDayEmpty": "No word is available today.",
+    "wordOfDayUnavailable": "Today’s word couldn’t be loaded.",
+    "wordOfDayNoGloss": "No English definition is available.",
+    "wordOfDayNoExample": "No example available",
     "recentSavedWordsTitle": "Recently saved words",
     "recentSavedWordsGuest": "Log in to see your saved words.",
     "recentSavedWordsEmpty": "You haven’t saved any words yet.",

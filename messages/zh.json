@@ -427,6 +427,11 @@
     "hskEmpty": "暂无 HSK {level} 词汇。"
   },
   "dictionaryHome": {
+    "wordOfDayTitle": "每日一词",
+    "wordOfDayEmpty": "今天暂无推荐词语。",
+    "wordOfDayUnavailable": "暂时无法加载今日词语。",
+    "wordOfDayNoGloss": "暂无中文释义。",
+    "wordOfDayNoExample": "暂无例句",
     "recentSavedWordsTitle": "最近收藏的词语",
     "recentSavedWordsGuest": "登录后查看你收藏的词语。",
     "recentSavedWordsEmpty": "你还没有收藏任何词语。",
