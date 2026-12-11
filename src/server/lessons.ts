@@ -91,9 +91,11 @@ export async function prepareLessonAnswer(userId: string, lessonId: string, atte
   const { keys, exercises } = attempt.exercises as unknown as Stored;
   const key = keys[exerciseIndex];
   if (!key) throw badRequest("Unknown exercise");
-  const answers = attempt.answers as unknown as StoredAnswers;
+  const answerIndex = String(exerciseIndex);
   // The first answer counts; a repeated call returns the stored result.
-  const existing = answers[exerciseIndex];
+  const existing = readLessonLedger(keys.length, attempt.answers)?.[answerIndex];
+  const storedEntry = attempt.answers !== null && typeof attempt.answers === "object" && !Array.isArray(attempt.answers)
+    ? attempt.answers[answerIndex] : undefined;
   const correct = existing ? existing.correct : isCorrect(key, answer);
   const exercise = exercises[exerciseIndex]!;
   const ids = exercise.type === "matching" ? [...exercise.left, ...exercise.right].map((o) => o.id) : exercise.options.map((o) => o.id);
@@ -104,19 +106,18 @@ export async function prepareLessonAnswer(userId: string, lessonId: string, atte
   };
   return { feedback, persist: async () => {
     if (existing) return feedback;
-    // Update only this JSON field under the row lock. Concurrent answers cannot overwrite each other.
-    const rows = await db.$queryRaw<{ answers: StoredAnswers }[]>`
-      UPDATE lesson_attempt SET answers = CASE
-        WHEN answers ? ${String(exerciseIndex)} THEN answers
-        ELSE jsonb_set(answers, ARRAY[${String(exerciseIndex)}], ${JSON.stringify({ answer, correct })}::jsonb, true) END
+    // Replace a missing or malformed entry only while it matches the original read.
+    const rows = await db.$queryRaw<{ answers: unknown }[]>`
+      UPDATE lesson_attempt SET answers = jsonb_set(
+        CASE WHEN jsonb_typeof(answers) = 'object' THEN answers ELSE '{}'::jsonb END,
+        ARRAY[${answerIndex}], ${JSON.stringify({ answer, correct })}::jsonb, true
+      )
       WHERE id = ${attemptId} AND user_id = ${userId} AND lesson_id = ${lessonId} AND completed_at IS NULL
+        AND (answers -> ${answerIndex}::text) IS NOT DISTINCT FROM ${storedEntry === undefined ? null : JSON.stringify(storedEntry)}::jsonb
       RETURNING answers`;
-    if (!rows.length) {
-      const latest = await loadAttempt(userId, lessonId, attemptId);
-      if (latest.completedAt) throw attemptClosed();
-    }
-    const canonical = rows[0]?.answers ?? (await loadAttempt(userId, lessonId, attemptId)).answers as StoredAnswers;
-    const saved = canonical[exerciseIndex];
+    const latest = rows[0] ? null : await loadAttempt(userId, lessonId, attemptId);
+    if (latest?.completedAt) throw attemptClosed();
+    const saved = readLessonLedger(keys.length, rows[0]?.answers ?? latest?.answers)?.[answerIndex];
     if (!saved) throw badRequest("Answer was not saved");
     return { ...feedback, correct: saved.correct };
   } };
@@ -130,9 +131,9 @@ export async function answerExercise(userId: string, lessonId: string, attemptId
 export async function prepareLessonSubmission(userId: string, lessonId: string, attemptId: string, ledger: Record<string, Answer>, now = new Date()) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
   const { keys } = attempt.exercises as unknown as Stored;
-  const answers = { ...attempt.answers as StoredAnswers };
+  const answers = readLessonLedger(keys.length, attempt.answers) ?? {};
   for (const [index, answer] of Object.entries(ledger)) {
-    if (!/^\d+$/.test(index) || !keys[Number(index)]) throw badRequest("Unknown exercise");
+    if (!/^(0|[1-9]\d*)$/.test(index) || !keys[Number(index)]) throw badRequest("Unknown exercise");
     if (!answers[index]) answers[index] = { answer, correct: isCorrect(keys[Number(index)]!, answer) };
   }
   const correct = keys.filter((_k, i) => answers[i]?.correct).length;
@@ -145,9 +146,20 @@ export async function prepareLessonSubmission(userId: string, lessonId: string, 
     : { score, correct, total: keys.length, passed, xpEarned: correct * XP_PER_CORRECT, nextLessonId: passed && next ? next.id : null };
   return { result, persist: async () => {
     if (!attempt.completedAt) {
-      // Existing answers win, including any saved concurrently by another request.
+      // Valid first answers win, including any saved concurrently by another request.
       await db.$executeRaw`
-        UPDATE lesson_attempt SET answers = ${JSON.stringify(answers)}::jsonb || answers
+        UPDATE lesson_attempt SET answers = ${JSON.stringify(answers)}::jsonb || coalesce((
+          SELECT jsonb_object_agg(entry.key, entry.value)
+          FROM jsonb_each(CASE WHEN jsonb_typeof(answers) = 'object' THEN answers ELSE '{}'::jsonb END) AS entry
+          WHERE jsonb_typeof(entry.value->'correct') = 'boolean'
+            AND CASE jsonb_typeof(entry.value->'answer')
+              WHEN 'string' THEN true
+              WHEN 'object' THEN NOT EXISTS (
+                SELECT 1 FROM jsonb_each(entry.value->'answer') AS pair WHERE jsonb_typeof(pair.value) <> 'string'
+              )
+              ELSE false
+            END
+        ), '{}'::jsonb)
         WHERE id = ${attemptId} AND user_id = ${userId} AND lesson_id = ${lessonId} AND completed_at IS NULL`;
     }
     const saved = await submitLesson(userId, lessonId, attemptId, now);
@@ -158,7 +170,7 @@ export async function prepareLessonSubmission(userId: string, lessonId: string, 
 export async function submitLesson(userId: string, lessonId: string, attemptId: string, now = new Date()) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
   const { keys } = attempt.exercises as unknown as Stored;
-  const answers = attempt.answers as unknown as StoredAnswers;
+  const answers = readLessonLedger(keys.length, attempt.answers) ?? {};
   const correct = keys.filter((_k, i) => answers[i]?.correct).length;
   const score = keys.length ? correct / keys.length : 0;
   const passed = score >= PASS_SCORE;

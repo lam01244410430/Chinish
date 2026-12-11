@@ -39,11 +39,13 @@
 .left, .center, .right { display: contents; }
 .recents { order: 1; }
 .hskBands { order: 2; }
-.utilities { order: 3; }
-.history { order: 4; }
-.streak { order: 5; }
-.community { order: 6; }
-.examBoard { order: 7; }
+.recentSavedWords { order: 3; }
+.utilities { order: 4; }
+.history { order: 5; }
+.streak { order: 6; }
+.community { order: 7; }
+.examBoard { order: 8; }
+.wordOfDay { order: 9; }
 
 @media (min-width: 1200px) {
   .landing {
@@ -80,6 +82,7 @@
   .titleMobile { display: inline; }
 }
 .sectionNote { margin-top: 8px; color: var(--color-muted); font-size: 14px; }
+.utilities .cardTitle, .recentSavedWords .cardTitle { scroll-margin-block-start: clamp(80px, 6vw, 120px); }
 .newCardBody { display: grid; gap: 10px; margin-block-start: 8px; min-width: 0; overflow-wrap: anywhere; }
 .newCardBody .sectionNote { margin: 0; }
 .newCardAction { justify-self: start; color: var(--color-brand-dark); font-size: 14px; font-weight: 700; }

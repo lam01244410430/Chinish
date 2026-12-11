@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { db } from "@/server/db";
 import { getHomeContinueLearning } from "@/server/path";
-import { getHomeLessonAttempt, startLesson } from "@/server/lessons";
+import { answerExercise, getHomeLessonAttempt, prepareLessonSubmission, startLesson } from "@/server/lessons";
+import type { ExerciseKey } from "@/server/types";
 
 const lessonId = "hsk1-u1-l1";
 
@@ -30,6 +31,8 @@ it("selects the newest usable unlocked attempt, counting only valid first answer
       "0": { answer: "choice", correct: true }, "1": { answer: { left: "right" }, correct: false },
     } });
     expect(await getHomeLessonAttempt("foreign", lessonId, older.attemptId)).toBeNull();
+    expect(await answerExercise(user.id, lessonId, older.attemptId, 2, "wrong")).toMatchObject({ correct: false });
+    expect(await getHomeContinueLearning(user.id)).toMatchObject({ state: "resume", answered: 3 });
 
     await db.lessonAttempt.update({ where: { id: older.attemptId }, data: { completedAt: new Date() } });
     expect(await getHomeLessonAttempt(user.id, lessonId, older.attemptId)).toBeNull();
@@ -38,6 +41,24 @@ it("selects the newest usable unlocked attempt, counting only valid first answer
     expect(await getHomeContinueLearning(user.id)).toMatchObject({ state: "retry" });
     await db.lessonProgress.update({ where: { userId_lessonId: { userId: user.id, lessonId } }, data: { bestScore: 0.8 } });
     expect(await getHomeContinueLearning(user.id)).toMatchObject({ state: "next", lesson: { id: "hsk1-u1-l2" } });
+  } finally {
+    await db.user.delete({ where: { id: user.id } });
+  }
+});
+
+it("keeps valid first answers and replaces malformed entries when persisting a submission", async () => {
+  const user = await db.user.create({ data: { email: `${randomUUID()}@example.com` } });
+  try {
+    const { attemptId } = await startLesson(user.id, lessonId, 42);
+    const attempt = await db.lessonAttempt.update({ where: { id: attemptId }, data: { answers: {
+      "0": { answer: 42, correct: true },
+      "1": { answer: "wrong", correct: false },
+    } } });
+    const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
+    const ledger = Object.fromEntries(keys.map((key, index) => [index, key.type === "matching" ? key.pairs : key.correct]));
+    const submission = await prepareLessonSubmission(user.id, lessonId, attemptId, ledger);
+    expect(submission.result.correct).toBe(9);
+    expect((await submission.persist()).correct).toBe(9);
   } finally {
     await db.user.delete({ where: { id: user.id } });
   }

@@ -345,15 +345,21 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
     ledger.current[index] ??= answer;
     runJob(`answer:${index}`, async () => {
       let received = keys.current.has(index);
+      const receive = (fb: Feedback) => {
+        if (generation.current !== epoch || received) return;
+        received = true;
+        keys.current.set(index, fb);
+        if (!persistedRetry && !fb.correct) setMissed((m) => m + 1);
+        showFeedback(persistedRetry ? { ...fb, correct: matchesAnswer(fb.correctAnswer, answer) } : fb);
+      };
       try {
         await requestLesson<Feedback>(`/api/lessons/${lessonId}/answer`, { attemptId: data.attemptId, exerciseIndex: index, answer: ledger.current[index] },
-          (fb) => {
-            if (generation.current !== epoch || received) return;
-            received = true;
-            keys.current.set(index, fb);
-            if (!persistedRetry && !fb.correct) setMissed((m) => m + 1);
-            showFeedback(persistedRetry ? { ...fb, correct: matchesAnswer(fb.correctAnswer, answer) } : fb);
-          }, (saved) => { if (generation.current === epoch) keys.current.set(index, saved); });
+          (fb) => { if (!restore) receive(fb); },
+          (saved) => {
+            // Another browser can win the first answer. Use the confirmed grade on a restored attempt.
+            if (restore) receive(saved);
+            if (generation.current === epoch) keys.current.set(index, saved);
+          });
       } catch (error) {
         if (generation.current === epoch && !received) {
           setRequestError(true);
@@ -523,7 +529,7 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
   }
 
   if (!current) {
-    if (restore) return (
+    if (phase === "quiz" && data.exercises.every((exercise) => Object.hasOwn(ledger.current, exercise.index))) return (
       <div className="py-12 text-center">
         <button type="button" className="btn btn-primary" data-testid="lesson-resume-submit" onClick={() => finish(data.attemptId)}>
           {t("homeResumeSubmit")}

@@ -9,19 +9,27 @@ import { HomeExamBoard } from "@/components/dictionary-home/home-exam-board";
 import { HomeRecents } from "@/components/dictionary-home/home-recents";
 import { HomeStreak } from "@/components/dictionary-home/home-streak";
 import { HomeUtilities } from "@/components/dictionary-home/home-utilities";
+import { HomeRecentSavedWords } from "@/components/dictionary-home/home-recent-saved-words";
+import { HomeWordOfDay } from "@/components/dictionary-home/home-word-of-day";
+import { getHomeContinueLearning, type HomeContinueLearning } from "@/server/path";
+import { getHomeRecentSavedWords, type HomeRecentSavedWordsResult } from "@/server/review";
+import { getHomeWordOfDay, type HomeWordOfDayResult } from "@/server/home-word-of-day";
 
 // The dictionary IS the landing page: guests and signed-in users alike land
-// here (no redirect to /learn). The three home loaders
+// here (no redirect to /learn). The home loaders
 // run in parallel and fail independently, so one bad source never blanks
 // the page; the footer attribution stays on every render.
 export default async function Home() {
   const userId = await currentUserId();
   const locale = await getLocale();
   const t = await getTranslations("dictionaryHome");
-  const [hsk, community, exam] = await Promise.all([
+  const [hsk, community, exam, resume, saved, dailyWord] = await Promise.all([
     getHskCounts(),
     getHomeCommunity(userId),
     getHomeExamBoard(),
+    userId ? getHomeContinueLearning(userId).catch((): HomeContinueLearning => ({ state: "unavailable" })) : { state: "guest" } as const,
+    userId ? getHomeRecentSavedWords(userId, 4).catch((): HomeRecentSavedWordsResult => ({ state: "unavailable" })) : { state: "guest" } as const,
+    getHomeWordOfDay().catch((): HomeWordOfDayResult => ({ state: "unavailable" })),
   ]);
   return (
     <div data-dictionary-wide data-home-landing className={styles.landing}>
@@ -30,7 +38,7 @@ export default async function Home() {
       </section>
 
       <div className={styles.grid} data-testid="home-grid">
-        <div className={styles.right}>
+        <div className={styles.right} data-home-column="right">
           <HomeRecents />
           <section className={`${styles.hskBands} card p-4`} aria-labelledby="home-hsk-title" data-testid="home-hsk-bands">
             <h2 id="home-hsk-title" className={styles.cardTitle}>{t("hskVocabulary")}</h2>
@@ -51,16 +59,18 @@ export default async function Home() {
               <p className={styles.sectionNote}>{t("hskUnavailable")}</p>
             )}
           </section>
+          <HomeRecentSavedWords result={saved} />
         </div>
 
-        <div className={styles.center}>
-          <HomeUtilities signedIn={userId !== null} locale={locale} />
+        <div className={styles.center} data-home-column="center">
+          <HomeUtilities signedIn={userId !== null} locale={locale} resume={resume} />
           <HomeCommunity initial={community} signedIn={userId !== null} />
         </div>
 
-        <div className={styles.left}>
+        <div className={styles.left} data-home-column="left">
           <HomeStreak />
           <HomeExamBoard initial={exam} />
+          <HomeWordOfDay result={dailyWord} />
         </div>
       </div>
     </div>

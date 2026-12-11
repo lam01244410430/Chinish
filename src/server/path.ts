@@ -43,6 +43,11 @@ export async function getHomeContinueLearning(userId: string): Promise<HomeConti
       AND CASE WHEN jsonb_typeof(exercises->'exercises') = 'array'
         AND jsonb_typeof(exercises->'keys') = 'array'
         THEN jsonb_array_length(exercises->'exercises') = total AND jsonb_array_length(exercises->'keys') = total
+          AND NOT EXISTS (
+            SELECT 1 FROM jsonb_array_elements(exercises->'exercises') WITH ORDINALITY AS exercise(value, position)
+            WHERE jsonb_typeof(value->'index') IS DISTINCT FROM 'number'
+              OR (value->>'index') IS DISTINCT FROM (position - 1)::text
+          )
         ELSE false END
     ORDER BY started_at DESC, id DESC LIMIT 1`;
   const identity = ({ id, level, unit, index }: HomeLesson): HomeLesson => ({ id, level, unit, index });
