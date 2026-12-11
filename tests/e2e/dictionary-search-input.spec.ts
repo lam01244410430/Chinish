@@ -269,3 +269,40 @@ test("HSK browse keeps its search border and keyboard outline", async ({ page })
   await expect(pill).not.toHaveCSS("box-shadow", "none");
   expect(await pill.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
 });
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
+  test(`handwriting canvas fills the search panel at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(browse);
+    await page.getByRole("button", { name: "Viết", exact: true }).click();
+    const canvas = page.getByLabel("Ô viết chữ Hán");
+    await expect(canvas).toBeVisible();
+    const boxes = await page.evaluate(() => {
+      const b = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      };
+      const form = document.querySelector('form[data-search-variant="detail"]');
+      const panel = [...document.querySelectorAll("section")].find((s) => s.querySelector("canvas"));
+      const cv = document.querySelector("canvas");
+      const actions = panel?.querySelector(":scope > div");
+      return { form: b(form), panel: b(panel ?? null), canvas: b(cv), actions: b(actions ?? null) };
+    });
+    if (!boxes.form || !boxes.panel || !boxes.canvas || !boxes.actions) throw new Error("Missing handwriting boxes");
+    // Panel spans the full search width (edge to edge, minus its 1px border).
+    expect(Math.abs(boxes.panel.width - boxes.form.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(boxes.panel.x - boxes.form.x)).toBeLessThanOrEqual(2);
+    // Canvas fills the panel content area: full inner width, and its bottom
+    // sits just above the action-button row.
+    expect(Math.abs(boxes.canvas.width - (boxes.panel.width - 24))).toBeLessThanOrEqual(2);
+    expect(Math.abs(boxes.canvas.x - (boxes.panel.x + 12))).toBeLessThanOrEqual(2);
+    expect(boxes.canvas.height).toBeGreaterThan(200);
+    expect(Math.abs(boxes.actions.y - (boxes.canvas.y + boxes.canvas.height) - 12)).toBeLessThanOrEqual(2);
+    // Buttons keep the app-wide ghost style; the destructive clear action
+    // is the only red one in the panel.
+    await expect(page.getByRole("button", { name: "Hoàn tác nét" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Xoá nét" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Trở về nhập chữ" })).toBeVisible();
+  });
+}

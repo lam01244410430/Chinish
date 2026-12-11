@@ -123,7 +123,7 @@
 
 .options { z-index: 30; }
 
-.status, .handwriting {
+.status {
   position: absolute;
   z-index: 45;
   top: 100%;
@@ -138,11 +138,36 @@
   font-size: 0.875rem;
 }
 
+/* Handwriting panel: as wide as the whole search container, with a fixed
+ * height, so the drawing canvas can fill the panel edge to edge between the
+ * hint row and the action buttons (was: 320px wide panel, 240px canvas). */
+.handwriting {
+  position: absolute;
+  z-index: 45;
+  top: 100%;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: clamp(340px, 55vh, 520px);
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  font-size: 0.875rem;
+}
+
+.handwriting > p { flex: 0 0 auto; }
+
 .handwriting canvas {
   display: block;
-  width: min(100%, 240px);
-  height: auto;
-  margin: 8px auto;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin: 8px 0;
   border: 1px solid var(--color-line);
   border-radius: 8px;
   color: var(--color-ink);
@@ -151,18 +176,27 @@
 
 .inkActions {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
   margin-block: 4px;
 }
 
-.inkActions button {
-  min-height: 44px;
-  min-width: 44px;
-  padding-inline: 6px;
-  border-radius: 8px;
-  background: var(--color-paper);
+/* Action buttons reuse the app-wide .btn pattern (globals.css):
+ * btn-ghost = white, 1px line border, rounded-xl, semibold — the same
+ * buttons as the word-detail icon actions and other ghost buttons.
+ * The destructive "clear strokes" action uses the brand-soft / brand-dark
+ * treatment instead of a solid red fill, so red stays reserved for the
+ * one destructive action in this panel. */
+.inkActions .btn { min-height: 44px; }
+
+.inkDanger {
+  border: 1px solid color-mix(in srgb, var(--color-brand) 35%, transparent);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-dark);
 }
+
+.inkDanger:hover { background: var(--color-brand-soft); }
 
 .inkActions button:disabled { opacity: 0.5; }
 
