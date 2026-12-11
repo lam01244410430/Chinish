@@ -200,6 +200,34 @@
 
 .inkActions button:disabled { opacity: 0.5; }
 
+/* Stroke-recognition section: labeled heading + one horizontal row of
+ * ranked candidate chips, best match first. The row scrolls sideways
+ * instead of wrapping, so the canvas keeps its height on narrow screens. */
+.inkRecognize { flex: 0 0 auto; margin: 4px 0; }
+
+.inkRecognize h3 { margin: 0 0 6px; font-size: 0.8125rem; font-weight: 600; color: var(--color-muted); }
+
+.inkRecognize > p { margin: 0; }
+
+.inkCandidates { display: flex; gap: 8px; overflow-x: auto; }
+
+.inkCandidate,
+.inkBest {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: white;
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.inkBest { border-color: var(--color-brand); background: var(--color-brand); color: white; }
+
 @media (max-width: 639px) {
   .home .pill {
     --control-size: 40px;

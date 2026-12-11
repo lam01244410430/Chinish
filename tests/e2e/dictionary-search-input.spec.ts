@@ -84,8 +84,13 @@ test("handwriting loads on demand and selection stays editable until submitted",
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 5 });
   await page.mouse.up();
-  const candidate = page.getByRole("group", { name: "Chữ gợi ý" }).getByRole("button", { name: "一", exact: true });
+  await expect(page.getByRole("heading", { name: "Nhận dạng nét vẽ" })).toBeVisible();
+  const candidates = page.getByRole("group", { name: "Chữ gợi ý" });
+  const candidate = candidates.getByRole("button", { name: "一" });
   await expect(candidate).toBeVisible();
+  // Ranked best first: the first chip is 一, brand-filled and marked best.
+  await expect(candidates.getByRole("button").first()).toHaveAttribute("aria-label", "一 (giống nhất)");
+  await expect(candidates.getByRole("button").first()).toHaveCSS("background-color", "rgb(217, 54, 62)");
   await candidate.click();
   await expect(canvas).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Tra từ" })).toHaveValue("一");
@@ -93,6 +98,31 @@ test("handwriting loads on demand and selection stays editable until submitted",
   expect(await page.evaluate((key) => localStorage.getItem(key), historyKey)).toBeNull();
   await page.getByRole("button", { name: "Tra từ", exact: true }).click();
   await expect(page).toHaveURL(/\/dictionary\/[0-9a-f]{16}$/);
+});
+
+test("handwriting two-stroke character ranks first among candidates", async ({ page }) => {
+  await page.goto(browse);
+  await page.getByRole("button", { name: "Viết", exact: true }).click();
+  const canvas = page.getByLabel("Ô viết chữ Hán");
+  await expect(canvas).toBeVisible();
+  // Wait for the templates so candidates can be computed.
+  await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("Missing canvas");
+  const bounds = box;
+  async function stroke(from: [number, number], to: [number, number]) {
+    await page.mouse.move(bounds.x + bounds.width * from[0], bounds.y + bounds.height * from[1]);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width * to[0], bounds.y + bounds.height * to[1], { steps: 5 });
+    await page.mouse.up();
+  }
+  // 人: stroke 1 top-center -> bottom-left, stroke 2 top-center -> bottom-right.
+  await stroke([0.5, 0.12], [0.18, 0.88]);
+  await stroke([0.52, 0.2], [0.82, 0.88]);
+  const candidates = page.getByRole("group", { name: "Chữ gợi ý" });
+  const candidate = candidates.getByRole("button", { name: "人" });
+  await expect(candidate).toBeVisible();
+  await expect(candidates.getByRole("button").first()).toHaveText("人");
 });
 
 const wordDetail = "/dictionary/64a74d3b06bb6bd3";
@@ -286,10 +316,12 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
       const form = document.querySelector('form[data-search-variant="detail"]');
       const panel = [...document.querySelectorAll("section")].find((s) => s.querySelector("canvas"));
       const cv = document.querySelector("canvas");
-      const actions = panel?.querySelector(":scope > div");
-      return { form: b(form), panel: b(panel ?? null), canvas: b(cv), actions: b(actions ?? null) };
+      const section = panel?.querySelector(":scope > div");
+      const actions = [...(panel?.querySelectorAll(":scope > div") ?? [])]
+        .find((d) => d.textContent?.includes("Hoàn tác nét"));
+      return { form: b(form), panel: b(panel ?? null), canvas: b(cv), section: b(section ?? null), actions: b(actions ?? null) };
     });
-    if (!boxes.form || !boxes.panel || !boxes.canvas || !boxes.actions) throw new Error("Missing handwriting boxes");
+    if (!boxes.form || !boxes.panel || !boxes.canvas || !boxes.section || !boxes.actions) throw new Error("Missing handwriting boxes");
     // Panel spans the full search width (edge to edge, minus its 1px border).
     expect(Math.abs(boxes.panel.width - boxes.form.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(boxes.panel.x - boxes.form.x)).toBeLessThanOrEqual(2);
@@ -298,7 +330,13 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
     expect(Math.abs(boxes.canvas.width - (boxes.panel.width - 24))).toBeLessThanOrEqual(2);
     expect(Math.abs(boxes.canvas.x - (boxes.panel.x + 12))).toBeLessThanOrEqual(2);
     expect(boxes.canvas.height).toBeGreaterThan(200);
-    expect(Math.abs(boxes.actions.y - (boxes.canvas.y + boxes.canvas.height) - 12)).toBeLessThanOrEqual(2);
+    // The recognition section sits 12px below the canvas (canvas margin 8px
+    // + section margin 4px); the action buttons follow it.
+    expect(Math.abs(boxes.section.y - (boxes.canvas.y + boxes.canvas.height) - 12)).toBeLessThanOrEqual(2);
+    expect(boxes.actions.y).toBeGreaterThan(boxes.section.y + boxes.section.height);
+    // The section is labeled and shows its empty state before drawing.
+    await expect(page.getByRole("heading", { name: "Nhận dạng nét vẽ" })).toBeVisible();
+    await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toBeVisible();
     // Buttons keep the app-wide ghost style; the destructive clear action
     // is the only red one in the panel.
     await expect(page.getByRole("button", { name: "Hoàn tác nét" })).toBeVisible();

@@ -239,18 +239,30 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
         onPointerUp={(event) => { if (pointer.current === event.pointerId) updateInk(strokes.current); }}
         onPointerCancel={(event) => { if (pointer.current === event.pointerId) updateInk(strokes.current.slice(0, -1)); }}
       />
+      <div className={styles.inkRecognize}>
+        <h3>{t("drawRecognize")}</h3>
+        {failed ? (
+          <p role="status">{t("drawError")}</p>
+        ) : !templates ? (
+          <p role="status">{t("drawLoading")}</p>
+        ) : candidates.length > 0 ? (
+          <div className={styles.inkCandidates} role="group" aria-label={t("drawCandidates")}>
+            {candidates.map((candidate, index) => <button type="button"
+              className={`hanzi ${index === 0 ? styles.inkBest : styles.inkCandidate}`} key={candidate}
+              aria-label={index === 0 ? `${candidate} (${t("drawBest")})` : candidate}
+              onClick={() => onSelect(candidate)}>{candidate}</button>)}
+          </div>
+        ) : completed.length > 0 ? (
+          <p role="status">{t("drawNoCandidates")}</p>
+        ) : (
+          <p role="status">{t("drawCandidatesEmpty")}</p>
+        )}
+      </div>
       <div className={styles.inkActions}>
         <button type="button" className="btn btn-ghost" disabled={!completed.length} onClick={() => updateInk(strokes.current.slice(0, -1))}><ChinishIcon name="arrow-back-up" size={18} />{t("drawUndo")}</button>
         <button type="button" className={`btn ${styles.inkDanger}`} disabled={!completed.length} onClick={() => updateInk([])}><ChinishIcon name="trash" size={18} />{t("drawClear")}</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}><ChinishIcon name="x" size={18} />{t("drawClose")}</button>
       </div>
-      {candidates.length > 0 && <div className={styles.inkActions} role="group" aria-label={t("drawCandidates")}>
-        {candidates.map((candidate) => <button type="button" className="hanzi" key={candidate}
-          onClick={() => onSelect(candidate)}>{candidate}</button>)}
-      </div>}
-      <p role="status">
-        {failed ? t("drawError") : !templates ? t("drawLoading") : completed.length > 0 && candidates.length === 0 ? t("drawNoCandidates") : ""}
-      </p>
     </section>
   );
 }
