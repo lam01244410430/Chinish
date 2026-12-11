@@ -270,10 +270,27 @@
 .streakMessageEmpty { color: var(--color-muted); }
 .weekRow { display: flex; justify-content: space-between; margin-top: 16px; list-style: none; padding: 0; }
 .weekDay { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--color-muted); }
-.weekDayToday { color: var(--color-ink); }
+/* Today pulses gently (1.7s alternate — timing borrowed from the older
+ * mobile flame `flicker`); the pulse is on the cell, so the label breathes
+ * with its flame. Runs continuously but at ±6% scale only. */
+.weekDayToday { color: var(--color-ink); animation: weekDayPulse 1.7s ease-in-out 0.6s infinite alternate; }
 .weekDayFlame { display: grid; place-items: center; width: 28px; height: 28px; }
-.weekDayFlameLit { color: #f97316; }
+/* Lit days light up in sequence, left to right: one short fade+scale pop
+ * per cell, staggered 90ms by column (--i is set on the <li>). Runs once
+ * on mount and replays when a day flips unlit -> lit (the flame span is
+ * re-keyed in home-streak.tsx); `both` keeps the lit pose afterwards. */
+.weekDayFlameLit { color: #f97316; animation: weekDayPop 0.45s ease-out both; animation-delay: calc(var(--i, 0) * 90ms); }
 .weekDayFlameUnlit { color: #d0d5dd; }
+/* Week complete (all 7 lit): the Sunday cell gets the stronger pop — the
+ * mobile `milestone` spring (0.9s, cubic-bezier(.24,.9,.33,1.35)) reused,
+ * run once with the same stagger delay. */
+.weekDayMilestone .weekDayFlame { animation: weekDayMilestonePop 0.9s cubic-bezier(.24, .9, .33, 1.35) both; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes weekDayPop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes weekDayPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes weekDayMilestonePop { 0% { opacity: 0; transform: scale(0.6); filter: drop-shadow(0 0 0 rgba(249, 115, 22, 0)); } 28% { opacity: 1; transform: scale(1.24) rotate(-6deg); filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.55)); } 58% { transform: scale(1.12) rotate(5deg); filter: drop-shadow(0 0 4px rgba(249, 115, 22, 0.4)); } 100% { opacity: 1; transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 0 rgba(249, 115, 22, 0)); } }
+@media (prefers-reduced-motion: reduce) {
+  .weekDayToday, .weekDayFlameLit, .weekDayMilestone .weekDayFlame { animation: none; }
+}
 .milestone { margin-top: 16px; }
 .milestoneLabel { font-size: 14px; font-weight: 700; }
 .progressTrack { height: 8px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: var(--color-line); }

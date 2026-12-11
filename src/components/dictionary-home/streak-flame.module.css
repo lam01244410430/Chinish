@@ -1,7 +1,13 @@
-/* Team-built streak flame (Piece A): 64px desktop, 72px mobile envelope,
- * ~1.6s idle loop with phase offsets, 0.8s milestone burst, still pose when
- * unlit or under reduced motion. The number is SVG text inside the flame
- * (see streak-flame.tsx); "ngày" sits directly below it. */
+/* Team-built streak flame (Piece A, commit 2baa5a4 — reused, not rewritten):
+ * 64px desktop, 72px mobile envelope, ~1.6s idle loop with phase offsets,
+ * 0.8s milestone burst, still pose when unlit or under reduced motion.
+ * The number is SVG text inside the flame (see streak-flame.tsx);
+ * "ngày" sits directly below it.
+ * Streak-animation round (2026-12-11): kept the approved 1.6s / 0.8s /
+ * 0.5s timings exactly; only added a gentle ±1° rotate to the sway and a
+ * soft opacity flicker on the inner tongue — the rotate is borrowed from
+ * the older mobile flame (mobile/www/app.css `flicker`, toned down from
+ * ±6°), the opacity curve is the plan §7 "opacity curves" language. */
 
 .flameWrap { position: relative; width: 72px; height: 72px; flex: none; margin-inline: auto; }
 @media (min-width: 1200px) {
@@ -10,12 +16,13 @@
 .flameSvg { display: block; width: 100%; height: 100%; overflow: visible; }
 .flameBody { transform-box: fill-box; transform-origin: 50% 100%; }
 .flameBodyAnimated { animation: flameSway 1.6s ease-in-out infinite; }
-.tongueAnimated { animation: flameSway 1.6s ease-in-out -0.8s infinite; }
+.tongueAnimated { animation: flameSway 1.6s ease-in-out -0.8s infinite, flameFlicker 1.6s ease-in-out -0.4s infinite; }
 .ember { animation: emberRise 1.6s ease-out infinite; }
 .emberDelay1 { animation-delay: -0.5s; }
 .emberDelay2 { animation-delay: -1s; }
 .burst { animation: flameBurst 0.8s ease-out; }
-@keyframes flameSway { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-1.5px) scaleY(1.04); } }
+@keyframes flameSway { 0%, 100% { transform: translateY(0) scaleY(1) rotate(0deg); } 25% { transform: translateY(-1px) scaleY(1.02) rotate(-1deg); } 50% { transform: translateY(-1.5px) scaleY(1.04) rotate(0.6deg); } 75% { transform: translateY(-1px) scaleY(1.02) rotate(-0.4deg); } }
+@keyframes flameFlicker { 0%, 100% { opacity: 0.9; } 50% { opacity: 1; } }
 @keyframes emberRise { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translateY(-10px); opacity: 0; } }
 @keyframes flameBurst { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
 .number { font-family: var(--font-hanzi); font-size: 20px; font-weight: 700; fill: #7c2d12; stroke: #ffffff; stroke-width: 2.5; paint-order: stroke; font-variant-numeric: tabular-nums; }
