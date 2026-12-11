@@ -224,14 +224,14 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const answered = sec.items.filter((i) => (answers[i.number] ?? "").trim()).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#eef2f7] text-ink" data-testid="exam-room">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-1 bg-[#1f3a5f] px-4 py-2 text-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-white text-ink" data-testid="exam-room">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-white px-4 py-2 text-ink">
         <div className="font-bold"><span className="hanzi">汉语水平考试</span> HSK {exam.level} <span className="text-xs font-normal opacity-80">({exam.standard} · {t("mock")})</span></div>
         <div className="text-sm opacity-90">{t("candidate")}: {candidate}</div>
         <div className="ml-auto flex items-center gap-4">
-          <button type="button" className="rounded border border-white/40 px-2 py-0.5 text-sm" onClick={() => setFont((f) => (f + 1) % FONT_SIZES.length)} aria-label={t("fontSize")}>A±</button>
+          <button type="button" className="rounded border border-line px-2 py-0.5 text-sm" onClick={() => setFont((f) => (f + 1) % FONT_SIZES.length)} aria-label={t("fontSize")}>A±</button>
           <div className="text-sm"><span className="hanzi">{SECTION_ZH[sec.kind]}</span> · {t(sec.kind)}</div>
-          <div className={`rounded px-3 py-1 font-mono text-lg font-bold ${left <= 60 ? "bg-brand" : "bg-black/30"}`} role="timer" data-testid="exam-timer">{clock(left)}</div>
+          <div className={`rounded px-3 py-1 font-mono text-lg font-bold text-white ${left <= 60 ? "bg-brand" : "bg-ink"}`} role="timer" data-testid="exam-timer">{clock(left)}</div>
         </div>
       </header>
 

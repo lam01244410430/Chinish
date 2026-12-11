@@ -16,21 +16,6 @@
   width: 100%;
 }
 
-.search::before {
-  content: "";
-  position: absolute;
-  inset-block: -24px -8px;
-  inset-inline-start: 50%;
-  width: 100cqw;
-  transform: translateX(-50%);
-  clip-path: inset(0 -100vmax);
-  background-color: #fff;
-  background-image: linear-gradient(#eef0f4 1px, transparent 1px),
-    linear-gradient(90deg, #eef0f4 1px, transparent 1px);
-  background-size: 24px 24px;
-  pointer-events: none;
-}
-
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -137,15 +122,16 @@
   justify-content: center;
   gap: 4px;
   padding: 16px 12px;
-  background: #ea580c;
-  color: #321006;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  color: var(--color-ink);
 }
 
 .learnHan {
   display: flex;
   justify-content: center;
   gap: 12px;
-  color: rgb(255 255 255 / 24%);
+  color: var(--color-muted);
   font: 700 18px/1 var(--font-hanzi);
 }
 
@@ -158,8 +144,8 @@
   height: 48px;
   margin-block: 6px;
   border-radius: 50%;
-  background: #fff;
-  color: #ea580c;
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
 }
 
 .learnPlay svg { width: 22px; height: 22px; }
@@ -192,7 +178,7 @@
 .utilityCopy { display: grid; gap: 2px; min-width: 0; }
 .utilityTitle { font-size: 16px; font-weight: 700; line-height: 1.25; }
 .utilityDesc { color: var(--color-muted); font-size: 14px; }
-.learnCard .utilityDesc { color: inherit; }
+.learnCard .utilityDesc { color: var(--color-muted); }
 .learnCard .utilityDesc, .utilityCopy .utilityDesc { font-size: 12px; line-height: 17px; }
 
 @media (width < 1200px) {
@@ -208,8 +194,9 @@
     min-height: clamp(160px, 11.98vw, 230px);
     padding: 26px 35px;
     border-radius: 17px;
-    background: #dc2626;
-    color: #fff;
+    border: 1px solid var(--color-line);
+    background: #fff;
+    color: var(--color-ink);
     box-shadow: 0 2px 13px rgb(15 23 42 / 8%);
   }
 
@@ -222,12 +209,12 @@
     min-height: 48px;
     padding-inline: 26px;
     border-radius: 999px;
-    background: #fff;
-    color: #b91c1c;
+    background: var(--color-brand);
+    color: #fff;
     font-weight: 700;
   }
   .bannerCta:hover { text-decoration: underline; }
-  .bannerHan { flex: none; color: rgb(255 255 255 / 24%); font: 700 clamp(36px, 3.125vw, 60px)/1 var(--font-hanzi); }
+  .bannerHan { flex: none; color: var(--color-muted); font: 700 clamp(36px, 3.125vw, 60px)/1 var(--font-hanzi); }
 
   .utilityGrid { column-gap: 2.77%; }
   .utilityStack { gap: clamp(12px, 0.8854vw, 17px); }
@@ -239,7 +226,7 @@
   .learnHan { justify-content: space-between; font-size: clamp(22px, 1.875vw, 36px); }
   .learnPlay { width: 104px; height: 104px; }
   .learnPlay svg { width: 43px; height: 43px; }
-  .learnCard .utilityTitle { color: #fff; font-size: clamp(24px, 1.4583vw, 28px); }
+  .learnCard .utilityTitle { font-size: clamp(24px, 1.4583vw, 28px); }
   .learnCard .utilityDesc, .utilityCopy .utilityDesc { font-size: clamp(14px, 0.9375vw, 18px); line-height: 1.4; }
   .utilityCard {
     flex-direction: column;

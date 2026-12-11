@@ -201,13 +201,13 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#eef2f7] text-ink" data-testid="exam-room">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-1 bg-[#1f3a5f] px-4 py-2 text-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-white text-ink" data-testid="exam-room">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-white px-4 py-2 text-ink">
         <div className="hanzi font-bold">{info.title}</div>
         <div className="text-sm opacity-90">{t("candidate")}: {candidate}</div>
         <div className="ml-auto flex items-center gap-4">
           <div className="text-sm"><span className="hanzi">{SECTION_ZH[sec.kind]}</span> · {t(sec.kind)}</div>
-          <div className={`rounded px-3 py-1 font-mono text-lg font-bold ${left <= 60 ? "bg-brand" : "bg-black/30"}`} role="timer" data-testid="exam-timer">{clock(left)}</div>
+          <div className={`rounded px-3 py-1 font-mono text-lg font-bold text-white ${left <= 60 ? "bg-brand" : "bg-ink"}`} role="timer" data-testid="exam-timer">{clock(left)}</div>
         </div>
       </header>
 
@@ -230,7 +230,7 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
               <audio controls preload="metadata" src={file("audio.mp3")} className="h-9 min-w-0 flex-1" data-testid="official-audio" />
             </div>
           )}
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto bg-[#d9dee6] p-2" data-testid="official-pages">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto bg-white p-2" data-testid="official-pages">
             {pageNames("page", info.pages).map((p, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={p} src={file(p)} alt={`${info.title} ${i + 1}/${info.pages}`} loading={i < 2 ? "eager" : "lazy"} className="mx-auto w-full max-w-4xl bg-white shadow" />
