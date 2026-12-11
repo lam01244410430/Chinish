@@ -21,23 +21,23 @@
 }
 
 .home .pill {
-  --control-size: 56px;
-  min-height: 64px;
+  --control-size: 48px;
+  min-height: 56px;
 }
 
 [data-search-surface="word-detail"] .pill { --leading-controls: 2; }
 
 @media (min-width: 1200px) {
   .home, .detail { width: 53.3%; }
-  .home .pill { min-height: clamp(64px, 4.792vw, 92px); }
+  .home .pill { min-height: clamp(52px, 3.333vw, 64px); }
 }
 
 @media (min-width: 1280px) {
-  [data-search-surface="word-detail"] .pill { min-height: clamp(56px, 3.646vw, 70px); }
+  [data-search-surface="word-detail"] .pill { min-height: clamp(48px, 3.125vw, 60px); }
 }
 
 .home .query {
-  min-height: 56px;
+  min-height: 48px;
   font-size: 1.125rem;
 }
 
@@ -168,10 +168,10 @@
 
 @media (max-width: 639px) {
   .home .pill {
-    --control-size: 44px;
-    min-height: 48px;
+    --control-size: 40px;
+    min-height: 44px;
   }
-  .home .query { min-height: 42px; font-size: 1rem; }
+  .home .query { min-height: 40px; font-size: 1rem; }
   .pill { --pill-gutter: 4px; }
 }
 

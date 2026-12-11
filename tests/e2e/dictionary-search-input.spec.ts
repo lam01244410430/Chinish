@@ -183,8 +183,8 @@ for (const { width, height } of [
           await expectFrameless(pill);
         }
         const expectedHeight = home
-          ? (width < 1200 ? 48 : Math.min(92, Math.max(64, width * 0.04792)))
-          : Math.min(70, Math.max(56, width * 0.03646));
+          ? (width < 1200 ? 44 : Math.min(64, Math.max(52, width * 0.03333)))
+          : (width >= 1280 ? Math.min(60, Math.max(48, width * 0.03125)) : 56);
         expect(Math.abs(pillBox.height - expectedHeight)).toBeLessThanOrEqual(2);
 
         async function expectTypingState(value: string) {

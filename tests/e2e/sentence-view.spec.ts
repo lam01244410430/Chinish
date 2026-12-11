@@ -279,7 +279,7 @@ test("search bar: centered max width, aligned controls, dropdown alignment, no o
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
-  // Home pill (64px) keeps the input and its controls the same height (56px).
+  // Home pill (52px at 1440px) keeps the input and its controls the same height (48px).
   // The search icon is an in-flow button in the pill, not an overlaid icon,
   // so the input needs no 44px icon padding (the old pl-11).
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -292,8 +292,8 @@ test("search bar: centered max width, aligned controls, dropdown alignment, no o
     const cs = getComputedStyle(el);
     return { fontSize: cs.fontSize, paddingTop: cs.paddingTop, paddingLeft: cs.paddingLeft };
   });
-  expect(homeInputBox?.height).toBe(56);
-  expect(homeButtonBox?.height).toBe(56);
+  expect(homeInputBox?.height).toBe(48);
+  expect(homeButtonBox?.height).toBe(48);
   expect(homeStyle.fontSize).toBe("18px");
   expect(homeStyle.paddingTop).toBe("0px");
   expect(homeStyle.paddingLeft).toBe("4px");
