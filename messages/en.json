@@ -124,7 +124,50 @@
     "done": "{done}/{total} lessons",
     "locked": "Locked",
     "resume": "Resume",
-    "replay": "Replay"
+    "replay": "Replay",
+    "motionLabel": "Background motion",
+    "motionOn": "On",
+    "motionOff": "Off",
+    "motionError": "Couldn't save the setting. Try again.",
+    "worldStructure": "Each chapter has 5 lessons.",
+    "scrollHint": "Scroll to continue",
+    "chapterProgress": "Chapter progress",
+    "jumpToChapter": "Go to Chapter {n}",
+    "chapterDot": "C{n}",
+    "legendDone": "Done",
+    "legendCurrent": "In progress",
+    "legendNote": "Scroll down to follow the path",
+    "panda": "Chinish panda mascot",
+    "boss": {
+      "chapter": "Chapter finale",
+      "hsk1": "HSK 1 final boss",
+      "city": "Chapter boss",
+      "dungeon": "Final boss — Underworld"
+    },
+    "guide": {
+      "start": "Let's start!",
+      "next": "Keep going!",
+      "finish": "HSK 1 is almost done!",
+      "city": "You can do it!",
+      "dungeon": "Stay focused…"
+    },
+    "places": {
+      "village_1": "Panda's home",
+      "village_2": "Rice field",
+      "village_3": "Village well",
+      "village_4": "Village gate",
+      "village_5": "Granary",
+      "city_1": "Town square",
+      "city_2": "Night market",
+      "city_3": "Tile-roof house",
+      "city_4": "City gate",
+      "city_5": "Imperial palace",
+      "dungeon_1": "Bone yard",
+      "dungeon_2": "Fire altar",
+      "dungeon_3": "Dark cave",
+      "dungeon_4": "Lava gate",
+      "dungeon_5": "Demon gate"
+    }
   },
   "lesson": {
     "homeResumeStale": "This attempt is no longer open.",

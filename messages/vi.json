@@ -124,7 +124,50 @@
     "done": "{done}/{total} bài",
     "locked": "Đã khóa",
     "resume": "Tiếp tục",
-    "replay": "Ôn lại"
+    "replay": "Ôn lại",
+    "motionLabel": "Chuyển động nền",
+    "motionOn": "Bật",
+    "motionOff": "Tắt",
+    "motionError": "Chưa lưu được cài đặt. Hãy thử lại.",
+    "worldStructure": "Mỗi chương có 5 bài.",
+    "scrollHint": "Cuộn xuống để đi tiếp",
+    "chapterProgress": "Tiến độ chương",
+    "jumpToChapter": "Tới Chương {n}",
+    "chapterDot": "C{n}",
+    "legendDone": "Đã xong",
+    "legendCurrent": "Đang học",
+    "legendNote": "Cuộn xuống để đi theo con đường",
+    "panda": "Linh vật gấu trúc Chinish",
+    "boss": {
+      "chapter": "Ải cuối chương",
+      "hsk1": "Trùm cuối HSK 1",
+      "city": "Trùm chương",
+      "dungeon": "Trùm cuối — Địa ngục"
+    },
+    "guide": {
+      "start": "Bắt đầu thôi!",
+      "next": "Đi tiếp nào!",
+      "finish": "Sắp xong HSK 1!",
+      "city": "Cố lên!",
+      "dungeon": "Tập trung…"
+    },
+    "places": {
+      "village_1": "Nhà gấu",
+      "village_2": "Ruộng lúa",
+      "village_3": "Giếng làng",
+      "village_4": "Cổng làng",
+      "village_5": "Kho thóc",
+      "city_1": "Quảng trường",
+      "city_2": "Chợ đêm",
+      "city_3": "Nhà mái ngói",
+      "city_4": "Cổng thành",
+      "city_5": "Hoàng cung",
+      "dungeon_1": "Bãi xương",
+      "dungeon_2": "Bàn thờ lửa",
+      "dungeon_3": "Hang tối",
+      "dungeon_4": "Cổng dung nham",
+      "dungeon_5": "Cổng quỷ"
+    }
   },
   "lesson": {
     "homeResumeStale": "Bài làm này không còn mở.",

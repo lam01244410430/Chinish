@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
-const PORT = 3100;
+const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 
 // The official papers are not in the repository. Where they have not been fetched, the e2e run gets
 // placeholder files for one paper so the exam room can be exercised.

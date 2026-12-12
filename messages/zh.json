@@ -124,7 +124,50 @@
     "done": "{done}/{total} 课",
     "locked": "已锁定",
     "resume": "继续",
-    "replay": "重练"
+    "replay": "重练",
+    "motionLabel": "背景动画",
+    "motionOn": "开",
+    "motionOff": "关",
+    "motionError": "设置保存失败，请重试。",
+    "worldStructure": "每章有 5 课。",
+    "scrollHint": "向下滚动继续",
+    "chapterProgress": "章节进度",
+    "jumpToChapter": "前往第 {n} 章",
+    "chapterDot": "第{n}章",
+    "legendDone": "已完成",
+    "legendCurrent": "学习中",
+    "legendNote": "向下滚动查看学习路线",
+    "panda": "Chinish 熊猫吉祥物",
+    "boss": {
+      "chapter": "章节终关",
+      "hsk1": "HSK 1 最终首领",
+      "city": "章节首领",
+      "dungeon": "最终首领 · 地狱"
+    },
+    "guide": {
+      "start": "开始吧！",
+      "next": "继续前进！",
+      "finish": "快学完 HSK 1 了！",
+      "city": "加油！",
+      "dungeon": "集中注意力……"
+    },
+    "places": {
+      "village_1": "熊猫小屋",
+      "village_2": "稻田",
+      "village_3": "村井",
+      "village_4": "村门",
+      "village_5": "粮仓",
+      "city_1": "广场",
+      "city_2": "夜市",
+      "city_3": "瓦屋",
+      "city_4": "城门",
+      "city_5": "皇宫",
+      "dungeon_1": "白骨地",
+      "dungeon_2": "火祭坛",
+      "dungeon_3": "暗洞",
+      "dungeon_4": "熔岩门",
+      "dungeon_5": "恶魔之门"
+    }
   },
   "lesson": {
     "homeResumeStale": "本次作答已无法继续。",
