@@ -337,7 +337,7 @@ test("detail cards render in order with numbered senses, relations and highlight
 });
 
 test("no-POS meanings follow the mobile TOC order and collapse with their content", async ({ page }) => {
-  const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" }, select: { id: true } });
+  const hello = await db.word.findFirstOrThrow({ where: { simplified: "一心一意" }, select: { id: true } }); // no POS before or after the Wiktionary fill (你好 gains interjection)
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/dictionary/${hello.id}`);
 
@@ -363,7 +363,7 @@ test("no-POS meanings follow the mobile TOC order and collapse with their conten
 
 test("section heading gaps stay compact on mobile and desktop", async ({ page }) => {
   const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
-  const hello = await db.word.findFirstOrThrow({ where: { simplified: "你好" }, select: { id: true } });
+  const hello = await db.word.findFirstOrThrow({ where: { simplified: "一心一意" }, select: { id: true } }); // no POS before or after the Wiktionary fill (你好 gains interjection)
 
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });

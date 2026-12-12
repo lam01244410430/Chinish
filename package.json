@@ -21,7 +21,8 @@
     "data:tatoeba": "tsx scripts/fetch-tatoeba.ts",
     "data:offline": "tsx scripts/build-offline.ts",
     "official:upload": "tsx scripts/upload-official-papers.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:wiktionary": "tsx scripts/import-wiktionary-pos-antonyms.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
