@@ -521,11 +521,11 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
       withinTwo(b.utilitySection.y - b.banner.bottom, sectionGap);
       withinTwo(b.history.y - b.utilitySection.bottom, sectionGap);
       withinTwo(b.community.y - b.history.bottom, sectionGap);
-      expect(b.board.y).toBeGreaterThan(b.streak.bottom);
       const rightGap = Math.max(16, Math.min(width * 0.01198, 23));
+      withinTwo(b.board.y - b.streak.bottom, rightGap);
       withinTwo(b.hsk.y - b.recents.bottom, rightGap);
       withinTwo(b.saved.y - b.hsk.bottom, rightGap);
-      withinTwo(b.daily.y - b.board.bottom, sectionGap);
+      withinTwo(b.daily.y - b.board.bottom, rightGap);
       withinTwo(b.saved.x, b.right.x);
       withinTwo(b.saved.width, b.right.width);
       withinTwo(b.daily.x, b.left.x);

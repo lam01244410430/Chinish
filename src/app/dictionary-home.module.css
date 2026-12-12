@@ -54,7 +54,7 @@
     gap: var(--section-gap);
     min-width: 0;
   }
-  .left { grid-area: left; }
+  .left { grid-area: left; gap: clamp(16px, 1.198vw, 23px); }
   .center { grid-area: center; }
   .right { grid-area: right; gap: clamp(16px, 1.198vw, 23px); }
   .center > * { order: 0; }
