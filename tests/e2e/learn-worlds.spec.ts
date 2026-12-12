@@ -25,6 +25,20 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
   const banners = page.getByTestId("chapter-banner");
   const terrains = page.getByTestId("chapter-terrain");
   const nodes = page.getByTestId("lesson-node");
+  const firstChapter = page.locator('[data-chapter="1"]').getByTestId("lesson-node");
+  const firstLesson = firstChapter.first();
+  await expect(firstLesson.getByRole("link", { name: "Bài 1", exact: true })).toHaveAttribute("aria-current", "step");
+  await expect(firstLesson.locator(".learn-node-label")).toHaveText("Bài 1 · Nhà gấu");
+  for (const [index, place] of ["Ruộng lúa", "Giếng làng", "Cổng làng", "Kho thóc"].entries()) {
+    const lesson = firstChapter.nth(index + 1);
+    await expect(lesson).toHaveAttribute("data-status", "locked");
+    await expect(lesson).toContainText("Đã khóa");
+    await expect(lesson).not.toContainText(place);
+    await expect(lesson.locator(".learn-node-circle img")).toHaveCount(0);
+  }
+  await expect(firstChapter.nth(4)).toHaveAttribute("data-boss", "true");
+  await expect(firstChapter.nth(4)).not.toContainText("Ải cuối chương");
+
   await expect(banners).toHaveCount(10);
   await expect(terrains).toHaveCount(10);
   await expect(terrains.nth(0)).toHaveCSS("background-image", /hsk1-sparse\.png/);
@@ -54,7 +68,10 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
   expect(golden[0]!).toBeGreaterThan(golden[1]! + 20);
   expect(golden[1]!).toBeGreaterThan(golden[2]! + 70);
 
-  for (const [label, level, place] of [["HSK 5", 5, "Quảng trường"], ["HSK 7–9", 7, "Bãi xương"]] as const) {
+  for (const [label, level, place, bossTag] of [
+    ["HSK 5", 5, "Quảng trường", "Trùm chương"],
+    ["HSK 7–9", 7, "Bãi xương", "Trùm cuối — Địa ngục"],
+  ] as const) {
     await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/learn\\?level=${level}$`));
     await expect(banners).toHaveCount(3);
@@ -64,8 +81,15 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
     await expect(page.locator('[data-testid="lesson-node"][data-status="locked"]')).toHaveCount(15);
     await expect(nodes.getByRole("link")).toHaveCount(0);
     await expect(page.getByTestId("learn-panda")).toHaveCount(0);
-    await expect(nodes.first()).toContainText(place);
+    await expect(firstChapter.first()).toContainText("Bài 1");
+    await expect(firstChapter.first()).toContainText("Đã khóa");
+    await expect(firstChapter.first()).not.toContainText(place);
     await expect(nodes.nth(5).locator(".learn-node-place")).toHaveCount(0);
+    await expect(page.locator(".learn-node-place")).toHaveCount(0);
+    await expect(page.locator(".learn-boss-tag")).toHaveCount(0);
+    await expect(nodes.locator(".learn-node-circle img")).toHaveCount(0);
+    await expect(firstChapter.nth(4)).toHaveAttribute("data-boss", "true");
+    await expect(firstChapter.nth(4)).not.toContainText(bossTag);
 
     const [r, g, b] = await meanRGB(0);
     if (level === 5) {
@@ -141,9 +165,10 @@ test("scrub reverses and motion off clears the animation while chapter dots stil
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(toggle).toBeEnabled();
   await expect(page.getByTestId("learn-scroll-hint")).toBeHidden();
-  const bossTag = await page.locator(".learn-boss-tag").first().boundingBox();
+  await expect(page.locator(".learn-boss-tag")).toHaveCount(0);
+  const boss = await first.getByTestId("lesson-node").nth(4).boundingBox();
   const nextBanner = await boundary.getByTestId("chapter-banner").boundingBox();
-  expect(bossTag!.y + bossTag!.height).toBeLessThan(nextBanner!.y);
+  expect(boss!.y + boss!.height).toBeLessThan(nextBanner!.y);
   const lastDot = page.getByRole("button", { name: "Tới Chương 10" });
   await lastDot.click();
   await expect(lastDot).toHaveAttribute("aria-current", "location");

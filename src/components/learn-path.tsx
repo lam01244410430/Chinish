@@ -128,15 +128,16 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                     const completed = lesson.status === "completed";
                     const label = t("lesson", { n: lesson.index });
                     const marker = places?.[row];
-                    const boss = marker && row === 4
+                    const isBoss = Boolean(marker) && row === 4;
+                    const boss = !locked && isBoss
                       ? t(`boss.${world === "village" ? (index === 10 ? "hsk1" : "chapter") : world}`)
                       : null;
-                    const place = marker && world ? t(`places.${world}_${row + 1}`) : null;
+                    const place = !locked && marker && world ? t(`places.${world}_${row + 1}`) : null;
                     const stars = starsFor(lesson.bestScore);
                     const Badge = completed ? Check : locked ? Lock : Star;
                     const body = (
                       <>
-                        {marker ? <Image unoptimized src={`/learn/markers/marker-${marker}.png`} alt="" width={44} height={44} />
+                        {!locked && marker ? <Image unoptimized src={`/learn/markers/marker-${marker}.png`} alt="" width={44} height={44} />
                           : <Badge size={24} aria-hidden />}
                         <span className="learn-node-number" aria-hidden>{lesson.index}</span>
                         <span className="learn-node-badge" aria-hidden>
@@ -147,7 +148,7 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                     const direction = desktopOffsets[row]! > 0 ? -1 : 1;
                     return (
                       <li key={lesson.id} className="learn-node" data-testid="lesson-node" data-status={lesson.status}
-                        data-boss={boss ? true : undefined} style={{
+                        data-boss={isBoss || undefined} style={{
                           "--row": row + 0.5,
                           "--offset-desktop": `${desktopOffsets[row]}px`,
                           "--offset-mobile": `${mobileOffsets[row]}px`,
