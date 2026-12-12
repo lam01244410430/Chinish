@@ -104,9 +104,13 @@ export function ReviewSession() {
     const more = queue.dueCount - queue.cards.length;
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-16 text-center" data-testid={finished ? "review-done" : "review-empty"}>
-        <PartyPopper size={48} className={finished ? "text-gold" : "text-line"} aria-hidden />
-        <h1 className="text-2xl font-extrabold">{finished ? t("done") : t("empty")}</h1>
-        <p className="text-muted">{finished ? t("doneDesc", { n: doneCount }) : t("emptyDesc")}</p>
+        {finished && (
+          <>
+            <PartyPopper size={48} className="text-gold" aria-hidden />
+            <h1 className="text-2xl font-extrabold">{t("done")}</h1>
+            <p className="text-muted">{t("doneDesc", { n: doneCount })}</p>
+          </>
+        )}
         <div className="flex flex-wrap justify-center gap-3">
           {finished && more > 0 && <button type="button" className="btn btn-jade" onClick={load}>{t("more")}</button>}
           <Link href="/learn" className="btn btn-primary">{t("goLearn")}</Link>

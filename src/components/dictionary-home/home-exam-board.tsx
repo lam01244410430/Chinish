@@ -9,7 +9,7 @@ import styles from "@/app/dictionary-home.module.css";
 
 // Right column "Bảng xếp hạng thi thử". HSK reads real submitted attempts
 // (see getHomeExamBoard for the cohort/ranking policy); HSKK/TOCFL/BCT/YCT
-// have no attempt data in V1 and show honest empty states. No D04 in V1.
+// have no attempt data in V1 and show no rows and no empty-state note.
 // Scores are genuine correct/total fractions — never invented points.
 const EXAMS = ["HSK", "HSKK", "TOCFL", "BCT", "YCT"] as const;
 const MEDAL_COLORS = ["#ca8a04", "#9ca3af", "#b45309"];
@@ -76,14 +76,10 @@ export function HomeExamBoard({ initial }: { initial: HomeExamBoardResult }) {
                 </li>
               ))}
             </ol>
-          ) : initial.state === "empty" ? (
-            <p className={styles.sectionNote}>{t("examEmpty", { exam: "HSK" })}</p>
-          ) : (
+          ) : initial.state === "empty" ? null : (
             <p className={styles.sectionNote}>{t("examUnavailable")}</p>
           )
-        ) : (
-          <p className={styles.sectionNote}>{t("examEmpty", { exam })}</p>
-        )}
+        ) : null}
       </div>
       <div className={styles.examLinks}>
         <Link href="/exam" className={styles.examLink}>{t("examLink")}</Link>

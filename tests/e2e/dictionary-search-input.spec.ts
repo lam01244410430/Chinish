@@ -109,8 +109,10 @@ test("handwriting two-stroke character ranks first among candidates", async ({ p
   await page.getByRole("button", { name: "Viết", exact: true }).click();
   const canvas = page.getByLabel("Ô viết chữ Hán");
   await expect(canvas).toBeVisible();
-  // Wait for the templates so candidates can be computed.
-  await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toBeVisible();
+  // Wait for the templates so candidates can be computed (no empty-state
+  // text ships in the candidate panel).
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toHaveCount(0);
   const box = await canvas.boundingBox();
   if (!box) throw new Error("Missing canvas");
   const bounds = box;
@@ -134,8 +136,10 @@ test("handwriting reveals the second character only after the first is chosen", 
   await page.getByRole("button", { name: "Viết", exact: true }).click();
   const canvas = page.getByLabel("Ô viết chữ Hán");
   await expect(canvas).toBeVisible();
-  // Wait for the templates so candidates can be computed.
-  await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toBeVisible();
+  // Wait for the templates so candidates can be computed (no empty-state
+  // text ships in the candidate panel).
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toHaveCount(0);
   const box = await canvas.boundingBox();
   if (!box) throw new Error("Missing canvas");
   const bounds = box;
@@ -386,9 +390,9 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
     // + section margin 4px); the action buttons follow it.
     expect(Math.abs(boxes.section.y - (boxes.canvas.y + boxes.canvas.height) - 12)).toBeLessThanOrEqual(2);
     expect(boxes.actions.y).toBeGreaterThan(boxes.section.y + boxes.section.height);
-    // The section is labeled and shows its empty state before drawing.
+    // The section is labeled and shows no empty-state text before drawing.
     await expect(page.getByRole("heading", { name: "Nhận dạng nét vẽ" })).toBeVisible();
-    await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toBeVisible();
+    await expect(page.getByText("Viết xong, các chữ giống nhất sẽ hiện ở đây.")).toHaveCount(0);
     // Buttons keep the app-wide ghost style; the destructive clear action
     // is the only red one in the panel.
     await expect(page.getByRole("button", { name: "Hoàn tác nét" })).toBeVisible();

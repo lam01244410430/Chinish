@@ -271,11 +271,7 @@ function HandwritingPanel({ id, onClose, onSelect }: { id: string; onClose: () =
               aria-label={index === 0 ? `${candidate} (${t("drawBest")})` : candidate}
               onClick={() => selectCandidate(candidate, visibleGroupIndex)}>{candidate}</button>)}
           </div>
-        ) : completed.length > 0 ? (
-          <p role="status">{t("drawNoCandidates")}</p>
-        ) : (
-          <p role="status">{t("drawCandidatesEmpty")}</p>
-        )}
+        ) : null}
       </div>
       <div className={styles.inkActions}>
         <button type="button" className="btn btn-ghost" disabled={!completed.length} onClick={() => updateInk(strokes.current.slice(0, -1))}><ChinishIcon name="arrow-back-up" size={18} />{t("drawUndo")}</button>

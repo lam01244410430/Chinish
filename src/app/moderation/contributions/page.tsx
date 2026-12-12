@@ -33,9 +33,7 @@ export default async function ModerationPage({ searchParams }: { searchParams: P
         <Link href="/moderation/contributions?status=approved" aria-current={view === "APPROVED" ? "page" : undefined}
           className={`rounded-full px-3 py-1.5 text-sm font-semibold ${view === "APPROVED" ? "bg-brand text-white" : "border border-line bg-white text-brand"}`}>{t("approved")}</Link>
       </div>
-      {items.length === 0
-        ? <p className="py-10 text-center text-muted">{t("empty")}</p>
-        : <ModerationQueue items={items} decisions={{
+      {items.length > 0 && <ModerationQueue items={items} decisions={{
           approve: t("approve"), reject: t("reject"), hide: t("hide"),
           conflict: t("conflict"), forbidden: t("forbidden"),
         }} />}

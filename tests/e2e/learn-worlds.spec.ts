@@ -76,7 +76,7 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
     await expect(page).toHaveURL(new RegExp(`/learn\\?level=${level}$`));
     await expect(banners).toHaveCount(3);
     await expect(terrains).toHaveCount(3);
-    await expect(page.getByText("Sắp ra mắt", { exact: true })).toBeVisible();
+    await expect(page.getByText("Sắp ra mắt", { exact: true })).toHaveCount(0);
     await expect(nodes).toHaveCount(15);
     await expect(page.locator('[data-testid="lesson-node"][data-status="locked"]')).toHaveCount(15);
     await expect(nodes.getByRole("link")).toHaveCount(0);
@@ -142,8 +142,8 @@ test("real progress reaches the HSK 1 finale and unlocks the plain HSK 2 path", 
   await page.getByRole("link", { name: "HSK 3", exact: true }).click();
   await expect(page.getByTestId("chapter-banner")).toHaveCount(3);
   await expect(page.getByTestId("chapter-terrain")).toHaveCount(0);
-  await expect(page.getByText("Sắp ra mắt", { exact: true })).toBeVisible();
-  await expect(page.locator(".learn-world-note[data-structure]")).toBeVisible();
+  await expect(page.getByText("Sắp ra mắt", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".learn-world-note")).toHaveCount(0);
 });
 
 test("scrub reverses and motion off clears the animation while chapter dots still work", async ({ page }) => {

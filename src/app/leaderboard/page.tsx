@@ -72,7 +72,6 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 <td className="px-3 py-3 text-right sm:px-4">{format.number(entry.lessonsPassed)}</td>
               </tr>
             ))}
-            {board.entries.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-muted">{t("empty")}</td></tr>}
           </tbody>
         </table>
       </div>

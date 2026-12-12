@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { api } from "@/lib/api";
 import { chinishAssets, type ChinishAvatar } from "@/components/chinish-icons";
 import type { HomeCommunityPost, HomeCommunityResult } from "@/server/dictionary-home";
@@ -14,9 +14,7 @@ import { ChinishIcon } from "../chinish-icons";
 // overflow-x: auto and equal cards. Posts are the latest APPROVED root
 // comments from the server — no pin, no invented content. Liking is real
 // (PATCH /api/words/{wordId}/contributions); signed-out users go to login.
-// Báo xấu / Chặn have no backend in V1, so they answer honestly that the
-// feature is unavailable instead of faking success.
-const MENU_WIDTH = 120;
+// No approved posts, no section (no empty-state note).
 // The 12 offline Devin avatars (ChinishAvatar); the hash picks one
 // deterministically per author id — no real identity is bound to a mockup name.
 const AVATARS: ChinishAvatar[] = ["ink", "bamboo", "lantern", "moon", "peach", "cloud", "scholar", "lotus", "tea", "plum", "ocean", "spark"];
@@ -43,62 +41,8 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
   const locale = useLocale();
   const router = useRouter();
   const [posts, setPosts] = useState<HomeCommunityPost[]>(initial.state === "ok" ? initial.posts : []);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [pendingLike, setPendingLike] = useState<string | null>(null);
   const [likeFailed, setLikeFailed] = useState(false);
-  const [notice, setNotice] = useState<{ postId: string; text: string } | null>(null);
-  const menuButtonRefs = useRef(new Map<string, HTMLButtonElement>());
-  const openMenuIdRef = useRef<string | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  const openMenu = (id: string) => {
-    openMenuIdRef.current = id;
-    setOpenMenuId(id);
-  };
-
-  const closeMenu = useCallback((restoreFocus = true) => {
-    const prev = openMenuIdRef.current;
-    openMenuIdRef.current = null;
-    setOpenMenuId(null);
-    setMenuPos(null);
-    if (restoreFocus && prev) menuButtonRefs.current.get(prev)?.focus();
-  }, []);
-
-  useEffect(() => {
-    if (!openMenuId) return;
-    const reposition = () => {
-      const button = menuButtonRefs.current.get(openMenuId);
-      if (!button) return;
-      const rect = button.getBoundingClientRect();
-      setMenuPos({ top: rect.bottom + 4, left: Math.max(8, rect.right - MENU_WIDTH) });
-    };
-    reposition();
-    window.addEventListener("scroll", reposition, true);
-    window.addEventListener("resize", reposition);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeMenu();
-    };
-    const onPointer = (e: PointerEvent) => {
-      if (menuRef.current?.contains(e.target as Node)) return;
-      if (menuButtonRefs.current.get(openMenuId)?.contains(e.target as Node)) return;
-      closeMenu(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      window.removeEventListener("scroll", reposition, true);
-      window.removeEventListener("resize", reposition);
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [openMenuId, closeMenu]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const like = async (post: HomeCommunityPost) => {
     if (pendingLike) return;
@@ -135,10 +79,6 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
     }
   };
 
-  const unavailable = (postId: string, key: "communityReportUnavailable" | "communityBlockUnavailable") => {
-    setNotice({ postId, text: t(key) });
-    closeMenu();
-  };
 
   if (initial.state === "unavailable") {
     return (
@@ -149,12 +89,11 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
     );
   }
 
+  if (posts.length === 0) return null;
+
   return (
     <section className={`${styles.community} card p-4`} aria-labelledby="home-community-title" data-testid="home-community">
       <h2 id="home-community-title" className={styles.cardTitle}>{t("communityTitle")}</h2>
-      {posts.length === 0 ? (
-        <p className={styles.sectionNote}>{t("communityEmpty")}</p>
-      ) : (
         <div className={styles.scrollRow} data-testid="home-community-scroll">
           {posts.map((post) => (
             <article key={post.id} className={styles.postCard} data-testid={`home-community-post-${post.id}`}>
@@ -171,19 +110,6 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
                 <time className={styles.postTime} dateTime={post.createdAt}>
                   {relativeTime(post.createdAt, locale)}
                 </time>
-                <button
-                  type="button"
-                  ref={(el) => {
-                    if (el) menuButtonRefs.current.set(post.id, el);
-                    else menuButtonRefs.current.delete(post.id);
-                  }}
-                  className={styles.postMenuButton}
-                  aria-label={`${t("communityMenu")} · ${post.author.name}`}
-                  aria-expanded={openMenuId === post.id}
-                  onClick={() => (openMenuId === post.id ? closeMenu() : openMenu(post.id))}
-                >
-                  <ChinishIcon name="dots-vertical" size={20} aria-hidden />
-                </button>
               </div>
               <p className={styles.postBody}>{post.body}</p>
               <div className={styles.postActions}>
@@ -204,25 +130,11 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
                   {t("communityComment")} {post.replyCount}
                 </Link>
               </div>
-              {notice?.postId === post.id ? (
-                <p className={styles.postNotice} role="status">{notice.text}</p>
-              ) : null}
             </article>
           ))}
         </div>
-      )}
       {likeFailed ? (
         <p className={styles.sectionNote} role="alert">{tc("error")}</p>
-      ) : null}
-      {openMenuId && menuPos ? (
-        <div ref={menuRef} className={styles.menuOverlay} style={{ top: menuPos.top, left: menuPos.left }} role="menu">
-          <button type="button" role="menuitem" className={`${styles.menuItem} ${styles.menuItemReport}`} onClick={() => unavailable(openMenuId, "communityReportUnavailable")}>
-            {t("communityReport")}
-          </button>
-          <button type="button" role="menuitem" className={`${styles.menuItem} ${styles.menuItemBlock}`} onClick={() => unavailable(openMenuId, "communityBlockUnavailable")}>
-            {t("communityBlock")}
-          </button>
-        </div>
       ) : null}
     </section>
   );

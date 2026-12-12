@@ -390,11 +390,6 @@ body:has(main > .learn-map) > footer { display: none; }
 .learn-world-tabs a[aria-current="page"] { color: #fff; background: var(--color-brand); border-color: var(--color-brand); }
 .learn-world-tabs a[data-upcoming]:not([aria-current]) { color: #687280; background: #ffffff99; }
 .learn-world-tabs a:focus-visible { outline-offset: -2px; }
-.learn-world-note {
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px;
-  margin-top: 10px; padding: 6px 12px; border-radius: 12px; background: #fff;
-  border: 1px solid var(--color-line); color: #475569; font-size: 13px; text-align: center;
-}
 .learn-world-note[data-structure] { border: 1px dashed #94a3b8; }
 
 .learn-chapter { position: relative; padding: 14px 0 10px; scroll-margin-top: 130px; }

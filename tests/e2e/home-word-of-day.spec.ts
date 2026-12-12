@@ -32,13 +32,15 @@ test("daily word matches the detail example and is shared across locales and vie
     try {
       const localized = await other.newPage();
       for (const [locale, gloss] of [
-        ["en", stored.meaningEn.find((value) => value.trim()) ?? "No English definition is available."],
-        ["zh", "暂无中文释义。"],
+        ["en", stored.meaningEn.find((value) => value.trim()) ?? null],
+        ["zh", null],
       ] as const) {
         await other.addCookies([{ url: baseURL!, name: "locale", value: locale }]);
         await localized.goto("/");
         await expect(localized.getByTestId("home-daily-word-link")).toHaveAttribute("data-word-id", id);
-        await expect(localized.getByTestId("home-daily-word-gloss")).toHaveText(gloss);
+        // No gloss in this locale, no gloss line (no empty-state note).
+        if (gloss) await expect(localized.getByTestId("home-daily-word-gloss")).toHaveText(gloss);
+        else await expect(localized.getByTestId("home-daily-word-gloss")).toHaveCount(0);
         await expect(localized.getByTestId("home-daily-word-example")).toHaveAttribute("data-example-id", exampleId);
       }
     } finally {
