@@ -224,7 +224,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const answered = sec.items.filter((i) => (answers[i.number] ?? "").trim()).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white text-ink" data-testid="exam-room">
+    <div className="fixed inset-0 z-50 flex flex-col bg-page text-ink" data-testid="exam-room">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-white px-4 py-2 text-ink">
         <div className="font-bold"><span className="hanzi">汉语水平考试</span> HSK {exam.level} <span className="text-xs font-normal opacity-80">({exam.standard} · {t("mock")})</span></div>
         <div className="text-sm opacity-90">{t("candidate")}: {candidate}</div>

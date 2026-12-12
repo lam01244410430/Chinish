@@ -201,7 +201,7 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white text-ink" data-testid="exam-room">
+    <div className="fixed inset-0 z-50 flex flex-col bg-page text-ink" data-testid="exam-room">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-white px-4 py-2 text-ink">
         <div className="hanzi font-bold">{info.title}</div>
         <div className="text-sm opacity-90">{t("candidate")}: {candidate}</div>

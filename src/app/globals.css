@@ -9,8 +9,9 @@
   --color-jade-soft: #e3f7f1;
   --color-gold: #f5b301;
   --color-ink: #1d2433;
-  --color-muted: #667085;
+  --color-muted: #606a7f;
   --color-line: #e4e7ec;
+  --color-page: #e9ebee;
   --color-paper: #f7f8fa;
   --font-hanzi: var(--font-noto-sc), "Chinish Han Ext", "PingFang SC", "Microsoft YaHei", "Heiti SC", sans-serif;
   --animate-pop: pop 0.25s ease-out;
@@ -34,7 +35,7 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-body { background: #fff; color: var(--color-ink); }
+body { background: var(--color-page); color: var(--color-ink); }
 
 /* Dictionary routes mark their wrapper; a body-level :has() also reaches header/footer, which sit outside <main>. */
 .site-main, .site-container { max-width: 64rem; }
@@ -361,7 +362,6 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 }
 
 /* Learn map */
-body:has(main > .learn-map) { background: var(--color-paper); }
 body:has(main > .learn-map) > footer { display: none; }
 
 .learn-map { width: min(560px, 100%); margin-inline: auto; padding: 4px 0 24px; }
