@@ -174,7 +174,7 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
   );
 }
 
-function ExampleDisclosure({ examples, word, locale, glossRow, glossLanguage, description, definition, wordLinks, emptyLabel }: {
+function ExampleDisclosure({ examples, word, locale, glossRow, glossLanguage, description, definition, wordLinks }: {
   examples: ExampleDTO[];
   word: Detail;
   locale: string;
@@ -183,7 +183,6 @@ function ExampleDisclosure({ examples, word, locale, glossRow, glossLanguage, de
   description?: string;
   definition?: string | null;
   wordLinks?: ReactNode;
-  emptyLabel?: string;
 }) {
   const t = useTranslations("dictionaryWordUx");
   const wordText = useTranslations("word");
@@ -217,7 +216,6 @@ function ExampleDisclosure({ examples, word, locale, glossRow, glossLanguage, de
       {description && <span id={`${id}-description`} className="sr-only">{description}</span>}
       {definition && <p lang="zh-Hans" className="wrap-anywhere">{definition}</p>}
       {first && <ExampleBlock example={first} word={word} locale={locale} />}
-      {emptyLabel && <p className="text-sm text-muted">{emptyLabel}</p>}
       {!glossRow && extra.length > 0 && toggle(styles.pill, t("showExamples"))}
       {(glossRow || extra.length > 0) && (
         <div id={id} hidden={!open}>
@@ -227,7 +225,6 @@ function ExampleDisclosure({ examples, word, locale, glossRow, glossLanguage, de
                 <div key={example.id} className={styles.reveal}><ExampleBlock example={example} word={word} locale={locale} /></div>
               ))}
               {wordLinks}
-              {extra.length === 0 && !wordLinks && <p className="text-sm text-muted">{t("noExpandedContent")}</p>}
               {extra.length > 1 && (
                 <button type="button" data-example-more className={styles.pill} aria-disabled={remaining === 0} onClick={(event) => {
                   event.currentTarget.focus();
@@ -500,8 +497,15 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     if (group) group.senses.push(sense);
     else senseGroups.push({ pos: sense.pos, senses: [sense] });
   }
-  const inferredWordPos = word.senses.every((sense) => sense.pos === null)
-    ? [...new Set(word.pos.map(normalizeWordPos).filter(Boolean))]
+  const normalizedWordPos = [...new Set(word.pos.map(normalizeWordPos).filter(Boolean))];
+  const allSensesPosless = word.senses.every((sense) => sense.pos === null);
+  // Label meanings by word class whenever the class is known: all senses
+  // posless takes the word POS as before, and a single known word class
+  // also claims the posless senses / legacy meanings instead of leaving
+  // them under the generic "Nghĩa" heading. No class data, no label is
+  // invented — the generic heading stays.
+  const inferredWordPos = allSensesPosless || normalizedWordPos.length === 1
+    ? normalizedWordPos
     : [];
   const inferredWordPosGroup = inferredWordPos.length > 0
     ? {
@@ -511,8 +515,20 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         : {}),
     }
     : null;
-  if (visibleSenses.length > 0 && inferredWordPosGroup) {
+  if (visibleSenses.length > 0 && inferredWordPosGroup && allSensesPosless) {
     senseGroups.splice(0, senseGroups.length, { ...inferredWordPosGroup, senses: visibleSenses });
+  } else if (normalizedWordPos.length === 1) {
+    const poslessGroup = senseGroups.find((group) => group.pos === null);
+    if (poslessGroup) {
+      const classGroup = senseGroups.find((group) => group.pos === normalizedWordPos[0]);
+      if (classGroup) {
+        classGroup.senses = [...classGroup.senses, ...poslessGroup.senses]
+          .sort((a, b) => a.ordinal - b.ordinal);
+        senseGroups.splice(senseGroups.indexOf(poslessGroup), 1);
+      } else {
+        poslessGroup.pos = normalizedWordPos[0]!;
+      }
+    }
   }
   senseGroups.sort((a, b) => {
     const aKnown = a.pos !== null && tDictionary.has(`pos.${posTranslationKey(a.pos)}`);
@@ -549,11 +565,14 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       ? posSectionId(legacyPosGroup.pos)
       : null;
   const untitledMeaningsId = firstMeaningTargetId ? "meanings-extra" : "meanings";
-  const hasUnlabeledMeaningsCard = unassignedSenseGroups.length > 0
-    || (!posSenseGroups.length && !legacyPosGroup)
-    || (legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup);
+  // Legacy meanings join the single known class card; with several class
+  // cards they stay unassigned rather than risk a wrong class label.
+  const legacyInInferredGroup = legacyMeanings.length > 0 && !legacyPosGroup
+    && inferredSenseGroup !== undefined && posSenseGroups.length === 1;
   const untitledMeaningsCount = unassignedSenseGroups.reduce((count, group) => count + group.senses.length, 0)
-    + (legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup ? legacyMeanings.length : 0);
+    + (legacyMeanings.length > 0 && !legacyPosGroup && !legacyInInferredGroup ? legacyMeanings.length : 0);
+  // No meanings at all: no card, no note — the component is omitted.
+  const hasUnlabeledMeaningsCard = untitledMeaningsCount > 0;
   const legacyMeaningRefs = legacyMeanings.map((text, index) => ({ key: `legacy-${index}`, text }));
   const senseMeaningRefs = (senses: WordSenseDetail[]) => senses.flatMap((sense) => {
     const text = dictionaryGloss(locale, sense.meaningEn, sense.meaningVi);
@@ -562,11 +581,11 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const visibleMeaningRefs = [
     ...posSenseGroups.flatMap((group) => [
       ...senseMeaningRefs(group.senses),
-      ...(group === inferredSenseGroup && legacyMeanings.length > 0 && !legacyPosGroup ? legacyMeaningRefs : []),
+      ...(group === inferredSenseGroup && legacyInInferredGroup ? legacyMeaningRefs : []),
     ]),
     ...(legacyPosGroup ? legacyMeaningRefs : []),
     ...unassignedSenseGroups.flatMap((group) => senseMeaningRefs(group.senses)),
-    ...(legacyMeanings.length > 0 && !legacyPosGroup && !inferredSenseGroup ? legacyMeaningRefs : []),
+    ...(legacyMeanings.length > 0 && !legacyPosGroup && !legacyInInferredGroup ? legacyMeaningRefs : []),
   ];
   const assignedExamples = assignExamplesToMeanings(
     showQinqieGroup ? [] : unassignedExamples.filter((example) => isTatoebaSource(example.source)),
@@ -608,7 +627,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const groupedExamplesTarget = (showQinqieGroup || showRuanGroup) ? firstMeaningTargetId : null;
   const remainingEntries: WordTocEntry[] = [
     ...(hasUnlabeledMeaningsCard ? [{ key: untitledMeaningsId, targetId: untitledMeaningsId, label: t("meanings") }] : []),
-    ...(word.examples.length === 0 || showQinqieGroup
+    ...(showQinqieGroup
       ? [{ key: "examples", targetId: groupedExamplesTarget ?? "examples", label: t("examples") }]
       : []),
     ...(compounds.length ? [{ key: "compounds", targetId: "compounds", label: t("compounds") }] : []),
@@ -675,7 +694,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         : "nhà nước nhỏ thời Thương"
       : gloss;
     return (
-      <li key={key} id={wordLevelGroup || (compactSurname && index === 0) ? "examples" : undefined}>
+      <li key={key} id={wordLevelGroup || (compactSurname && index === 0) ? "examples" : undefined} className="border-l-2 border-line pl-4">
         <div role={wordLevelGroup ? "group" : undefined} aria-label={wordLevelGroup ? `${t("examples")} · ${ux("wordLevelContent")}` : undefined}>
           <ExampleDisclosure
             examples={examples}
@@ -692,7 +711,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             }
             description={description}
             definition={sense?.definitionZh}
-            emptyLabel={compactSurname ? ux("noExamples") : undefined}
             wordLinks={wordLinks}
           />
         </div>
@@ -711,8 +729,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       </ol>
     </>
   );
+  // No gloss in this locale is not announced; zh still shows the pinyin.
   const renderNoMeanings = () => meaningLanguage
-    ? <p className="text-sm text-muted">{t("noMeanings")}</p>
+    ? null
     : <p lang="zh-Latn" className={styles.gloss}><TonePinyin text={word.pinyin} /></p>;
 
   useEffect(() => {
@@ -1098,9 +1117,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           )}
         </section>
 
-        {posSenseGroups.map((group, index) => {
+        {posSenseGroups.map((group) => {
           const id = posSectionId(group.pos);
-          const includesLegacyMeanings = group === inferredSenseGroup && legacyMeanings.length > 0 && !legacyPosGroup;
+          const includesLegacyMeanings = group === inferredSenseGroup && legacyInInferredGroup;
           return (
             <section key={id} id={id} tabIndex={-1} className={`word-meanings-card ${detailCard}`}>
               <SectionHeading
@@ -1112,8 +1131,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 action={browseLinksForPos(group === inferredSenseGroup ? inferredWordPos : [group.pos])}
                 anchorIds={[...(id === firstMeaningTargetId ? ["meanings"] : []), ...posAliasIds(id)]}
               />
-              <div id={`${id}-content`} hidden={isCollapsed(id)} className="ml-1 border-l-2 border-line pl-4">
-                {!hasMeanings && !hasUnlabeledMeaningsCard && index === 0 && <p className="text-sm text-muted">{t("noMeanings")}</p>}
+              <div id={`${id}-content`} hidden={isCollapsed(id)}>
                 {renderSenseGroup(group, includesLegacyMeanings)}
               </div>
             </section>
@@ -1134,7 +1152,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 ...posAliasIds(posSectionId(legacyPosGroup.pos)),
               ]}
             />
-            <div id={`${posSectionId(legacyPosGroup.pos)}-content`} hidden={isCollapsed(posSectionId(legacyPosGroup.pos))} className="ml-1 border-l-2 border-line pl-4">
+            <div id={`${posSectionId(legacyPosGroup.pos)}-content`} hidden={isCollapsed(posSectionId(legacyPosGroup.pos))}>
               {renderSenseGroup({ pos: null, senses: [] }, true)}
             </div>
           </section>
@@ -1143,16 +1161,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         {hasUnlabeledMeaningsCard && (
           <section id={untitledMeaningsId} tabIndex={-1} className={`word-meanings-card ${detailCard}`} aria-label={t("meanings")}>
             <SectionHeading id={untitledMeaningsId} label={t("meanings")} count={untitledMeaningsCount} expanded={!isCollapsed(untitledMeaningsId)} onToggle={() => toggleSection(untitledMeaningsId)} />
-            <div id={`${untitledMeaningsId}-content`} hidden={isCollapsed(untitledMeaningsId)} className="ml-1 border-l-2 border-line pl-4">
+            <div id={`${untitledMeaningsId}-content`} hidden={isCollapsed(untitledMeaningsId)}>
               {!hasMeanings && (meaningLanguage || unassignedSenseGroups.length === 0) && renderNoMeanings()}
-              {renderSenseGroup({ pos: null, senses: unassignedSenseGroups.flatMap(({ senses }) => senses) }, !legacyPosGroup && !inferredSenseGroup)}
+              {renderSenseGroup({ pos: null, senses: unassignedSenseGroups.flatMap(({ senses }) => senses) }, !legacyPosGroup && !legacyInInferredGroup)}
             </div>
-          </section>
-        )}
-
-        {word.examples.length === 0 && !showRuanGroup && (
-          <section id="examples" tabIndex={-1} className="px-4 text-sm text-muted sm:px-5" aria-label={t("examples")}>
-            <p>{ux("noExamples")}</p>
           </section>
         )}
 
@@ -1211,7 +1223,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         {tree && (
           <div className="min-w-0 border-t border-line pt-3">
             <div className="flex min-w-0 items-center gap-2">
-              <p data-testid="hanzi-tree-radicals" className={styles.radicals}>
+              {radicals.length > 0 && <p data-testid="hanzi-tree-radicals" className={styles.radicals}>
                 <span className="text-muted">{t("radicals")}:</span>{" "}
                 {radicals.map((radical, index) => (
                   <span key={`${radical.char}-${index}`} className="whitespace-nowrap">
@@ -1220,7 +1232,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                     {index < radicals.length - 1 ? ", " : ""}
                   </span>
                 ))}
-              </p>
+              </p>}
               <button
                 type="button"
                 className="btn btn-ghost h-9 min-h-9 w-9 shrink-0 !gap-0 !rounded-full !p-0"

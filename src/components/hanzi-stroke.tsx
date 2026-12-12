@@ -125,8 +125,7 @@ export function HanziStroke({ char, size = 160, autoAnimate = false, showMetadat
           </svg>}
           {state === "missing" && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/90 p-2 text-center">
-              {!detail && <span className="hanzi text-5xl">{char}</span>}
-              <span className="text-xs text-muted">{t("noStroke")}</span>
+              <span className="hanzi text-5xl">{char}</span>
             </div>
           )}
         </div>

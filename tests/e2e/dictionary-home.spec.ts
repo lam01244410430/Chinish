@@ -593,8 +593,9 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
       withinTwo(box.height, b.pill.height);
       withinTwo(box.x, b.pill.x);
       withinTwo(box.y + await page.evaluate(() => scrollY), b.pill.y);
-      await expect(pill).toHaveCSS("box-shadow", "none");
-      await expect(pill).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      await expect(pill).toHaveCSS("border-top-width", "1px");
+      await expect(pill).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      expect(await pill.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
       await pill.screenshot({ path: testInfo.outputPath(`search-${state}.png`) });
     }
   });

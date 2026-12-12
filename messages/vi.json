@@ -72,7 +72,6 @@
     "strokes": "Cách viết",
     "animate": "Xem nét",
     "practice": "Luyện viết",
-    "noStroke": "Chưa có dữ liệu nét cho chữ này.",
     "practiceHint": "Vẽ từng nét theo đúng thứ tự.",
     "practiceDone": "Viết đúng! Sai {n} nét.",
     "related": "Từ liên quan", "alternates": "Cách đọc khác", "sameSpelling": "Dạng chữ khác",
@@ -100,7 +99,6 @@
     "copied": "Đã copy",
     "copyError": "Không copy được. Hãy chọn chữ để copy.",
     "simplified": "Giản thể",
-    "noExamples": "Chưa có ví dụ",
     "strokeCount": "{n} nét",
     "meanings": "Nghĩa",
     "examples": "Ví dụ",
@@ -108,7 +106,6 @@
     "antonyms": "Từ trái nghĩa",
     "characters": "Chữ Hán",
     "usageNotes": "Cách dùng",
-    "noMeanings": "Chưa có nghĩa.",
     "legacyMeanings": "Nghĩa gốc",
     "contributions": "Đóng góp",
     "jumpTo": "Chuyển tới mục"
@@ -389,7 +386,6 @@
   "contributions": {
     "title": "Đóng góp cộng đồng",
     "communityNote": "Nội dung cộng đồng được duyệt bởi quản trị viên trước khi hiển thị.",
-    "empty": "Chưa có đóng góp nào được duyệt.",
     "loadOlder": "Xem thêm",
     "byline": "Người đóng góp Chinish",
     "anonymous": "Ẩn danh",
@@ -576,10 +572,8 @@
     "strokeCount": "Số nét",
     "playStrokes": "Xem nét",
     "practiceStrokes": "Luyện viết",
-    "noExamples": "Chưa có ví dụ",
     "showExamples": "Xem ví dụ",
     "moreExamples": "Xem thêm {count} ví dụ",
-    "noExpandedContent": "Chưa có nội dung mở rộng",
     "wordLevelContent": "Nội dung chung của từ",
     "reportError": "Báo lỗi",
     "reportErrorUnavailable": "Tính năng báo lỗi chưa khả dụng."

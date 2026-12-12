@@ -213,31 +213,12 @@ async function expectFrameless(field: Locator) {
   expect(visibleBorder).toBe(false);
 }
 
-async function expectFocusMarker(pill: Locator, forcedColors: boolean) {
-  const marker = await pill.evaluate((element) => {
-    const query = element.querySelector("input[type=search]")!;
-    const frame = getComputedStyle(element);
-    const marker = getComputedStyle(element, "::after");
-    const textStart = query.getBoundingClientRect().left + parseFloat(getComputedStyle(query).paddingLeft);
-    const markerEdge = element.getBoundingClientRect().left + parseFloat(frame.borderLeftWidth)
-      + parseFloat(marker.left) + parseFloat(marker.width);
-    return {
-      focusVisible: query.matches(":focus-visible"),
-      content: marker.content,
-      width: marker.width,
-      height: marker.height,
-      color: marker.backgroundColor,
-      surface: frame.backgroundColor,
-      textGap: textStart - markerEdge,
-    };
-  });
-
-  expect(marker).toMatchObject({ focusVisible: true, content: '""', width: "2px", height: "18px" });
-  expect(marker.textGap).toBeGreaterThanOrEqual(0);
-  expect(marker.textGap).toBeLessThanOrEqual(4);
-  expect(marker.color).not.toBe("rgba(0, 0, 0, 0)");
-  expect(marker.color).not.toBe(marker.surface);
-  if (!forcedColors) expect(marker.color).toBe("rgb(179, 37, 44)");
+// The search pill always carries its thin frame line, focused or not, and
+// clicking into it shows no vertical marker.
+async function expectThinFrame(pill: Locator) {
+  await expect(pill).toHaveCSS("border-top-width", "1px");
+  await expect(pill).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  expect(await pill.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
 }
 
 for (const { width, height } of [
@@ -249,7 +230,7 @@ for (const { width, height } of [
     test.use({ viewport: { width, height }, hasTouch: width === 390 });
 
     for (const surface of ["home", "detail"] as const) {
-      test(`${surface} search stays frameless and stable while typing`, async ({ page }) => {
+      test(`${surface} search keeps its thin frame and stays stable while typing`, async ({ page }) => {
         const home = surface === "home";
         await page.goto(home ? "/" : wordDetail);
         await page.evaluate(() => document.fonts.ready);
@@ -283,7 +264,7 @@ for (const { width, height } of [
           await expect(form).toHaveAttribute("data-search-surface", "word-detail");
           const canvas = (await page.locator("[data-word-detail]").boundingBox())!;
           expect(Math.abs(formBox.width - canvas.width * (width >= 1200 ? 0.533 : 1))).toBeLessThanOrEqual(2);
-          await expectFrameless(pill);
+          await expectThinFrame(pill);
         }
         const expectedHeight = home
           ? (width < 1200 ? 44 : Math.min(64, Math.max(52, width * 0.03333)))
@@ -294,9 +275,8 @@ for (const { width, height } of [
           await expect(input).toBeFocused();
           await expect(input).toHaveValue(value);
           await expect(clear).toHaveCount(value.length ? 1 : 0);
-          await expectFrameless(pill);
+          await expectThinFrame(pill);
           await expectFrameless(input);
-          await expectFocusMarker(pill, false);
           expect(await form.boundingBox()).toEqual(formBox);
           expect(await pill.boundingBox()).toEqual(pillBox);
           expect(await input.boundingBox()).toMatchObject({ x, y, height: inputHeight });
@@ -337,7 +317,7 @@ for (const { path, surface } of [
   { path: "/", surface: "home" },
   { path: wordDetail, surface: "detail" },
 ]) {
-  test(`${surface} search marker survives forced colors`, async ({ page }) => {
+  test(`${surface} search frame survives forced colors`, async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await page.goto(path);
     const form = page.locator(`form[data-search-variant="${surface}"]`);
@@ -348,9 +328,8 @@ for (const { path, surface } of [
     await expect(input).toBeFocused();
     for (const value of ["", "你好"]) {
       await input.fill(value);
-      await expectFrameless(pill);
+      await expectThinFrame(pill);
       await expectFrameless(input);
-      await expectFocusMarker(pill, true);
     }
   });
 }

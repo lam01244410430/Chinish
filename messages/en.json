@@ -72,7 +72,6 @@
     "strokes": "How to write",
     "animate": "Animate",
     "practice": "Practice",
-    "noStroke": "No stroke data for this character.",
     "practiceHint": "Draw each stroke in order.",
     "practiceDone": "Done! {n} stroke mistakes.",
     "related": "Related words", "alternates": "Other readings", "sameSpelling": "Other written forms",
@@ -100,7 +99,6 @@
     "copied": "Copied",
     "copyError": "Could not copy. Select the text to copy it.",
     "simplified": "Simplified",
-    "noExamples": "No examples yet",
     "strokeCount": "{n} strokes",
     "meanings": "Meanings",
     "examples": "Examples",
@@ -108,7 +106,6 @@
     "antonyms": "Antonyms",
     "characters": "Characters",
     "usageNotes": "Usage notes",
-    "noMeanings": "No meanings yet.",
     "legacyMeanings": "Dictionary meanings",
     "contributions": "Contributions",
     "jumpTo": "Jump to section"
@@ -389,7 +386,6 @@
   "contributions": {
     "title": "Community contributions",
     "communityNote": "Community content is reviewed by a moderator before it appears.",
-    "empty": "No approved contributions yet.",
     "loadOlder": "Load older",
     "byline": "Chinish contributor",
     "anonymous": "Anonymous",
@@ -576,10 +572,8 @@
     "strokeCount": "Stroke count",
     "playStrokes": "View strokes",
     "practiceStrokes": "Practice writing",
-    "noExamples": "No examples yet",
     "showExamples": "Show examples",
     "moreExamples": "Show {count} more examples",
-    "noExpandedContent": "No additional content yet",
     "wordLevelContent": "About this word",
     "reportError": "Report an error",
     "reportErrorUnavailable": "Error reporting is currently unavailable."
