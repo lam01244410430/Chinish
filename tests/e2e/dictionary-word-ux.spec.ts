@@ -23,7 +23,7 @@ for (const width of [1920, 1440, 390]) {
     const meaning = page.locator("#pos-noun").filter({ hasText: "số phận; định mệnh" });
     await expect(meaning).toBeVisible();
     await expect(meaning.locator("ol > li")).toHaveCount(1);
-    const row = meaning.getByRole("button", { name: "1. số phận; định mệnh", exact: true });
+    const row = meaning.locator("[data-meaning-gloss]");
     for (const text of ["1.", "số phận; định mệnh"]) {
       const gloss = row.getByText(text, { exact: true });
       await expect(gloss).toHaveCSS("font-size", { 1920: "24px", 1440: "19px", 390: "18px" }[width]!);
@@ -94,9 +94,8 @@ for (const width of [1920, 1440, 390]) {
     const reading = compounds.locator('[lang="zh-Latn"]').first();
     await expect(reading).toHaveText("zhèn yā fǎn gé mìng yùn dòng");
     expect(await reading.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
-    await row.click();
-    await expect(row).toBeFocused();
-    await expect(row).toHaveAttribute("aria-expanded", "true");
+    // Meaning content is never gated behind a toggle or lock.
+    await expect(meaning.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
     await expect(meaning.getByText("Nội dung chung của từ")).toBeVisible();
     await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Danh mục từ", { exact: true })).toHaveCount(0);
@@ -137,58 +136,33 @@ test("shares the resolved word and records its lookup locally", async ({ page })
   expect(state.recent).toEqual([expect.objectContaining({ wordId: fateId, hanzi: "命运" })]);
 });
 
-test("VI 亲切 shows one gloss group and progressively reveals its three sourced word examples", async ({ page }) => {
+test("VI 亲切 shows one gloss group with all three sourced word examples visible", async ({ page }) => {
   await page.goto(`/dictionary/${qinqieId}#examples`);
   await expect(page.locator("#vocabulary")).toContainText("HSK 3");
   const card = page.locator("#pos-adjective");
   const group = card.getByRole("group", { name: "Ví dụ · Nội dung chung của từ" });
-  const row = group.getByRole("button", { name: "1. thân thiện; ấm áp; gần gũi; quen thuộc", exact: true });
   const examples = page.locator("[data-example-id]");
   const ids = ["432901", "810108", "832082"].map((id) => `tatoeba-${id}-${qinqieId}`);
   await expect(card.locator("ol > li")).toHaveCount(1);
   await expect(page.locator("#examples")).toHaveCount(1);
   await expect(card.locator('p[lang="zh-Hans"]:not(.example-sentence)')).toHaveCount(0);
-  await expect(row).toHaveAttribute("aria-expanded", "false");
-  expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const controls = (await row.getAttribute("aria-controls"))!;
-  const panel = page.locator(`[id="${controls}"]`);
-  await expect(panel).toBeHidden();
-  await expect(examples).toHaveCount(1);
-  await expect(examples.first().locator("p")).toHaveText([
+  // Numbered gloss line; child lines under the vertical line below the number.
+  await expect(group.locator("[data-meaning-gloss]")).toHaveText("1. thân thiện; ấm áp; gần gũi; quen thuộc");
+  await expect(group.locator("[data-meaning-children]")).toBeVisible();
+  await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
+  // All examples render immediately, in source order, each with its 3 lines.
+  await expect(examples).toHaveCount(3);
+  await expect(examples.nth(0).locator("p")).toHaveText([
     "她对我们很亲切。", "Tā duì wǒmen hěn qīnqiè.", "Nó rất thân thiết với chúng tôi.",
   ]);
   await expect(examples.first().getByTestId("example-word-highlight")).toHaveText("亲切");
-  await expect(row.locator("button, [data-example-id]")).toHaveCount(0);
-
-  await row.press("Enter");
-  await expect(row).toBeFocused();
-  await expect(row).toHaveAttribute("aria-expanded", "true");
-  await expect(panel).toBeVisible();
-  await expect(examples).toHaveCount(2);
   await expect(examples.nth(1).locator("p")).toHaveText([
     "那个老人非常 亲切。", "Nàge lǎorén fēicháng qīnqiè.", "Ông già đó rất nhiệt tình.",
   ]);
-  const more = group.getByRole("button", { name: "Xem thêm 1 ví dụ", exact: true });
-  await more.click();
-  const complete = group.locator("[data-example-more]");
-  await expect(complete).toBeDisabled();
-  await expect(complete).toBeFocused();
   await expect(examples.nth(2).locator("p")).toHaveText([
     "她对大家都很亲切。", "Tā duì dàjiā dōu hěn qīnqiè.", "Đối với mọi người, nó đều rất thân thiết.",
   ]);
   const exampleIds = () => examples.evaluateAll((rows) => rows.map((example) => example.getAttribute("data-example-id")));
-  expect(await exampleIds()).toEqual(ids);
-
-  await row.press("Space");
-  await expect(row).toBeFocused();
-  await expect(row).toHaveAttribute("aria-expanded", "false");
-  await expect(row).toHaveAttribute("aria-controls", controls);
-  await expect(panel).toBeHidden();
-  await expect(examples).toHaveCount(1);
-  await row.click();
-  await expect(row).toBeFocused();
-  await expect(row).toHaveAttribute("aria-expanded", "true");
-  await expect(examples).toHaveCount(3);
   expect(await exampleIds()).toEqual(ids);
 });
 
@@ -201,14 +175,10 @@ test("English and Chinese retain standalone 亲切 examples and locale omissions
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const standalone = page.locator("section#examples");
     const examples = standalone.locator("[data-example-id]");
-    await expect(examples).toHaveCount(1);
-    await expect(examples.first().locator(".example-translation")).toHaveCount(0);
-    const toggle = standalone.getByRole("button", { name: locale === "en" ? "Show examples" : "查看例句", exact: true });
-    await toggle.click();
-    await expect(toggle).toBeFocused();
-    await expect(examples).toHaveCount(2);
-    await standalone.locator("[data-example-more]").click();
+    // All examples visible immediately; nothing gated behind a toggle.
     await expect(examples).toHaveCount(3);
+    await expect(standalone.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
+    await expect(examples.first().locator(".example-translation")).toHaveCount(0);
     await expect(examples.locator('p[lang="vi"]')).toHaveCount(0);
     if (locale === "zh") await expect(examples.locator(".example-translation")).toHaveCount(0);
     else {
@@ -227,10 +197,10 @@ test("阮 surname shows two compact sourced glosses and keeps the homograph sepa
   const card = page.locator("#pos-noun");
   await expect(card.getByRole("heading")).toContainText("Danh từ");
   await expect(card.getByRole("link", { name: /Xem tất cả/ })).toHaveCount(0);
-  await expect(card.getByRole("button", { name: "1. họ Nguyễn", exact: true })).toBeVisible();
-  const second = card.getByRole("button", { name: "2. nhà nước nhỏ thời Thương", exact: true });
+  await expect(card.locator("[data-meaning-gloss]").nth(0)).toHaveText("1. họ Nguyễn");
+  const second = card.locator("[data-meaning-gloss]").nth(1);
+  await expect(second).toHaveText("2. nhà nước nhỏ thời Thương");
   const source = "nhà nước nhỏ trong thời Thương (1600-1046 TCN) nằm ở phía đông nam tỉnh Cam Túc ngày nay";
-  await expect(second).toHaveAccessibleDescription(source);
   await expect(second).toHaveAttribute("title", source);
   await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
   await expect(page.locator("#examples")).toHaveCount(1);
@@ -360,12 +330,12 @@ test("exemplar display guards preserve literal glosses if the source rows change
     try {
       await db.word.update({ where: { id }, data: { meaningVi: changed } });
       await page.goto(`/dictionary/${id}`);
-      const rows = page.locator(".word-meanings-card [data-example-toggle]");
+      const rows = page.locator(".word-meanings-card [data-meaning-gloss]");
       await expect(rows).toHaveText(changed.map((gloss, index) => `${index + 1}. ${gloss}`));
       if (id === qinqieId) {
         await expect(page.locator("#pos-adjective [data-example-id]")).toHaveCount(0);
-        await expect(page.locator("section#examples [data-example-id]")).toHaveCount(1);
-        await expect(page.locator("section#examples [data-example-toggle]")).toBeVisible();
+        await expect(page.locator("section#examples [data-example-id]")).toHaveCount(3);
+        await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
       } else {
         await expect(page.locator("#pos-noun")).toHaveCount(0);
         await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);

@@ -51,6 +51,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Vertical line directly under the meaning number, spanning its child
+   lines (Chinese definition + example lines). */
+.meaningChildren {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  margin-left: 0.35em;
+  border-left: 2px solid var(--color-line);
+  padding-left: 16px;
+}
+
 .hsk {
   padding: 6px 12px;
   background: var(--color-brand-soft);
@@ -103,26 +115,6 @@
   .actions { grid-row: 1; }
 }
 
-.meaningToggle {
-  display: flex;
-  width: 100%;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-radius: 8px;
-  text-align: start;
-}
-
-.disclosureChevron {
-  flex: none;
-  color: var(--color-muted);
-  transform: rotate(180deg);
-  transition: transform 0.2s ease-out;
-}
-
-[aria-expanded="true"] > .disclosureChevron { transform: rotate(-90deg); }
-
 .pill {
   display: inline-flex;
   min-height: 36px;
@@ -145,7 +137,6 @@
   color: var(--color-brand-dark);
 }
 
-.meaningToggle:focus-visible,
 .pill:focus-visible,
 .actions button:focus-visible {
   outline: 2px solid var(--color-brand);
@@ -232,15 +223,6 @@
   color: white;
 }
 
-.reveal {
-  animation: reveal 0.25s ease-out;
-}
-
-@keyframes reveal {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @starting-style {
   .grid [id$="-content"]:not([hidden]) {
     opacity: 0;
@@ -298,9 +280,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal { animation: none; }
   .grid [id$="-content"],
-  .disclosureChevron,
   .pill,
   .actions button { transition: none; }
   .pill:active,
