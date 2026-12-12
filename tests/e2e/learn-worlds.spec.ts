@@ -152,6 +152,24 @@ test("scrub reverses and motion off clears the animation while chapter dots stil
   const first = page.locator(".learn-chapter-inner").first();
   const boundary = page.locator("[data-chapter='2']");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await page.evaluate(() => scrollTo(0, 0));
+  // The toggle can be on before ScrollTrigger applies the boundary opacity at the top.
+  await expect.poll(() => first.evaluate((chapter) =>
+    chapter.style.getPropertyValue("--exit-opacity"))).not.toBe("");
+
+  let previousSample: { opacity: string; time: number } | undefined;
+  await expect.poll(async () => {
+    const sample = await first.evaluate((chapter) => ({
+      opacity: getComputedStyle(chapter).opacity,
+      time: performance.now(),
+    }));
+    const stable = previousSample !== undefined
+      && sample.opacity === previousSample.opacity
+      && sample.time - previousSample.time >= 200;
+    previousSample = sample;
+    return stable;
+  }, { intervals: [250] }).toBe(true);
+
   const midpoint = await boundary.evaluate((chapter) => chapter.getBoundingClientRect().top + scrollY - innerHeight / 2);
   const start = await first.evaluate((chapter) => Number(getComputedStyle(chapter).opacity));
   await page.evaluate((y) => scrollTo(0, y), midpoint);
