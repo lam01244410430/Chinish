@@ -158,7 +158,7 @@ test("contributions: pending is private, approval goes public, reject and hide n
   // The observer cannot see the pending comment.
   await observer.goto(wordUrl);
   await expect(observer.getByText('<b>không in đậm</b> & "quotes"')).toHaveCount(0);
-  await expect(observer.getByText("Chưa có đóng góp nào được duyệt.")).toBeVisible();
+  await expect(observer.getByText("Chưa có đóng góp nào được duyệt.")).toHaveCount(0);
   const html = await observer.content();
   expect(html).not.toContain(authorEmail);
   expect(html).not.toContain(authorId);

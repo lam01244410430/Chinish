@@ -11,8 +11,8 @@ const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 // Right column "Chuỗi tra từ": live streak from the local day-keys store
 // (useDictionaryStreak), week row Monday–Sunday, and the next-milestone
-// progress. Empty history is an honest empty state with an unlit flame; no
-// server snapshot, no sample streak.
+// progress. Empty history shows the unlit flame and week row only, no
+// empty-state message; no server snapshot, no sample streak.
 export function HomeStreak() {
   const t = useTranslations("dictionaryHome");
   const streak = useDictionaryStreak();
@@ -22,11 +22,9 @@ export function HomeStreak() {
   // complete week.
   const isWeekComplete = week.length === 7 && week.every((day) => day.lit);
 
-  let message: string;
-  let messageClass = styles.streakMessage;
+  let message: string | null = null;
   if (!hasHistory) {
-    message = t("streakEmpty");
-    messageClass = `${styles.streakMessage} ${styles.streakMessageEmpty}`;
+    message = null;
   } else if (litToday && milestoneJustReached) {
     message = t("streakMilestone", { count });
   } else if (litToday) {
@@ -39,7 +37,7 @@ export function HomeStreak() {
     <section className={`${styles.streak} card p-4`} aria-labelledby="home-streak-title" data-testid="home-streak">
       <h2 id="home-streak-title" className={styles.cardTitle}>{t("streakTitle")}</h2>
       <div className={styles.streakTop}>
-        <p className={messageClass} role="status">{message}</p>
+        {message && <p className={styles.streakMessage} role="status">{message}</p>}
         <StreakFlame streak={streak} />
       </div>
       <ol className={styles.weekRow}>

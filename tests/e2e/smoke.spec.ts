@@ -50,7 +50,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.goto("/dictionary?q=zzzzqqqqxxxx&mode=results");
   await expect(page.getByTestId("search-empty")).toBeVisible();
   await page.goto("/dictionary?q=zzzzqqqqxxxx");
-  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toHaveCount(0);
 
   // Search from the landing page, open the word.
   await page.goto("/");
@@ -134,9 +134,9 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("lesson-quiz")).toHaveCount(0);
   await page.goto("/learn");
 
-  // A coming-soon world has a locked map and no lesson links.
+  // A not-yet-built world has a locked map, no lesson links, no note.
   await page.goto("/learn?level=7");
-  await expect(page.getByText("Sắp ra mắt")).toBeVisible();
+  await expect(page.getByText("Sắp ra mắt")).toHaveCount(0);
   await expect(nodes).toHaveCount(15);
   await expect(nodes.getByRole("link")).toHaveCount(0);
   await expect(page.getByTestId("learn-panda")).toHaveCount(0);

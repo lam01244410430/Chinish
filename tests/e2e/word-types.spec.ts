@@ -115,7 +115,7 @@ test("invalid type falls back to ordinary browse and only null-level entries ent
   await expect(page.getByRole("navigation", { name: "Danh mục từ điển" }).getByRole("link", { name: "Từ vựng" })).toHaveAttribute("aria-current", "true");
 
   await page.goto("/dictionary?type=unknown");
-  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toBeVisible();
+  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Danh mục từ điển" })).toBeVisible();
 
   await page.goto("/dictionary?q=%E9%A0%93%E7%84%B6&mode=results&type=adverb");

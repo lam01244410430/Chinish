@@ -40,6 +40,7 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
           {view.pinyinIncomplete && <p className="mt-2 text-xs font-semibold text-amber-800" role="status">{t("pinyinIncomplete")}</p>}
           {han && <div className="mt-4"><SpeakButton text={view.source} onPlaybackState={setPlaybackState} /></div>}
         </section>
+        {((targetLang && view.gloss) || (targetLang && google)) && (
         <section className="card min-w-0 p-5">
           <h2 className="mb-3 font-bold">{t("target")}</h2>
           {targetLang && view.gloss ? (
@@ -61,9 +62,7 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
                 ))}
               </p>
             </>
-          ) : (
-            <p className="text-sm text-muted" role="status">{t("unavailable")}</p>
-          )}
+          ) : null}
           {targetLang && google && (
             <div className="mt-4 border-t border-line pt-4">
               <p className="text-sm font-semibold text-muted">{t("googleTitle")}</p>
@@ -72,6 +71,7 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
             </div>
           )}
         </section>
+        )}
       </div>
       {view.hasKnownWords && (
         <section className="card min-w-0 p-5">

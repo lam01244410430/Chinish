@@ -159,7 +159,7 @@ async function seededContext(browser: Browser, motion?: "no-preference") {
   return ctx;
 }
 
-test("home landing: desktop layout, real HSK counts, exam medals, empty states", async ({ page }) => {
+test("home landing: desktop layout, real HSK counts, exam medals, no empty notes", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -180,9 +180,11 @@ test("home landing: desktop layout, real HSK counts, exam medals, empty states",
   const hsk = page.getByTestId("home-hsk-bands");
   await expect(hsk.getByRole("link", { name: "HSK 1 · 500 mục từ" })).toBeVisible();
   await expect(hsk.getByRole("link", { name: /HSK 7–9 · 5\.636 mục từ/ })).toBeVisible();
-  // Signed-out, no local history: honest empty states.
-  await expect(page.getByTestId("home-recents")).toContainText("Chưa có tra cứu gần đây");
-  await expect(page.getByTestId("home-streak")).toContainText("Tra từ đầu tiên để thắp lửa.");
+  // Signed-out, no local history: recents/history sections are omitted
+  // entirely and the streak card carries no empty-state message.
+  await expect(page.getByTestId("home-recents")).toHaveCount(0);
+  await expect(page.getByTestId("home-history-panel")).toHaveCount(0);
+  await expect(page.getByTestId("home-streak")).not.toContainText("Tra từ đầu tiên để thắp lửa.");
   // Exam board: the three opted-in fixture rows in ratio order, with real
   // fractions; the non-opted-in 57/60 and the unsubmitted attempt never show.
   const board = page.getByTestId("home-exam-board");
@@ -309,7 +311,7 @@ test("home landing: recent delete syncs to the history panel", async ({ browser 
   }
 });
 
-test("home landing: community menu, honest unavailable feedback, exam tabs", async ({ page }) => {
+test("home landing: community cards, exam tabs without empty notes", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -329,20 +331,15 @@ test("home landing: community menu, honest unavailable feedback, exam tabs", asy
   const first = community.locator("article").first();
   await expect(first).toContainText("Thích 1");
   await expect(first).toContainText("Bình luận 1");
-  // Open the ⋮ menu and screenshot it.
-  const menuButton = first.getByRole("button", { name: /Quản trị viên|Admin Chinish/ });
-  await menuButton.click();
-  await expect(page.getByRole("menuitem", { name: "Báo xấu" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Chặn" })).toBeVisible();
-  await page.screenshot({ path: "test-results/dictionary-home/menu-open.png" });
-  await page.getByRole("menuitem", { name: "Báo xấu" }).click();
-  await expect(first).toContainText("Tính năng báo xấu chưa khả dụng.");
-  await expect(page.getByRole("menuitem", { name: "Báo xấu" })).toHaveCount(0);
-  await expect(menuButton).toBeFocused();
-  // Exam tabs: non-HSK exams are honest empty states; HSK returns the rows.
+  // No ⋮ menu: report/block had no backend, so no dead menu ships.
+  await expect(first.getByRole("button", { name: /Quản trị viên|Admin Chinish/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  // Exam tabs: non-HSK exams show no rows and no empty-state note; HSK
+  // returns the rows.
   const board = page.getByTestId("home-exam-board");
   await board.getByRole("button", { name: "HSKK", exact: true }).click();
-  await expect(board).toContainText("Chưa có kết quả HSKK công khai.");
+  await expect(board).not.toContainText("Chưa có kết quả HSKK công khai.");
+  await expect(board.locator("li")).toHaveCount(0);
   await board.getByRole("button", { name: "HSK", exact: true }).click();
   await expect(board).toContainText("Thí sinh A");
   expect(errors).toEqual([]);
@@ -432,7 +429,8 @@ function measureHome(page: Page) {
   return page.evaluate(async (selectors) => {
     await document.fonts.ready;
     const boxes = Object.fromEntries(Object.entries(selectors).map(([name, selector]) => {
-      const element = document.querySelector(selector)!;
+      const element = document.querySelector(selector);
+      if (!element) return [name, null];
       const { x, y, width, height, bottom, right } = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       const columns = Array.from(element.children, (child) => {
@@ -456,7 +454,7 @@ function measureHome(page: Page) {
       columns: { x: number; width: number; right: number }[];
       padding: number; rowGap: number; tracks: string; border: number;
       maxWidth: string; scrollWidth: number; display: string; columnGap: string; state: string | null;
-    }>;
+    } | null>;
     return {
       viewport: innerWidth,
       clientWidth: document.documentElement.clientWidth,
@@ -485,85 +483,87 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
 
     expect(measured.scrollWidth).toBe(width);
     expect(measured.bodyScrollWidth).toBe(width);
-    for (const card of [b.saved, b.daily]) {
+    expect(b.recents).toBeNull();
+    expect(b.history).toBeNull();
+    for (const card of [b.saved!, b.daily!]) {
       expect(card.height).toBeGreaterThan(0);
       expect(card.scrollWidth).toBeLessThanOrEqual(card.width + 1);
     }
-    withinTwo(b.main.width, width);
-    withinTwo(b.main.scrollWidth, width);
-    expect(b.main.padding).toBe(desktop ? 0 : 16);
-    if (desktop) expect(b.main.maxWidth).toBe("none");
-    withinTwo(b.landing.width, landingWidth);
-    withinTwo(b.grid.width, landingWidth);
-    withinTwo(b.landing.x, (width - landingWidth) / 2);
-    withinTwo(b.grid.x, b.landing.x);
-    const tracks = b.grid.tracks.split(" ").map(parseFloat);
+    withinTwo(b.main!.width, width);
+    withinTwo(b.main!.scrollWidth, width);
+    expect(b.main!.padding).toBe(desktop ? 0 : 16);
+    if (desktop) expect(b.main!.maxWidth).toBe("none");
+    withinTwo(b.landing!.width, landingWidth);
+    withinTwo(b.grid!.width, landingWidth);
+    withinTwo(b.landing!.x, (width - landingWidth) / 2);
+    withinTwo(b.grid!.x, b.landing!.x);
+    const tracks = b.grid!.tracks.split(" ").map(parseFloat);
     expect(tracks).toHaveLength(desktop ? 3 : 1);
     withinTwo(tracks[0]!, desktop ? landingWidth * 0.25 : landingWidth);
     if (desktop) {
       withinTwo(tracks[1]!, utilityWidth);
       withinTwo(tracks[2]!, landingWidth * 0.25);
-      const [left, center, right] = b.grid.columns;
+      const [left, center, right] = b.grid!.columns;
       withinTwo(center!.x - left!.right, landingWidth * 0.01);
       withinTwo(right!.x - center!.right, landingWidth * 0.01);
-      b.grid.columns.forEach((column, i) => withinTwo(column.width, tracks[i]!));
-      withinTwo(b.streak.x, b.grid.x);
-      withinTwo(b.board.x, b.streak.x);
-      withinTwo(b.utilities.x, center!.x);
-      withinTwo(b.recents.x, right!.x);
-      withinTwo(b.hsk.x, b.recents.x);
-      withinTwo(b.banner.x, b.utilities.x);
-      withinTwo(b.banner.width, utilityWidth);
-      withinTwo(b.banner.y, b.streak.y);
-      withinTwo(b.banner.y, b.recents.y);
+      b.grid!.columns.forEach((column, i) => withinTwo(column.width, tracks[i]!));
+      withinTwo(b.streak!.x, b.grid!.x);
+      withinTwo(b.board!.x, b.streak!.x);
+      withinTwo(b.utilities!.x, center!.x);
+      // No local history in a fresh context: recents/history are omitted,
+      // so the right column tops at the HSK bands and community sits
+      // directly under utilities.
+      withinTwo(b.hsk!.x, right!.x);
+      withinTwo(b.banner!.x, b.utilities!.x);
+      withinTwo(b.banner!.width, utilityWidth);
+      withinTwo(b.banner!.y, b.streak!.y);
+      withinTwo(b.banner!.y, b.hsk!.y);
       const sectionGap = Math.max(40, Math.min(width * 0.02969, 57));
-      withinTwo(b.grid.y - b.form.bottom, sectionGap);
-      withinTwo(b.utilitySection.y - b.banner.bottom, sectionGap);
-      withinTwo(b.history.y - b.utilitySection.bottom, sectionGap);
-      withinTwo(b.community.y - b.history.bottom, sectionGap);
+      withinTwo(b.grid!.y - b.form!.bottom, sectionGap);
+      withinTwo(b.utilitySection!.y - b.banner!.bottom, sectionGap);
+      withinTwo(b.community!.y - b.utilitySection!.bottom, sectionGap);
       const rightGap = Math.max(16, Math.min(width * 0.01198, 23));
-      withinTwo(b.board.y - b.streak.bottom, rightGap);
-      withinTwo(b.hsk.y - b.recents.bottom, rightGap);
-      withinTwo(b.saved.y - b.hsk.bottom, rightGap);
-      withinTwo(b.daily.y - b.board.bottom, rightGap);
-      withinTwo(b.saved.x, b.right.x);
-      withinTwo(b.saved.width, b.right.width);
-      withinTwo(b.daily.x, b.left.x);
-      withinTwo(b.daily.width, b.left.width);
+      withinTwo(b.board!.y - b.streak!.bottom, rightGap);
+      withinTwo(b.saved!.y - b.hsk!.bottom, rightGap);
+      withinTwo(b.daily!.y - b.board!.bottom, rightGap);
+      withinTwo(b.saved!.x, b.right!.x);
+      withinTwo(b.saved!.width, b.right!.width);
+      withinTwo(b.daily!.x, b.left!.x);
+      withinTwo(b.daily!.width, b.left!.width);
     } else {
-      expect(b.grid.rowGap).toBe(16);
-      for (const column of [b.left, b.center, b.right]) expect(column.display).toBe("contents");
-      withinTwo(b.saved.y - b.hsk.bottom, 16);
-      withinTwo(b.daily.y - b.board.bottom, 16);
-      withinTwo(b.saved.width, landingWidth);
-      withinTwo(b.daily.width, landingWidth);
+      expect(b.grid!.rowGap).toBe(16);
+      for (const column of [b.left!, b.center!, b.right!]) expect(column.display).toBe("contents");
+      withinTwo(b.saved!.y - b.hsk!.bottom, 16);
+      withinTwo(b.daily!.y - b.board!.bottom, 16);
+      withinTwo(b.saved!.width, landingWidth);
+      withinTwo(b.daily!.width, landingWidth);
     }
-    expect(b.history.y).toBeGreaterThan(b.utilities.bottom);
-    withinTwo(b.utilities.width, utilityWidth);
+    expect(b.community!.y).toBeGreaterThan(b.utilities!.bottom);
+    withinTwo(b.utilities!.width, utilityWidth);
     const utilityGap = desktop ? utilityWidth * 0.0277 : 12;
-    withinTwo(b.rightStack.x - b.learn.right, utilityGap);
-    withinTwo(b.learn.width, (utilityWidth - utilityGap) / 2);
-    withinTwo(b.rightStack.width, b.learn.width);
-    withinTwo(b.play.width, desktop ? 104 : 48);
-    withinTwo(b.play.height, b.play.width);
+    withinTwo(b.rightStack!.x - b.learn!.right, utilityGap);
+    withinTwo(b.learn!.width, (utilityWidth - utilityGap) / 2);
+    withinTwo(b.rightStack!.width, b.learn!.width);
+    withinTwo(b.play!.width, desktop ? 104 : 48);
+    withinTwo(b.play!.height, b.play!.width);
     // Floating header card: 90% of the viewport, centred, sticky with a
     // 16px desktop / 12px mobile top gap; inner fills the card.
-    withinTwo(b.header.width, width * 0.9);
-    withinTwo(b.header.x, width * 0.05);
-    withinTwo(b.header.y, desktop ? 16 : 12);
-    withinTwo(b.headerInner.width, b.header.width);
-    withinTwo(b.headerInner.x, b.header.x);
+    withinTwo(b.header!.width, width * 0.9);
+    withinTwo(b.header!.x, width * 0.05);
+    withinTwo(b.header!.y, desktop ? 16 : 12);
+    withinTwo(b.headerInner!.width, b.header!.width);
+    withinTwo(b.headerInner!.x, b.header!.x);
     // Mobile inner padding is 8px: the 90% card at 390px leaves only
     // ~319px at px-4, but the guest row needs ~337px (logo text + locale
     // pill + login) — px-4 clipped the logo behind the locale pill.
-    expect(b.headerInner.padding).toBe(desktop ? 24 : 8);
-    withinTwo(b.headerInner.height, desktop ? Math.min(64, Math.max(56, width * 0.03333)) : 56);
-    expect(b.header.border).toBe(0);
+    expect(b.headerInner!.padding).toBe(desktop ? 24 : 8);
+    withinTwo(b.headerInner!.height, desktop ? Math.min(64, Math.max(56, width * 0.03333)) : 56);
+    expect(b.header!.border).toBe(0);
     const pillWidth = desktop ? landingWidth * 0.533 : landingWidth;
-    withinTwo(b.form.width, pillWidth);
-    withinTwo(b.pill.width, pillWidth);
-    withinTwo(b.pill.x, (width - pillWidth) / 2);
-    withinTwo(b.pill.height, desktop ? Math.min(64, Math.max(52, width * 0.03333)) : 44);
+    withinTwo(b.form!.width, pillWidth);
+    withinTwo(b.pill!.width, pillWidth);
+    withinTwo(b.pill!.x, (width - pillWidth) / 2);
+    withinTwo(b.pill!.height, desktop ? Math.min(64, Math.max(52, width * 0.03333)) : 44);
 
     const input = page.getByRole("combobox", { name: "Nhập chữ Hán" });
     await expect(input).not.toBeFocused();
@@ -589,12 +589,13 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 90
     for (const state of ["empty-focus", "typed-focus"]) {
       if (state === "typed-focus") await input.fill("命运");
       const box = (await pill.boundingBox())!;
-      withinTwo(box.width, b.pill.width);
-      withinTwo(box.height, b.pill.height);
-      withinTwo(box.x, b.pill.x);
-      withinTwo(box.y + await page.evaluate(() => scrollY), b.pill.y);
-      await expect(pill).toHaveCSS("box-shadow", "none");
-      await expect(pill).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      withinTwo(box.width, b.pill!.width);
+      withinTwo(box.height, b.pill!.height);
+      withinTwo(box.x, b.pill!.x);
+      withinTwo(box.y + await page.evaluate(() => scrollY), b.pill!.y);
+      await expect(pill).toHaveCSS("border-top-width", "1px");
+      await expect(pill).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      expect(await pill.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
       await pill.screenshot({ path: testInfo.outputPath(`search-${state}.png`) });
     }
   });
@@ -645,8 +646,8 @@ test("home landing: shell at desktop breakpoints", async ({ page }) => {
     const { boxes: b, scrollWidth, clientWidth } = await measureHome(page);
     expect(scrollWidth).toBe(clientWidth);
     const desktop = width >= 1200;
-    expect(b.grid.tracks.split(" ")).toHaveLength(desktop ? 3 : 1);
-    withinTwo(b.landing.width, desktop ? clientWidth * 0.9 : clientWidth - 48);
+    expect(b.grid!.tracks.split(" ")).toHaveLength(desktop ? 3 : 1);
+    withinTwo(b.landing!.width, desktop ? clientWidth * 0.9 : clientWidth - 48);
     if (desktop) await expect(page.getByTestId("home-banner")).toBeVisible();
     else await expect(page.getByTestId("home-banner")).toBeHidden();
   }
@@ -687,7 +688,10 @@ test("home landing: mobile flow, one-row header, no overflow", async ({ browser 
     expect(await renderedLines(description("Ôn từ đã lưu."))).toEqual(["Ôn từ đã lưu."]);
     expect(await renderedLines(description("HSK, HSKK, TOCFL, BCT, YCT"))).toEqual(["HSK, HSKK, TOCFL,", "BCT, YCT"]);
 
-    const order = ["home-recents", "home-hsk-bands", "home-recent-saved-words", "home-utility-grid", "home-history-panel", "home-streak", "home-community", "home-exam-board", "home-word-of-day"];
+    // No local history: recents and history panel are omitted entirely.
+    await expect(page.getByTestId("home-recents")).toHaveCount(0);
+    await expect(page.getByTestId("home-history-panel")).toHaveCount(0);
+    const order = ["home-hsk-bands", "home-recent-saved-words", "home-utility-grid", "home-streak", "home-community", "home-exam-board", "home-word-of-day"];
     const tops = [(await page.locator('[data-search-variant="home"]').boundingBox())!.y];
     for (const id of order) {
       const box = await page.getByTestId(id).boundingBox();

@@ -60,7 +60,6 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
   const learnDescription = lesson ? t("continueLearningLesson", {
     level: lesson.level === 7 ? "7–9" : lesson.level, unit: lesson.unit, lesson: lesson.index,
   }) : t(resume?.state === "guest" ? "continueLearningGuest"
-    : resume?.state === "empty" ? "continueLearningEmpty"
     : resume?.state === "complete" ? "continueLearningComplete"
     : resume?.state === "unavailable" ? "continueLearningUnavailable"
     : "learnDescription");
@@ -122,11 +121,9 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
         </div>
       </section>
 
+      {history.length > 0 && (
       <section className={`${styles.history} card p-4`} aria-labelledby="home-history-title" data-testid="home-history-panel">
         <h2 id="home-history-title" className={styles.utilityTitle}>{t("lookupHistory")}</h2>
-        {history.length === 0 ? (
-          <span className={styles.utilityDesc}>{t("recentsEmpty")}</span>
-        ) : (
           <ul className={styles.historyList}>
             {history.map((item) => (
               <li key={item.wordId} className={styles.historyRow}>
@@ -156,9 +153,9 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
               </li>
             ))}
           </ul>
-        )}
         {saveError ? <span className={styles.utilityDesc}>{t("historySaveUnavailable")}</span> : null}
       </section>
+      )}
     </>
   );
 }

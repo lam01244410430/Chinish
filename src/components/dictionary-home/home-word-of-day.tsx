@@ -5,6 +5,10 @@ import type { HomeWordOfDayResult } from "@/server/home-word-of-day";
 
 export async function HomeWordOfDay({ result }: { result: HomeWordOfDayResult }) {
   const [t, locale, format] = await Promise.all([getTranslations("dictionaryHome"), getLocale(), getFormatter()]);
+  if (result.state === "empty") return null;
+  const gloss = result.state === "ready"
+    ? (locale === "vi" ? result.word.glossVi : locale === "en" ? result.word.glossEn : null)
+    : null;
   return (
     <section className={`${styles.wordOfDay} card p-4`} aria-labelledby="home-word-of-day-title"
       data-testid="home-word-of-day" data-home-state={result.state}>
@@ -22,9 +26,7 @@ export async function HomeWordOfDay({ result }: { result: HomeWordOfDayResult })
             {result.word.pinyin && <span className={styles.sectionNote} lang="zh-Latn">{result.word.pinyin}</span>}
             <span className={styles.dailyWordLevel}>HSK {result.word.level === 7 ? "7–9" : result.word.level}</span>
           </div>
-          <p data-testid="home-daily-word-gloss">
-            {(locale === "vi" ? result.word.glossVi : locale === "en" ? result.word.glossEn : null) ?? t("wordOfDayNoGloss")}
-          </p>
+          {gloss && <p data-testid="home-daily-word-gloss">{gloss}</p>}
           {result.example ? (
             <div className={styles.dailyWordExample} data-testid="home-daily-word-example" data-example-id={result.example.id}>
               <p lang="zh" className="hanzi">{result.example.textZh}</p>
@@ -32,9 +34,9 @@ export async function HomeWordOfDay({ result }: { result: HomeWordOfDayResult })
               {locale === "vi" && result.example.translationVi && <p className={styles.sectionNote}>{result.example.translationVi}</p>}
               {locale === "en" && result.example.translationEn && <p className={styles.sectionNote}>{result.example.translationEn}</p>}
             </div>
-          ) : <p className={styles.sectionNote} data-testid="home-daily-word-no-example">{t("wordOfDayNoExample")}</p>}
+          ) : null}
         </div>
-      ) : <p className={styles.sectionNote}>{t(result.state === "empty" ? "wordOfDayEmpty" : "wordOfDayUnavailable")}</p>}
+      ) : <p className={styles.sectionNote}>{t("wordOfDayUnavailable")}</p>}
     </section>
   );
 }

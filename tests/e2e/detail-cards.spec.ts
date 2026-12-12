@@ -243,7 +243,9 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(generalExample).toBeVisible();
   await expect(generalExample.locator("p.text-xs")).toHaveCount(0);
   await expect(generalExample.locator("a")).toHaveCount(0);
-  await expect(page.locator("#pos-noun-content")).toHaveClass(/border-l-2/);
+  // No continuous line down the meanings table; each numbered sense has its own.
+  await expect(page.locator("#pos-noun-content")).not.toHaveClass(/border-l-2/);
+  await expect(page.locator("#pos-noun-content ol > li").first()).toHaveClass(/border-l-2/);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await capture(page, "detail-1440x900.png", true);
@@ -548,15 +550,10 @@ test("legacy #meanings deep links target the first POS card and no-POS card", as
     return Math.abs(card.top - headerBottom);
   })).toBeLessThanOrEqual(4);
 
+  // A word with no meanings has no meanings card to deep-link to.
   await page.goto(`/dictionary/${bareId}#meanings`);
-  await expect(page.locator("#meanings")).toHaveClass(/word-meanings-card/);
-  await expect.poll(async () => page.evaluate(() => {
-    const card = document.querySelector(".word-meanings-card")!.getBoundingClientRect();
-    const headerBottom = document.querySelector("header.sticky")!.getBoundingClientRect().bottom;
-    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-    if (atBottom && card.top >= headerBottom && card.bottom <= window.innerHeight) return 0;
-    return Math.abs(card.top - headerBottom);
-  })).toBeLessThanOrEqual(4);
+  await expect(page.locator("#meanings")).toHaveCount(0);
+  await expect(page.locator("#vocabulary")).toBeVisible();
 });
 
 test("history restoration expands a collapsed POS target", async ({ page }) => {
@@ -1175,25 +1172,23 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await row.click();
   await expect(row).toBeFocused();
   await expect(row).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#pos-noun")).toContainText("Chưa có nội dung mở rộng");
+  await expect(page.locator("#pos-noun")).not.toContainText("Chưa có nội dung mở rộng");
   // Null-POS senses stay in an untitled card.
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
   await expect(page.locator("#meanings-extra")).not.toContainText("Chưa phân loại");
 
-  // No senses and no legacy meanings: the empty-meanings state.
+  // No senses and no legacy meanings: no meanings card and no note at all.
   await page.goto(`/dictionary/${bareId}`);
-  await expect(page.locator("#meanings").getByText("Chưa có nghĩa.")).toBeVisible();
-  await expect(page.locator("#meanings")).toHaveClass(/word-meanings-card/);
-  await expect(page.locator("#meanings h2")).toContainText("Nghĩa");
-  await expect(page.locator("#meanings button[aria-controls='meanings-content']")).toHaveCount(1);
+  await expect(page.locator("#meanings")).toHaveCount(0);
+  await expect(page.getByText("Chưa có nghĩa.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(1);
-  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveText("Nghĩa");
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
+  await expect(page.locator('.word-detail-nav-sidebar a[href="#examples"]')).toHaveCount(0);
   await expect(page.locator('.word-detail-nav-sidebar a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
   await expect(page.locator(`${navSelector(page)} a[href^="#pos-"]`)).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(1);
-  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveText("Nghĩa");
+  await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(0);
   await expect(page.locator('.word-detail-nav a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
 
   // A classifier note produces the usage card, before the related-words card.

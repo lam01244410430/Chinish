@@ -77,12 +77,6 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
 
   return (
     <>
-      {!level.playable && (
-        <div className="learn-world-note" data-structure={!world || undefined}>
-          <strong>{t("comingSoon")}</strong>
-          {!world && <span>{t("worldStructure")}</span>}
-        </div>
-      )}
       {chapters.map((chapter) => {
         const index = chapter.index;
         const isCurrent = chapter === currentChapter;

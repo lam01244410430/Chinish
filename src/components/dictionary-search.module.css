@@ -14,7 +14,9 @@
   gap: 2px;
   min-height: 56px;
   padding-inline: var(--pill-gutter);
-  border: 1px solid var(--color-line);
+  /* Thin frame line around the search pill, always visible; the page
+   * background shows directly behind it (no band behind the frame). */
+  border: 1px solid #ccd2db;
   border-radius: 999px;
   background: white;
   box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
@@ -72,8 +74,7 @@
 
 .control:focus-visible {
   /* No red outline on the search/back/clear/mic/pen controls: keyboard
-   * focus is shown with the same brand-soft background as hover
-   * instead. The input 2x18px focus marker is untouched. */
+   * focus is shown with the same brand-soft background as hover instead. */
   outline: none;
   background: var(--color-brand-soft);
   color: var(--color-brand);
@@ -83,39 +84,25 @@
   outline: 2px solid var(--color-brand);
 }
 
-:is(.home, [data-search-surface="word-detail"]) .pill:has(> .query:focus),
-[data-search-surface="word-detail"] .pill[data-has-query],
+/* Clicking into the search keeps the thin frame and shows no vertical
+ * marker; keyboard focus turns the frame line brand-red instead of an
+ * inner outline. */
 :is(.home, [data-search-surface="word-detail"]) .pill > .query:focus {
-  border-color: transparent;
   outline: none;
-  box-shadow: none;
 }
 
-:is(.home, [data-search-surface="word-detail"]) .pill:has(> .query:focus-visible)::after {
-  position: absolute;
-  inset-inline-start: calc(var(--pill-gutter) + var(--leading-controls) * (var(--control-size) + 2px));
-  top: 50%;
-  width: 2px;
-  height: 18px;
-  transform: translateY(-50%);
-  background-color: var(--color-brand-dark);
-  pointer-events: none;
-  content: "";
+:is(.home, [data-search-surface="word-detail"]) .pill:has(> .query:focus-visible) {
+  border-color: var(--color-brand);
 }
 
 @media (forced-colors: active) {
-  :is(.home, [data-search-surface="word-detail"]) .pill:has(> .query:focus),
-  [data-search-surface="word-detail"] .pill[data-has-query] {
+  :is(.home, [data-search-surface="word-detail"]) .pill {
     forced-color-adjust: none;
     background-color: Canvas;
+    border-color: CanvasText;
   }
 
   :is(.home, [data-search-surface="word-detail"]) .pill > * { forced-color-adjust: auto; }
-
-  :is(.home, [data-search-surface="word-detail"]) .pill:has(> .query:focus-visible)::after {
-    forced-color-adjust: none;
-    background-color: CanvasText;
-  }
 }
 
 .iconPress { transition: transform 0.2s ease-out; }

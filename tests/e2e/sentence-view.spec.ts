@@ -60,13 +60,14 @@ test("sentence view: untranslated spans, partial states, browse link, blank intr
   await page.getByRole("link", { name: "Xem kết quả liên quan" }).click();
   await expect(page).toHaveURL(/mode=results/);
 
-  // Nothing translatable at all: the unavailable state.
+  // Nothing translatable at all: no target card, no unavailable note.
   await page.goto(`/dictionary?q=${encodeURIComponent("𠀀")}`);
-  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bản dịch" })).toHaveCount(0);
 
-  // Blank input: introductory state.
+  // Blank input: search and type tabs only, no intro note.
   await page.goto("/dictionary");
-  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toBeVisible();
+  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toHaveCount(0);
 
   // Narrow viewport: no horizontal overflow.
   await page.setViewportSize({ width: 320, height: 700 });
@@ -189,7 +190,7 @@ test("sentence view: Han audio, locale-matched glosses, pinyin line, supplementa
   // Latin miss: no Han in the source, so no Listen button.
   await page.goto(`/dictionary?q=${encodeURIComponent("zzzzqqqq")}`);
   await expect(page.getByRole("button", { name: "Nghe" })).toHaveCount(0);
-  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toHaveCount(0);
 
   // All-unknown supplementary-plane Han: no pinyin line, but Listen IS offered (D3).
   await page.goto(`/dictionary?q=${encodeURIComponent("𠀀")}`);

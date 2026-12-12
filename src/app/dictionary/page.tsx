@@ -16,7 +16,6 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
   const t = await getTranslations("search");
   const locale = await getLocale();
   const query = normalizeDictionaryQuery(q);
-  const tPos = await getTranslations("dictionary");
   const level = !query && mode === "results" ? readHskBrowseLevel(requestedLevel) : undefined;
   let availableTypes = query && !requestedType ? null : await getAllowedBrowseTypes();
   const type = !level && requestedType && availableTypes?.includes(requestedType as BrowseWordType)
@@ -36,7 +35,6 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
       <div data-dictionary-wide className="flex w-full flex-col gap-5">
         <SearchBox defaultValue={query} autoFocus />
         <DictionaryWordTypeTabs availableTypes={availableTypes ?? []} />
-        <p className="py-16 text-center text-muted">{t("start")}</p>
       </div>
     );
   }
@@ -70,11 +68,11 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
       <SearchBox defaultValue={query} browseType={type} autoFocus={!query && Boolean(type)} variant={level ? "detail" : undefined} />
       <DictionaryWordTypeTabs availableTypes={availableTypes} selected={type} query={query} />
       {level && <h1 className="text-lg font-bold" data-testid="hsk-band">{searchUx("hskBand", { level: bandLabel })}</h1>}
-      {result.total === 0 && (
+      {result.total === 0 && query && (
         <div className="card flex flex-col items-center gap-2 px-6 py-14 text-center" data-testid="search-empty">
           <SearchX size={40} className="text-line" aria-hidden />
-          <h1 className="text-lg font-bold">{level ? searchUx("hskEmpty", { level: bandLabel }) : type && !query ? t("emptyType", { type: tPos(`pos.${type}`) }) : t("empty", { q: query })}</h1>
-          {query && <p className="text-sm text-muted">{t("emptyHint")}</p>}
+          <h1 className="text-lg font-bold">{t("empty", { q: query })}</h1>
+          <p className="text-sm text-muted">{t("emptyHint")}</p>
         </div>
       )}
       {result.total > 0 && result.page > pages && (

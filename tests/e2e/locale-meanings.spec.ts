@@ -285,7 +285,7 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(page.locator("#pos-verb h2")).toContainText("动词");
       await expect(page.locator('.word-detail-nav-sidebar a[href="#pos-verb"]')).toBeVisible();
       await expect(page.locator('.word-detail-nav-sidebar a[href="#meanings"]')).toHaveCount(0);
-      await expect(meanings.getByText("暂无释义。", { exact: true })).toBeVisible();
+      await expect(meanings.getByText("暂无释义。", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("英语释义", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("越南语释义", { exact: true })).toHaveCount(0);
       await expect(page.locator("#usage")).toHaveCount(0);
@@ -327,8 +327,9 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(meanings).toContainText("Wa ethnic group");
       await expect(meanings.getByText("English", { exact: true })).toHaveCount(0);
     } else {
-      await expect(meanings).not.toContainText("Wa ethnic group");
-      await expect(meanings.getByText("English", { exact: true })).toHaveCount(0);
+      // No gloss in this locale: no meanings card, no note.
+      await expect(meanings).toHaveCount(0);
+      await expect(page.locator("body")).not.toContainText("Wa ethnic group");
     }
   }
 

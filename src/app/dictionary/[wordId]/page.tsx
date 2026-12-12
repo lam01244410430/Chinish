@@ -31,7 +31,7 @@ export default async function WordPage({ params }: { params: Promise<{ wordId: s
   const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
     <div data-dictionary-wide data-word-detail className={`flex w-full flex-col gap-4 ${styles.page}`}>
-      <div className={`flex w-full min-w-0 flex-col gap-4 ${styles.queryBand}`}>
+      <div className="flex w-full min-w-0 flex-col gap-4">
         {/* Keep the established dictionary field label on the detail search. */}
         <NextIntlClientProvider messages={{
           search: messages.search,

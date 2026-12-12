@@ -254,7 +254,6 @@
 
 .streakTop { display: flex; align-items: flex-start; gap: 12px; }
 .streakMessage { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--color-brand-dark); }
-.streakMessageEmpty { color: var(--color-muted); }
 .weekRow { display: flex; justify-content: space-between; margin-top: 16px; list-style: none; padding: 0; }
 .weekDay { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--color-muted); }
 /* Today pulses gently (1.7s alternate — timing borrowed from the older
@@ -296,7 +295,6 @@
 .postAvatar { width: 32px; height: 32px; flex: none; border-radius: 999px; object-fit: cover; background: var(--color-paper); }
 .postAuthor { min-width: 0; flex: 1; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .postTime { color: var(--color-muted); font-size: 12px; }
-.postMenuButton { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-right: -8px; border-radius: 999px; color: var(--color-muted); }
 .postMenuButton:hover { background: var(--color-paper); color: var(--color-ink); }
 .postBody { display: -webkit-box; margin-top: 10px; flex: 1; overflow: hidden; font-size: 14px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .postActions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
@@ -306,12 +304,6 @@
 .postActionLiked svg { fill: currentColor; }
 .heartBounce { display: inline-flex; animation: homeHeartBounce 0.3s ease-out; }
 @keyframes homeHeartBounce { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
-.menuOverlay { position: fixed; z-index: 60; width: 120px; overflow: hidden; border: 1px solid var(--color-line); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 12%); }
-.menuItem { display: block; width: 100%; padding: 9px 12px; text-align: left; font-size: 14px; font-weight: 600; }
-.menuItemReport { color: var(--color-ink); }
-.menuItemBlock { color: var(--color-brand); }
-.menuItem:hover { background: var(--color-paper); }
-.postNotice { margin-top: 8px; font-size: 13px; color: var(--color-muted); }
 
 /* ---------------------------------------------------------- Exam board */
 

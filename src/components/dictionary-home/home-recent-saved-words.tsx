@@ -7,9 +7,8 @@ export async function HomeRecentSavedWords({ result }: { result: HomeRecentSaved
   const t = await getTranslations("dictionaryHome");
   const nav = await getTranslations("nav");
   const guest = result.state === "guest";
-  const note = result.state === "empty" ? "recentSavedWordsEmpty"
-    : result.state === "legacy" ? "recentSavedWordsLegacy"
-    : result.state === "unavailable" ? "recentSavedWordsUnavailable" : "recentSavedWordsGuest";
+  const note = result.state === "unavailable" ? "recentSavedWordsUnavailable"
+    : result.state === "guest" ? "recentSavedWordsGuest" : null;
   return (
     <section className={`${styles.recentSavedWords} card p-4`} aria-labelledby="home-recent-saved-words-title"
       data-testid="home-recent-saved-words" data-home-state={result.state}>
@@ -26,7 +25,7 @@ export async function HomeRecentSavedWords({ result }: { result: HomeRecentSaved
               </li>
             ))}
           </ul>
-        ) : <p className={styles.sectionNote}>{t(note)}</p>}
+        ) : note ? <p className={styles.sectionNote}>{t(note)}</p> : null}
         <Link className={styles.newCardAction} href={guest ? "/login?next=%2F%23home-recent-saved-words-title" : "/review"}
           data-testid="home-recent-saved-action">
           {nav(guest ? "login" : "review")}

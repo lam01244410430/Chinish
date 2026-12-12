@@ -71,7 +71,7 @@ for (const width of [1920, 1440, 390]) {
     expect(Math.abs((layout.search.x + layout.search.width / 2) - (layout.clientWidth / 2))).toBeLessThanOrEqual(2);
     expect(Math.abs(layout.shell.width - (width === 390 ? layout.clientWidth : canvas))).toBeLessThanOrEqual(2);
     expect(layout.padding).toBe(width === 390 ? "16px" : "0px");
-    const tracks = width === 390 ? [canvas] : [271, 995, 402].map((track) => track * canvas / 1728);
+    const tracks = width === 390 ? [canvas] : [302.4, 963.6, 402].map((track) => track * canvas / 1728);
     expect(layout.tracks).toHaveLength(tracks.length);
     tracks.forEach((track, index) => expect(Math.abs(layout.tracks[index]! - track)).toBeLessThanOrEqual(2));
     if (width !== 390) {
@@ -98,7 +98,7 @@ for (const width of [1920, 1440, 390]) {
     await expect(row).toBeFocused();
     await expect(row).toHaveAttribute("aria-expanded", "true");
     await expect(meaning.getByText("Nội dung chung của từ")).toBeVisible();
-    await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(1);
+    await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Danh mục từ", { exact: true })).toHaveCount(0);
     await expect(page.locator(".word-detail-nav")).toHaveCount(1);
     if (width === 390) {
@@ -232,17 +232,14 @@ test("阮 surname shows two compact sourced glosses and keeps the homograph sepa
   const source = "nhà nước nhỏ trong thời Thương (1600-1046 TCN) nằm ở phía đông nam tỉnh Cam Túc ngày nay";
   await expect(second).toHaveAccessibleDescription(source);
   await expect(second).toHaveAttribute("title", source);
-  for (const item of await card.locator("ol > li").all()) {
-    await expect(item.getByText("Chưa có ví dụ", { exact: true })).toBeVisible();
-  }
-  await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
   await expect(page.locator("#examples")).toHaveCount(1);
   await expect(card.locator('p[lang="zh-Hans"], [data-example-id]')).toHaveCount(0);
 
   await page.goto(`/dictionary/${instrumentId}`);
   await expect(page.locator("#meanings")).toContainText("ruan, một loại đàn tứ huyền của Trung Quốc");
   await expect(page.locator("#pos-noun")).toHaveCount(0);
-  await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
 
   for (const locale of ["en", "zh"]) {
     await page.context().addCookies([{ name: "locale", value: locale, url: new URL(page.url()).origin }]);
@@ -371,7 +368,7 @@ test("exemplar display guards preserve literal glosses if the source rows change
         await expect(page.locator("section#examples [data-example-toggle]")).toBeVisible();
       } else {
         await expect(page.locator("#pos-noun")).toHaveCount(0);
-        await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(1);
+        await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
       }
     } finally {
       await db.word.update({ where: { id }, data: { meaningVi } });
