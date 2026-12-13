@@ -170,7 +170,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 .example-block > .example-translation { grid-column: 1 / -1; }
 .example-block > span:has(> [role="status"]) { display: contents; }
 .example-block > span:has(> [role="status"]) > button { grid-column: 1; grid-row: 1; }
-.example-block > span:has(> [role="status"]) > [role="status"] { grid-column: 1 / -1; grid-row: 2; }
+.example-block > span:has(> [role="status"]) > [role="status"] { grid-column: 2; grid-row: 2; }
 .word-detail-nav-sticky { grid-area: nav; }
 .word-detail-main { grid-area: main; min-width: 0; }
 .word-detail-side { grid-area: side; min-width: 0; align-self: start; }
