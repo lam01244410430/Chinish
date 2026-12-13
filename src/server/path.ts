@@ -27,6 +27,7 @@ export async function getHomeContinueLearning(userId: string): Promise<HomeConti
       EXISTS (SELECT 1 FROM lesson_attempt WHERE user_id = ${userId}) AS started
     FROM lesson l JOIN unit u ON u.id = l.unit_id
     LEFT JOIN lesson_progress p ON p.lesson_id = l.id AND p.user_id = ${userId}
+    WHERE l.published
     ORDER BY l.path_order`;
   if (!lessons.length) return { state: "unavailable" };
   const statuses = lessonStatuses(lessons.map((lesson) => lesson.bestScore));
@@ -65,7 +66,7 @@ export async function getHomeContinueLearning(userId: string): Promise<HomeConti
 
 export async function getLessonStatuses(userId: string): Promise<Map<string, { status: LessonStatus; bestScore: number | null }>> {
   const [lessons, progress] = await Promise.all([
-    db.lesson.findMany({ orderBy: { pathOrder: "asc" }, select: { id: true } }),
+    db.lesson.findMany({ where: { published: true }, orderBy: { pathOrder: "asc" }, select: { id: true } }),
     db.lessonProgress.findMany({ where: { userId } }),
   ]);
   const best = new Map(progress.map((p) => [p.lessonId, Number(p.bestScore)]));
@@ -85,9 +86,10 @@ export async function getPath(userId: string) {
   return {
     levels: LEVEL_BANDS.map((band) => {
       const levelUnits = units
-        .filter((u) => u.level === band.level)
+        .filter((u) => u.level === band.level && u.lessons.some((lesson) => statuses.has(lesson.id)))
         .map((u) => {
-          const lessons = u.lessons.map((l) => ({ id: l.id, index: l.index, ...statuses.get(l.id)! }));
+          const lessons = u.lessons.filter((l) => statuses.has(l.id))
+            .map((l) => ({ id: l.id, index: l.index, ...statuses.get(l.id)! }));
           const status: LessonStatus = lessons.every((l) => l.status === "completed")
             ? "completed"
             : lessons.some((l) => l.status !== "locked")
