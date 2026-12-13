@@ -9,6 +9,7 @@ import { Input } from "@/components/admin/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/admin/ui/native-select";
 import { Textarea } from "@/components/admin/ui/textarea";
 import { EditorForm, SummaryField } from "./editor-form";
+import { wordHref } from "@/lib/word-url";
 
 type Word = NonNullable<Awaited<ReturnType<typeof readAdminWord>>>;
 type Sense = Word["senses"][number];
@@ -129,7 +130,7 @@ export async function WordEditor({ word }: { word: Word | null }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href="/admin/dictionary">{t("back")}</Link></Button>
-          {word && <Button asChild variant="outline"><Link href={`/dictionary/${encodeURIComponent(word.id)}`} target="_blank" rel="noreferrer">{t("preview")}</Link></Button>}
+          {word && <Button asChild variant="outline"><Link href={wordHref(word.simplified, word.pinyinNumbered, word.traditional)} target="_blank" rel="noreferrer">{t("preview")}</Link></Button>}
         </div>
       </div>
 
