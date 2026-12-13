@@ -5,6 +5,9 @@ import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { credentialsSchema } from "./users";
 
+// Match the bcrypt cost used by createUser.
+const dummyPasswordHash = "$2b$10$t8Z6Sv3oZ9aWOAB5XsKaOuw6cbaKpKIQgsg1tc0aGg6UyovNZWeIK";
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(db),
   session: { strategy: "jwt" },
@@ -19,9 +22,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: parsed.data.email },
           select: { id: true, email: true, name: true, status: true, passwordHash: true, sessionVersion: true },
         });
-        if (!user?.passwordHash) return null;
-        if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) return null;
-        if (user.status !== "ACTIVE") return null;
+        const passwordMatches = await bcrypt.compare(parsed.data.password, user?.passwordHash ?? dummyPasswordHash);
+        if (!user?.passwordHash || !passwordMatches || user.status !== "ACTIVE") return null;
         return { id: user.id, email: user.email, name: user.name, sessionVersion: user.sessionVersion };
       },
     }),

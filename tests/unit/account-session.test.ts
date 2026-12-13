@@ -35,6 +35,15 @@ describe("credentials and JWT invalidation", () => {
     expect(compare).toHaveBeenCalledWith("test-password", user.passwordHash);
   });
 
+  it.each([
+    ["missing", null],
+    ["passwordless", { ...user, passwordHash: null }],
+  ])("verifies against a cost-10 bcrypt hash but rejects a %s account", async (_, account) => {
+    findUnique.mockResolvedValue(account);
+    await expect(authorize({ email: user.email, password: "test-password" })).resolves.toBeNull();
+    expect(compare).toHaveBeenCalledExactlyOnceWith("test-password", expect.stringMatching(/^\$2b\$10\$[./A-Za-z0-9]{53}$/));
+  });
+
   it("rejects active tokens when suspended and never revives them on reactivation", async () => {
     const account = await authorize({ email: user.email, password: "test-password" });
     const token = await jwt({ token: {}, user: account });
