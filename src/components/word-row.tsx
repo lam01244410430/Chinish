@@ -7,7 +7,7 @@ import { HskBadge } from "./hsk-badge";
 export function WordRow({ word, locale, prefetch, showTraditional, disambiguate }: { word: WordSummary; locale: string; prefetch?: boolean; showTraditional?: boolean; disambiguate?: boolean }) {
   const gloss = dictionaryGloss(locale, word.meaningEn, word.meaningVi);
   return (
-    <Link href={wordHref(word.simplified, word.pinyinNumbered, word.traditional)} prefetch={prefetch} className="grid grid-cols-[minmax(4rem,max-content)_minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 transition hover:bg-paper">
+    <Link href={disambiguate ? wordHref(word.simplified, word.pinyinNumbered, word.traditional) : wordHref(word.simplified)} prefetch={prefetch} className="grid grid-cols-[minmax(4rem,max-content)_minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 transition hover:bg-paper">
       <span className="hanzi min-w-0 text-2xl font-medium text-ink [overflow-wrap:anywhere]">
         {word.simplified}
         {showTraditional && word.traditional !== word.simplified && (

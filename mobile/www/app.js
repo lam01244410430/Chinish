@@ -654,7 +654,8 @@
     }
     if (jumps.children.length < 2) shortcuts.remove();
     panel.append(card);
-    section().append(link(m.contribute, "/dictionary/" + encodeURIComponent(w.simplified)));
+    section().append(link(m.contribute, "/dictionary/" + encodeURIComponent(w.simplified)
+      + (w.numbered ? "?p=" + encodeURIComponent(w.numbered) + "&t=" + encodeURIComponent(w.traditional) : "")));
   }
 
   function link(label, path) {

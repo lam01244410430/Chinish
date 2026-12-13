@@ -8,6 +8,7 @@ import { normalizeWordPos } from "@/lib/pos";
 import { hasHan, numberedToMarks } from "@/lib/pinyin";
 import { sortTatoebaExamples } from "@/lib/tatoeba";
 import { hanziRadical, hanziWordTree } from "./hanzi-tree";
+import { chooseWordCandidate, primaryWordCandidate } from "@/lib/word-segment";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
@@ -33,29 +34,28 @@ function toSummaryFromWord(w: {
  * Resolve a word-page URL segment to a word id. The canonical segment is
  * the hanzi (simplified, or traditional which redirects); a legacy
  * database id still resolves so old links redirect to the hanzi URL.
- * `reading` (pinyinNumbered) picks a specific entry among same-spelling
- * words; without it the primary entry wins (HSK level first).
+ * `reading` (pinyinNumbered) + `traditional` pick a specific entry among
+ * same-spelling words; invalid or ambiguous values resolve to null (404).
+ * Without them the primary entry of the spelling wins (HSK level first).
  */
 export async function resolveWordSegment(segment: string, reading?: string, traditional?: string): Promise<{ id: string; simplified: string; traditional: string; pinyinNumbered: string; primary: boolean } | null> {
-  const byId = await db.word.findUnique({ where: { id: segment }, select: { id: true, simplified: true, pinyinNumbered: true } });
-  const candidates = await db.word.findMany({
-    where: byId ? { simplified: byId.simplified } : { OR: [{ simplified: segment }, { traditional: segment }] },
-    select: { id: true, simplified: true, traditional: true, pinyinNumbered: true, hskLevel: true },
-    orderBy: [{ hskLevel: { sort: "asc", nulls: "last" } }, { id: "asc" }],
-  });
-  if (!candidates.length) return null;
-  const primary = candidates[0]!;
-  // Pinyin case is meaningful (Ruan3 surname vs ruan3 instrument,
-  // Hou4 surname vs hou4 empress): exact case wins; a case-insensitive
-  // reading only resolves when it matches exactly one candidate.
-  const exactCase = reading ? candidates.filter((c) => c.pinyinNumbered === reading) : [];
-  const looseCase = reading ? candidates.filter((c) => c.pinyinNumbered.toLowerCase() === reading.toLowerCase()) : [];
-  const readingMatches = !reading ? candidates : exactCase.length ? exactCase : looseCase.length === 1 ? looseCase : [];
-  const chosen = reading || traditional
-    ? readingMatches.find((c) => !traditional || c.traditional === traditional) ?? primary
-    : byId
-      ? candidates.find((c) => c.id === byId.id) ?? primary
-      : primary;
+  const select = { id: true, simplified: true, traditional: true, pinyinNumbered: true, hskLevel: true } as const;
+  const orderBy = [{ hskLevel: { sort: "asc", nulls: "last" } }, { id: "asc" }] as const;
+  const byId = await db.word.findUnique({ where: { id: segment }, select });
+  const candidates = byId
+    ? [byId]
+    : await db.word.findMany({
+        where: { OR: [{ simplified: segment }, { traditional: segment }] },
+        select,
+        orderBy: [...orderBy],
+      });
+  const chosen = chooseWordCandidate(candidates, segment, reading, traditional, byId?.id);
+  if (!chosen) return null;
+  // Primary is computed over every entry sharing the chosen simplified
+  // spelling, which the segment match alone may not contain (麵 the noodle
+  // entry shares simplified 面 with the face entry).
+  const group = await db.word.findMany({ where: { simplified: chosen.simplified }, select, orderBy: [...orderBy] });
+  const primary = primaryWordCandidate(group, chosen);
   return { id: chosen.id, simplified: chosen.simplified, traditional: chosen.traditional, pinyinNumbered: chosen.pinyinNumbered, primary: chosen.id === primary.id };
 }
 

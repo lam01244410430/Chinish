@@ -144,6 +144,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
                   <SpeakButton text={item.hanzi} compact variant="pill" />
                   <SaveButton
                     wordId={item.wordId}
+                    wordHref={wordHref(item.hanzi)}
                     initialSaved={savedIds?.has(item.wordId) ?? false}
                     signedIn={signedIn}
                     compact

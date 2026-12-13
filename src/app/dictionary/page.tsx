@@ -89,9 +89,12 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
           <ul className="card divide-y divide-line overflow-hidden" data-testid="search-results">
             {items.map(({ word: w, termId }, i) => {
               const group = query ? searchGroup(w, query) : null;
+              // Same spelling twice on the page (好 hǎo/hào): each row must
+              // name its own entry; a lone row links bare to the primary.
+              const disambiguate = items.some((item, j) => j !== i && item.word.simplified === w.simplified);
               return <li key={termId}>
                 {group && (i === 0 || searchGroup(items[i - 1]!.word, query) !== group) && <h2 className="bg-paper px-4 py-2 text-sm font-bold">{t(`group_${group}`)}</h2>}
-                <WordRow word={w} locale={locale} prefetch={false} />
+                <WordRow word={w} locale={locale} prefetch={false} disambiguate={disambiguate} />
               </li>;
             })}
           </ul>

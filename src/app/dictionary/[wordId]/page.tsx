@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { SearchBox } from "@/components/search-box";
@@ -15,18 +15,32 @@ import { getWord, resolveWordSegment } from "@/server/words";
 import { wordHref } from "@/lib/word-url";
 import { getAllowedBrowseTypes } from "@/server/search";
 
-export default async function WordPage({ params, searchParams }: { params: Promise<{ wordId: string }>; searchParams: Promise<{ p?: string; t?: string }> }) {
-  const { wordId: segment } = await params;
-  const { p: reading, t: traditional } = await searchParams;
-  const resolved = await resolveWordSegment(decodeURIComponent(segment), reading, traditional);
+export default async function WordPage({ params, searchParams }: { params: Promise<{ wordId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { wordId: rawSegment } = await params;
+  const query = await searchParams;
+  const { p: reading, t: traditional } = query;
+  // Repeated p/t is malformed, not a reading: 404 instead of guessing.
+  if (Array.isArray(reading) || Array.isArray(traditional)) notFound();
+  let segment: string;
+  try {
+    segment = decodeURIComponent(rawSegment);
+  } catch {
+    notFound();
+  }
+  const resolved = await resolveWordSegment(segment, reading, traditional);
   if (!resolved) notFound();
   const wordId = resolved.id;
+  // Canonical: bare hanzi for the primary entry, ?p=&t= for a specific one.
   const canonical = wordHref(resolved.simplified, resolved.primary ? undefined : resolved.pinyinNumbered, resolved.primary ? undefined : resolved.traditional);
   const currentParams = new URLSearchParams();
   if (reading) currentParams.set("p", reading);
   if (traditional) currentParams.set("t", traditional);
-  const current = `/dictionary/${segment}${currentParams.toString() ? `?${currentParams}` : ""}`;
-  if (current !== canonical && decodeURIComponent(current) !== decodeURIComponent(canonical)) redirect(canonical);
+  const current = `/dictionary/${encodeURIComponent(segment)}${currentParams.toString() ? `?${currentParams}` : ""}`;
+  // Legacy id, traditional spelling and non-canonical p/t move permanently.
+  if (current !== canonical) permanentRedirect(canonical);
+  // Anything else in the query (q, wordId, tracking) is not part of the
+  // word's address: strip it so shared/copied links stay canonical.
+  if (Object.keys(query).some((key) => key !== "p" && key !== "t")) redirect(canonical);
   const userId = await currentUserId();
   const locale = await getLocale();
   const [data, allowedBrowseTypes, messages, search] = await Promise.all([
@@ -56,11 +70,13 @@ export default async function WordPage({ params, searchParams }: { params: Promi
       <WordDetail
         key={data.word.id}
         {...data}
+        canonicalHref={canonical}
         allowedBrowseTypes={allowedBrowseTypes}
         signedIn={Boolean(userId)}
         contributions={
           <WordContributions
             wordId={wordId}
+            wordHref={canonical}
             initialItems={approved.items}
             initialCursor={approved.nextCursor}
             initialTotal={approved.total}

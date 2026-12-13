@@ -19,7 +19,7 @@ export async function moderateContributionsAction(ids: string[], from: QueueStat
     const parsed = input.safeParse({ ids, from, decision });
     if (!parsed.success) return { ok: false as const, error: "bad_request" };
     const results = await moderateContributions(actor.id, parsed.data.ids, parsed.data.from, parsed.data.decision);
-    for (const wordId of new Set(results.map((row) => row.wordId))) revalidatePath(`/dictionary/${wordId}`);
+    for (const simplified of new Set(results.map((row) => row.simplified))) revalidatePath(`/dictionary/${encodeURIComponent(simplified)}`);
     revalidatePath("/admin/community");
     revalidatePath("/admin/audit");
     return { ok: true as const };

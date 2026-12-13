@@ -300,10 +300,12 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
   );
 }
 
-export function WordDetail({ word, characters, related, compounds, alternates, sameSpelling, saved, signedIn, contributions }: {
+export function WordDetail({ word, characters, related, compounds, alternates, sameSpelling, saved, signedIn, contributions, canonicalHref }: {
   word: Detail; characters: WordSummary[]; related: WordSummary[]; compounds: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean; signedIn: boolean;
   allowedBrowseTypes: BrowseWordType[];
   contributions?: ReactNode;
+  /** Canonical word URL (bare primary, ?p=&t= specific) for share/login. */
+  canonicalHref?: string;
 }) {
   const t = useTranslations("word");
   const tDictionary = useTranslations("dictionary");
@@ -332,9 +334,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     }
   };
   const shareWord = async () => {
-    // Share the canonical URL already in the address bar (bare for the
-    // primary entry, ?p=&t= for a specific reading).
-    const url = window.location.href;
+    // Share the canonical URL, never the address bar as-is: it may carry
+    // q/wordId/tracking params or a fragment that are not the word's address.
+    const url = new URL(canonicalHref ?? wordHref(word.simplified, word.pinyinNumbered, word.traditional), window.location.origin).href;
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: word.simplified, url });
@@ -1017,6 +1019,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               </button>
               <SaveButton
                 wordId={word.id}
+                wordHref={canonicalHref}
                 initialSaved={saved}
                 signedIn={signedIn}
                 variant="pill"

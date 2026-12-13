@@ -252,7 +252,7 @@ test("headword icon actions have localized names and fixed geometry", async ({ p
     }
     const save = buttons.last();
     await save.click();
-    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === `/dictionary/${qinqieId}`);
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === `/dictionary/${encodeURIComponent("亲切")}`);
   }
 });
 
