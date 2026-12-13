@@ -276,7 +276,7 @@
         "invalid": "Check the required fields and input format.",
         "duplicate": "An entry with those values already exists. Check word spelling, sense order, or the related word.",
         "notFound": "The referenced entry was not found. Refresh or verify the ID.",
-        "inUse": "This entry is still in use. A word with HSK terms, review cards, or contributions cannot be deleted.",
+        "inUse": "This entry is still in use. A word linked to HSK terms, unfinished lessons, review cards, or contributions cannot be deleted.",
         "denied": "You do not have permission to make this change."
       }
     },

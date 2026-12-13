@@ -44,12 +44,18 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
       switch (input.operation) {
         case "deleteWord": {
           await tx.$queryRaw`SELECT id FROM word WHERE id = ${wordId} FOR UPDATE`;
-          const [terms, cards, contributions] = await Promise.all([
+          const [terms, cards, contributions, attempts] = await Promise.all([
             tx.hskTerm.count({ where: { wordId } }),
             tx.reviewCard.count({ where: { wordId } }),
             tx.wordContribution.count({ where: { wordId } }),
+            tx.$queryRaw<{ in_use: boolean }[]>`
+              SELECT EXISTS (
+                SELECT 1 FROM lesson_attempt
+                WHERE completed_at IS NULL AND exercises @> ${JSON.stringify({ keys: [{ wordIds: [wordId] }] })}::jsonb
+              ) AS in_use
+            `,
           ]);
-          if (terms || cards || contributions) return { status: "inUse" };
+          if (terms || cards || contributions || attempts[0]?.in_use) return { status: "inUse" };
           await tx.word.delete({ where: { id: wordId } });
           await setDictionaryOverride(tx, "word", wordId, true);
           await audit("word.delete", "word", wordId);

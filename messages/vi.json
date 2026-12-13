@@ -276,7 +276,7 @@
         "invalid": "Kiểm tra các trường bắt buộc và định dạng nhập.",
         "duplicate": "Đã có mục trùng. Kiểm tra cách viết, thứ tự nghĩa hoặc mục từ liên quan.",
         "notFound": "Không tìm thấy mục tham chiếu. Tải lại trang hoặc kiểm tra mã.",
-        "inUse": "Mục này vẫn đang được sử dụng. Không thể xóa từ có mục HSK, thẻ ôn tập hoặc đóng góp.",
+        "inUse": "Mục này vẫn đang được sử dụng. Không thể xóa từ có mục HSK, lượt làm bài học chưa hoàn thành, thẻ ôn tập hoặc đóng góp.",
         "denied": "Bạn không có quyền thực hiện thay đổi này."
       }
     },

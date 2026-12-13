@@ -23,6 +23,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await db.lessonAttempt.deleteMany({ where: { userId: adminId } });
   const childAudits = await db.adminAuditLog.findMany({
     where: { actorId: adminId, targetType: { in: ["wordSense", "example", "wordRelation"] } },
     select: { targetId: true },
@@ -173,6 +174,14 @@ test("admin edits, assigns, validates, audits, and deletes dictionary records", 
   await expect(page.getByText(tag, { exact: true })).toBeVisible();
   expect((await db.word.findUniqueOrThrow({ where: { id: wordId } })).hskLevel).toBeNull();
   await page.goto(`/admin/dictionary/${wordId}`);
+  const lesson = await db.lesson.findFirstOrThrow({ select: { id: true } });
+  const attempt = await db.lessonAttempt.create({ data: {
+    userId: adminId, lessonId: lesson.id, total: 1,
+    exercises: { exercises: [], keys: [{ type: "mc_meaning", wordIds: [wordId], correct: wordId }] },
+  } });
+  await wordForm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(wordForm.getByRole("alert")).toContainText("unfinished lessons");
+  await db.lessonAttempt.update({ where: { id: attempt.id }, data: { completedAt: new Date() } });
   await wordForm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page).toHaveURL("/admin/dictionary");
   expect(await db.word.findUnique({ where: { id: wordId } })).toBeNull();
