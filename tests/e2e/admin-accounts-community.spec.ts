@@ -243,17 +243,17 @@ test("bulk restoration skips blocked replies unless their parent is selected too
   await signIn(page, adminEmail, `/admin/community?status=hidden&q=${prefix}%20candidate`);
   await expect(page.locator("article")).toHaveCount(2);
   const blocked = page.locator("article", { hasText: reply.body });
-  await expect(blocked.getByRole("button", { name: "Restore", exact: true })).toBeDisabled();
+  await expect(blocked.getByRole("button", { name: "Restore visibility", exact: true })).toBeDisabled();
   await page.getByRole("checkbox", { name: "Select this page" }).check();
   await expect(page.getByText("Restoration skips 1 selected reply whose parent is not visible or selected for restoration.")).toBeVisible();
-  await page.getByRole("button", { name: "Restore selected", exact: true }).click();
+  await page.getByRole("button", { name: "Restore visibility selected", exact: true }).click();
   await expect(page.locator("article", { hasText: unrelated.body })).toHaveCount(0);
   await expect(blocked).toBeVisible();
 
   await page.goto(`/admin/community?status=hidden&q=${prefix}`);
   await expect(page.locator("article")).toHaveCount(2);
   await page.getByRole("checkbox", { name: "Select this page" }).check();
-  await page.getByRole("button", { name: "Restore selected", exact: true }).click();
+  await page.getByRole("button", { name: "Restore visibility selected", exact: true }).click();
   await expect(page.locator("article")).toHaveCount(0);
   expect(await db.wordContribution.count({
     where: { id: { in: [parent.id, reply.id, unrelated.id] }, status: "APPROVED" },
