@@ -1,6 +1,6 @@
 import * as React from "react"
-import { cn } from "@/lib/admin-utils"
 import { ChevronDownIcon } from "lucide-react"
+import { cn } from "@/lib/admin-utils"
 
 function NativeSelect({
   className,
@@ -39,7 +39,7 @@ function NativeSelectOption({
   return (
     <option
       data-slot="native-select-option"
-      className={cn("bg-background text-foreground", className)}
+      className={cn("bg-[Canvas] text-[CanvasText]", className)}
       {...props}
     />
   )
@@ -52,7 +52,7 @@ function NativeSelectOptGroup({
   return (
     <optgroup
       data-slot="native-select-optgroup"
-      className={cn("bg-background text-foreground", className)}
+      className={cn("bg-[Canvas] text-[CanvasText]", className)}
       {...props}
     />
   )
