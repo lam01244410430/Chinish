@@ -157,6 +157,8 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   gap: 20px;
   min-width: 0;
 }
+/* Speak button leads the example sentence line; pinyin and
+   translation start at the Chinese definition indent. */
 .example-block {
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr);
@@ -165,7 +167,7 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
 }
 .example-block > .example-sentence { grid-column: 2; grid-row: 1; }
 .example-block > .example-pinyin,
-.example-block > .example-translation { grid-column: 2; }
+.example-block > .example-translation { grid-column: 1 / -1; }
 .example-block > span:has(> [role="status"]) { display: contents; }
 .example-block > span:has(> [role="status"]) > button { grid-column: 1; grid-row: 1; }
 .example-block > span:has(> [role="status"]) > [role="status"] { grid-column: 2; grid-row: 2; }
