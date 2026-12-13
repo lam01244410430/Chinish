@@ -127,11 +127,21 @@ describe("search", () => {
     );
   });
 
-  it("finds 绿 for each spelling of toneless lü in the admin dictionary", async () => {
-    for (const q of ["lü", "lv", "lu:"]) {
-      expect((await listAdminWords({ q, hsk: "2", pos: "", page: 1 })).rows).toEqual(
-        expect.arrayContaining([expect.objectContaining({ simplified: "绿", pinyinMarks: "lǜ" })]),
-      );
+  it("finds a pinyin-only 绿 entry for each toneless spelling", async () => {
+    const pos = "pinyin test";
+    const { id } = await db.word.create({
+      data: {
+        id: "admin-umlaut-search", simplified: "绿", traditional: "緑", pinyinNumbered: "lu:4", pinyinMarks: "lǜ",
+        pinyinPlain: "lv", pos: [pos], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [], source: "test",
+      },
+    });
+    try {
+      for (const q of ["lü", "lv", "lu:"]) {
+        const result = await listAdminWords({ q, hsk: "", pos, page: 1 });
+        expect(result.rows.map((row) => row.id), q).toContain(id);
+      }
+    } finally {
+      await db.word.delete({ where: { id } });
     }
   });
 
