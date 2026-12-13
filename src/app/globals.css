@@ -157,19 +157,19 @@ mark .speech-glyph[data-active="true"] { background: var(--color-brand); color: 
   gap: 20px;
   min-width: 0;
 }
-/* Example lines start at the same indent as the Chinese definition
-   line above them; the speak button sits after the sentence. */
+/* Speak button leads the example sentence line; pinyin and
+   translation start at the Chinese definition indent. */
 .example-block {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 2rem;
+  grid-template-columns: 2rem minmax(0, 1fr);
   column-gap: 0.5rem;
   row-gap: 0.25rem;
 }
-.example-block > .example-sentence { grid-column: 1; grid-row: 1; }
+.example-block > .example-sentence { grid-column: 2; grid-row: 1; }
 .example-block > .example-pinyin,
 .example-block > .example-translation { grid-column: 1 / -1; }
 .example-block > span:has(> [role="status"]) { display: contents; }
-.example-block > span:has(> [role="status"]) > button { grid-column: 2; grid-row: 1; }
+.example-block > span:has(> [role="status"]) > button { grid-column: 1; grid-row: 1; }
 .example-block > span:has(> [role="status"]) > [role="status"] { grid-column: 1 / -1; grid-row: 2; }
 .word-detail-nav-sticky { grid-area: nav; }
 .word-detail-main { grid-area: main; min-width: 0; }
