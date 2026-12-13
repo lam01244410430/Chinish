@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { revalidateTag } from "next/cache";
-import { escapePrismaContains, logAdminAction } from "./admin-audit";
+import { escapeLike, logAdminAction } from "./admin-audit";
 import { db } from "./db";
 import { getHomeExamBoard, getRankedExamBoard, type HomeExamBoardResult } from "./dictionary-home";
 import { notFound } from "./errors";
@@ -63,7 +63,7 @@ async function findAnomalies(now: Date) {
 
 export async function getAdminLeaderboardOverview(search = "") {
   const now = new Date();
-  const searchText = escapePrismaContains(search);
+  const searchText = escapeLike(search);
   const [active, optedIn, visible, hidden, total, today, streak, podium, exam, anomalies, accounts] = await Promise.all([
     db.user.count({ where: { status: "ACTIVE" } }),
     db.user.count({ where: { showOnLeaderboard: true } }),

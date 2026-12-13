@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { queueStatuses } from "@/lib/admin-community";
 import { requirePermission } from "@/server/admin-auth";
 import { ApiError } from "@/server/errors";
 
@@ -11,7 +12,7 @@ export default async function LegacyModerationPage({ searchParams }: { searchPar
   }
   const { status, cursor } = await searchParams;
   const query = new URLSearchParams();
-  if (status === "approved") query.set("status", status);
+  if (typeof status === "string" && queueStatuses.some((item) => item.toLowerCase() === status)) query.set("status", status);
   if (typeof cursor === "string") query.set("cursor", cursor);
   redirect(query.size ? `/admin/community?${query}` : "/admin/community");
 }

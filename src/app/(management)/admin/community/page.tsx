@@ -1,42 +1,88 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { z } from "zod";
+import { queueKinds, queueStatuses } from "@/lib/admin-community";
 import { requireAdminPage } from "@/lib/admin-page";
 import { listModerationQueue } from "@/server/contributions";
 import { ApiError } from "@/server/errors";
-import { ModerationQueue } from "@/components/moderation-queue";
+import { ModerationQueue } from "@/components/admin/community/moderation-queue";
 import { Button } from "@/components/admin/ui/button";
+import { Input } from "@/components/admin/ui/input";
+import { NativeSelect } from "@/components/admin/ui/native-select";
 
-export default async function ModerationPage({ searchParams }: { searchParams: Promise<{ status?: string; cursor?: string }> }) {
+const filters = z.object({
+  status: z.string().optional().catch(undefined),
+  kind: z.enum(queueKinds).optional().catch(undefined),
+  q: z.string().trim().max(160).catch(""),
+  author: z.string().trim().max(160).catch(""),
+  cursor: z.string().max(120).optional().catch(undefined),
+});
+
+export default async function ModerationPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage("community", "/admin/community");
-  const t = await getTranslations("moderation");
-  const { status, cursor } = await searchParams;
-  const view: "PENDING" | "APPROVED" = status === "approved" ? "APPROVED" : "PENDING";
-  // A malformed cursor cannot produce a 400 from a server-component page
-  // (App Router pages cannot set a status); recover by dropping the cursor
-  // and showing the first page instead of erroring the whole page.
-  let items: Awaited<ReturnType<typeof listModerationQueue>>["items"];
-  let nextCursor: string | null;
+  const t = await getTranslations();
+  const { status, cursor, ...query } = filters.parse(await searchParams);
+  const view = queueStatuses.find((option) => option.toLowerCase() === status) ?? "PENDING";
+
+  function href(state: typeof view, after?: string) {
+    const params = new URLSearchParams();
+    if (state !== "PENDING") params.set("status", state.toLowerCase());
+    for (const field of ["q", "author", "kind"] as const) {
+      const value = query[field];
+      if (value) params.set(field, value);
+    }
+    if (after) params.set("cursor", after);
+    return params.size ? `/admin/community?${params}` : "/admin/community";
+  }
+
+  let queue: Awaited<ReturnType<typeof listModerationQueue>>;
   try {
-    ({ items, nextCursor } = await listModerationQueue(view, cursor));
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 400) redirect("/admin/community");
-    throw e;
+    queue = await listModerationQueue(view, cursor, query);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) redirect(href(view));
+    throw error;
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
-      <div className="flex gap-2" role="tablist" aria-label={t("title")}>
-        <Button asChild variant={view === "PENDING" ? "default" : "outline"}><Link href="/admin/community" aria-current={view === "PENDING" ? "page" : undefined}>{t("pending")}</Link></Button>
-        <Button asChild variant={view === "APPROVED" ? "default" : "outline"}><Link href="/admin/community?status=approved" aria-current={view === "APPROVED" ? "page" : undefined}>{t("approved")}</Link></Button>
-      </div>
-      {items.length > 0 ? <ModerationQueue items={items} decisions={{
-          approve: t("approve"), reject: t("reject"), hide: t("hide"),
-          conflict: t("conflict"), forbidden: t("forbidden"),
-      }} /> : <p className="rounded-lg border bg-card p-5 text-sm text-muted-foreground">{t("emptyQueue")}</p>}
-      {nextCursor && <Button asChild variant="outline" className="self-center"><Link
-        href={`/admin/community?status=${view === "APPROVED" ? "approved" : "pending"}&cursor=${encodeURIComponent(nextCursor)}`}>{t("loadOlder")}</Link></Button>}
+    <div className="mx-auto min-w-0 w-full max-w-4xl space-y-5">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight">{t("moderation.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("admin.community.description")}</p>
+      </header>
+      <nav className="flex flex-wrap gap-2" aria-label={t("admin.community.queues")}>
+        {queueStatuses.map((state) => (
+          <Button key={state} asChild variant={view === state ? "default" : "outline"}>
+            <Link href={href(state)} aria-current={view === state ? "page" : undefined}>{t(`admin.community.states.${state}`)}</Link>
+          </Button>
+        ))}
+      </nav>
+      <form action="/admin/community" className="space-y-3 rounded-lg border bg-card p-4" key={href(view)}>
+        <input type="hidden" name="status" value={view.toLowerCase()} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="grid gap-1 text-sm font-medium">{t("admin.community.search")}
+            <Input name="q" defaultValue={query.q} maxLength={160} />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">{t("admin.community.author")}
+            <Input name="author" defaultValue={query.author} maxLength={160} />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">{t("admin.community.kind")}
+            <NativeSelect name="kind" defaultValue={query.kind ?? ""}>
+              <option value="">{t("admin.community.allKinds")}</option>
+              {queueKinds.map((kind) => <option key={kind} value={kind}>{t(`moderation.kinds.${kind}`)}</option>)}
+            </NativeSelect>
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit">{t("admin.audit.filter")}</Button>
+          <Button asChild variant="ghost"><Link href={view === "PENDING" ? "/admin/community" : `/admin/community?status=${view.toLowerCase()}`}>{t("admin.audit.clear")}</Link></Button>
+        </div>
+      </form>
+      <ModerationQueue key={href(view, cursor)} items={queue.items} status={view} />
+      {(cursor || queue.nextCursor) && <nav aria-label={t("admin.community.pagination")} className="flex flex-wrap justify-end gap-2">
+        {cursor && <Button asChild variant="outline"><Link href={href(view)}>{t("admin.community.first")}</Link></Button>}
+        {queue.nextCursor && <Button asChild variant="outline"><Link href={href(view, queue.nextCursor)}>{t("admin.audit.next")}</Link></Button>}
+      </nav>}
     </div>
   );
 }
