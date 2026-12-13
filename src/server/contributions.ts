@@ -335,7 +335,7 @@ export async function listModerationQueue(status: QueueStatus, cursor?: string, 
       pinyin: true, translationVi: true, translationEn: true, sourceNote: true, createdAt: true, reviewedAt: true,
       author: { select: { name: true, email: true } },
       reviewer: { select: { name: true, email: true } },
-      word: { select: { id: true, simplified: true, pinyinMarks: true } },
+      word: { select: { id: true, simplified: true, traditional: true, pinyinNumbered: true, pinyinMarks: true } },
     },
   });
   const page = rows.slice(0, MODERATION_PAGE_SIZE);

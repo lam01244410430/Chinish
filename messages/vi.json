@@ -723,8 +723,6 @@
   },
   "word": {
     "vocabulary": "Từ vựng",
-    "viewAllType": "Xem tất cả {type}",
-    "browseCharacter": "Tìm từ có chữ {character}",
     "strokes": "Cách viết",
     "animate": "Xem nét",
     "practice": "Luyện viết",
@@ -1211,7 +1209,6 @@
     "strokeCount": "Số nét",
     "playStrokes": "Xem nét",
     "practiceStrokes": "Luyện viết",
-    "wordLevelContent": "Nội dung chung của từ",
     "reportError": "Báo lỗi"
   }
 }

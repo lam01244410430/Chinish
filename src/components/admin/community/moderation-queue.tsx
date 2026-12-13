@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { moderateContributionsAction } from "@/app/(management)/admin/community/actions";
 import { queueDecisions, type QueueStatus } from "@/lib/admin-community";
 import type { listModerationQueue } from "@/server/contributions";
+import { wordHref } from "@/lib/word-url";
 import { TonePinyin } from "@/components/tone-pinyin";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";

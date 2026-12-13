@@ -526,7 +526,7 @@
       const part = el("section");
       if (title) {
         const heading = el("h3", title);
-        if (count) heading.append(el("span", String(count), "count"));
+        if (count > 1) heading.append(el("span", String(count), "count"));
         part.append(heading);
         part.tabIndex = -1;
         jumps.append(button(title, () => {
@@ -654,7 +654,7 @@
     }
     if (jumps.children.length < 2) shortcuts.remove();
     panel.append(card);
-    section().append(link(m.contribute, "/dictionary/" + encodeURIComponent(id)));
+    section().append(link(m.contribute, "/dictionary/" + encodeURIComponent(w.simplified)));
   }
 
   function link(label, path) {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { wordHref } from "@/lib/word-url";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -125,7 +126,7 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
                   </span>
                   {t("communityLike")} {post.likeCount}
                 </button>
-                <Link href={`/dictionary/${post.wordId}#contributions`} className={styles.postAction}>
+                <Link href={`${wordHref(post.wordSimplified)}#contributions`} className={styles.postAction}>
                   <ChinishIcon name="message-circle" size={18} aria-hidden />
                   {t("communityComment")} {post.replyCount}
                 </Link>

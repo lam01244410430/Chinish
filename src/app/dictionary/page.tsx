@@ -1,4 +1,5 @@
 import { SearchX } from "lucide-react";
+import { wordHref } from "@/lib/word-url";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -42,7 +43,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
   const isBrowse = requestedType !== undefined || mode === "results" || (page !== undefined && mode === undefined);
   if (query && !isBrowse) {
     const exact = await findExactWord(query);
-    if (exact) redirect(`/dictionary/${exact.id}`);
+    if (exact) redirect(wordHref(exact.simplified));
     const tokens = await segmentSentence(query);
     const target = dictionaryMeaningLanguage(locale);
     const view = buildSentenceView(query, tokens, target);

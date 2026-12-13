@@ -13,7 +13,7 @@ type RelatedRow = Parameters<typeof toSummary>[0];
 
 /** Same shape as toSummary, for a full Prisma Word model instead of a raw row. */
 function toSummaryFromWord(w: {
-  id: string; simplified: string; traditional: string; pinyinMarks: string;
+  id: string; simplified: string; traditional: string; pinyinMarks: string; pinyinNumbered?: string;
   meaningEn: string[]; meaningVi: string[]; hskLevel: number | null;
 }): WordSummary {
   return {
@@ -21,11 +21,36 @@ function toSummaryFromWord(w: {
     simplified: w.simplified,
     traditional: w.traditional,
     pinyin: w.pinyinMarks,
+    pinyinNumbered: w.pinyinNumbered,
     hanViet: hanVietReading(w.traditional, w.pinyinMarks),
     meaningEn: w.meaningEn[0] ?? null,
     meaningVi: w.meaningVi[0] ?? null,
     hskLevel: w.hskLevel,
   };
+}
+
+/**
+ * Resolve a word-page URL segment to a word id. The canonical segment is
+ * the hanzi (simplified, or traditional which redirects); a legacy
+ * database id still resolves so old links redirect to the hanzi URL.
+ * `reading` (pinyinNumbered) picks a specific entry among same-spelling
+ * words; without it the primary entry wins (HSK level first).
+ */
+export async function resolveWordSegment(segment: string, reading?: string, traditional?: string): Promise<{ id: string; simplified: string; traditional: string; pinyinNumbered: string; primary: boolean } | null> {
+  const byId = await db.word.findUnique({ where: { id: segment }, select: { id: true, simplified: true, pinyinNumbered: true } });
+  const candidates = await db.word.findMany({
+    where: byId ? { simplified: byId.simplified } : { OR: [{ simplified: segment }, { traditional: segment }] },
+    select: { id: true, simplified: true, traditional: true, pinyinNumbered: true, hskLevel: true },
+    orderBy: [{ hskLevel: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+  });
+  if (!candidates.length) return null;
+  const primary = candidates[0]!;
+  const chosen = reading || traditional
+    ? candidates.find((c) => (!reading || c.pinyinNumbered.toLowerCase() === reading.toLowerCase()) && (!traditional || c.traditional === traditional)) ?? primary
+    : byId
+      ? candidates.find((c) => c.id === byId.id) ?? primary
+      : primary;
+  return { id: chosen.id, simplified: chosen.simplified, traditional: chosen.traditional, pinyinNumbered: chosen.pinyinNumbered, primary: chosen.id === primary.id };
 }
 
 export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; compounds: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean }> {

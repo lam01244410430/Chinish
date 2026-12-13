@@ -1,6 +1,7 @@
 "use client";
 
 import { PartyPopper } from "lucide-react";
+import { wordHref } from "@/lib/word-url";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -147,7 +148,7 @@ export function ReviewSession() {
                   <SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} />
                 </p>
                 <ul className="space-y-1">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
-                <Link href={`/dictionary/${w.id}`} className="text-sm font-semibold text-brand">{tc("more")}</Link>
+                <Link href={wordHref(w.simplified)} className="text-sm font-semibold text-brand">{tc("more")}</Link>
               </div>
             </div>
           </div>

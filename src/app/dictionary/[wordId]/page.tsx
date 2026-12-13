@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { SearchBox } from "@/components/search-box";
@@ -11,11 +11,22 @@ import { WordContributions } from "@/components/word-contributions";
 import { currentUserId } from "@/server/auth";
 import { listApprovedContributions, listOwnContributionStatuses } from "@/server/contributions";
 import { ApiError } from "@/server/errors";
-import { getWord } from "@/server/words";
+import { getWord, resolveWordSegment } from "@/server/words";
+import { wordHref } from "@/lib/word-url";
 import { getAllowedBrowseTypes } from "@/server/search";
 
-export default async function WordPage({ params }: { params: Promise<{ wordId: string }> }) {
-  const { wordId } = await params;
+export default async function WordPage({ params, searchParams }: { params: Promise<{ wordId: string }>; searchParams: Promise<{ p?: string; t?: string }> }) {
+  const { wordId: segment } = await params;
+  const { p: reading, t: traditional } = await searchParams;
+  const resolved = await resolveWordSegment(decodeURIComponent(segment), reading, traditional);
+  if (!resolved) notFound();
+  const wordId = resolved.id;
+  const canonical = wordHref(resolved.simplified, resolved.primary ? undefined : resolved.pinyinNumbered, resolved.primary ? undefined : resolved.traditional);
+  const currentParams = new URLSearchParams();
+  if (reading) currentParams.set("p", reading);
+  if (traditional) currentParams.set("t", traditional);
+  const current = `/dictionary/${segment}${currentParams.toString() ? `?${currentParams}` : ""}`;
+  if (current !== canonical && decodeURIComponent(current) !== decodeURIComponent(canonical)) redirect(canonical);
   const userId = await currentUserId();
   const locale = await getLocale();
   const [data, allowedBrowseTypes, messages, search] = await Promise.all([

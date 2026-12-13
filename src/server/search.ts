@@ -55,6 +55,7 @@ export function toSummary(w: {
     simplified: w.simplified,
     traditional: w.traditional,
     pinyin: w.pinyin_marks,
+    pinyinNumbered: w.pinyin_numbered,
     hanViet: hanVietReading(w.traditional, w.pinyin_numbered ?? w.pinyin_marks),
     meaningEn: w.meaning_en[0] ?? null,
     meaningVi: w.meaning_vi[0] ?? null,

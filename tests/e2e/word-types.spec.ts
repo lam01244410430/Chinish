@@ -124,7 +124,7 @@ test("invalid type falls back to ordinary browse and only null-level entries ent
   await expect(page.getByTestId("search-results").getByText("蓦然", { exact: true })).toBeVisible();
   await page.goto("/dictionary?q=%E7%94%AC&mode=results&type=classifier");
   await expect(page.getByTestId("search-results").getByText("甬", { exact: true })).toBeVisible();
-  await expect(page.locator(`a[href="/dictionary/${classifierId}"]`)).toContainText("tǒng");
+  await expect(page.locator(`a[href="/dictionary/${encodeURIComponent("甬")}"]`)).toContainText("tǒng");
 
   await page.goto(`/dictionary/${hskIdiomId}`);
   await expect(page.getByRole("heading", { name: "画蛇添足" })).toBeVisible();
@@ -142,26 +142,18 @@ test("Wiktionary additions and POS cards link to localized type inventories", as
 
   await visitLocale(page, "vi", `/dictionary/${newIdiomId}`);
   const newIdiomBrowseLinks = page.getByRole("link", { name: "Xem tất cả Thành ngữ" });
-  await expect(newIdiomBrowseLinks).toHaveCount(1);
-  await expect(newIdiomBrowseLinks).toBeVisible();
-  await expect(newIdiomBrowseLinks).toHaveAttribute("href", "/dictionary?mode=results&type=idiom");
+  await expect(newIdiomBrowseLinks).toHaveCount(0);
 
   await visitLocale(page, "vi", `/dictionary/${idiomId}`);
   const allIdioms = page.getByRole("link", { name: "Xem tất cả Thành ngữ" });
-  await expect(allIdioms).toHaveCount(1);
-  await expect(allIdioms).toBeVisible();
-  await expect(allIdioms).toHaveAttribute("href", "/dictionary?mode=results&type=idiom");
+  await expect(allIdioms).toHaveCount(0);
   await expect(page.getByText("Cấp độ:", { exact: true })).toHaveCount(0);
-  await allIdioms.scrollIntoViewIfNeeded();
   await capture(page, "word-types-three-thoughts-detail.png");
   await page.goto(`/dictionary?q=${encodeURIComponent("三思而行")}`);
-  await expect(page).toHaveURL(`/dictionary/${idiomId}`);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("三思而行")}`);
 
   await page.goto(`/dictionary/${classifierId}`);
-  await expect(page.getByRole("link", { name: "Tìm từ có chữ 甬" })).toHaveAttribute(
-    "href",
-    "/dictionary?q=%E7%94%AC&mode=results",
-  );
+  await expect(page.getByRole("link", { name: /Tìm từ có chữ/ })).toHaveCount(0);
 });
 
 test("HSK browse counts distinct source terms and preserves the band across pages", async ({ page }) => {

@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
 
 const fateId = "b5e0b7b682ffb8da";
-const fatePath = `/dictionary/${fateId}`;
+const fatePath = `/dictionary/${encodeURIComponent("命运")}`;
 const qinqieId = "64a74d3b06bb6bd3";
 const ruanId = "1e0381460675e2c0";
 const instrumentId = "29758e1d2005d90f";
@@ -96,7 +96,8 @@ for (const width of [1920, 1440, 390]) {
     expect(await reading.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
     // Meaning content is never gated behind a toggle or lock.
     await expect(meaning.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
-    await expect(meaning.getByText("Nội dung chung của từ")).toBeVisible();
+    await expect(page.getByText("Nội dung chung của từ")).toHaveCount(0);
+    await expect(page.getByText("Từ cận nghĩa")).toHaveCount(0);
     await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Danh mục từ", { exact: true })).toHaveCount(0);
     await expect(page.locator(".word-detail-nav")).toHaveCount(1);
@@ -140,7 +141,7 @@ test("VI 亲切 shows one gloss group with all three sourced word examples visib
   await page.goto(`/dictionary/${qinqieId}#examples`);
   await expect(page.locator("#vocabulary")).toContainText("HSK 3");
   const card = page.locator("#pos-adjective");
-  const group = card.getByRole("group", { name: "Ví dụ · Nội dung chung của từ" });
+  const group = card.getByRole("group", { name: "Ví dụ" });
   const examples = page.locator("[data-example-id]");
   const ids = ["432901", "810108", "832082"].map((id) => `${id}-${qinqieId}`);
   await expect(card.locator("ol > li")).toHaveCount(1);
