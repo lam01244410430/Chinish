@@ -1,86 +1,69 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
 const db = new PrismaClient();
-test.afterAll(() => db.$disconnect());
-
 const createdEmails: string[] = [];
+
+test.beforeEach(async ({ page }) => {
+  const email = `learn-road-${randomUUID()}@example.com`;
+  createdEmails.push(email);
+  await page.goto("/signup");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Mật khẩu").fill("password123");
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await expect(page).toHaveURL(/\/learn/);
+});
+
 test.afterAll(async () => {
-  if (createdEmails.length) await db.user.deleteMany({ where: { email: { in: createdEmails } } });
+  await db.user.deleteMany({ where: { email: { in: createdEmails } } });
+  await db.$disconnect();
 });
 
-/** Learn road visuals (plan §6): narrow viewports, reduced motion, zig-zag positions. */
-test("learn road: narrow viewports, reduced motion, zig-zag positions", async ({ page }) => {
-  const email = `road-${Date.now()}@example.com`;
-  createdEmails.push(email);
-  await page.goto("/signup");
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Mật khẩu").fill("password123");
-  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await page.waitForURL(/\/learn/);
-  await expect(page.getByTestId("lesson-node")).toHaveCount(50);
+test("HSK 1 follows the winding road and puts the panda at the first unlocked lesson", async ({ page }) => {
+  const nodes = page.getByTestId("lesson-node");
+  await expect(nodes).toHaveCount(50);
+  await expect(nodes.first()).toHaveAttribute("data-status", "unlocked");
+  await expect(nodes.first().getByTestId("learn-panda")).toBeVisible();
+  await expect(page.getByTestId("learn-panda")).toHaveCount(1);
+  await expect(page.getByTestId("learn-car")).toHaveCount(0);
+  await expect(nodes.first().locator(".learn-node-preview")).toBeVisible();
+  await expect(page.locator(".learn-node-preview")).toHaveCount(1);
+  await expect(page.getByText("Luyện phát âm", { exact: true })).toHaveCount(0);
 
-  // 320px: straight lane, no horizontal overflow, car still on the first stop.
-  await page.setViewportSize({ width: 320, height: 700 });
-  await expect(page.getByTestId("learn-car")).toHaveCount(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-  // 390px: no horizontal overflow either.
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-  // Reduced motion is the default in this config: the node animation is
-  // shortened to ~0.01ms by the global rule (name stays "rise").
-  await page.setViewportSize({ width: 1280, height: 720 });
-  const reduced = await page
-    .locator('[data-testid="lesson-node"][data-status="unlocked"] a')
-    .first()
-    .evaluate((el) => {
-      const cs = getComputedStyle(el);
-      const raw = cs.animationDuration;
-      const ms = parseFloat(raw) * (raw.includes("ms") ? 1 : 1000);
-      return { name: cs.animationName, ms };
+  const firstRoad = page.locator(".learn-chapter-path").first();
+  for (const [width, offsets] of [
+    [1280, [0, 78, -8, -78, 6]],
+    [390, [0, 52, -6, -52, 4]],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    const positions = await firstRoad.locator(".learn-node-circle").evaluateAll((circles) => {
+      const road = circles[0]!.closest(".learn-chapter-path")!.getBoundingClientRect();
+      return circles.map((circle) => {
+        const box = circle.getBoundingClientRect();
+        return Math.round(box.left + box.width / 2 - (road.left + road.width / 2));
+      });
     });
-  expect(reduced.name).toBe("rise");
-  expect(reduced.ms).toBeCloseTo(0.01, 2);
-
-  // Zig-zag: the first five node wraps sit center, right, center, left, center.
-  const centers = await page.locator('[data-testid="lesson-node"] .learn-node-wrap').evaluateAll((els) =>
-    els.slice(0, 5).map((el) => {
-      const r = el.getBoundingClientRect();
-      return r.left + r.width / 2;
-    }));
-  const listCenter = await page.locator("ol.learn-road").first().evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return r.left + r.width / 2;
-  });
-  expect(Math.abs(centers[0]! - listCenter)).toBeLessThan(5);
-  expect(centers[1]!).toBeGreaterThan(listCenter + 20);
-  expect(Math.abs(centers[2]! - listCenter)).toBeLessThan(5);
-  expect(centers[3]!).toBeLessThan(listCenter - 20);
-  expect(Math.abs(centers[4]! - listCenter)).toBeLessThan(5);
+    expect(positions).toEqual(offsets);
+  }
 });
 
-test("learn road: car animates when motion is allowed", async ({ browser }) => {
-  const ctx = await browser.newContext({ reducedMotion: "no-preference" });
-  const page = await ctx.newPage();
-  const email = `road-motion-${Date.now()}@example.com`;
-  createdEmails.push(email);
-  await page.goto("/signup");
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Mật khẩu").fill("password123");
-  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await page.waitForURL(/\/learn/);
-  const motion = await page
-    .locator('[data-testid="lesson-node"][data-status="unlocked"] a')
-    .first()
-    .evaluate((el) => {
-      const cs = getComputedStyle(el);
-      const raw = cs.animationDuration;
-      const ms = parseFloat(raw) * (raw.includes("ms") ? 1 : 1000);
-      return { name: cs.animationName, ms };
-    });
-  expect(motion.name).toBe("rise");
-  expect(motion.ms).toBeCloseTo(300, 0);
-  await ctx.close();
+test("reduced motion defaults off and an explicit choice survives a new browser context", async ({ page, browser }) => {
+  const toggle = page.getByRole("switch", { name: "Chuyển động nền" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByTestId("learn-scroll-hint")).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(toggle).toBeEnabled();
+  await expect(page.getByTestId("learn-scroll-hint")).toBeVisible();
+
+  const { cookies } = await page.context().storageState();
+  const other = await browser.newContext({ locale: "vi-VN", reducedMotion: "reduce", storageState: { cookies, origins: [] } });
+  try {
+    const reopened = await other.newPage();
+    await reopened.goto("/learn");
+    await expect(reopened.getByRole("switch", { name: "Chuyển động nền" })).toHaveAttribute("aria-checked", "true");
+  } finally {
+    await other.close();
+  }
 });

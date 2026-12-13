@@ -1,0 +1,13 @@
+/* Piece A: flashcard 3D flip (0.6s ease-in-out). The two faces share one
+ * grid cell so the card sizes to the taller face; the back is inert and
+ * aria-hidden until revealed. Reduced motion removes the transition. */
+
+.scene { perspective: 1000px; }
+.inner { display: grid; transform-style: preserve-3d; transition: transform 0.6s ease-in-out; }
+.inner[data-flipped="true"] { transform: rotateY(180deg); }
+.face { grid-area: 1 / 1; min-width: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.back { transform: rotateY(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .inner { transition: none; }
+}

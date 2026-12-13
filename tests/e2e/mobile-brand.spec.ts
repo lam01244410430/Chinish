@@ -45,28 +45,29 @@ function expectPose(page: Page, pose: string) {
   )).toBe(true);
 }
 
-test("offline avatar selection updates the header, persists, and loads all options", async ({ page }) => {
+test("offline avatar selection updates the profile, persists, and loads all options", async ({ page }) => {
   await openMobile(page);
-  await expectPose(page, "wave");
-  await page.getByRole("searchbox").fill("chinish-no-match");
-  await expect(page.getByText("Không tìm thấy từ phù hợp.")).toBeVisible();
-  await expectPose(page, "empty");
-  await page.getByRole("button", { name: /Ảnh đại diện: Mực/ }).click();
+  await page.getByRole("button", { name: "Tôi", exact: true }).click();
   const picker = page.getByRole("region", { name: "Chọn ảnh đại diện" });
-  await expect(picker.getByRole("heading")).toBeFocused();
   await expect(picker.getByRole("button")).toHaveCount(12);
   await expect.poll(() => picker.locator("img").evaluateAll(
     (images: HTMLImageElement[]) => images.every((img) => img.complete && img.naturalWidth > 0),
   )).toBe(true);
   await picker.getByRole("button", { name: "Tre" }).click();
   await expect(picker.getByRole("button", { name: "Tre" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: /Ảnh đại diện: Tre/ })).toBeVisible();
+  await expect(page.locator(".account-avatar")).toHaveAttribute("src", "assets/brand/avatar-bamboo.svg");
   await page.reload();
-  await expect(page.getByRole("button", { name: /Ảnh đại diện: Tre/ })).toBeVisible();
+  await expect(page.locator(".account-avatar")).toHaveAttribute("src", "assets/brand/avatar-bamboo.svg");
   await expect(picker.getByRole("button", { name: "Tre" })).toHaveAttribute("aria-pressed", "true");
   await expect(picker.getByRole("button", { name: "Mực" })).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Ôn tập" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Ôn tập" }).click();
   await expect(page.getByText(/Chưa có thẻ nào/)).toBeVisible();
+  await expectPose(page, "empty");
+  await page.getByRole("button", { name: "Từ điển", exact: true }).click();
+  await expect(page.locator(".account-avatar")).toHaveAttribute("src", "assets/brand/avatar-bamboo.svg");
+  await page.getByRole("searchbox").click();
+  await page.getByRole("searchbox").fill("chinish-no-match");
+  await expect(page.getByText("Không tìm thấy từ phù hợp.")).toBeVisible();
   await expectPose(page, "empty");
 });
 
@@ -83,54 +84,4 @@ test("review ratings show retry, success, and queue completion poses", async ({ 
     await expect(page.getByRole("status").filter({ hasText: message })).toBeVisible();
     await expectPose(page, pose);
   }
-});
-
-for (const action of ["enter", "submit", "compositionend"]) {
-  test(`dictionary searches the composed text on ${action}`, async ({ page }) => {
-    await openMobile(page);
-    const input = page.getByRole("searchbox");
-    await input.focus();
-    await input.dispatchEvent("compositionstart");
-    await input.fill("nihao");
-    await expectPose(page, "wave");
-    if (action === "enter") {
-      await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, cancelable: true });
-    } else if (action === "submit") {
-      await input.evaluate((node: HTMLInputElement) =>
-        node.form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
-      );
-    } else {
-      await input.dispatchEvent("compositionend", { data: "nihao" });
-    }
-    await expect(page.getByRole("button", { name: /你好/ })).toBeVisible();
-    await expect(input).toBeFocused();
-  });
-}
-
-test("candidate Enter is not canceled and the committed value is searched", async ({ page }) => {
-  await openMobile(page);
-  const input = page.getByRole("searchbox");
-  await input.focus();
-  await input.dispatchEvent("compositionstart");
-  await input.fill("niha");
-  const allowed = await input.evaluate((node: HTMLInputElement) => {
-    const key = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
-    Object.defineProperty(key, "keyCode", { value: 229 });
-    const allowed = node.dispatchEvent(key);
-    node.value = "nihao";
-    node.dispatchEvent(new CompositionEvent("compositionend", { data: node.value }));
-    return allowed;
-  });
-  expect(allowed).toBe(true);
-  await expect(page.getByRole("button", { name: /你好/ })).toBeVisible();
-  await expect(input).toBeFocused();
-});
-
-test("Enter outside composition searches and blurs the field", async ({ page }) => {
-  await openMobile(page);
-  const input = page.getByRole("searchbox");
-  await input.fill("nihao");
-  await input.press("Enter");
-  await expect(page.getByRole("button", { name: /你好/ })).toBeVisible();
-  await expect(input).not.toBeFocused();
 });

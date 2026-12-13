@@ -1,0 +1,122 @@
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+test("Android word details show the originating query or the word opened from history", async ({ page }) => {
+  await page.clock.install();
+  await page.route("http://chinish.test/**", (route) => {
+    const file = new URL(route.request().url()).pathname.slice(1) || "index.html";
+    if (file.startsWith("generated/") || file === "favicon.ico") return route.fulfill({ status: 404 });
+    return route.fulfill({ path: path.resolve("mobile/www", file) });
+  });
+  await page.addInitScript(() => {
+    const word = (id: string, simplified: string, pinyin: string, vi: string, en: string) => ({
+      id, simplified, traditional: simplified, pinyin, vi: [vi], en: [en], pos: [], examples: [],
+    });
+    const hello = word("hello", "你好", "nǐ hǎo", "xin chào", "hello");
+    const one = word("one", "一", "yī", "một", "one");
+    Object.assign(window, {
+      Capacitor: {
+        async nativePromise(_plugin: string, method: string, options: { query?: string; id?: string }) {
+          if (method === "search") {
+            const words = options.query === "nihao" ? [hello] : options.query === "一" ? [one] : [];
+            return { value: { words, more: false } };
+          }
+          if (method === "detail") return { value: options.id === hello.id ? hello : one };
+          if (method === "cards") return { value: [] };
+          if (method === "practice") return { value: [hello] };
+          throw new Error("Unexpected Android method: " + method);
+        },
+      },
+    });
+  });
+  await page.goto("http://chinish.test/");
+  await page.evaluate(() => document.documentElement.classList.add("themed"));
+
+  const search = page.getByRole("searchbox");
+  const result = (word: string) => page.locator(".result").filter({ hasText: word });
+  const home = page.getByRole("button", { name: "Từ điển", exact: true });
+  await search.click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("outline-style", "none");
+  await expect(search).toHaveCSS("box-shadow", "none");
+  await search.fill("nihao");
+  await result("你好").click();
+  await expect(page.getByRole("heading", { name: "你好", exact: true })).toBeVisible();
+  await expect(search).toHaveValue("nihao");
+
+  await home.click();
+  await page.getByRole("button", { name: "Viết chữ Hán" }).click();
+  const canvas = page.locator(".handwriting canvas");
+  await expect(canvas).toBeVisible();
+  const bounds = (await canvas.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + bounds.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + bounds.height * 0.5, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "一", exact: true }).click();
+  await expect(result("一")).toBeVisible();
+  await expect(search).toHaveValue("一");
+
+  await home.click();
+  await page.getByRole("button", { name: "Lịch sử tra từ" }).click();
+  await result("你好").click();
+  await expect(page.getByRole("heading", { name: "你好", exact: true })).toBeVisible();
+  await expect(search).toHaveValue("你好");
+
+  await home.click();
+  await search.click();
+  const recent = page.locator(".recent-row");
+  await expect(recent.getByRole("button", { name: "你好", exact: true })).toHaveText("你好");
+  await recent.getByRole("button", { name: "Xoá 你好 khỏi tra cứu gần đây" }).click();
+  await expect(recent).toHaveCount(0);
+  await home.click();
+  await search.click();
+  await expect(recent).toHaveCount(0);
+  await home.click();
+  await page.getByRole("button", { name: "Lịch sử tra từ" }).click();
+  await expect(result("你好")).toBeVisible();
+
+  await home.click();
+  const banners = page.getByRole("region", { name: "Gợi ý học tập" });
+  const dot = banners.getByRole("button", { name: "Hiện gợi ý 2" });
+  await dot.click();
+  await expect(dot).toHaveAttribute("aria-current", "true");
+  await banners.getByRole("button", { name: /Flashcard/ }).click();
+  await expect(page.getByRole("heading", { name: "Flashcard", exact: true })).toBeVisible();
+
+  await home.click();
+  const signIn = page.getByRole("link", { name: "Đăng nhập", exact: true });
+  await expect(signIn).toHaveAttribute("href", "https://chinish.vercel.app/login");
+  const avatar = page.getByRole("button", { name: "Tôi", exact: true });
+  await expect(avatar.locator("img")).toHaveJSProperty("complete", true);
+  expect(await avatar.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await avatar.click();
+  await expect(page.getByRole("heading", { name: "Tôi", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Từ đã lưu" })).toBeVisible();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Me", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Me", exact: true })).toBeVisible();
+  const post = page.locator(".community-post").first();
+  const menu = post.getByRole("button", { name: "Post options" });
+  await expect(menu).toHaveCSS("border-top-width", "0px");
+  await menu.click();
+  await expect(post.getByRole("button", { name: "Report", exact: true })).toBeVisible();
+  await expect(post.getByRole("button", { name: "Block", exact: true })).toBeVisible();
+  await post.getByRole("heading").click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.click();
+  await post.getByRole("button", { name: "Report", exact: true }).click();
+  await expect(post.getByText("Report saved on this device; not sent.")).toBeVisible();
+
+  const highlights = page.getByRole("region", { name: "Study highlights" });
+  const play = highlights.getByRole("button", { name: "Play highlights" });
+  const pause = highlights.getByRole("button", { name: "Pause highlights" });
+  if (await pause.isVisible()) await pause.click();
+  const active = highlights.locator('.banner-dot[aria-current="true"]');
+  const before = await active.getAttribute("aria-label");
+  await play.click();
+  await expect(pause).toBeFocused();
+  await page.clock.fastForward(7000);
+  await expect(active).not.toHaveAttribute("aria-label", before!);
+});

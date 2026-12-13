@@ -1,5 +1,5 @@
 import { hasHan, pinyinPlain } from "./pinyin";
-import type { WordSummary } from "@/server/types";
+import type { ClassifierSpelling, WordSummary } from "@/server/types";
 
 /** Shared query normalization: trim, NFC, cap at 100 UTF-16 units without splitting a surrogate pair. */
 export function normalizeDictionaryQuery(raw: string): string {
@@ -10,6 +10,34 @@ export function normalizeDictionaryQuery(raw: string): string {
     if (last >= 0xd800 && last <= 0xdbff) q = q.slice(0, -1);
   }
   return q;
+}
+
+const CLASSIFIER_PREFIX = /^\s*(?:LT|CL|lượng từ)\s*:\s*/iu;
+const CLASSIFIER_TOKEN = /^(\p{Script=Han}+)(?:\|(\p{Script=Han}+))?\s*\[([a-züv:]+[1-5](?:\s+[a-züv:]+[1-5])*)\]$/iu;
+
+export function normalizeDisplayPinyin(reading: string): string {
+  return reading.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** Recognize complete source annotations, leaving mixed or unknown prose intact. */
+export function parseClassifierAnnotation(text: string): ClassifierSpelling[] | null {
+  if (!CLASSIFIER_PREFIX.test(text)) return null;
+  const tokens = text.replace(CLASSIFIER_PREFIX, "").split(/[,;，、]/u);
+  const entries: ClassifierSpelling[] = [];
+  for (const token of tokens) {
+    const match = CLASSIFIER_TOKEN.exec(token.trim());
+    if (!match?.[1] || !match[3]) return null;
+    entries.push({
+      traditional: match[1],
+      simplified: match[2] ?? match[1],
+      pinyinNumbered: normalizeDisplayPinyin(match[3]),
+    });
+  }
+  return entries;
+}
+
+export function dictionaryDisplayMeanings(meanings: readonly string[]): string[] {
+  return meanings.filter((meaning) => !parseClassifierAnnotation(meaning));
 }
 
 export type SentenceToken = { text: string; word?: WordSummary };
@@ -27,7 +55,7 @@ export function dictionaryGloss(
 ): string | null {
   const language = dictionaryMeaningLanguage(locale);
   const gloss = language === "vi" ? vi : language === "en" ? en : null;
-  return gloss || null;
+  return gloss && !parseClassifierAnnotation(gloss) ? gloss : null;
 }
 
 /** One word-by-word gloss segment: a stored translation, or the raw token
@@ -97,8 +125,8 @@ export function buildSentenceView(text: string, tokens: SentenceToken[], target:
 }
 
 /**
- * Legacy meanings hidden only where the exact stored text is already shown
- * in a curated sense for that language; VI/EN lists are never zipped.
+ * Legacy meanings hidden when they contain only classifier metadata or repeat
+ * the exact text shown in a curated sense for that language; VI/EN lists are never zipped.
  */
 export function filterLegacyMeanings(
   senses: { meaningVi: string | null; meaningEn: string | null }[],
@@ -108,8 +136,8 @@ export function filterLegacyMeanings(
   const shownVi = new Set(senses.map((s) => s.meaningVi).filter((m): m is string => m != null));
   const shownEn = new Set(senses.map((s) => s.meaningEn).filter((m): m is string => m != null));
   return {
-    vi: meaningVi.filter((m) => !shownVi.has(m)),
-    en: meaningEn.filter((m) => !shownEn.has(m)),
+    vi: dictionaryDisplayMeanings(meaningVi).filter((m) => !shownVi.has(m)),
+    en: dictionaryDisplayMeanings(meaningEn).filter((m) => !shownEn.has(m)),
   };
 }
 

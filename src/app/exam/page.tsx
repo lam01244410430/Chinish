@@ -33,7 +33,7 @@ export default async function ExamPage() {
                 <span className="hanzi block text-ink">{p.title}</span>
                 {p.sections.map((s) => `${t(s.kind)} ${s.questions} · ${s.minutes}′`).join("  |  ")}
               </span>
-              {p.available ? <ExamStart standard={p.standard} level={p.level} paperId={p.id} /> : <span className="text-xs text-muted">{t("notInstalled")}</span>}
+              {p.available && <ExamStart standard={p.standard} level={p.level} paperId={p.id} />}
             </div>
           ))}
         </div>
@@ -58,7 +58,6 @@ export default async function ExamPage() {
           </div>
         </section>
       ))}
-      <p className="text-sm text-muted">{t("level79")}</p>
       {attempts.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-bold">{t("history")}</h2>

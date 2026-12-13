@@ -265,6 +265,32 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
   return ranked[0] ? toSummary(ranked[0].w) : null;
 }
 
+export type HskBrowseLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export function readHskBrowseLevel(value: unknown): HskBrowseLevel | undefined {
+  return typeof value === "string" && /^[1-7]$/.test(value) ? Number(value) as HskBrowseLevel : undefined;
+}
+
+export async function browseHskTerms(level: HskBrowseLevel, page: number) {
+  const total = await db.hskTerm.count({ where: { level } });
+  const offset = (page - 1) * PAGE_SIZE;
+  const terms = offset < total ? await db.hskTerm.findMany({
+    where: { level }, orderBy: { id: "asc" }, skip: offset, take: PAGE_SIZE,
+    select: {
+      id: true, word: { select: {
+        id: true, simplified: true, traditional: true, pinyinMarks: true,
+        pinyinNumbered: true, meaningEn: true, meaningVi: true, hskLevel: true,
+      } },
+    },
+  }) : [];
+  const items = terms.map(({ id: termId, word }) => ({ termId, word: toSummary({
+    id: word.id, simplified: word.simplified, traditional: word.traditional,
+    pinyin_marks: word.pinyinMarks, pinyin_numbered: word.pinyinNumbered,
+    meaning_en: word.meaningEn, meaning_vi: word.meaningVi, hsk_level: word.hskLevel,
+  }) }));
+  return { items, page, pageSize: PAGE_SIZE, total };
+}
+
 export async function searchWords(rawQuery: string, page = 1, requestedType?: string): Promise<{ items: WordSummary[]; page: number; pageSize: number; total: number }> {
   const q = normalizeDictionaryQuery(rawQuery);
   const safePage = safePageNumber(page);

@@ -1,0 +1,232 @@
+.home, .detail {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.pill {
+  --pill-gutter: 8px;
+  --control-size: 44px;
+  --leading-controls: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding-inline: var(--pill-gutter);
+  /* Thin frame line around the search pill, always visible; the page
+   * background shows directly behind it (no band behind the frame). */
+  border: 1px solid #ccd2db;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
+}
+
+.home .pill {
+  --control-size: 48px;
+  min-height: 56px;
+}
+
+[data-search-surface="word-detail"] .pill { --leading-controls: 2; }
+
+@media (min-width: 1200px) {
+  .home, .detail { width: 53.3%; }
+  .home .pill { min-height: clamp(52px, 3.333vw, 64px); }
+}
+
+@media (min-width: 1280px) {
+  [data-search-surface="word-detail"] .pill { min-height: clamp(48px, 3.125vw, 60px); }
+}
+
+.home .query {
+  min-height: 48px;
+  font-size: 1.125rem;
+}
+
+.query {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding-inline: 4px;
+  color: var(--color-ink);
+  text-align: left;
+  font-size: 1rem;
+  outline-offset: -2px;
+}
+
+.query::-webkit-search-cancel-button { appearance: none; }
+
+.control {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: var(--control-size);
+  min-height: var(--control-size);
+  border-radius: 50%;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.control:hover, .control[aria-pressed="true"], .control[aria-expanded="true"] {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+}
+
+.control:focus-visible {
+  /* No red outline on the search/back/clear/mic/pen controls: keyboard
+   * focus is shown with the same brand-soft background as hover instead. */
+  outline: none;
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+}
+
+.query:focus-visible {
+  outline: 2px solid var(--color-brand);
+}
+
+/* Clicking into the search keeps the thin frame and shows no vertical
+ * marker; keyboard focus turns the frame line brand-red instead of an
+ * inner outline. */
+:is(.home, [data-search-surface="word-detail"]) .pill > .query:focus {
+  outline: none;
+}
+
+:is(.home, [data-search-surface="word-detail"]) .pill:has(> .query:focus-visible) {
+  border-color: var(--color-brand);
+}
+
+@media (forced-colors: active) {
+  :is(.home, [data-search-surface="word-detail"]) .pill {
+    forced-color-adjust: none;
+    background-color: Canvas;
+    border-color: CanvasText;
+  }
+
+  :is(.home, [data-search-surface="word-detail"]) .pill > * { forced-color-adjust: auto; }
+}
+
+.iconPress { transition: transform 0.2s ease-out; }
+.iconPress:active { transform: scale(0.94); }
+
+.options { z-index: 30; }
+
+.status {
+  position: absolute;
+  z-index: 45;
+  top: 100%;
+  right: 0;
+  width: min(100%, 320px);
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  font-size: 0.875rem;
+}
+
+/* Handwriting panel: as wide as the whole search container, with a fixed
+ * height, so the drawing canvas can fill the panel edge to edge between the
+ * hint row and the action buttons (was: 320px wide panel, 240px canvas). */
+.handwriting {
+  position: absolute;
+  z-index: 45;
+  top: 100%;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: clamp(340px, 55vh, 520px);
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  font-size: 0.875rem;
+}
+
+.handwriting > p { flex: 0 0 auto; }
+
+.handwriting canvas {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin: 8px 0;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-ink);
+  touch-action: none;
+}
+
+.inkActions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 4px;
+}
+
+/* Action buttons reuse the app-wide .btn pattern (globals.css):
+ * btn-ghost = white, 1px line border, rounded-xl, semibold — the same
+ * buttons as the word-detail icon actions and other ghost buttons.
+ * The destructive "clear strokes" action uses the brand-soft / brand-dark
+ * treatment instead of a solid red fill, so red stays reserved for the
+ * one destructive action in this panel. */
+.inkActions .btn { min-height: 44px; }
+
+.inkDanger {
+  border: 1px solid color-mix(in srgb, var(--color-brand) 35%, transparent);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-dark);
+}
+
+.inkDanger:hover { background: var(--color-brand-soft); }
+
+.inkActions button:disabled { opacity: 0.5; }
+
+/* Stroke-recognition section: labeled heading + one horizontal row of
+ * ranked candidate chips, best match first. The row scrolls sideways
+ * instead of wrapping, so the canvas keeps its height on narrow screens. */
+.inkRecognize { flex: 0 0 auto; margin: 4px 0; }
+
+.inkRecognize h3 { margin: 0 0 6px; font-size: 0.8125rem; font-weight: 600; color: var(--color-muted); }
+
+.inkRecognize > p { margin: 0; }
+
+.inkCandidates { display: flex; gap: 8px; overflow-x: auto; }
+
+.inkCandidates + .inkCandidates { margin-top: 8px; }
+
+.inkCandidate,
+.inkBest {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: white;
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.inkBest { border-color: var(--color-brand); background: var(--color-brand); color: white; }
+
+@media (max-width: 639px) {
+  .home .pill {
+    --control-size: 40px;
+    min-height: 44px;
+  }
+  .home .query { min-height: 40px; font-size: 1rem; }
+  .pill { --pill-gutter: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconPress { transition: none; }
+  .iconPress:active { transform: none; }
+}

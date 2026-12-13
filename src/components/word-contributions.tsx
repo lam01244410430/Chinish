@@ -329,9 +329,8 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
         </div>
       )}
 
-      {items.length === 0
-        ? <p className="py-4 text-center text-muted">{t("empty")}</p>
-        : <ul className="space-y-3">{items.map((item) => {
+      {items.length > 0 && (
+        <ul className="space-y-3">{items.map((item) => {
           const thread = threads[item.id];
           return (
             <ContributionItem
@@ -377,7 +376,8 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
               ) : undefined}
             />
           );
-        })}</ul>}
+        })}</ul>
+      )}
       {cursor && <button type="button" className="btn btn-ghost min-h-11" disabled={loadingMore} onClick={loadOlder}>{t("loadOlder")}</button>}
       {replySent && <p role="status" className="text-sm font-semibold text-jade-dark">{t("sentForReview")}</p>}
 

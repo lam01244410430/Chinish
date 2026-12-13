@@ -106,9 +106,12 @@ test("locale switch preserves an open contribution draft and filters approved me
     const draft = `Draft preserved across locale switch ${stamp}`;
     await page.locator("#contribution-body").fill(draft);
 
-    const localeSwitch = page.locator("header select");
-    await expect(localeSwitch).toHaveValue("vi");
-    await localeSwitch.selectOption("en");
+    // Round 2 replaced the three-segment language pill (buttons with aria-pressed)
+    // with an icon-only dropdown: open it via the "Ngôn ngữ giao diện" trigger and
+    // pick the full language name from the menu.
+    await page.locator("header").getByRole("button", { name: "Ngôn ngữ giao diện" }).click();
+    await expect(page.getByRole("menuitemradio", { name: "Tiếng Việt" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("menuitemradio", { name: "English" }).click();
 
     await expect(contributions).not.toContainText(viMeaning);
     await expect(contributions.locator("form")).toBeVisible();
@@ -155,7 +158,7 @@ test("contributions: pending is private, approval goes public, reject and hide n
   // The observer cannot see the pending comment.
   await observer.goto(wordUrl);
   await expect(observer.getByText('<b>không in đậm</b> & "quotes"')).toHaveCount(0);
-  await expect(observer.getByText("Chưa có đóng góp nào được duyệt.")).toBeVisible();
+  await expect(observer.getByText("Chưa có đóng góp nào được duyệt.")).toHaveCount(0);
   const html = await observer.content();
   expect(html).not.toContain(authorEmail);
   expect(html).not.toContain(authorId);

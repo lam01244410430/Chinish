@@ -125,6 +125,10 @@ async function main() {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017 },
   }).outputText;
   writeFileSync(path.join(output, "srs.js"), `window.chinishSrs = (function (require, exports) {\n${srs}\nreturn exports;\n})(function () { return window.FSRS; }, {});\n`);
+  const exercises = ts.transpileModule(readFileSync("src/server/exercises.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 },
+  }).outputText;
+  writeFileSync(path.join(output, "exercises.js"), `window.chinishExercises = (function (exports) {\n${exercises}\nreturn exports;\n})({});\n`);
 }
 
 main().catch((error: unknown) => {

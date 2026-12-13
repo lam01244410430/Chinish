@@ -5,14 +5,38 @@ on:
   push:
     paths:
       - 'mobile/**'
+      - 'data/sources/**'
+      - 'prisma/**'
       - 'scripts/build-offline.ts'
+      - 'scripts/import-hsk.ts'
+      - 'src/data/hanviet.json'
+      - 'src/lib/dictionary-identity.ts'
+      - 'src/lib/hanviet.ts'
+      - 'src/lib/pinyin.ts'
+      - 'src/lib/tatoeba*.ts'
+      - 'src/lib/word-type*.ts'
+      - 'src/server/exercises.ts'
       - 'src/server/srs.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/android-apk.yml'
   pull_request:
     paths:
       - 'mobile/**'
+      - 'data/sources/**'
+      - 'prisma/**'
       - 'scripts/build-offline.ts'
+      - 'scripts/import-hsk.ts'
+      - 'src/data/hanviet.json'
+      - 'src/lib/dictionary-identity.ts'
+      - 'src/lib/hanviet.ts'
+      - 'src/lib/pinyin.ts'
+      - 'src/lib/tatoeba*.ts'
+      - 'src/lib/word-type*.ts'
+      - 'src/server/exercises.ts'
       - 'src/server/srs.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/android-apk.yml'
 
 permissions:

@@ -60,13 +60,14 @@ test("sentence view: untranslated spans, partial states, browse link, blank intr
   await page.getByRole("link", { name: "Xem kết quả liên quan" }).click();
   await expect(page).toHaveURL(/mode=results/);
 
-  // Nothing translatable at all: the unavailable state.
+  // Nothing translatable at all: no target card, no unavailable note.
   await page.goto(`/dictionary?q=${encodeURIComponent("𠀀")}`);
-  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bản dịch" })).toHaveCount(0);
 
-  // Blank input: introductory state.
+  // Blank input: search and type tabs only, no intro note.
   await page.goto("/dictionary");
-  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toBeVisible();
+  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toHaveCount(0);
 
   // Narrow viewport: no horizontal overflow.
   await page.setViewportSize({ width: 320, height: 700 });
@@ -189,7 +190,7 @@ test("sentence view: Han audio, locale-matched glosses, pinyin line, supplementa
   // Latin miss: no Han in the source, so no Listen button.
   await page.goto(`/dictionary?q=${encodeURIComponent("zzzzqqqq")}`);
   await expect(page.getByRole("button", { name: "Nghe" })).toHaveCount(0);
-  await expect(page.getByText("Chưa có bản dịch cho câu này")).toBeVisible();
+  await expect(page.getByText("Chưa có bản dịch cho câu này")).toHaveCount(0);
 
   // All-unknown supplementary-plane Han: no pinyin line, but Listen IS offered (D3).
   await page.goto(`/dictionary?q=${encodeURIComponent("𠀀")}`);
@@ -201,7 +202,8 @@ test("sentence view: Han audio, locale-matched glosses, pinyin line, supplementa
   await page.goto(`/dictionary?q=${encodeURIComponent("佤好")}`);
   await expect(page.getByTestId("untranslated")).toContainText("佤");
   await expect(page.getByText("Wa ethnic group")).toHaveCount(0);
-  await expect(page.getByText("EN", { exact: true })).toHaveCount(0);
+  // The header locale pill always shows VI/EN/中文; only the page content must follow the locale.
+  await expect(page.locator("main").getByText("EN", { exact: true })).toHaveCount(0);
   const phraseRow = page.locator("li", { hasText: "佤" }).first();
   await expect(phraseRow).toContainText("Wǎ");
 });
@@ -278,7 +280,9 @@ test("search bar: centered max width, aligned controls, dropdown alignment, no o
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
-  // Home hero (large variant) keeps both controls the same height.
+  // Home pill (52px at 1440px) keeps the input and its controls the same height (48px).
+  // The search icon is an in-flow button in the pill, not an overlaid icon,
+  // so the input needs no 44px icon padding (the old pl-11).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const homeSearch = page.getByRole("combobox", { name: "Nhập chữ Hán" });
@@ -289,9 +293,9 @@ test("search bar: centered max width, aligned controls, dropdown alignment, no o
     const cs = getComputedStyle(el);
     return { fontSize: cs.fontSize, paddingTop: cs.paddingTop, paddingLeft: cs.paddingLeft };
   });
-  expect(homeInputBox?.height).toBe(56);
-  expect(homeButtonBox?.height).toBe(56);
+  expect(homeInputBox?.height).toBe(48);
+  expect(homeButtonBox?.height).toBe(48);
   expect(homeStyle.fontSize).toBe("18px");
   expect(homeStyle.paddingTop).toBe("0px");
-  expect(homeStyle.paddingLeft).toBe("44px");
+  expect(homeStyle.paddingLeft).toBe("4px");
 });

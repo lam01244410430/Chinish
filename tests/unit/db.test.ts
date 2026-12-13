@@ -171,11 +171,9 @@ describe("typed dictionary browse", () => {
     });
     expect(classifiers.filter((word) => word.pos.includes("classifier")).map((word) => word.pinyinNumbered)).toEqual(["tong3"]);
     expect((await searchWords("甬", 1, "classifier")).items.map((word) => word.pinyin)).toEqual(["tǒng"]);
-    const hskCanonicalTypes = await db.$queryRaw<Array<{ count: bigint }>>`
-      SELECT count(*)::bigint AS count FROM word
-      WHERE hsk_level IS NOT NULL
-        AND pos && ARRAY['adverb','idiom','proverb','classifier','interjection','particle','onomatopoeia','conjunction','preposition','noun','verb']`;
-    expect(Number(hskCanonicalTypes[0]!.count)).toBe(0);
+    // HSK words may carry canonical POS from the Wiktionary fill
+    // (scripts/import-wiktionary-pos-antonyms.ts); typed browse inventories
+    // exclude them via hsk_level IS NULL, as the idiom search below proves.
 
     const idiom = await findExactWord("画蛇添足");
     expect(idiom?.hskLevel).toBe(7);

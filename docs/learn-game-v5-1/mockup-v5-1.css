@@ -1,0 +1,259 @@
+/* Chinish Learn — vertical game map v5.1 (standalone preview, NOT production code).
+   v5.1 (Lam 2026-12-12 03:05, "Chỉnh cho rõ nét màu như bạn nhìn ra"):
+   COLOUR-IDENTITY FIX ONLY. Layout, road, nodes, banners, panda, GSAP
+   animation and motion toggle are v5 unchanged. What changed is the
+   GROUND TINT, graded INTO the strips themselves
+   (assets-v5-1/compose-strips-v5-1.py): HSK 1 Ch.9–10 grass is now
+   golden-amber in the strip, HSK 5 grass is dusky purple-mauve with a warm
+   amber top wash, HSK 7–9 only mildly deepened. The CSS overlay tints
+   below now COMPLEMENT the graded ground instead of doing all the work:
+   tint-golden softened (ground already golden), tint-dusk reworked to a
+   warm-amber-top / dusky-purple-bottom sunset gradient, tint-hell vignette
+   slightly stronger. Also REMOVED: the "Bản đồ: …" subtitle line under
+   "Lộ trình học" (dev note — standing rule, no dev annotations on a
+   mockup surface facing production); the .world-chip rule is gone with it.
+   v5 layout note (unchanged): the layout is the LIVE Learn path screen —
+   one long vertical page, narrow centred column (~560px), chapter banner
+   bars stacked top to bottom, 5 circular lesson nodes winding DOWN in a
+   gentle alternating left/centre/right S, connected by a thin dashed
+   vertical line. Pale clouds float at the sides. No chapter tabs anywhere,
+   no pronunciation card. Art rule unchanged from v3–v5: Kenney CC0 tiles
+   only (Tiny Town / Tiny Farm / Tiny Dungeon, hash-verified — see
+   assets-v3/SOURCES.md), arrangement only, no drawn art, no Rice Village.
+   The tall terrain strip behind the winding path is a vertical tile strip
+   composed by assets-v5-1/compose-strips-v5-1.py (35×39 tiles, dirt road
+   baked in along the exact node centres the JS uses, so the nodes sit ON
+   the road). Node icons are the v3 marker sprites (assets-v3/marker-*.png). */
+:root {
+  --brand: #d9363e;
+  --brand-dark: #b3252c;
+  --brand-soft: #fdecec;
+  --jade: #12a37f;
+  --gold: #f5b301;
+  --ink: #1d2433;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --paper: #f7f8fa;
+  --slate-banner: #94a3b8;
+  --col: 560px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; }
+body {
+  font-family: -apple-system, "Segoe UI", "Noto Sans CJK SC", "Noto Sans", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  overflow-x: hidden;
+}
+
+/* ---------- app chrome (same as v4.2) ---------- */
+.page { position: relative; z-index: 1; width: 100%; display: flex; flex-direction: column; align-items: center; padding: 16px 12px 48px; }
+.app-header { width: min(90%, 1728px); background: #fff; border-radius: 24px; box-shadow: 0 10px 30px rgba(29,36,51,.12), 0 2px 6px rgba(29,36,51,.06);
+  display: flex; align-items: center; gap: 28px; padding: 10px 20px; position: sticky; top: 16px; z-index: 5; }
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; color: var(--brand); }
+.logo img { width: 36px; height: 36px; }
+.nav { display: flex; gap: 22px; font-size: 15px; font-weight: 600; color: #374151; }
+.nav .on { color: var(--brand); }
+.head-right { margin-left: auto; display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 14px; }
+.flame { color: #ea580c; } .xp { color: #d97706; }
+.account-btn { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 9px 16px; font-weight: 700; font-size: 14px; }
+
+/* learn column — NARROW like the live reference (~560px), not v4.2's 1060px */
+.learn { width: min(var(--col), 100%); margin-top: 28px; position: relative; }
+.learn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.learn-head h1 { font-size: 24px; font-weight: 800; }
+/* v5.1: .world-chip removed with the "Bản đồ: …" dev-note subtitle. */
+
+/* motion toggle */
+.motion-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.switch { width: 48px; height: 28px; border-radius: 999px; border: none; cursor: pointer; position: relative; background: var(--brand); transition: background .2s; flex: none; }
+.switch .knob { position: absolute; top: 3px; left: 25px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .2s; }
+body.motion-off .switch { background: #9ca3af; }
+body.motion-off .switch .knob { left: 3px; }
+.switch-state { font-weight: 800; color: var(--ink); min-width: 28px; }
+
+/* HSK world tabs (switch worlds; no chapter tabs anywhere) */
+.tabs { display: flex; gap: 8px; margin-top: 16px; overflow-x: auto; scrollbar-width: none; }
+.tab { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; text-decoration: none; display: inline-block; }
+.tab.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.tab.locked { opacity: .55; }
+
+/* pale clouds floating at the sides of the column (as in the reference) */
+.side-cloud { position: absolute; z-index: 0; width: 92px; height: 30px; border-radius: 999px;
+  background: rgba(255,255,255,.95); box-shadow: 0 2px 10px rgba(29,36,51,.06);
+  opacity: .9; animation: clouddrift 26s ease-in-out infinite alternate; pointer-events: none; }
+.side-cloud::before, .side-cloud::after { content: ""; position: absolute; background: inherit; border-radius: 50%; }
+.side-cloud::before { width: 44px; height: 44px; left: 14px; top: -20px; }
+.side-cloud::after { width: 30px; height: 30px; right: 16px; top: -13px; }
+@keyframes clouddrift { from { transform: translateX(0); } to { transform: translateX(18px); } }
+body.motion-off .side-cloud { animation: none; }
+
+/* ---------- chapter: banner bar + winding path (the reference layout) ---------- */
+.chapter { position: relative; padding: 14px 0 6px; }
+.chapter-inner { will-change: transform, opacity; position: relative; z-index: 1; }
+/* banner bar — exactly the reference: full column width, rounded, small
+   "HSK N" over big "Chương N" left, "N/5 bài" right. Current chapter red,
+   upcoming chapters slate-grey (as in the live screen). */
+.banner { border-radius: 14px; padding: 12px 18px; color: #fff; background: var(--slate-banner);
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  box-shadow: 0 4px 14px rgba(29,36,51,.12); }
+.banner.current { background: var(--brand); }
+.banner .t1 { font-size: 11px; font-weight: 700; opacity: .92; }
+.banner .t2 { font-size: 19px; font-weight: 800; }
+.banner .t3 { font-size: 13px; font-weight: 700; white-space: nowrap; }
+body[data-world="hsk79"] .banner.current { box-shadow: 0 0 0 3px #e0642855, 0 8px 24px rgba(224,100,40,.35); }
+
+/* the winding path: 5 node rows, each 112px tall, under its banner.
+   The tall terrain strip sits BEHIND the path (absolute, inset 0 of the
+   .path), so the village visibly evolves as you scroll down the page. */
+.path { position: relative; height: 620px; margin-top: 6px; }
+.terrain { position: absolute; inset: 0; z-index: 0; border-radius: 18px; overflow: hidden;
+  background-size: cover; background-repeat: no-repeat; image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px rgba(29,36,51,.05); }
+/* season tints over the real tiles (CSS colour only, as in v3–v5).
+   v5.1: the ground itself is now graded in the strip, so these tints
+   only COMPLEMENT it — tint-golden softened (ground already golden-amber),
+   tint-dusk reworked into a sunset gradient (warm amber light at the top,
+   dusky purple shadow at the bottom, matching the baked wash), tint-hell
+   vignette slightly stronger. */
+.terrain-tint { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.tint-warm { background: linear-gradient(180deg, rgba(255,196,110,.10), rgba(255,170,60,.05) 55%, rgba(255,150,40,.10)); }
+.tint-golden { background: linear-gradient(180deg, rgba(217,130,30,.16), rgba(200,120,20,.09) 55%, rgba(120,60,0,.14)); }
+.tint-dusk { background: linear-gradient(180deg, rgba(255,150,60,.30), rgba(150,80,150,.16) 55%, rgba(43,32,72,.30)); }
+.tint-hell { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(12,4,2,.62) 100%); }
+/* terrain props are baked INTO the v5 strips (assets-v5/) — no separate
+   overlay sprites, so nothing can drift off the road or over a label. */
+/* dashed connector: one smooth SVG path through the 5 node centres,
+   drawn by JS (Catmull-Rom through the centres), behind the nodes. */
+.road-svg { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.road-svg path { fill: none; stroke: rgba(255,255,255,.95); stroke-width: 2.5; stroke-dasharray: 7 7;
+  stroke-linecap: round; filter: drop-shadow(0 1px 2px rgba(29,36,51,.35)); }
+.chapter.placeholder .road-svg path { stroke: #cbd5e1; }
+
+/* lesson node: circular button ON the road, label underneath.
+   Done = jade ring + green check badge + stars; current = red ring +
+   pulse + red star badge (the reference's star) + panda beside it;
+   locked = grey circle with lock (the reference's locked node); boss =
+   gold ring + "Trùm cuối" tag. The tile icon lives INSIDE the circle,
+   so the node is a place on the map AND a step on the path. */
+.node { position: absolute; z-index: 2; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.node-circle { position: relative; width: 64px; height: 64px; border-radius: 50%;
+  background: #fff; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(29,36,51,.28);
+  display: flex; align-items: center; justify-content: center; padding: 7px; }
+.node-circle img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.node-num { position: absolute; top: -8px; left: -8px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--brand); color: #fff; font-size: 12px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff; box-shadow: 0 2px 6px rgba(29,36,51,.35); }
+.node.st-done .node-circle { border-color: var(--jade); }
+.node.st-current .node-circle { border-color: var(--brand); animation: currentpulse 1.8s ease-in-out infinite; }
+.node.st-locked .node-circle { background: #cbd5e1; border-color: #94a3b8; }
+.node.st-locked .node-circle img { filter: grayscale(.7); opacity: .75; }
+.node.boss .node-circle { width: 76px; height: 76px; border-color: var(--gold);
+  box-shadow: 0 0 0 4px rgba(245,179,1,.55), 0 6px 18px rgba(245,179,1,.5); }
+@keyframes currentpulse { 0%,100% { box-shadow: 0 0 0 4px rgba(217,54,62,.45), 0 4px 12px rgba(29,36,51,.28); } 50% { box-shadow: 0 0 0 8px rgba(217,54,62,.25), 0 4px 12px rgba(29,36,51,.28); } }
+.node-badge { position: absolute; top: -7px; right: -13px; width: 25px; height: 25px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(29,36,51,.3); }
+.node-badge.done { background: var(--jade); }
+.node-badge.star { background: var(--brand); }
+.node-badge.locked { background: #94a3b8; }
+.node-label { font-size: 13px; font-weight: 800; color: var(--ink); white-space: nowrap;
+  background: rgba(255,255,255,.92); border-radius: 8px; padding: 1px 8px; box-shadow: 0 1px 4px rgba(29,36,51,.12); }
+.node-sub { font-size: 12px; font-weight: 700; color: #475569; white-space: nowrap;
+  background: rgba(255,255,255,.85); border-radius: 8px; padding: 0 8px; }
+.node-sub.done { color: var(--jade); }
+.node-sub.locked { color: #94a3b8; }
+.node-stars { color: var(--gold); font-size: 13px; letter-spacing: 2px; text-shadow: 0 1px 3px rgba(0,0,0,.35); line-height: 1; }
+.node-preview { font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap;
+  background: rgba(255,255,255,.92); border-radius: 8px; padding: 0 8px; }
+.boss-tag { font-size: 11px; font-weight: 800; color: #92400e; background: #fef3c7; border: 1px solid #fcd34d;
+  border-radius: 999px; padding: 2px 8px; white-space: nowrap; box-shadow: 0 2px 6px rgba(29,36,51,.25); }
+/* plain locked node (intermediate chapters, exactly the reference: grey
+   circle + lock, "Bài N" + "Đã khóa", no invented place/icon). */
+.node.plain .node-circle { background: #cbd5e1; border-color: #94a3b8; }
+
+/* panda beside the current node + bubble above it (desktop only).
+   Positioned by JS beside the current node, on the side away from the
+   road's next bend, clear of every label (see mockup-v5.html). */
+.path-mascot { position: absolute; z-index: 3; width: 72px; transform: translate(-50%, -50%);
+  animation: bob 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(29,36,51,.3)); }
+.path-mascot img { width: 100%; display: block; }
+.path-bubble { position: absolute; z-index: 4; transform: translate(-50%, -100%); background: #fff;
+  border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: 12px; font-weight: 700;
+  white-space: nowrap; box-shadow: 0 2px 8px rgba(29,36,51,.12); pointer-events: none; }
+@keyframes bob { 0%,100% { margin-top: 0; } 50% { margin-top: -6px; } }
+
+/* structural placeholder chapter (HSK 2/3/4/6): banner + plain locked
+   nodes on paper, slim dashed note bar — no invented map, no drawn art. */
+.chapter.placeholder .terrain { background: #fff; box-shadow: inset 0 0 0 2px dashed #cbd5e1; }
+.ph-note { margin-top: 10px; border: 2px dashed #cbd5e1; background: #fff; border-radius: 14px;
+  padding: 12px 16px; font-size: 13px; font-weight: 600; color: #374151; line-height: 1.6; text-align: center; }
+.ph-note b { color: var(--ink); }
+.ph-note .ph-tag { display: inline-block; font-size: 11px; font-weight: 800; color: #92400e; background: #fef3c7;
+  border: 1px solid #fcd34d; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
+
+/* ---------- legend + footer ---------- */
+.legend { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.legend .dot.done { background: var(--jade); }
+.legend .dot.current { background: var(--brand); }
+.legend .dot.locked { background: #94a3b8; }
+.legend-note { margin-left: auto; font-size: 12px; color: var(--muted); }
+.foot { margin-top: 24px; text-align: center; font-size: 12px; color: var(--muted); }
+
+/* scroll hint — fixed to the viewport bottom, visible on load, faded by
+   the first GSAP boundary; hidden with motion OFF. */
+.scroll-hint { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+  font-size: 14px; font-weight: 700; color: var(--muted); background: rgba(255,255,255,.9);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px;
+  box-shadow: 0 2px 10px rgba(29,36,51,.10); white-space: nowrap; z-index: 5; pointer-events: none; }
+body.motion-off .scroll-hint { display: none; }
+.scroll-hint-arrow { display: inline-block; color: var(--brand); animation: hintbob 1.4s ease-in-out infinite; }
+@keyframes hintbob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+body.motion-off .scroll-hint-arrow { animation: none; }
+
+/* slim chapter progress dots — one per chapter, fixed on the right edge */
+.progress-dots { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 6;
+  display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.progress-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff;
+  background: #cbd5e1; box-shadow: 0 2px 8px rgba(29,36,51,.25); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; padding: 0; }
+.progress-dot .dot-label { font-size: 9px; font-weight: 800; color: #fff; }
+.progress-dot.on { background: var(--brand); transform: scale(1.15); }
+
+/* ---------- motion OFF: animation truly stops, static frame remains ---------- */
+body.motion-off .node.st-current .node-circle, body.motion-off .path-mascot,
+body.motion-off .scroll-hint-arrow { animation: none !important; }
+
+/* ---------- mobile 390 ---------- */
+@media (max-width: 640px) {
+  .app-header { gap: 12px; padding: 8px 12px; border-radius: 20px; top: 12px; }
+  .nav { display: none; }
+  .logo { font-size: 17px; }
+  .learn-head h1 { font-size: 20px; }
+  .learn { width: 100%; }
+  .banner .t2 { font-size: 17px; }
+  .banner { padding: 10px 14px; }
+  .path { height: 520px; }
+  .node-circle { width: 52px; height: 52px; padding: 5px; }
+  .node.boss .node-circle { width: 60px; height: 60px; }
+  .node-num { width: 18px; height: 18px; font-size: 10px; top: -6px; left: -6px; }
+  .node-badge { width: 19px; height: 19px; top: -5px; right: -9px; }
+  .node-badge svg { width: 11px; height: 11px; }
+  /* "Bài N" labels only — place name / status / preview / stars hidden */
+  .node-label { font-size: 11px; padding: 0 6px; }
+  .node-place, .node-sub, .node-preview, .node-stars { display: none; }
+  .boss-tag { font-size: 9px; padding: 1px 6px; }
+  /* panda + bubble hidden on mobile: the 390px column has no room beside
+     a node without covering a label (task allows hidden or compact). */
+  .path-mascot, .path-bubble { display: none; }
+  .side-cloud { display: none; }
+  .scroll-hint { font-size: 12px; bottom: 18px; padding: 6px 12px; }
+  .progress-dots { right: 8px; gap: 6px; }
+  .progress-dot { width: 20px; height: 20px; }
+  .progress-dot .dot-label { display: none; }
+  .legend { gap: 12px; font-size: 12px; }
+  .legend-note { margin-left: 0; }
+  .ph-note { font-size: 12px; }
+}

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chinish Learn — Vertical game map v5.1 (mockup)</title>
+<link rel="stylesheet" href="mockup-v5-1.css">
+<script src="gsap.min.js"></script>
+<script src="ScrollTrigger.min.js"></script>
+</head>
+<body data-world="hsk1">
+<div class="page">
+  <header class="app-header">
+    <div class="logo"><img src="brand/chinish/launcher.svg" alt="Chinish">Chinish</div>
+    <nav class="nav"><span>Từ điển</span><span class="on">Học</span><span>Ôn tập</span><span>Thi thử</span><span>Xếp hạng</span></nav>
+    <div class="head-right"><span class="flame"><svg width="16" height="16" viewBox="0 0 24 24" fill="#ea580c" style="vertical-align:-3px"><path d="M12 2c1 3-2 4.5-2 7 0 1.5 1 2.5 2 2.5S14 10 14 8.5c2 1.5 4 3.8 4 6.5A6 6 0 0 1 6 15c0-4 3-7 6-13z"/></svg> 1</span><span class="xp"><svg width="15" height="15" viewBox="0 0 24 24" fill="#d97706" style="vertical-align:-2px"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg> 190</span><button class="account-btn">Tài khoản</button></div>
+  </header>
+
+  <main class="learn">
+    <div class="learn-head">
+      <div>
+        <h1>Lộ trình học</h1>
+      </div>
+      <div class="motion-toggle">
+        <span>Chuyển động nền</span>
+        <button class="switch" id="motionSwitch" aria-label="Bật/tắt chuyển động nền"><span class="knob"></span></button>
+        <span class="switch-state" id="motionState">Bật</span>
+      </div>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+
+    <!-- ============ v5: ONE long vertical page, the LIVE reference layout ============
+         Narrow centred column, chapter banner bars stacked top to bottom, 5
+         circular nodes winding DOWN under each banner in a gentle S, dashed
+         connector through them. The game dressing (terrain strip, tile icons,
+         panda + bubble) is layered onto that layout — the layout itself is
+         copied from ~/workspace/chinish-learn-remove-pronunciation-shots/
+         after-1920.png. NO wide horizontal map panels (v4.2's mistake). -->
+    <div id="chapters"></div>
+
+    <div class="legend">
+      <span><i class="dot done"></i>Đã xong</span>
+      <span><i class="dot current"></i>Đang học</span>
+      <span><i class="dot locked"></i>Đã khóa</span>
+      <span class="legend-note">Một trang dọc dài — cuộn xuống để đi theo con đường</span>
+    </div>
+    <p class="foot">Nguồn dữ liệu: HSK 3.0 (ivankra/hsk30) · CC-CEDICT · Tatoeba — Chinish © 2026</p>
+  </main>
+</div>
+
+<nav class="progress-dots" id="dots" aria-label="Tiến độ chương"></nav>
+
+<script>
+const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg>';
+const STAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg>';
+
+/* location markers: real Kenney CC0 tile sprites (assets-v3/marker-*.png) */
+const ICONS = {
+  "house-blue": "assets-v3/marker-house-blue.png",
+  "house-red": "assets-v3/marker-house-red.png",
+  "gate": "assets-v3/marker-gate.png",
+  "well": "assets-v3/marker-well.png",
+  "sign": "assets-v3/marker-sign.png",
+  "field": "assets-v3/marker-field.png",
+  "barn": "assets-v3/marker-barn.png",
+  "crates": "assets-v3/marker-crates.png",
+  "skull": "assets-v3/marker-skull.png",
+  "torch": "assets-v3/marker-torch.png",
+  "cave": "assets-v3/marker-cave.png",
+  "portcullis": "assets-v3/marker-portcullis.png",
+  "monster": "assets-v3/marker-monster.png",
+};
+/* terrain backgrounds: the v5.1 vertical strips (assets-v5-1/strip-v5-1-*.png) —
+   TALL narrow tile strips (35x39 tiles) composed from the same verified
+   Kenney CC0 tiles, with the dirt road baked in along the exact node
+   centres the JS uses, so the HTML nodes sit ON the road. One strip per
+   growth stage (sparse -> growing -> golden); intermediate chapters reuse
+   the nearest stage strip, so the terrain visibly changes down the page. */
+const MAPS = {
+  hsk1ch1: "assets-v5-1/strip-v5-1-hsk1-sparse.png",
+  hsk1ch5: "assets-v5-1/strip-v5-1-hsk1-growing.png",
+  hsk1ch10: "assets-v5-1/strip-v5-1-hsk1-golden.png",
+  hsk5: "assets-v5-1/strip-v5-1-hsk5.png",
+  hsk79: "assets-v5-1/strip-v5-1-hsk79.png",
+};
+
+/* ---- THE WINDING PATH (vertical, gentle S — the reference) ----
+   Node centres, in px from the path's left edge at 560px column width:
+   B1 centre, B2 right, B3 centre, B4 left, B5 centre — the same gentle
+   alternation as the live screen. Row height 124px (path height 620px) —
+   tall enough that a node's label stack (~55px below its circle) clears
+   the next row's circle (top at +92px). At 390px rows are 104px
+   (path 520px) and labels collapse to "Bài N" only. The dashed connector
+   is ONE smooth Catmull-Rom path through these centres, drawn as SVG. */
+const ROW_H = window.innerWidth <= 640 ? 104 : 124, PATH_H = window.innerWidth <= 640 ? 520 : 620;
+const OFFSETS = [0, 78, -8, -78, 6];
+const OFFSETS_NARROW = [0, 52, -6, -52, 4];
+const NARROW = window.innerWidth <= 640;
+const OFFS = NARROW ? OFFSETS_NARROW : OFFSETS;
+const COL_W = () => document.querySelector(".path") ? document.querySelector(".path").clientWidth : 560;
+function nodeCenter(i) {
+  const w = COL_W();
+  return [w / 2 + OFFS[i], i * ROW_H + ROW_H / 2];
+}
+function catmull(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return [
+    0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+    0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+  ];
+}
+function roadPath(centres) {
+  let d = `M ${centres[0][0].toFixed(1)} ${centres[0][1].toFixed(1)}`;
+  for (let seg = 0; seg < centres.length - 1; seg++) {
+    for (let k = 1; k <= 12; k++) {
+      const t = k / 12;
+      const p0 = centres[Math.max(seg - 1, 0)], p1 = centres[seg],
+            p2 = centres[seg + 1], p3 = centres[Math.min(seg + 2, centres.length - 1)];
+      const [x, y] = catmull(p0, p1, p2, p3, t);
+      d += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+  }
+  return d;
+}
+
+/* ---- CHAPTER DATA ----
+   HSK 1 is fully mocked: all 10 chapters, Ch.1 -> Ch.5 -> Ch.10 progression
+   visible down the page. Ch.1 / Ch.5 / Ch.10 reuse the v4 location names,
+   states and mascots (already established, nothing invented). The
+   intermediate chapters (2–4, 6–9) are plain locked nodes exactly as the
+   live reference shows them — "Bài N" + "Đã khóa", no place names, no
+   icons, no invented lessons — with simpler terrain (same map slice, fewer
+   props) so the long page reads continuously. Ch.5 / Ch.10 show the
+   FUTURE state of those chapters (what they look like when you reach
+   them); only Ch.1 is the current chapter, so only its banner is red. */
+const HSK1_PLACES = [
+  { kind: "house-blue", name: "Nhà gấu" },
+  { kind: "field", name: "Ruộng lúa" },
+  { kind: "well", name: "Giếng làng" },
+  { kind: "gate", name: "Cổng làng" },
+  { kind: "barn", name: "Kho thóc" },
+];
+function hsk1Chapter(n, state) {
+  // state: { done: [1..], current: k|null, bossCurrent: bool, map, tint, props, pos, mascot, bubble, progress }
+  const locs = HSK1_PLACES.map((p, i) => {
+    const k = i + 1;
+    if (state.done.includes(k)) return { ...p, n: k, st: "done", stars: k === 1 ? 3 : k === 2 ? 2 : 1, sub: "Ôn lại" };
+    if (state.current === k) return { ...p, n: k, st: "current", sub: "Bắt đầu",
+      preview: (n === 1 && k === 2) ? "半年 bàn nián" : null,
+      boss: (k === 5 && state.bossCurrent) ? "Trùm cuối HSK 1" : (k === 5 ? "Ải cuối chương" : null) };
+    return { ...p, n: k, st: "locked", sub: "Đã khóa", boss: k === 5 ? "Ải cuối chương" : null };
+  });
+  return { world: "hsk1", chapter: n, map: state.map, tint: state.tint, pos: state.pos,
+    props: state.props, mascot: state.mascot, bubble: state.bubble,
+    banner: ["HSK 1", "Chương " + n, state.progress], locs };
+}
+function plainChapter(world, level, n, map, tint, pos) {
+  // generic locked chapter, exactly the reference: 5 plain lock nodes,
+  // "Bài N" + "Đã khóa", no place names, no icons, no invented content.
+  return { world, chapter: n, plain: true, map, tint, pos, props: [],
+    banner: [level, "Chương " + n, "0/5 bài"],
+    locs: [1, 2, 3, 4, 5].map(k => ({ n: k, st: "locked", sub: "Đã khóa" })) };
+}
+
+const WORLDS = {
+  hsk1: {
+    level: 1, name: "Đồng lúa",
+    mood: "Một trang dọc dài — Chương 1 → 10 xếp dọc, làng lớn dần khi cuộn xuống",
+    chapters: [
+      hsk1Chapter(1, { done: [1], current: 2, map: MAPS.hsk1ch1, tint: "", pos: "20% 30%",
+        props: [["field", 8, 300, 54], ["well", 500, 90, 34]],
+        mascot: "brand/chinish/wave.svg", bubble: "Bắt đầu thôi!", progress: "1/5 bài" }),
+      plainChapter("hsk1", "HSK 1", 2, MAPS.hsk1ch1, "", "62% 18%"),
+      plainChapter("hsk1", "HSK 1", 3, MAPS.hsk1ch1, "", "35% 68%"),
+      plainChapter("hsk1", "HSK 1", 4, MAPS.hsk1ch1, "tint-warm", "78% 52%"),
+      hsk1Chapter(5, { done: [1, 2], current: 3, map: MAPS.hsk1ch5, tint: "tint-warm", pos: "15% 40%",
+        props: [["house-red", 6, 180, 64], ["field", 492, 330, 54], ["crates", 500, 130, 40], ["well", 10, 420, 34]],
+        mascot: "brand/chinish/happy.svg", bubble: "Đi tiếp nào!", progress: "2/5 bài" }),
+      plainChapter("hsk1", "HSK 1", 6, MAPS.hsk1ch5, "tint-warm", "60% 25%"),
+      plainChapter("hsk1", "HSK 1", 7, MAPS.hsk1ch5, "tint-warm", "30% 60%"),
+      plainChapter("hsk1", "HSK 1", 8, MAPS.hsk1ch5, "tint-golden", "70% 45%"),
+      plainChapter("hsk1", "HSK 1", 9, MAPS.hsk1ch10, "tint-golden", "40% 30%"),
+      hsk1Chapter(10, { done: [1, 2, 3, 4], current: 5, bossCurrent: true, map: MAPS.hsk1ch10, tint: "tint-golden", pos: "50% 55%",
+        props: [["barn", 4, 150, 60], ["house-blue", 486, 200, 62], ["crates", 500, 400, 40], ["gate", 6, 430, 56], ["field", 494, 60, 54], ["well", 12, 60, 34]],
+        mascot: "brand/chinish/celebrate.svg", bubble: "Sắp xong HSK 1!", progress: "4/5 bài" }),
+    ],
+  },
+  hsk5: {
+    level: 5, name: "Thành cổ lúc hoàng hôn",
+    mood: "Một trang dọc dài — Chương 1 (bản đồ thật) → Chương 2–3",
+    chapters: [
+      { world: "hsk5", chapter: 1, map: MAPS.hsk5, tint: "tint-dusk", pos: "30% 40%",
+        props: [["sign", 8, 200, 44], ["crates", 496, 350, 40]],
+        mascot: "brand/chinish/happy.svg", bubble: "Cố lên!",
+        banner: ["HSK 5", "Chương 1", "2/5 bài"],
+        locs: [
+          { kind: "sign", name: "Quảng trường", n: 1, st: "done", stars: 3, sub: "Ôn lại" },
+          { kind: "crates", name: "Chợ đêm", n: 2, st: "done", stars: 2, sub: "Ôn lại" },
+          { kind: "house-red", name: "Nhà mái ngói", n: 3, st: "current", sub: "Bắt đầu" },
+          { kind: "gate", name: "Cổng thành", n: 4, st: "locked", sub: "Đã khóa" },
+          { kind: "house-blue", name: "Hoàng cung", n: 5, st: "locked", sub: "Đã khóa", boss: "Trùm chương" },
+        ] },
+      plainChapter("hsk5", "HSK 5", 2, MAPS.hsk5, "tint-dusk", "65% 30%"),
+      plainChapter("hsk5", "HSK 5", 3, MAPS.hsk5, "tint-dusk", "25% 60%"),
+    ],
+  },
+  hsk79: {
+    level: 7, name: "Địa ngục",
+    mood: "Một trang dọc dài — Chương 1 (bản đồ thật) → Chương 2–3",
+    chapters: [
+      { world: "hsk79", chapter: 1, map: MAPS.hsk79, tint: "tint-hell", pos: "40% 35%",
+        props: [["skull", 10, 180, 40], ["torch", 498, 320, 34]],
+        mascot: "brand/chinish/thinking.svg", bubble: "Tập trung…",
+        banner: ["HSK 7–9", "Chương 1", "3/5 bài"],
+        locs: [
+          { kind: "skull", name: "Bãi xương", n: 1, st: "done", stars: 3, sub: "Ôn lại" },
+          { kind: "torch", name: "Bàn thờ lửa", n: 2, st: "done", stars: 2, sub: "Ôn lại" },
+          { kind: "cave", name: "Hang tối", n: 3, st: "done", stars: 1, sub: "Ôn lại" },
+          { kind: "portcullis", name: "Cổng dung nham", n: 4, st: "current", sub: "Bắt đầu" },
+          { kind: "monster", name: "Cổng quỷ", n: 5, st: "locked", sub: "Đã khóa", boss: "Trùm cuối — Địa ngục" },
+        ] },
+      plainChapter("hsk79", "HSK 7–9", 2, MAPS.hsk79, "tint-hell", "60% 55%"),
+      plainChapter("hsk79", "HSK 7–9", 3, MAPS.hsk79, "tint-hell", "30% 25%"),
+    ],
+  },
+};
+/* structural placeholder worlds (HSK 2/3/4/6): banner + plain locked nodes
+   on paper, slim dashed note — no invented map, no invented lessons. */
+[2, 3, 4, 6].forEach(l => {
+  WORLDS["hsk" + l] = {
+    level: l, name: "HSK " + l,
+    mood: "Mẫu cấu trúc — cùng một trang dọc dài như HSK 1, chưa có bản đồ",
+    chapters: [1, 2].map(n => ({
+      world: "hsk" + l, chapter: n, plain: true, placeholder: true,
+      banner: ["HSK " + l, "Chương " + n, "0/5 bài"],
+      locs: [1, 2, 3, 4, 5].map(k => ({ n: k, st: "locked", sub: "Đã khóa" })),
+      note: "Mẫu cấu trúc — chưa có bản đồ tile cho thế giới này. Khi có bản đồ, chương này được thay bằng dải địa hình thật (cùng quy tắc tiến triển theo chương như HSK 1) mà không đổi cấu trúc trang.",
+    })),
+  };
+});
+
+const q = new URLSearchParams(location.search);
+const worldParam = q.get("world") || "hsk1";
+const W = WORLDS[worldParam] || WORLDS.hsk1;
+const worldKey = Object.keys(WORLDS).find(k => WORLDS[k] === W);
+const motionOff = q.get("motion") === "off";
+document.body.dataset.world = worldKey === "hsk79" ? "hsk79" : worldKey === "hsk5" ? "hsk5" : "hsk1";
+if (motionOff) document.body.classList.add("motion-off");
+
+/* v5.1: the "Bản đồ: …" subtitle line under "Lộ trình học" is REMOVED
+   (standing rule — it was a dev note, not production UI). W.name / W.mood
+   are no longer rendered anywhere. */
+document.getElementById("motionState").textContent = motionOff ? "Tắt" : "Bật";
+
+// HSK world tabs — they switch WORLDS (each world is its own long scroll
+// page). No chapter tabs anywhere.
+const hasRealMap = k => WORLDS[k].chapters.some(s => s.map);
+document.getElementById("tabs").innerHTML = [1, 2, 3, 4, 5, 6, 7].map(l => {
+  const key = l === 7 ? "hsk79" : "hsk" + l;
+  const label = l === 7 ? "HSK 7–9" : "HSK " + l;
+  const cls = l === W.level ? "tab on" : (!hasRealMap(key) ? "tab locked" : "tab");
+  return `<a class="${cls}" href="?world=${key}">${label}</a>`;
+}).join("");
+
+/* ---------- build the chapters ---------- */
+const chaptersEl = document.getElementById("chapters");
+// pale clouds at the sides of the column (as in the reference), at
+// staggered heights down the long page — positioned once the page height
+// is known (after chapters render).
+function addSideClouds() {
+  const learn = document.querySelector(".learn");
+  const h = learn.offsetHeight;
+  const spots = [];
+  for (let y = 260; y < h - 200; y += 620) spots.push(y);
+  spots.forEach((y, i) => {
+    const c = document.createElement("div");
+    c.className = "side-cloud";
+    c.style.top = y + "px";
+    c.style[i % 2 === 0 ? "left" : "right"] = "-150px";
+    c.style.animationDelay = (-i * 4) + "s";
+    learn.appendChild(c);
+  });
+}
+
+W.chapters.forEach((S, ci) => {
+  const sec = document.createElement("section");
+  sec.className = "chapter" + (S.placeholder ? " placeholder" : "");
+  sec.dataset.chapter = S.chapter;
+  const isCurrent = ci === 0;
+  const terrain = S.map
+    ? `<div class="terrain" style="background-image:url(&quot;${S.map}&quot;)"></div>
+       <div class="terrain-tint ${S.tint || ""}"></div>`
+    : `<div class="terrain"></div>`;
+  const nodes = S.locs.map((r, i) => {
+    const [cx, cy] = nodeCenter(i);
+    const badge = r.st === "done" ? `<span class="node-badge done">${CHECK}</span>`
+      : r.st === "current" ? `<span class="node-badge star">${STAR}</span>`
+      : `<span class="node-badge locked">${LOCK}</span>`;
+    const stars = r.stars ? `<span class="node-stars">${"★".repeat(r.stars)}</span>` : "";
+    const boss = r.boss ? `<span class="boss-tag">${r.boss}</span>` : "";
+    const preview = r.preview ? `<span class="node-preview">${r.preview}</span>` : "";
+    const icon = r.kind
+      ? `<img src="${ICONS[r.kind]}" alt="${r.name}">`
+      : `<span style="color:#fff">${LOCK}</span>`;
+    const label = r.name
+      ? `<span class="node-label">Bài ${r.n} <span class="node-place">· ${r.name}</span></span>`
+      : `<span class="node-label">Bài ${r.n}</span>`;
+    return `<div class="node st-${r.st}${r.boss ? " boss" : ""}${S.plain ? " plain" : ""}" style="left:${cx.toFixed(1)}px;top:${cy.toFixed(1)}px">
+      <div class="node-circle">${icon}<span class="node-num">${r.n}</span>${badge}</div>
+      ${label}<span class="node-sub ${r.st}">${r.sub}</span>${stars}${boss}${preview}
+    </div>`;
+  }).join("");
+  const centres = S.locs.map((_, i) => nodeCenter(i));
+  const hint = ci === 0
+    ? `<div class="scroll-hint">Cuộn xuống để đi tiếp <span class="scroll-hint-arrow">↓</span></div>` : "";
+  sec.innerHTML = `<div class="chapter-inner">
+      <div class="banner${isCurrent ? " current" : ""}"><div><div class="t1">${S.banner[0]}</div><div class="t2">${S.banner[1]}</div></div><div class="t3">${S.banner[2]}</div></div>
+      <div class="path">${terrain}
+        <svg class="road-svg" viewBox="0 0 ${COL_W()} ${PATH_H}" preserveAspectRatio="none"><path d="${roadPath(centres)}"/></svg>
+        ${nodes}
+        <div class="path-mascot"></div><div class="path-bubble"></div>
+      </div>
+      ${S.note ? `<div class="ph-note"><span class="ph-tag">Mẫu cấu trúc — chưa có bản đồ</span><br>${S.note}</div>` : ""}
+    </div>${hint}`;
+  chaptersEl.appendChild(sec);
+
+  // mascot beside the current node (desktop only — hidden on mobile by CSS).
+  // Stands on the side away from the node's offset, at the node's height,
+  // clear of every label: node labels end ~60px from the node centre, the
+  // panda sits at ±118px, so it can never cover a label.
+  const curIdx = S.locs.findIndex(l => l.st === "current");
+  if (curIdx >= 0 && S.mascot) {
+    const [mx, my] = nodeCenter(curIdx);
+    const dir = OFFS[curIdx] > 0 ? -1 : 1;
+    const px = mx + dir * 118;
+    const m = sec.querySelector(".path-mascot");
+    const b = sec.querySelector(".path-bubble");
+    m.innerHTML = `<img src="${S.mascot}" alt="Linh vật gấu trúc Chinish">`;
+    b.textContent = S.bubble;
+    m.style.left = px.toFixed(1) + "px";
+    m.style.top = my.toFixed(1) + "px";
+    // bubble floats above the panda but shifted OUTWARD (away from the
+    // node) by 56px: centred on the panda it would cover the previous
+    // node's stars (verified by a zoomed crop of the first v5 render —
+    // "Bắt đầu thôi!" hid 2 of B1's 3 stars).
+    b.style.left = (px + dir * 56).toFixed(1) + "px";
+    b.style.top = (my - 44).toFixed(1) + "px";
+  }
+});
+addSideClouds();
+
+/* ---------- chapter progress dots (one per chapter) ---------- */
+const dotsEl = document.getElementById("dots");
+W.chapters.forEach((S, i) => {
+  const d = document.createElement("button");
+  d.className = "progress-dot" + (i === 0 ? " on" : "");
+  d.innerHTML = `<span class="dot-label">C${S.chapter}</span>`;
+  d.setAttribute("aria-label", "Tới Chương " + S.chapter);
+  d.addEventListener("click", () => {
+    document.querySelectorAll(".chapter")[i].scrollIntoView({ behavior: document.body.classList.contains("motion-off") ? "auto" : "smooth", block: "start" });
+  });
+  dotsEl.appendChild(d);
+});
+function setActiveDot(i) {
+  dotsEl.querySelectorAll(".progress-dot").forEach((d, j) => d.classList.toggle("on", j === i));
+}
+
+/* ---------- GSAP + ScrollTrigger scroll transition (v4.2 choice) ----------
+   REAL library, loaded locally (gsap.min.js + ScrollTrigger.min.js, GSAP
+   3.15.0 — no CDN hotlink). Per boundary between chapter i and i+1, ONE
+   scrub-linked timeline: trigger = chapter i+1, start "top bottom",
+   end "top top", scrub: true — driven by scroll position, plays forward
+   down and reverses back up. Incoming chapter-inner slides up from
+   y:+60px and fades in from opacity 0.3 (banner crossfades with it — it
+   is inside .chapter-inner, and the terrain shifts with it); outgoing
+   slides up to y:-40px and fades to 0.4. Transform/opacity only. The
+   first chapter has no enter animation — fully visible at page load. */
+let fxTriggers = [];
+let dotTriggers = [];
+function buildScrollFX() {
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  dotTriggers.forEach(t => t.kill());
+  dotTriggers = [];
+  const chapters = document.querySelectorAll(".chapter");
+  chapters.forEach((ch, i) => {
+    if (i === 0) return;
+    const incoming = ch.querySelector(".chapter-inner");
+    const outgoing = chapters[i - 1].querySelector(".chapter-inner");
+    const tl = gsap.timeline({
+      scrollTrigger: { trigger: ch, start: "top bottom", end: "top top", scrub: true },
+    });
+    tl.fromTo(incoming, { y: 60, autoAlpha: 0.3 }, { y: 0, autoAlpha: 1, ease: "none" }, 0)
+      .to(outgoing, { y: -40, autoAlpha: 0.4, ease: "none" }, 0);
+    if (i === 1) {
+      const hint = document.querySelector(".scroll-hint");
+      if (hint) tl.to(hint, { autoAlpha: 0, ease: "none" }, 0);
+    }
+    fxTriggers.push(tl.scrollTrigger);
+  });
+  chapters.forEach((ch, i) => {
+    dotTriggers.push(ScrollTrigger.create({
+      trigger: ch, start: "top center", end: "bottom center",
+      onToggle: self => { if (self.isActive) setActiveDot(i); },
+    }));
+  });
+  window.__v5_1 = window.__v5 = { gsap: gsap.version, fxTriggers: fxTriggers.length, dotTriggers: dotTriggers.length };
+}
+function killScrollFX() {
+  fxTriggers.forEach(t => t.kill());
+  fxTriggers = [];
+  gsap.set(".chapter-inner, .scroll-hint", { clearProps: "all" });
+}
+function setMotion(on) {
+  document.body.classList.toggle("motion-off", !on);
+  document.getElementById("motionState").textContent = on ? "Bật" : "Tắt";
+  if (on) { buildScrollFX(); ScrollTrigger.refresh(); }
+  else killScrollFX();
+}
+function buildDotsOnly() {
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  dotTriggers.forEach(t => t.kill());
+  dotTriggers = [];
+  document.querySelectorAll(".chapter").forEach((ch, i) => {
+    dotTriggers.push(ScrollTrigger.create({
+      trigger: ch, start: "top center", end: "bottom center",
+      onToggle: self => { if (self.isActive) setActiveDot(i); },
+    }));
+  });
+}
+document.getElementById("motionSwitch").addEventListener("click", () => {
+  setMotion(document.body.classList.contains("motion-off"));
+});
+if (!motionOff) buildScrollFX();
+else { buildDotsOnly(); window.__v5_1 = window.__v5 = { gsap: window.gsap ? gsap.version : null, fxTriggers: 0, dotTriggers: dotTriggers.length }; }
+</script>
+</body>
+</html>

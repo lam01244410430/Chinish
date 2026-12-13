@@ -69,6 +69,21 @@ test("word-type browse navigation is localized, query-preserving, and paginated"
   expect(await scrollArea.evaluate((element) => element.scrollWidth)).toBeGreaterThan(
     await scrollArea.evaluate((element) => element.clientWidth),
   );
+  // No vertical scrollbar: the GooeyNav canvas overflows the pill vertically
+  // (72px margin), which used to make this horizontal scroll container
+  // vertically scrollable too (scrollHeight 107 vs clientHeight 40 on live).
+  // (scrollHeight still counts clipped overflow, so assert the behavior:
+  // overflow-y is clip and the box cannot be scrolled vertically at all —
+  // overflow-y: hidden would still allow programmatic/keyboard scrolling.)
+  expect(await scrollArea.evaluate((element) => getComputedStyle(element).overflowY)).toBe(
+    "clip",
+  );
+  expect(
+    await scrollArea.evaluate((element) => {
+      element.scrollTop = 50;
+      return element.scrollTop;
+    }),
+  ).toBe(0);
   await page.setViewportSize({ width: 320, height: 700 });
   await page.reload();
   await expectNoHorizontalOverflow(page);
@@ -100,7 +115,7 @@ test("invalid type falls back to ordinary browse and only null-level entries ent
   await expect(page.getByRole("navigation", { name: "Danh mục từ điển" }).getByRole("link", { name: "Từ vựng" })).toHaveAttribute("aria-current", "true");
 
   await page.goto("/dictionary?type=unknown");
-  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toBeVisible();
+  await expect(page.getByText("Nhập một từ để bắt đầu tra.")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Danh mục từ điển" })).toBeVisible();
 
   await page.goto("/dictionary?q=%E9%A0%93%E7%84%B6&mode=results&type=adverb");
@@ -147,4 +162,24 @@ test("Wiktionary additions and POS cards link to localized type inventories", as
     "href",
     "/dictionary?q=%E7%94%AC&mode=results",
   );
+});
+
+test("HSK browse counts distinct source terms and preserves the band across pages", async ({ page }) => {
+  const counts = [500, 772, 973, 1000, 1071, 1140, 5636];
+  for (const [index, count] of counts.entries()) {
+    const level = index + 1;
+    await page.goto(`/dictionary?mode=results&level=${level}&type=idiom`);
+    await expect(page.getByTestId("hsk-band")).toHaveText(`Từ vựng HSK ${level === 7 ? "7–9" : level}`);
+    await expect(page.getByTestId("search-results").locator(":scope > li")).toHaveCount(20);
+    await expect(page.getByText(`${count} kết quả`, { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sau", exact: true })).toHaveAttribute("href", `/dictionary?mode=results&level=${level}&page=2`);
+  }
+  await page.goto("/dictionary?mode=results&level=7&page=999999999");
+  await expect(page.getByTestId("search-results")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /trang cuối/i })).toHaveAttribute("href", "/dictionary?mode=results&level=7&page=282");
+  await page.goto("/dictionary?mode=results&level=8");
+  await expect(page.getByTestId("hsk-band")).toHaveCount(0);
+  await page.goto("/dictionary?mode=results&level=1&q=%E5%AD%A6%E4%B9%A0");
+  await expect(page.getByTestId("hsk-band")).toHaveCount(0);
+  await expect(page.getByTestId("search-results").getByText("学习", { exact: true }).first()).toBeVisible();
 });
