@@ -116,4 +116,11 @@ test("admin sees real generated statistics, support detail, and auditable paper 
   await capture(page, "official-desktop.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "official-390.png");
+
+  await page.goto(`/admin/audit?${new URLSearchParams({ actor: adminEmail, action: "exams.official" })}`);
+  const audit = page.getByRole("table", { name: "Administrative actions" });
+  for (const action of ["Disabled official paper", "Enabled official paper"]) {
+    const row = audit.getByRole("row").filter({ has: page.getByText(action, { exact: true }) });
+    await expect(row).toContainText(paperId);
+  }
 });

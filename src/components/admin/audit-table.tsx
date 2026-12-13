@@ -17,6 +17,7 @@ const actionLabels = new Map([
 
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
+  const tDecision = useTranslations("moderation.decisions");
   const format = useFormatter();
   const columns: ColumnDef<Row>[] = [
     {
@@ -30,9 +31,14 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     {
       accessorKey: "action", header: t("action"),
       cell: ({ row }) => {
-        const action = row.original.action;
+        const { action, moderationDecision } = row.original;
         const label = actionLabels.get(action as Parameters<typeof actionLabels.get>[0]);
-        return <Badge variant="secondary">{label ? t(label) : action}</Badge>;
+        return (
+          <span className="inline-flex flex-wrap gap-2">
+            <Badge variant="secondary">{label ? t(label) : action}</Badge>
+            {moderationDecision && <Badge variant="outline">{tDecision(moderationDecision)}</Badge>}
+          </span>
+        );
       },
     },
     {
