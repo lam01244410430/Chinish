@@ -1058,8 +1058,8 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await page.goto(`/dictionary/${learning.id}`);
   const compounds = page.locator("#compounds");
   await expect(compounds).toBeVisible();
-  await expect(compounds.locator(`a[href="/dictionary/${encodeURIComponent("学习强国")}"]`)).toContainText("学习强国");
-  await expect(compounds.locator(`a[href="/dictionary/${compound.id}"] .hanzi .text-ink`)).toHaveText("学习");
+  await expect(compounds.locator(`a[href^="/dictionary/${encodeURIComponent("学习强国")}"]`)).toContainText("学习强国");
+  await expect(compounds.locator(`a[href^="/dictionary/${encodeURIComponent("学习强国")}"] .hanzi .text-ink`)).toHaveText("学习");
   await expect(page.locator("#related [data-testid='word-card-hanviet']").first()).not.toBeEmpty();
   for (const section of [compounds, page.locator("#related")]) {
     const card = section.locator("ul > li").first();
@@ -1343,21 +1343,21 @@ test("shows alternate readings of the same spelling", async ({ page }) => {
   const hao3 = hao.find((w) => w.pinyinNumbered === "hao3")!;
   const hao4 = hao.find((w) => w.pinyinNumbered === "hao4")!;
   await page.goto(`/dictionary/${hao3.id}`);
-  const altLink = page.locator(`#alternates a[href="/dictionary/${encodeURIComponent("好")}?p=hao4"]`);
+  const altLink = page.locator(`#alternates a[href="/dictionary/${encodeURIComponent("好")}?p=hao4&t=${encodeURIComponent("好")}"]`);
   await expect(altLink).toBeVisible();
   await altLink.click();
   await expect(page).toHaveURL(new RegExp(`/dictionary/${encodeURIComponent("好")}\\?p=hao4`));
   // Form submission takes the same exact-match flow and still shows the link back.
   await page.goto(`/dictionary?q=${encodeURIComponent("好")}`);
   await expect(page).toHaveURL(new RegExp(`/dictionary/${encodeURIComponent("好")}$`));
-  await expect(page.locator(`#alternates a[href="/dictionary/${encodeURIComponent("好")}?p=hao4"]`)).toBeVisible();
+  await expect(page.locator(`#alternates a[href="/dictionary/${encodeURIComponent("好")}?p=hao4&t=${encodeURIComponent("好")}"]`)).toBeVisible();
   // Same reading, distinct words stay reachable: 後 'after' lists 后
   // 'empress' under same-spelling, not under other readings.
   const hou = await db.word.findMany({ where: { simplified: "后" }, orderBy: { pinyinNumbered: "asc" } });
   const houAfter = hou.find((w) => w.traditional === "後")!;
   const houEmpress = hou.find((w) => w.traditional === "后" && w.pinyinMarks === "hòu")!;
   await page.goto(`/dictionary/${houAfter.id}`);
-  await expect(page.locator(`#same-spelling a[href^="/dictionary/${encodeURIComponent("后")}"]`)).toBeVisible();
+  await expect(page.locator(`#same-spelling a[href="/dictionary/${encodeURIComponent("后")}?p=hou4&t=${encodeURIComponent("后")}"]`)).toBeVisible();
   await expect(page.locator("#alternates")).toHaveCount(0);
   // Variant written forms are distinguishable: 碗 lists 㼝, 椀 and 盌 with
   // their traditional form visible, each linking to its own entry.

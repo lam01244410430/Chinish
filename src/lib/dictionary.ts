@@ -242,7 +242,7 @@ export function highlightWordInExample(text: string, simplified: string, traditi
 }
 
 /** Character links and readings follow the selected script and existing dictionary data. */
-export function wordCharacters(word: Pick<WordSummary, "id" | "simplified" | "traditional" | "pinyin">, characters: WordSummary[], traditional: boolean) {
+export function wordCharacters(word: Pick<WordSummary, "id" | "simplified" | "traditional" | "pinyin" | "pinyinNumbered">, characters: WordSummary[], traditional: boolean) {
   const script = traditional ? "traditional" : "simplified";
   const chars = [...word[script]].filter(hasHan);
   const syllables = word.pinyin.trim().split(/\s+/);

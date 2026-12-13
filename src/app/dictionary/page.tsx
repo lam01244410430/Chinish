@@ -43,7 +43,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
   const isBrowse = requestedType !== undefined || mode === "results" || (page !== undefined && mode === undefined);
   if (query && !isBrowse) {
     const exact = await findExactWord(query);
-    if (exact) redirect(wordHref(exact.simplified));
+    if (exact) redirect(wordHref(exact.simplified, exact.pinyinNumbered, exact.traditional));
     const tokens = await segmentSentence(query);
     const target = dictionaryMeaningLanguage(locale);
     const view = buildSentenceView(query, tokens, target);

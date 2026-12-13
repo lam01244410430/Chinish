@@ -81,7 +81,7 @@ for (const width of [1920, 1440, 390]) {
       }
       await expect(page.locator('.word-detail-nav-sidebar a[href="#pos-noun"]')).toHaveAttribute("aria-current", "true");
     }
-    await expect(page.locator("#classifiers a")).toHaveAttribute("href", "/dictionary/5ec98750aec66186");
+    await expect(page.locator("#classifiers a")).toHaveAttribute("href", `/dictionary/${encodeURIComponent("个")}?p=ge4&t=${encodeURIComponent("個")}`);
     await expect(page.getByTestId("hanzi-tree-radicals")).toContainText("KHẨU 口, SƯỚC 辶");
     const characters = page.locator("#characters");
     const selected = characters.getByTestId("selected-character");

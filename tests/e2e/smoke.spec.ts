@@ -45,7 +45,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
     await expect(page.getByTestId("search-results").getByText("你好", { exact: true }).first()).toBeVisible();
   }
   await page.goto(`/dictionary?q=${encodeURIComponent("你好")}`);
-  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("你好")}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await page.goto("/dictionary?q=zzzzqqqqxxxx&mode=results");
   await expect(page.getByTestId("search-empty")).toBeVisible();
@@ -58,7 +58,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await page.getByRole("combobox", { name: "Nhập chữ Hán" }).press("Enter");
   // A click that lands before hydration finishes can be dropped, so wait for the page to settle.
   await page.waitForLoadState("networkidle");
-  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("你好")}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await expect(page.getByTestId("pinyin")).toHaveText("[nǐ hǎo]");
   await expect(page.getByText("xin chào").first()).toBeVisible();

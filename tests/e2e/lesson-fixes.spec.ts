@@ -26,7 +26,7 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   });
 
   await page.goto("/dictionary?q=学习");
-  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("学习")}`);
   await expect(page.getByTestId("pinyin")).toHaveText("[xué xí]");
   await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
   await expect(page.getByTestId("dictionary-example").first()).toBeVisible();
@@ -47,7 +47,7 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   for (const [i, pinyinMarks] of ["dìng", "dīng"].entries()) {
     const entry = await db.word.findFirstOrThrow({ where: { traditional: "釘", pinyinMarks } });
     await nailButtons.nth(i).click();
-    await expect(characterCard.getByTestId("selected-character").getByRole("link", { name: "釘", exact: true })).toHaveAttribute("href", `/dictionary/${entry.id}`);
+    await expect(characterCard.getByTestId("selected-character").getByRole("link", { name: "釘", exact: true })).toHaveAttribute("href", `/dictionary/${encodeURIComponent(entry.simplified)}?p=${entry.pinyinNumbered}&t=${encodeURIComponent(entry.traditional)}`);
     await expect(characterCard.getByTestId("selected-character").getByText(pinyinMarks, { exact: true })).toBeVisible();
   }
   const mama = await db.word.findFirstOrThrow({ where: { traditional: "媽媽", pinyinMarks: "mā ma" } });
@@ -57,7 +57,7 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await expect(mamaButtons).toHaveText(["妈", "妈", "媽", "媽"]);
   for (const [index, char] of ["妈", "妈", "媽", "媽"].entries()) {
     await mamaButtons.nth(index).click();
-    await expect(characterCard.getByTestId("selected-character").getByRole("link", { name: char, exact: true })).toHaveAttribute("href", `/dictionary/${mother.id}`);
+    await expect(characterCard.getByTestId("selected-character").getByRole("link", { name: char, exact: true })).toHaveAttribute("href", `/dictionary/${encodeURIComponent(mother.simplified)}?p=${mother.pinyinNumbered}&t=${encodeURIComponent(mother.traditional)}`);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("combobox", { name: "Nhập chữ Hán" }).fill("nihao");

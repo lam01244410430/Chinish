@@ -13,7 +13,7 @@ import { HskBadge } from "./hsk-badge";
 import flipStyles from "./review-flip.module.css";
 import { SpeakButton } from "./speak-button";
 
-type Card = { id: string; word: { id: string; simplified: string; traditional: string; pinyin: string; meaningEn: string[]; meaningVi: string[]; hskLevel: number | null } };
+type Card = { id: string; word: { id: string; simplified: string; traditional: string; pinyin: string; pinyinNumbered: string; meaningEn: string[]; meaningVi: string[]; hskLevel: number | null } };
 type Queue = { dueCount: number; totalCards: number; cards: Card[] };
 
 const RATINGS = [
@@ -148,7 +148,7 @@ export function ReviewSession() {
                   <SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} />
                 </p>
                 <ul className="space-y-1">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
-                <Link href={wordHref(w.simplified)} className="text-sm font-semibold text-brand">{tc("more")}</Link>
+                <Link href={wordHref(w.simplified, w.pinyinNumbered, w.traditional)} className="text-sm font-semibold text-brand">{tc("more")}</Link>
               </div>
             </div>
           </div>

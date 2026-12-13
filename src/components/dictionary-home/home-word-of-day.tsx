@@ -20,7 +20,7 @@ export async function HomeWordOfDay({ result }: { result: HomeWordOfDayResult })
             {format.dateTime(new Date(`${result.date}T00:00:00.000Z`), { dateStyle: "medium", timeZone: "UTC" })}
           </time>
           <div className={styles.dailyWordHead}>
-            <Link href={wordHref(result.word.simplified)} className={styles.newCardAction}
+            <Link href={wordHref(result.word.simplified, result.word.pinyinNumbered, result.word.traditional)} className={styles.newCardAction}
               data-testid="home-daily-word-link" data-word-id={result.word.id}>
               <span lang="zh" className="hanzi text-xl">{result.word.simplified}</span>
             </Link>

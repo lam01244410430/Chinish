@@ -146,13 +146,16 @@ function HanziTreeNodeView({
   );
 }
 
-export function SectionHeading({ id, label, count, expanded, onToggle, action, anchorIds = [] }: {
+export function SectionHeading({ id, label, count, expanded, onToggle, action, anchorIds = [], hideSingleCount = false }: {
   id: string; label: string; count: number; expanded: boolean; onToggle: () => void; action?: ReactNode; anchorIds?: string[];
+  /** Sense-count headings hide a lone "1" (Lam); other sections keep their total. */
+  hideSingleCount?: boolean;
 }) {
+  const showCount = !(hideSingleCount && count <= 1);
   const t = useTranslations("word");
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
-      <h2 aria-labelledby={count > 1 ? `${id}-label ${id}-count` : `${id}-label`} className="min-w-0 text-lg font-bold">
+      <h2 aria-labelledby={showCount ? `${id}-label ${id}-count` : `${id}-label`} className="min-w-0 text-lg font-bold">
         <button
           type="button"
           className="relative flex min-h-11 min-w-0 items-center gap-2 text-left"
@@ -165,7 +168,7 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
           {anchorIds.map((anchorId) => <span key={anchorId} id={anchorId} aria-hidden="true" className="absolute left-0 top-0 h-0 w-0 overflow-hidden" />)}
           <Triangle size={12} fill="currentColor" className={`shrink-0 text-brand transition-transform duration-200 ease-out ${expanded ? "rotate-180" : "-rotate-90"}`} />
           <span id={`${id}-label`} className="min-w-0">{label}</span>
-          {count > 1 && <span id={`${id}-count`} className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>}
+          {showCount && <span id={`${id}-count`} className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>}
         </button>
       </h2>
       <div className="flex shrink-0 items-center gap-2">
@@ -271,7 +274,7 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
   return (
     <li className={`relative ${query ? styles.compound : "word-card-snap-item"}`}>
       {query && <CompoundReading pinyin={word.pinyin} />}
-      <Link href={wordHref(word.simplified)} prefetch={false} className={query
+      <Link href={wordHref(word.simplified, word.pinyinNumbered, word.traditional)} prefetch={false} className={query
         ? "flex min-w-0 flex-col gap-1 hover:underline"
         : "flex h-full min-h-28 flex-col gap-1 rounded-xl border border-line bg-white p-3 transition hover:bg-paper"}>
         {!query && <span className="block pr-8 text-xs font-medium text-muted">{word.pinyin}</span>}
@@ -329,7 +332,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     }
   };
   const shareWord = async () => {
-    const url = new URL(wordHref(word.simplified), window.location.origin).href;
+    // Share the canonical URL already in the address bar (bare for the
+    // primary entry, ?p=&t= for a specific reading).
+    const url = window.location.href;
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: word.simplified, url });
@@ -1042,6 +1047,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 id={id}
                 label={group.label ?? posLabel(group.pos)}
                 count={group.senses.length + (includesLegacyMeanings ? legacyMeanings.length : 0)}
+                hideSingleCount
                 expanded={!isCollapsed(id)}
                 onToggle={() => toggleSection(id)}
                 anchorIds={[...(id === firstMeaningTargetId ? ["meanings"] : []), ...posAliasIds(id)]}
@@ -1059,6 +1065,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               id={posSectionId(legacyPosGroup.pos)}
               label={legacyPosGroup.label ?? posLabel(legacyPosGroup.pos)}
               count={legacyMeanings.length}
+              hideSingleCount
               expanded={!isCollapsed(posSectionId(legacyPosGroup.pos))}
               onToggle={() => toggleSection(posSectionId(legacyPosGroup.pos))}
               anchorIds={[
@@ -1074,7 +1081,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
 
         {hasUnlabeledMeaningsCard && (
           <section id={untitledMeaningsId} tabIndex={-1} className={`word-meanings-card ${detailCard}`} aria-label={t("meanings")}>
-            <SectionHeading id={untitledMeaningsId} label={t("meanings")} count={untitledMeaningsCount} expanded={!isCollapsed(untitledMeaningsId)} onToggle={() => toggleSection(untitledMeaningsId)} />
+            <SectionHeading id={untitledMeaningsId} label={t("meanings")} count={untitledMeaningsCount} hideSingleCount expanded={!isCollapsed(untitledMeaningsId)} onToggle={() => toggleSection(untitledMeaningsId)} />
             <div id={`${untitledMeaningsId}-content`} hidden={isCollapsed(untitledMeaningsId)}>
               {!hasMeanings && (meaningLanguage || unassignedSenseGroups.length === 0) && renderNoMeanings()}
               {renderSenseGroup({ pos: null, senses: unassignedSenseGroups.flatMap(({ senses }) => senses) }, !legacyPosGroup && !legacyInInferredGroup)}
@@ -1128,7 +1135,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               />
               <div className="mt-2 flex items-center gap-2">
                 {selectedCharacter.entry
-                  ? <Link href={wordHref(selectedCharacter.char)} className="hanzi inline-flex min-h-9 min-w-9 items-center justify-center font-semibold text-brand-dark underline underline-offset-2">{selectedCharacter.char}</Link>
+                  ? <Link href={wordHref(selectedCharacter.entry.simplified, selectedCharacter.entry.pinyinNumbered, selectedCharacter.entry.traditional)} className="hanzi inline-flex min-h-9 min-w-9 items-center justify-center font-semibold text-brand-dark underline underline-offset-2">{selectedCharacter.char}</Link>
                   : <span className="hanzi">{selectedCharacter.char}</span>}
                 <SpeakButton text={selectedCharacter.char} size={14} compact variant="pill" />
               </div>
@@ -1243,7 +1250,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                   return (
                     <li key={`${traditional}|${simplified}[${pinyinNumbered}]`} className="wrap-anywhere">
                       {classifierNotes[index] && `${classifierNotes[index]} `}
-                      {wordId ? <Link className="font-semibold text-brand-dark underline underline-offset-2" href={wordHref(simplified)}>{spelling}</Link> : spelling}
+                      {wordId ? <Link className="font-semibold text-brand-dark underline underline-offset-2" href={wordHref(simplified, pinyinNumbered, traditional)}>{spelling}</Link> : spelling}
                       {" "}<span lang="zh-Latn">[<TonePinyin text={pinyin} />]</span>
                     </li>
                   );

@@ -126,7 +126,7 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
                   </span>
                   {t("communityLike")} {post.likeCount}
                 </button>
-                <Link href={`${wordHref(post.wordSimplified)}#contributions`} className={styles.postAction}>
+                <Link href={`${wordHref(post.wordSimplified, post.wordPinyinNumbered, post.wordTraditional)}#contributions`} className={styles.postAction}>
                   <ChinishIcon name="message-circle" size={18} aria-hidden />
                   {t("communityComment")} {post.replyCount}
                 </Link>

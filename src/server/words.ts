@@ -45,8 +45,14 @@ export async function resolveWordSegment(segment: string, reading?: string, trad
   });
   if (!candidates.length) return null;
   const primary = candidates[0]!;
+  // Pinyin case is meaningful (Ruan3 surname vs ruan3 instrument,
+  // Hou4 surname vs hou4 empress): exact case wins; a case-insensitive
+  // reading only resolves when it matches exactly one candidate.
+  const exactCase = reading ? candidates.filter((c) => c.pinyinNumbered === reading) : [];
+  const looseCase = reading ? candidates.filter((c) => c.pinyinNumbered.toLowerCase() === reading.toLowerCase()) : [];
+  const readingMatches = !reading ? candidates : exactCase.length ? exactCase : looseCase.length === 1 ? looseCase : [];
   const chosen = reading || traditional
-    ? candidates.find((c) => (!reading || c.pinyinNumbered.toLowerCase() === reading.toLowerCase()) && (!traditional || c.traditional === traditional)) ?? primary
+    ? readingMatches.find((c) => !traditional || c.traditional === traditional) ?? primary
     : byId
       ? candidates.find((c) => c.id === byId.id) ?? primary
       : primary;
