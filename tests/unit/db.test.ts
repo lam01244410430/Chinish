@@ -74,34 +74,47 @@ describe("search", () => {
     const original = "mirrored fixture definition crimson";
     const updated = "mirrored fixture definition indigo";
     const unrelated = "unrelated summary fixture";
-    const { wordId } = await mutate(null, {
-      operation: "saveWord", simplified: "學習測試", traditional: "學習測試", pinyinNumbered: "xue2 xi2 ce4 shi4",
-      pos: "", meaningEn: `${original}\n${unrelated}`, meaningVi: "nghĩa thử cũ",
+    const spelling = { simplified: "學習測試", traditional: "學習測試", pinyinNumbered: "xue2 xi2 ce4 shi4" };
+    const { id } = await db.word.create({
+      data: {
+        id: "mirrored-summary-fixture", ...spelling, pinyinMarks: "xué xí cè shì", pinyinPlain: "xuexiceshi",
+        pos: [], meaningVi: ["nghĩa thử cũ"], glossVi: [], meaningEn: [original, unrelated],
+        glossEn: [original, unrelated], searchEn: `${original} | ${unrelated}`, source: "wiktionary",
+      },
     });
     try {
-      expect(wordId).toBeDefined();
-      const id = wordId!;
-      await mutate(id, { operation: "saveSense", ordinal: "1", meaningEn: original, meaningVi: "nghĩa thử cũ" });
-      const sense = await db.wordSense.findFirstOrThrow({ where: { wordId: id } });
+      const sense = await db.wordSense.create({ data: {
+        wordId: id, ordinal: 1, meaningEn: original, meaningVi: "nghĩa thử cũ", source: "wiktionary", sourceRef: "",
+      } });
       const before = (await getWord(id, null)).word;
       expect(filterLegacyMeanings(before.senses, before.meaningVi, before.meaningEn)).toEqual({ vi: [], en: [unrelated] });
       expect((await searchWords(original)).items.map((item) => item.id)).toContain(id);
 
       expect(await mutate(id, { operation: "saveSense", id: sense.id, ordinal: "1", meaningEn: updated })).toMatchObject({ status: "saved" });
       const after = (await getWord(id, null)).word;
-      expect(filterLegacyMeanings(after.senses, after.meaningVi, after.meaningEn)).toEqual({ vi: [], en: [unrelated] });
+      expect(filterLegacyMeanings(after.senses, after.meaningVi, after.meaningEn)).toEqual({ vi: ["nghĩa thử cũ"], en: [unrelated] });
       expect((await searchWords(original)).items.map((item) => item.id)).not.toContain(id);
       expect((await searchWords(updated)).items.map((item) => item.id)).toContain(id);
 
       expect(await mutate(id, { operation: "deleteSense", id: sense.id })).toMatchObject({ status: "saved" });
       expect((await getWord(id, null)).word.meaningEn).toEqual([unrelated]);
       expect((await searchWords(updated)).items.map((item) => item.id)).not.toContain(id);
+
+      const independent = await db.wordSense.create({ data: {
+        wordId: id, ordinal: 1, meaningEn: original, source: "wiktionary", sourceRef: "",
+      } });
+      expect(await mutate(id, { ...spelling, operation: "saveWord", pos: "", meaningEn: original, meaningVi: "" })).toMatchObject({ status: "saved" });
+      expect(await mutate(id, { operation: "saveSense", id: independent.id, ordinal: "1", meaningEn: updated })).toMatchObject({ status: "saved" });
+      expect((await getWord(id, null)).word.meaningEn).toEqual([original]);
+      expect((await searchWords(original)).items.map((item) => item.id)).toContain(id);
+      expect(await mutate(id, { operation: "deleteSense", id: independent.id })).toMatchObject({ status: "saved" });
+      expect((await getWord(id, null)).word.meaningEn).toEqual([original]);
     } finally {
       permission.mockRestore();
       const audits = await db.adminAuditLog.findMany({ where: { actorId: userId, action: { startsWith: "dictionary." } } });
-      await db.dictionaryOverride.deleteMany({ where: { key: { in: audits.map(({ targetId }) => targetId) } } });
+      await db.dictionaryOverride.deleteMany({ where: { key: { in: [id, ...audits.map(({ targetId }) => targetId)] } } });
       await db.adminAuditLog.deleteMany({ where: { id: { in: audits.map(({ id }) => id) } } });
-      if (wordId) await db.word.delete({ where: { id: wordId } });
+      await db.word.delete({ where: { id } });
     }
   });
 

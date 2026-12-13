@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 
-export type DictionaryEntity = "word" | "sense" | "example" | "relation" | "term";
+export type DictionaryEntity = "word" | "sense" | "example" | "relation" | "term" | "sense-summary";
 
 export function relationKey(wordId: string, kind: string, relatedWordId: string) {
   return JSON.stringify([wordId, kind, relatedWordId]);

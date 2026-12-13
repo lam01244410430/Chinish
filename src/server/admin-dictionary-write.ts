@@ -17,26 +17,30 @@ type SenseMeanings = { meaningEn: string | null; meaningVi: string | null };
 
 async function syncMirroredSense(
   tx: Prisma.TransactionClient,
-  word: { id: string; meaningEn: string[]; meaningVi: string[] },
-  before: SenseMeanings,
+  word: { id: string; source: string; meaningEn: string[]; meaningVi: string[] },
+  before: SenseMeanings & { source: string },
   after?: SenseMeanings,
 ) {
-  const fields = ["meaningEn", "meaningVi"] as const;
-  const changed = fields.filter((field) => before[field] !== after?.[field] && before[field] && word[field].includes(before[field]));
-  if (!changed.length) return;
-  const remaining = await tx.wordSense.findMany({
-    where: { wordId: word.id }, select: { meaningEn: true, meaningVi: true },
+  const field = before.source === "chinish" ? "meaningVi"
+    : before.source === "wiktionary" && word.source === "wiktionary" ? "meaningEn" : null;
+  if (!field) return;
+  const previous = before[field];
+  const replacement = after?.[field];
+  if (!previous || previous === replacement || word[field].filter((value) => value === previous).length !== 1) return;
+  const overrides = await tx.dictionaryOverride.findMany({
+    where: { key: word.id, entity: { in: ["word", "sense-summary"] } },
   });
+  if (overrides.some(({ entity }) => entity === "word") && !overrides.some(({ entity }) => entity === "sense-summary")) return;
+  if (await tx.wordSense.findFirst({
+    where: { wordId: word.id, [field]: previous }, select: { id: true },
+  })) return;
   const meanings = { meaningEn: word.meaningEn, meaningVi: word.meaningVi };
-  for (const field of changed) {
-    const keepPrevious = remaining.some((sense) => sense[field] === before[field]);
-    const replacement = after?.[field];
-    meanings[field] = [...new Set(word[field].flatMap((value) => value === before[field]
-      ? [...(keepPrevious ? [value] : []), ...(replacement ? [replacement] : [])]
-      : [value]))];
-  }
+  meanings[field] = replacement && !word[field].includes(replacement)
+    ? word[field].map((value) => value === previous ? replacement : value)
+    : word[field].filter((value) => value !== previous);
   await tx.word.update({ where: { id: word.id }, data: { ...meanings, ...adminWordMeaningSearchFields(meanings) } });
   await setDictionaryOverride(tx, "word", word.id);
+  await setDictionaryOverride(tx, "sense-summary", word.id);
 }
 
 export async function mutateAdminDictionary(wordId: string | null, fields: FormData): Promise<DictionaryResult> {
@@ -68,11 +72,12 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
         if (wordId) await tx.word.update({ where: { id }, data });
         else await tx.word.create({ data: { id, ...data, source: "admin" } });
         await setDictionaryOverride(tx, "word", id);
+        await tx.dictionaryOverride.deleteMany({ where: { entity: "sense-summary", key: id } });
         await audit(wordId ? "word.update" : "word.create", "word", id);
         return { status: "saved", wordId: id };
       }
       if (!wordId) return { status: "invalid" };
-      const word = await tx.word.findUnique({ where: { id: wordId }, select: { id: true, meaningEn: true, meaningVi: true } });
+      const word = await tx.word.findUnique({ where: { id: wordId }, select: { id: true, source: true, meaningEn: true, meaningVi: true } });
       if (!word) return { status: "notFound" };
 
       switch (input.operation) {
@@ -98,13 +103,14 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
           if (terms || cards || contributions || attempts[0]?.in_use) return { status: "inUse" };
           await tx.word.delete({ where: { id: wordId } });
           await setDictionaryOverride(tx, "word", wordId, true);
+          await tx.dictionaryOverride.deleteMany({ where: { entity: "sense-summary", key: wordId } });
           await audit("word.delete", "word", wordId);
           break;
         }
         case "saveSense": {
           const { operation: _, id, ...data } = input;
           const previous = id ? await tx.wordSense.findUniqueOrThrow({
-            where: { wordId_id: { wordId, id } }, select: { meaningEn: true, meaningVi: true },
+            where: { wordId_id: { wordId, id } }, select: { meaningEn: true, meaningVi: true, source: true },
           }) : null;
           const sense = id
             ? await tx.wordSense.update({ where: { wordId_id: { wordId, id } }, data })
