@@ -90,8 +90,8 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
       <p className="example-sentence hanzi wrap-anywhere min-w-0 max-w-[75ch] text-base font-medium text-ink" lang={example.textLanguage ?? "zh-Hans"}>
         {highlightedParts}
       </p>
-      {example.pinyin && <p className="example-pinyin wrap-anywhere text-sm text-muted" lang="zh-Latn">{example.pinyin}</p>}
-      {translation && <p className="example-translation wrap-anywhere max-w-[75ch] text-sm font-normal text-ink" lang={translationLanguage ?? undefined}>{translation}</p>}
+      {example.pinyin && <p className="example-pinyin wrap-anywhere text-base text-[#475467]" lang="zh-Latn">{example.pinyin}</p>}
+      {translation && <p className="example-translation wrap-anywhere max-w-[75ch] text-base font-normal text-ink" lang={translationLanguage ?? undefined}>{translation}</p>}
     </div>
   );
 }
