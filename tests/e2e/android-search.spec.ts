@@ -27,7 +27,11 @@ test("Android word details show the originating query or the word opened from hi
           if (method === "detail") {
             if (options.id === hello.id) return { value: hello };
             if (options.id === one.id) return { value: one };
-            if (options.id === good.id) return { value: { ...good, antonyms: [bad] } };
+            if (options.id === good.id) return { value: { ...good, pos: ["proper noun", "transliteration"],
+              senses: [{ ordinal: 1, pos: "adjective", meaningVi: "tốt; hay", meaningEn: null,
+                definitionZh: "优点多的；使人满意的。", grammarPattern: null }],
+              examples: [{ zh: "今天天气很好。", pinyin: "Jīntiān tiānqì hěn hǎo.", vi: "Hôm nay thời tiết rất đẹp.", en: null, reference: null, sense: 1 }],
+              synonyms: [hello], antonyms: [bad] } };
             return { value: bad };
           }
           if (method === "cards") return { value: [] };
@@ -130,6 +134,14 @@ test("Android word details show the originating query or the word opened from hi
 
   await search.fill("hao");
   await result("好").click();
+  await expect(page.getByRole("heading", { name: /Adjective/ })).toBeVisible();
+  await expect(page.getByText("1.")).toBeVisible();
+  await expect(page.getByText("tốt; hay")).toBeVisible();
+  await expect(page.getByText("优点多的；使人满意的。")).toBeVisible();
+  await expect(page.getByText("今天天气很好。")).toBeVisible();
+  await expect(page.getByText("Jīntiān tiānqì hěn hǎo.")).toBeVisible();
+  await expect(page.getByText("Hôm nay thời tiết rất đẹp.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Synonyms/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Antonyms/ })).toBeVisible();
   await result("坏").click();
   await expect(page.getByRole("heading", { name: "坏", exact: true })).toBeVisible();
