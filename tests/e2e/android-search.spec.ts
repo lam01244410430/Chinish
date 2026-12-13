@@ -32,7 +32,7 @@ test("Android word details show the originating query or the word opened from hi
                 definitionZh: "优点多的；使人满意的。", grammarPattern: null }],
               examples: [{ zh: "今天天气很好。", pinyin: "Jīntiān tiānqì hěn hǎo.", vi: "Hôm nay thời tiết rất đẹp.", en: null, reference: null, sense: 1 }],
               synonyms: [hello], antonyms: [bad] } };
-            return { value: bad };
+            return { value: { ...bad, vi: [], pos: ["adjective"] } };
           }
           if (method === "cards") return { value: [] };
           if (method === "practice") return { value: [hello] };
@@ -145,5 +145,6 @@ test("Android word details show the originating query or the word opened from hi
   await expect(page.getByRole("heading", { name: /Antonyms/ })).toBeVisible();
   await result("坏").click();
   await expect(page.getByRole("heading", { name: "坏", exact: true })).toBeVisible();
+  await expect(page.locator(".tags").getByText("Adjective", { exact: true })).toBeVisible();
   await expect(search).toHaveValue("坏");
 });
