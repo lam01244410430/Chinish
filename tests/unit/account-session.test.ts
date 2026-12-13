@@ -32,7 +32,7 @@ describe("credentials and JWT invalidation", () => {
   it("does not permit a suspended account to sign in", async () => {
     findUnique.mockResolvedValue({ ...user, status: "SUSPENDED" });
     await expect(authorize({ email: user.email, password: "test-password" })).resolves.toBeNull();
-    expect(compare).not.toHaveBeenCalled();
+    expect(compare).toHaveBeenCalledWith("test-password", user.passwordHash);
   });
 
   it("rejects active tokens when suspended and never revives them on reactivation", async () => {

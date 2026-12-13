@@ -19,8 +19,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: parsed.data.email },
           select: { id: true, email: true, name: true, status: true, passwordHash: true, sessionVersion: true },
         });
-        if (!user?.passwordHash || user.status !== "ACTIVE") return null;
+        if (!user?.passwordHash) return null;
         if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) return null;
+        if (user.status !== "ACTIVE") return null;
         return { id: user.id, email: user.email, name: user.name, sessionVersion: user.sessionVersion };
       },
     }),
