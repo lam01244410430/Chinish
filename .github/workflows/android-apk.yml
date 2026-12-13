@@ -153,6 +153,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    concurrency: android-ota-publish
     permissions:
       contents: write
     steps:
@@ -178,6 +179,31 @@ jobs:
             echo "::error::Tag $tag already exists. Increment the Android version before publishing."
             exit 1
           fi
+          latest_release="$RUNNER_TEMP/latest-release.json"
+          latest_status=$(curl -sS -o "$latest_release" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/latest")
+          case "$latest_status" in
+            200)
+              if jq -e 'any(.assets[]; .name == "update.json")' "$latest_release" > /dev/null; then
+                latest_tag=$(jq -er '.tag_name' "$latest_release")
+                gh release download "$latest_tag" --pattern update.json -O "$RUNNER_TEMP/latest-update.json"
+                if ! latest_code=$(jq -er '.versionCode | select(type == "number" and . > 0 and . == floor)' "$RUNNER_TEMP/latest-update.json"); then
+                  echo "::error::The latest OTA update.json has an invalid versionCode."
+                  exit 1
+                fi
+                if (( version_code <= latest_code )); then
+                  echo "::error::versionCode $version_code must exceed the latest OTA versionCode $latest_code."
+                  exit 1
+                fi
+              fi
+              ;;
+            404) ;;
+            *)
+              echo "::error::Could not check the latest release (HTTP $latest_status)."
+              exit 1
+              ;;
+          esac
           cd release
           apk="chinish-${version_name}.apk"
           mv app-release.apk "$apk"
