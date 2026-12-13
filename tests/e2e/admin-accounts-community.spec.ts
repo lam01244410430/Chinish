@@ -135,7 +135,14 @@ test("find users and manage role, suspension, reactivation, and all sessions", a
     await expect(learner).toHaveURL(/\/dashboard$/);
     expect((await learner.request.get("/api/progress")).status()).toBe(200);
     await page.getByRole("button", { name: "Force sign-out" }).click();
-    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    const [signOutResponse] = await Promise.all([
+      page.waitForResponse((response) =>
+        new URL(response.url()).pathname === `/admin/users/${learnerId}` &&
+        response.request().method() === "POST" &&
+        Boolean(response.request().headers()["next-action"])),
+      page.getByRole("button", { name: "Confirm", exact: true }).click(),
+    ]);
+    await signOutResponse.finished();
     await expect(page.getByRole("status")).toHaveText("Account updated.");
     expect((await learner.request.get("/api/progress")).status()).toBe(401);
     expect((await db.adminAuditLog.findMany({ where: { actorId: adminId, targetId: learnerId }, select: { action: true } })).map((row) => row.action).sort())
