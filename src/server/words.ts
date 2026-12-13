@@ -198,6 +198,8 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         pos: s.pos,
         meaningVi: s.meaningVi,
         meaningEn: s.meaningEn,
+        definitionZh: s.definitionZh,
+        grammarPattern: s.grammarPattern,
         source: s.source,
         sourceRef: s.sourceRef,
       })),
