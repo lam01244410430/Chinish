@@ -318,6 +318,9 @@ model Lesson {
   unit      Unit             @relation(fields: [unitId], references: [id], onDelete: Cascade)
   index     Int
   pathOrder Int              @unique @map("path_order")
+  title     String?
+  published Boolean          @default(true)
+  revision  Int              @default(0)
   words     LessonWord[]
   attempts  LessonAttempt[]
   progress  LessonProgress[]

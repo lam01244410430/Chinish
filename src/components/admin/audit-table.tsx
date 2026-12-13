@@ -23,18 +23,24 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     },
     {
       accessorKey: "action", header: t("action"),
-      cell: ({ row }) => (
-        <span className="inline-flex flex-wrap gap-2">
-          <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>
-          {row.original.moderationDecision && <Badge variant="outline">{tDecision(row.original.moderationDecision)}</Badge>}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const { action, moderationDecision } = row.original;
+        const label = action === "community.moderate" ? t("moderationAction")
+          : action === "learning.lesson.update" ? t("lessonAction") : action;
+        return (
+          <span className="inline-flex flex-wrap gap-2">
+            <Badge variant="secondary">{label}</Badge>
+            {moderationDecision && <Badge variant="outline">{tDecision(moderationDecision)}</Badge>}
+          </span>
+        );
+      },
     },
     {
       id: "target", header: t("target"),
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType}</span>
+          <span>{row.original.targetType === "contribution" ? t("contribution")
+            : row.original.targetType === "lesson" ? t("lesson") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),
