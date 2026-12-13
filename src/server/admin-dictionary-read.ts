@@ -20,7 +20,7 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
   `;
   const choices = [...new Set(posRows.map((row) => normalizeWordPos(row.pos)))].sort();
   const where: Prisma.WordWhereInput = {
-    ...(hsk && { hskLevel: hsk === "none" ? null : Number(hsk) }),
+    ...(hsk && { hskTerms: hsk === "none" ? { none: {} } : { some: { level: Number(hsk) } } }),
     ...(pos && { pos: { hasSome: posRows.filter((row) => normalizeWordPos(row.pos) === pos).map((row) => row.pos) } }),
     ...(q && { OR: [
       { id: q },
@@ -39,7 +39,7 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
     take: PAGE_SIZE + 1,
     select: {
       id: true, simplified: true, traditional: true, pinyinMarks: true, meaningEn: true, meaningVi: true,
-      hskLevel: true, pos: true,
+      hskTerms: { distinct: ["level"], orderBy: { level: "asc" }, select: { level: true } }, pos: true,
       senses: { orderBy: { ordinal: "asc" }, take: 2, select: { meaningEn: true, meaningVi: true, definitionZh: true } },
     },
   });

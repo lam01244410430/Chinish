@@ -31,8 +31,10 @@ export function WordTable({ rows }: { rows: Row[] }) {
         .find((items) => items.length)?.slice(0, 2).join("; ");
       return <p className="line-clamp-2 w-52 whitespace-normal">{text || t("none")}</p>;
     } },
-    { accessorKey: "hskLevel", header: t("hsk"), cell: ({ row: { original: w } }) => (
-      w.hskLevel ? <Badge variant="secondary">{t("band", { level: w.hskLevel === 7 ? "7–9" : String(w.hskLevel) })}</Badge> : t("none")
+    { id: "hsk", header: t("hsk"), cell: ({ row: { original: w } }) => (
+      w.hskTerms.length ? <div className="flex flex-wrap gap-1">{w.hskTerms.map(({ level }) => (
+        <Badge key={level} variant="secondary">{t("band", { level: level === 7 ? "7–9" : String(level) })}</Badge>
+      ))}</div> : t("none")
     ) },
     { accessorKey: "pos", header: t("pos"), cell: ({ row: { original: w } }) => (
       <span className="block w-32 whitespace-normal">{[...new Set(w.pos.map(normalizeWordPos))].map((value) => {

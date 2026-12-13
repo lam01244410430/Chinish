@@ -12,6 +12,7 @@ import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
 import { syncDictionaryHskLevels, upsertImportedHskTerms } from "@/server/dictionary-overrides";
+import { listAdminWords } from "@/server/admin-dictionary-read";
 
 const email = `test-${Date.now()}@example.com`;
 let userId = "";
@@ -59,6 +60,16 @@ describe("import", () => {
 });
 
 describe("search", () => {
+  it("uses linked HSK terms rather than an imported variant level for admin filters", async () => {
+    const variant = await db.word.findFirstOrThrow({
+      where: { hskLevel: { not: null }, hskTerms: { none: {} } },
+      select: { id: true, hskLevel: true },
+    });
+    const filters = { q: variant.id, pos: "", page: 1 };
+    expect((await listAdminWords({ ...filters, hsk: String(variant.hskLevel) as "1" })).rows).toHaveLength(0);
+    expect((await listAdminWords({ ...filters, hsk: "none" })).rows).toMatchObject([{ id: variant.id, hskTerms: [] }]);
+  });
+
   it("links both source characters in a two-character phrase", async () => {
     const parts = await segmentSentence("书呢");
     expect(parts.map((part) => part.text)).toEqual(["书", "呢"]);
