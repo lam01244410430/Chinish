@@ -22,13 +22,17 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     },
     {
       accessorKey: "action", header: t("action"),
-      cell: ({ row }) => <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>,
+      cell: ({ row }) => <Badge variant="secondary">{({
+        "community.moderate": t("moderationAction"),
+        "leaderboard.user.hide": t("leaderboard.user.hide"),
+        "leaderboard.user.unhide": t("leaderboard.user.unhide"),
+      } as Record<string, string>)[row.original.action] ?? row.original.action}</Badge>,
     },
     {
       id: "target", header: t("target"),
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType}</span>
+          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType === "user" ? t("user") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),

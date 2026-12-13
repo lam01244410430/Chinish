@@ -25,23 +25,23 @@ export async function queryLeaderboardSnapshot(metric: LeaderboardMetric, viewer
 
   return db.$queryRaw<SnapshotScore[]>(Prisma.sql`
     WITH scores AS (
-      SELECT u.id, u.show_on_leaderboard, (${value})::integer AS value
+      SELECT u.id, (u.show_on_leaderboard AND NOT u.leaderboard_hidden) AS visible, (${value})::integer AS value
       FROM "user" u
       LEFT JOIN user_progress p ON p.user_id = u.id
       ${dailyJoin}
-      WHERE u.show_on_leaderboard = true OR u.id = ${viewerId}
+      WHERE (u.show_on_leaderboard AND NOT u.leaderboard_hidden) OR u.id = ${viewerId}
     ), ranked AS (
-      SELECT id, value, show_on_leaderboard,
-        (COUNT(*) FILTER (WHERE show_on_leaderboard) OVER (
+      SELECT id, value, visible,
+        (COUNT(*) FILTER (WHERE visible) OVER (
           ORDER BY value DESC, id COLLATE "C" ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-        ) + CASE WHEN show_on_leaderboard THEN 0 ELSE 1 END)::integer AS rank
+        ) + CASE WHEN visible THEN 0 ELSE 1 END)::integer AS rank
       FROM scores
     )
-    SELECT r.id AS "userId", r.rank, r.value, r.show_on_leaderboard AS "showOnLeaderboard",
+    SELECT r.id AS "userId", r.rank, r.value, r.visible AS "showOnLeaderboard",
       (SELECT COUNT(*)::integer FROM lesson_progress lp
        WHERE lp.user_id = r.id AND lp.best_score >= ${PASS_SCORE}) AS "lessonsPassed"
     FROM ranked r
-    WHERE (r.show_on_leaderboard AND r.rank <= 50) OR r.id = ${viewerId}
+    WHERE (r.visible AND r.rank <= 50) OR r.id = ${viewerId}
     ORDER BY r.rank
   `);
 }
