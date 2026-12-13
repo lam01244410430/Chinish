@@ -2,6 +2,8 @@ package app.chinish;
 
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
@@ -32,6 +34,11 @@ public class UpdatePlugin extends Plugin {
     @Override
     public void load() {
         worker.execute(() -> apk().delete());
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        worker.shutdownNow();
     }
 
     private File apk() {
@@ -106,9 +113,13 @@ public class UpdatePlugin extends Plugin {
                 if (next == null || !getContext().getPackageName().equals(next.packageName)
                     || next.getLongVersionCode() <= installed().getLongVersionCode()) throw new IOException("Not an update");
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
-                getContext().startActivity(new Intent(Intent.ACTION_VIEW)
+                Intent intent = new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                // Only the system installer may receive the APK, never another app that opens APK files.
+                ResolveInfo installer = getContext().getPackageManager().resolveActivity(intent, PackageManager.MATCH_SYSTEM_ONLY);
+                if (installer == null) throw new IOException("No system installer");
+                getContext().startActivity(intent.setClassName(installer.activityInfo.packageName, installer.activityInfo.name));
                 call.resolve();
             } catch (Exception exception) {
                 file.delete();
