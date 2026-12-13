@@ -176,6 +176,8 @@
       "submitted": "Submitted (UTC)",
       "restore": "Restore visibility",
       "reopen": "Return to pending",
+      "approvalBlocked": "Approve the parent contribution before approving this reply.",
+      "approvalSkipped": "Approval skips {count, plural, one {# selected reply whose parent is not approved.} other {# selected replies whose parents are not approved.}}",
       "updated": "{count, plural, one {Updated # contribution.} other {Updated # contributions.}}",
       "selectPage": "Select this page",
       "selected": "{count, number} selected",

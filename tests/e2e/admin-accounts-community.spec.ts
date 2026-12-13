@@ -193,3 +193,34 @@ test("filter, bulk-approve, hide, restore, and read moderator history", async ({
   await expect(auditRows.getByText("Returned to pending", { exact: true })).toBeVisible();
   await expect(auditRows.getByText("Rejected", { exact: true })).toBeVisible();
 });
+
+test("bulk approval leaves a reply to a hidden parent pending without blocking other contributions", async ({ page, baseURL }) => {
+  const prefix = randomUUID();
+  const parent = await db.wordContribution.create({
+    data: { wordId, authorId: learnerId, requestId: randomUUID(), kind: "COMMENT", body: "Thread root",
+      status: "APPROVED", reviewerId: adminId, reviewedAt: new Date() },
+  });
+  const reply = await db.wordContribution.create({
+    data: { wordId, authorId: learnerId, requestId: randomUUID(), kind: "COMMENT", body: `${prefix} reply`, parentId: parent.id },
+  });
+  const unrelated = await db.wordContribution.create({
+    data: { wordId, authorId: learnerId, requestId: randomUUID(), kind: "COMMENT", body: `${prefix} unrelated` },
+  });
+  await english(page, baseURL!);
+  await signIn(page, adminEmail, `/admin/community?status=approved&q=${parent.id}`);
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(page.getByText("No contributions in this queue.")).toBeVisible();
+  await page.goto(`/admin/community?q=${prefix}`);
+  await expect(page.locator("article")).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Select this page" }).check();
+  await page.getByRole("button", { name: "Approve selected", exact: true }).click();
+  await expect(page.locator("article", { hasText: unrelated.body })).toHaveCount(0);
+  const blocked = page.locator("article", { hasText: reply.body });
+  await expect(blocked.getByText("Approve the parent contribution before approving this reply.")).toBeVisible();
+  await expect(page.getByText("Approval skips 1 selected reply whose parent is not approved.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve selected", exact: true })).toBeDisabled();
+  await expect(blocked.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await expect(blocked.getByRole("button", { name: "Reject", exact: true })).toBeEnabled();
+  expect(await db.wordContribution.findUnique({ where: { id: reply.id }, select: { status: true } })).toEqual({ status: "PENDING" });
+  expect(await db.wordContribution.findUnique({ where: { id: unrelated.id }, select: { status: true } })).toEqual({ status: "APPROVED" });
+});

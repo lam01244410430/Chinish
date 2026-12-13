@@ -176,6 +176,8 @@
       "submitted": "提交时间（UTC）",
       "restore": "恢复公开显示",
       "reopen": "退回待审核",
+      "approvalBlocked": "请先通过原贡献，再审核通过此回复。",
+      "approvalSkipped": "批量通过时将跳过 {count, number} 条已选回复，因为其原贡献未获通过。",
       "updated": "已更新 {count, number} 条投稿。",
       "selectPage": "选择本页",
       "selected": "已选择 {count, number} 条",

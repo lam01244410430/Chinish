@@ -342,24 +342,30 @@ export async function listModerationQueue(status: QueueStatus, cursor?: string, 
   const last = page[page.length - 1];
   const parentIds = [...new Set(page.flatMap((r) => r.parentId ? [r.parentId] : []))];
   const [parents, reactions] = await Promise.all([
-    parentIds.length ? db.wordContribution.findMany({ where: { id: { in: parentIds } }, select: { id: true, body: true } }) : [],
+    parentIds.length ? db.wordContribution.findMany({
+      where: { id: { in: parentIds } }, select: { id: true, body: true, status: true, parentId: true },
+    }) : [],
     page.length ? db.wordContributionReaction.groupBy({
       by: ["contributionId", "kind"], where: { contributionId: { in: page.map(({ id }) => id) } }, _count: { _all: true },
     }) : [],
   ]);
-  const parentById = new Map(parents.map((parent) => [parent.id, parent.body]));
+  const parentById = new Map(parents.map((parent) => [parent.id, parent]));
   const reactionCounts = new Map(reactions.map((group) => [`${group.contributionId}:${group.kind}`, group._count._all]));
   return {
-    items: page.map((r) => ({
-      ...r,
-      author: r.author.name || r.author.email,
-      reviewer: r.reviewer ? r.reviewer.name || r.reviewer.email : null,
-      createdAt: r.createdAt.toISOString(),
-      reviewedAt: r.reviewedAt?.toISOString() ?? null,
-      parent: r.parentId ? parentById.get(r.parentId) ?? null : null,
-      likeCount: reactionCounts.get(`${r.id}:LIKE`) ?? 0,
-      dislikeCount: reactionCounts.get(`${r.id}:DISLIKE`) ?? 0,
-    })),
+    items: page.map((r) => {
+      const parent = r.parentId ? parentById.get(r.parentId) : undefined;
+      return {
+        ...r,
+        author: r.author.name || r.author.email,
+        reviewer: r.reviewer ? r.reviewer.name || r.reviewer.email : null,
+        createdAt: r.createdAt.toISOString(),
+        reviewedAt: r.reviewedAt?.toISOString() ?? null,
+        parent: parent?.body ?? null,
+        approvalBlocked: status === "PENDING" && !!r.parentId && !(parent?.status === "APPROVED" && parent.parentId === null),
+        likeCount: reactionCounts.get(`${r.id}:LIKE`) ?? 0,
+        dislikeCount: reactionCounts.get(`${r.id}:DISLIKE`) ?? 0,
+      };
+    }),
     nextCursor: rows.length > MODERATION_PAGE_SIZE && last ? encodeContributionCursor(last.createdAt, last.id) : null,
   };
 }

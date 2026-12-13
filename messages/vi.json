@@ -176,6 +176,8 @@
       "submitted": "Gửi lúc (UTC)",
       "restore": "Khôi phục hiển thị",
       "reopen": "Chuyển về chờ duyệt",
+      "approvalBlocked": "Hãy duyệt đóng góp gốc trước khi duyệt phản hồi này.",
+      "approvalSkipped": "Khi duyệt, bỏ qua {count, number} phản hồi đã chọn vì đóng góp gốc chưa được duyệt.",
       "updated": "Đã cập nhật {count, number} đóng góp.",
       "selectPage": "Chọn cả trang",
       "selected": "Đã chọn {count, number}",

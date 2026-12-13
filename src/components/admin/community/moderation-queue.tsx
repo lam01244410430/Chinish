@@ -21,8 +21,10 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const visibleSelected = items.filter(({ id }) => selected.includes(id)).map(({ id }) => id);
+  const visibleSelected = items.filter(({ id }) => selected.includes(id));
   const selectedCount = visibleSelected.length;
+  const approvable = visibleSelected.filter((item) => !item.approvalBlocked);
+  const skippedCount = selectedCount - approvable.length;
   const decisions = queueDecisions[status] as readonly QueueStatus[];
   const label = (decision: QueueStatus) => {
     if (status === "HIDDEN") return t("admin.community.restore");
@@ -59,9 +61,13 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
           </label>
           <span className="text-sm text-muted-foreground">{t("admin.community.selected", { count: selectedCount })}</span>
           <div className="flex flex-wrap gap-2 sm:ml-auto">
-            {decisions.map((decision) => <Button key={decision} type="button" variant="outline" disabled={pending || selectedCount === 0}
-              onClick={() => decide(visibleSelected, decision)}>{t("admin.community.bulk", { action: label(decision) })}</Button>)}
+            {decisions.map((decision) => {
+              const targets = decision === "APPROVED" ? approvable : visibleSelected;
+              return <Button key={decision} type="button" variant="outline" disabled={pending || targets.length === 0}
+                onClick={() => decide(targets.map(({ id }) => id), decision)}>{t("admin.community.bulk", { action: label(decision) })}</Button>;
+            })}
           </div>
+          {skippedCount > 0 && <p className="basis-full text-sm text-muted-foreground">{t("admin.community.approvalSkipped", { count: skippedCount })}</p>}
         </Card>
         {items.map((item) => (
           <article key={item.id}><Card className="block space-y-3 p-4 sm:p-5">
@@ -76,6 +82,7 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
             </div>
             <p className="wrap-anywhere text-sm text-muted-foreground">{t("admin.community.by", { name: item.author })}</p>
             {item.parent && <p className="wrap-anywhere rounded-lg bg-admin-muted p-3 text-sm"><strong>{t("moderation.replyingTo")}</strong> {item.parent}</p>}
+            {item.approvalBlocked && <p className="text-sm text-muted-foreground">{t("admin.community.approvalBlocked")}</p>}
             <p className="wrap-anywhere max-w-[75ch] whitespace-pre-wrap">{item.body}</p>
             {item.language && <p className="text-sm text-muted-foreground">{t(item.language === "vi" ? "moderation.vietnamese" : "moderation.english")}</p>}
             {item.pinyin && <p className="wrap-anywhere text-sm"><TonePinyin text={item.pinyin} /></p>}
@@ -90,7 +97,8 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
               name: item.reviewer ?? t("admin.audit.unknownActor"), date: date(item.reviewedAt),
             })}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              {decisions.map((decision, index) => <Button key={decision} className="min-h-11" type="button" variant={index === 0 && status === "PENDING" ? "default" : "outline"} disabled={pending}
+              {decisions.map((decision, index) => <Button key={decision} className="min-h-11" type="button" variant={index === 0 && status === "PENDING" ? "default" : "outline"}
+                disabled={pending || (decision === "APPROVED" && item.approvalBlocked)}
                 onClick={() => decide([item.id], decision)}>{label(decision)}</Button>)}
               <Button asChild variant="ghost" className="min-h-11 sm:ml-auto"><Link href={`/admin/community/${item.id}`}>{t("admin.community.history")}</Link></Button>
             </div>
