@@ -25,15 +25,15 @@ const toData = (w: { id: string; simplified: string; pinyinMarks: string; meanin
 
 const wordSelect = { id: true, simplified: true, pinyinMarks: true, meaningEn: true, meaningVi: true } as const;
 
-export async function startLesson(userId: string, lessonId: string, seed = Math.floor(Math.random() * 2 ** 31)) {
+async function loadLessonContent(lessonId: string) {
   const lesson = await db.lesson.findUnique({
     where: { id: lessonId },
     include: { unit: true, words: { orderBy: { position: "asc" }, include: { hskTerm: { include: { word: { select: wordSelect } } } } } },
   });
-  if (!lesson) throw notFound("Lesson");
-  const status = (await getLessonStatuses(userId)).get(lessonId)?.status;
-  if (status === "locked") throw forbidden("Lesson is locked");
+  return lesson;
+}
 
+async function lessonExercises(lesson: NonNullable<Awaited<ReturnType<typeof loadLessonContent>>>, seed: number) {
   const pool = await db.word.findMany({
     where: { hskTerms: { some: { level: lesson.unit.level } } },
     select: wordSelect,
@@ -42,14 +42,32 @@ export async function startLesson(userId: string, lessonId: string, seed = Math.
   const words = lesson.words.map((w) => toData(w.hskTerm.word));
   // Interleave a few words from lessons already passed, so old words keep being recalled.
   const earlier = await db.lessonWord.findMany({
-    where: { lesson: { pathOrder: { lt: lesson.pathOrder } } },
+    where: { lesson: { published: true, pathOrder: { lt: lesson.pathOrder } } },
     select: { hskTerm: { select: { word: { select: wordSelect } } } },
   });
   const lessonIds = new Set(words.map((w) => w.id));
   const reviewWords = shuffle(earlier.map((e) => toData(e.hskTerm.word)).filter((w) => !lessonIds.has(w.id)), rng).slice(0, REVIEW_PER_LESSON);
   const { exercises, keys } = generateExercises(words, pool.map(toData), rng, reviewWords);
-  const attempt = await db.lessonAttempt.create({
-    data: { userId, lessonId, exercises: { exercises, keys } satisfies Stored, total: exercises.length },
+  return { words, exercises, keys };
+}
+
+export async function previewLesson(lessonId: string, seed = 1) {
+  const lesson = await loadLessonContent(lessonId);
+  return lesson ? (await lessonExercises(lesson, seed)).exercises : null;
+}
+
+export async function startLesson(userId: string, lessonId: string, seed = Math.floor(Math.random() * 2 ** 31)) {
+  const lesson = await loadLessonContent(lessonId);
+  if (!lesson?.published) throw notFound("Lesson");
+  const status = (await getLessonStatuses(userId)).get(lessonId)?.status;
+  if (status !== "completed" && status !== "unlocked") throw forbidden("Lesson is locked");
+  const { words, exercises, keys } = await lessonExercises(lesson, seed);
+  const attempt = await db.$transaction(async (tx) => {
+    const [current] = await tx.$queryRaw<{ published: boolean }[]>`SELECT published FROM lesson WHERE id = ${lessonId} FOR SHARE`;
+    if (!current?.published) throw notFound("Lesson");
+    return tx.lessonAttempt.create({
+      data: { userId, lessonId, exercises: { exercises, keys } satisfies Stored, total: exercises.length },
+    });
   });
   return { attemptId: attempt.id, lessonId, level: lesson.unit.level, words, exercises };
 }
@@ -69,7 +87,8 @@ export async function getHomeLessonAttempt(userId: string, lessonId: string, att
   try {
     const attempt = await loadAttempt(userId, lessonId, attemptId);
     if (attempt.completedAt) return null;
-    if ((await getLessonStatuses(userId)).get(lessonId)?.status !== "unlocked") return null;
+    const status = (await getLessonStatuses(userId)).get(lessonId)?.status;
+    if (status && status !== "unlocked") return null;
     const stored = attempt.exercises as unknown as Stored | null;
     const exercises = stored?.exercises;
     const answers = readLessonLedger(attempt.total, attempt.answers);
@@ -140,7 +159,7 @@ export async function prepareLessonSubmission(userId: string, lessonId: string, 
   const score = keys.length ? correct / keys.length : 0;
   const passed = score >= PASS_SCORE;
   const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
-  const next = await db.lesson.findFirst({ where: { pathOrder: lesson.pathOrder + 1 } });
+  const next = await db.lesson.findFirst({ where: { published: true, pathOrder: { gt: lesson.pathOrder } }, orderBy: { pathOrder: "asc" } });
   const result = attempt.completedAt
     ? { score: Number(attempt.score), correct: attempt.correct, total: attempt.total, passed: attempt.passed, xpEarned: attempt.xpEarned, nextLessonId: attempt.passed && next ? next.id : null }
     : { score, correct, total: keys.length, passed, xpEarned: correct * XP_PER_CORRECT, nextLessonId: passed && next ? next.id : null };
@@ -206,6 +225,6 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
   });
 
   const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
-  const next = await db.lesson.findFirst({ where: { pathOrder: lesson.pathOrder + 1 } });
+  const next = await db.lesson.findFirst({ where: { published: true, pathOrder: { gt: lesson.pathOrder } }, orderBy: { pathOrder: "asc" } });
   return { score, correct, total: keys.length, passed, xpEarned, nextLessonId: passed && next ? next.id : null, nextLessonUnlocked: passed && !wasPassed && Boolean(next) };
 }

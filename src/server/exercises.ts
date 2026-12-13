@@ -32,6 +32,7 @@ export function shuffle<T>(items: T[], rng: Rng): T[] {
 }
 
 const CHOICE_CYCLE: Exclude<ExerciseType, "matching">[] = ["mc_meaning", "hanzi_to_pinyin", "pinyin_to_hanzi", "listening"];
+export const EXERCISE_TYPES: readonly ExerciseType[] = [...CHOICE_CYCLE, "matching"];
 const MATCH_SIZE = 4;
 
 const hasMeaning = (w: LessonWordData) => Boolean(w.meaningEn || w.meaningVi);
