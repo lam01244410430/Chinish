@@ -94,6 +94,51 @@ test("dictionary filters and import history are real, accessible, and available 
   }
 });
 
+test("saving only parts of speech after a sense edit does not restore the stale summary", async ({ page, baseURL }) => {
+  const id = `mirrored-summary-${tag}`;
+  const previous = "gốc từ loại metadatastartqa";
+  const replacement = "nghĩa mới metadatanewqa";
+  await db.word.create({ data: {
+    id, simplified: "葡萄", traditional: "葡萄", pinyinNumbered: "pu2 tao2", pinyinMarks: "pú táo", pinyinPlain: "putao",
+    pos: [], meaningEn: [], glossEn: [], meaningVi: [previous], glossVi: ["goc tu loai metadatastartqa"],
+    searchVi: "goc tu loai metadatastartqa", source: "chinish",
+    senses: { create: { ordinal: 1, meaningVi: previous, source: "chinish", sourceRef: "" } },
+  } });
+  try {
+    await signIn(page, baseURL!, `/admin/dictionary/${id}`);
+    const wordForm = page.locator("[data-slot='card']").filter({ has: page.getByRole("heading", { name: "Word details", exact: true }) });
+    const pos = wordForm.getByLabel("Parts of speech (comma-separated)");
+    const search = async (q: string) => {
+      const response = await page.request.get("/api/search", { params: { q } });
+      expect(response.ok()).toBe(true);
+      return ((await response.json()).items as { id: string }[]).map((item) => item.id);
+    };
+
+    await pos.fill("noun");
+    await wordForm.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(wordForm.getByRole("status")).toHaveText("Changes saved.");
+    expect(await search("metadatastartqa")).toContain(id);
+
+    const sense = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: "Sense 1:" }) });
+    await sense.locator("summary").click();
+    await sense.getByLabel("Vietnamese meaning", { exact: true }).fill(replacement);
+    await sense.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(sense.locator("summary")).toContainText(replacement);
+    expect(await search("metadatastartqa")).not.toContain(id);
+    expect(await search("metadatanewqa")).toContain(id);
+
+    await pos.fill("adjective");
+    await wordForm.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => db.word.findUnique({ where: { id }, select: { pos: true } })).toEqual({ pos: ["adjective"] });
+    await expect(wordForm.getByLabel("Vietnamese meanings (one per line)")).toHaveValue(replacement);
+    expect(await search("metadatastartqa")).not.toContain(id);
+    expect(await search("metadatanewqa")).toContain(id);
+  } finally {
+    await db.dictionaryOverride.deleteMany({ where: { key: id } });
+    await db.word.delete({ where: { id } });
+  }
+});
+
 test("admin edits, assigns, validates, audits, and deletes dictionary records", async ({ page, baseURL }) => {
   page.setDefaultTimeout(10_000);
   await signIn(page, baseURL!, "/admin/dictionary/new");

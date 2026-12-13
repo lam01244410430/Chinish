@@ -116,6 +116,8 @@ function senseTitle(sense: Sense, t: Translate) {
 
 export async function WordEditor({ word }: { word: Word | null }) {
   const t = await getTranslations("admin.dictionary");
+  const meaningVi = word?.meaningVi.join("\n");
+  const meaningEn = word?.meaningEn.join("\n");
   return (
     <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -140,8 +142,8 @@ export async function WordEditor({ word }: { word: Word | null }) {
             <Field label={t("traditional")} name="traditional" defaultValue={word?.traditional} required maxLength={120} />
             <Field label={t("pinyinNumbered")} name="pinyinNumbered" defaultValue={word?.pinyinNumbered} required maxLength={240} />
             <Field label={t("posList")} name="pos" defaultValue={word?.pos.join(", ")} maxLength={512} />
-            <Field label={t("meaningViLines")} name="meaningVi" multiline defaultValue={word?.meaningVi.join("\n")} maxLength={20_000} />
-            <Field label={t("meaningEnLines")} name="meaningEn" multiline defaultValue={word?.meaningEn.join("\n")} maxLength={20_000} />
+            <Field key={`vi:${meaningVi}`} label={t("meaningViLines")} name="meaningVi" multiline defaultValue={meaningVi} maxLength={20_000} />
+            <Field key={`en:${meaningEn}`} label={t("meaningEnLines")} name="meaningEn" multiline defaultValue={meaningEn} maxLength={20_000} />
           </div>
         </EditorForm>
       </Section>
