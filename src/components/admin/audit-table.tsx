@@ -7,6 +7,13 @@ import { DataTable } from "./data-table";
 import { Badge } from "./ui/badge";
 
 type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
+const actionLabels = new Map([
+  ["community.moderate", "moderationAction"],
+  ["exams.official.enable", "examPaperEnabled"],
+  ["exams.official.disable", "examPaperDisabled"],
+  ["exams.official.upload.prepare", "examAssetPrepared"],
+  ["exams.official.upload", "examAssetUploaded"],
+] as const);
 
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
@@ -22,13 +29,17 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     },
     {
       accessorKey: "action", header: t("action"),
-      cell: ({ row }) => <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>,
+      cell: ({ row }) => {
+        const action = row.original.action;
+        const label = actionLabels.get(action as Parameters<typeof actionLabels.get>[0]);
+        return <Badge variant="secondary">{label ? t(label) : action}</Badge>;
+      },
     },
     {
       id: "target", header: t("target"),
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType}</span>
+          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType === "official_paper" ? t("examPaper") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),
