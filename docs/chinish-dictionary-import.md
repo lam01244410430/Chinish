@@ -32,6 +32,8 @@ carry neither `traditional` nor `hskLevel`, so created words get
   word in a partial input. Removing absent curated senses for other words,
   or pruning absent curated examples and relations, requires `--prune`
   (never run `--prune` with a partial input).
+- If `--limit` truncates the input, existing senses are not removed and
+  `--prune` is rejected.
 
 ## Mapping
 

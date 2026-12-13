@@ -169,6 +169,17 @@ describe("parseRelationRefs", () => {
 });
 
 describe("planImport", () => {
+  it("retains senses from excluded rows when a limit splits a word", () => {
+    const entries = [entry({ senses: ["nước đường"] }), entry({ senses: ["chè ngọt"] })];
+    const words = [word({})];
+    const first = planImport(entries, { ...emptyDb, words }, { createMissing: false });
+    const existing = { ...emptyDb, words, senses: first.senses };
+    const limited = planImport(entries, existing, { createMissing: false, limit: 1 });
+    expect(limited.senses).toHaveLength(1);
+    expect(limited.staleSenseIds).toEqual([first.senses[1]!.id]);
+    expect(limited.replacedSenseIds).toEqual([]);
+  });
+
   it("replaces only stale curated senses of resolved words without prune", () => {
     const words = [word({}), word({ id: "w2", simplified: "茶", pinyinNumbered: "cha2" })];
     const entries = [entry({ senses: ["nước đường"] })];

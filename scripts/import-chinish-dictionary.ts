@@ -546,8 +546,11 @@ export function planImport(
     relations: ExistingRelation[];
     maxOrdinalByWord: Map<string, number>;
   },
-  options: { createMissing: boolean },
+  options: { createMissing: boolean; limit?: number },
 ): ImportPlan {
+  const limit = options.limit ?? 0;
+  const truncated = limit > 0 && limit < entries.length;
+  if (truncated) entries = entries.slice(0, limit);
   const stats: ImportStats = {
     entriesTotal: entries.length,
     skippedFlagged: 0,
@@ -1000,7 +1003,7 @@ export function planImport(
     (sense) => sense.source === SOURCE && !plannedSenseIds.has(sense.id),
   );
   const staleSenseIds = staleSenses.map((sense) => sense.id);
-  const replacedSenseIds = staleSenses
+  const replacedSenseIds = truncated ? [] : staleSenses
     .filter((sense) => resolvedByWordId.has(sense.wordId))
     .map((sense) => sense.id);
   const staleExampleIds = existing.examples
@@ -1076,8 +1079,10 @@ async function main() {
     );
   }
 
-  let entries = readEntries(input);
-  if (limit > 0) entries = entries.slice(0, limit);
+  const entries = readEntries(input);
+  if (prune && limit > 0 && limit < entries.length) {
+    throw new Error("Cannot use --prune when --limit truncates the input.");
+  }
 
   const prisma = new PrismaClient();
   try {
@@ -1135,7 +1140,7 @@ async function main() {
     const plan = planImport(
       entries,
       { words, senses, examples, relations, maxOrdinalByWord },
-      { createMissing },
+      { createMissing, limit },
     );
     const summary = {
       databaseHost: host,
