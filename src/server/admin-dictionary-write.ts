@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { adminWordSearchFields, dictionaryMutation } from "@/lib/admin-dictionary-input";
+import { adminWordSearchFields, dictionaryMutation, hasValidWordSpelling } from "@/lib/admin-dictionary-input";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
 import { logAdminAction } from "./admin-audit";
 import { requirePermission } from "./admin-auth";
@@ -30,6 +30,11 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
       };
       if (input.operation === "saveWord") {
         const { operation: _, ...word } = input;
+        const existing = wordId ? await tx.word.findUnique({
+          where: { id: wordId }, select: { simplified: true, traditional: true },
+        }) : null;
+        if (wordId && !existing) return { status: "notFound" };
+        if (!hasValidWordSpelling(word, existing)) return { status: "invalid" };
         const data = { ...word, ...adminWordSearchFields(word) };
         const sourceId = idOf(keyOf({ trad: word.traditional, simp: word.simplified, pinyin: word.pinyinNumbered }));
         const id = wordId ?? (await tx.word.findUnique({ where: { id: sourceId }, select: { id: true } })

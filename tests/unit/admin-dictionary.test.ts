@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminWordInput, adminWordSearchFields, dictionaryMutation } from "@/lib/admin-dictionary-input";
+import { adminWordInput, adminWordSearchFields, dictionaryMutation, hasValidWordSpelling } from "@/lib/admin-dictionary-input";
 import { dictionaryOverrideIndex, relationKey } from "@/server/dictionary-overrides";
 
 describe("admin dictionary input", () => {
@@ -21,6 +21,17 @@ describe("admin dictionary input", () => {
     expect(dictionaryMutation.safeParse({
       operation: "saveRelation", kind: "SYNONYM", relatedWordId: "related", oldKind: "ANTONYM",
     }).success).toBe(false);
+  });
+
+  it("allows an imported non-Han spelling only when that field is unchanged", () => {
+    const existing = { simplified: "110", traditional: "110" };
+    const input = dictionaryMutation.parse({
+      ...existing, operation: "saveWord", pinyinNumbered: "yao1 yao1 ling2",
+      pos: "", meaningEn: "emergency number", meaningVi: "",
+    });
+    expect(input.operation === "saveWord" && hasValidWordSpelling(input, existing)).toBe(true);
+    expect(hasValidWordSpelling(existing, null)).toBe(false);
+    expect(hasValidWordSpelling({ ...existing, traditional: "112" }, existing)).toBe(false);
   });
 });
 

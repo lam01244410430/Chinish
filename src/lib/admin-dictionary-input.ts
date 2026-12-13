@@ -7,18 +7,25 @@ const optional = (max: number) => text(max).optional().transform((value) => valu
 const list = (max: number, separator: RegExp, limit: number) => text(max)
   .transform((value) => [...new Set(value.split(separator).map((item) => item.trim()).filter(Boolean))])
   .pipe(z.array(required(limit)).max(100));
-const hanzi = required(120).refine((value) => /\p{Script=Han}/u.test(value));
 const id = required(128);
 const kind = z.enum(["SYNONYM", "ANTONYM"]);
 
 export const adminWordInput = z.object({
-  simplified: hanzi,
-  traditional: hanzi,
+  simplified: required(120),
+  traditional: required(120),
   pinyinNumbered: required(240).refine((value) => /[A-Za-züÜ]/.test(value) && !/[^\p{Script=Latin}\d ':·.,_-]/u.test(value)),
   pos: list(512, /,/, 48),
   meaningVi: list(20_000, /\r?\n/, 2_000),
   meaningEn: list(20_000, /\r?\n/, 2_000),
 });
+
+export function hasValidWordSpelling(
+  word: Pick<z.output<typeof adminWordInput>, "simplified" | "traditional">,
+  existing: typeof word | null,
+) {
+  return (["simplified", "traditional"] as const).every((field) =>
+    word[field] === existing?.[field] || /\p{Script=Han}/u.test(word[field]));
+}
 
 export function adminWordSearchFields({ pinyinNumbered, meaningEn, meaningVi }: z.output<typeof adminWordInput>) {
   return {
