@@ -41,8 +41,14 @@ Handwriting templates are derived from [Make Me a Hanzi's graphics.txt](https://
 revision, run `node scripts/build-android-handwriting.mjs /path/to/graphics.txt`.
 The recognizer matches stroke count, order and shape; it does not require a handwriting service.
 
-The dictionary is a read-only SQLite file (`dictionary.sqlite`, FTS4 for
-meanings, B-tree indexes for characters and pinyin). `manifest.json` next to it
+The dictionary is a read-only SQLite file (`dictionary.sqlite`, schema 3,
+FTS4 for meanings, B-tree indexes for characters and pinyin). It carries the
+same curated senses as the website (Vietnamese meaning, Chinese definition,
+grammar pattern, sense examples), synonyms and antonyms, and parts of speech
+derived from [English Wiktionary](wiktionary-pos-antonyms.md). The app reads
+schema 1/2 packs too: missing sense/synonym tables are guarded, so an older
+pack still opens.
+`manifest.json` next to it
 records the pack id, SHA-256, sizes, row counts, sources and licences; the app
 shows it under **Thêm › Nguồn dữ liệu**. The same local database produces the
 same file byte for byte.
@@ -55,9 +61,12 @@ and `DATABASE_URL` to a **local** PostgreSQL database. From the repo root:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm db:migrate
-pnpm db:import
-pnpm data:offline
+# Full-data pack: the curated dictionary entries are external input and are
+# never committed to this repo. Either import them into an isolated local
+# database (DATABASE_URL above) ...
+CHINISH_DICTIONARY_INPUT=/absolute/path/outside/repo/entries.ndjson.gz pnpm data:offline:full
+# ... or export read-only from production (only SELECTs; URL never printed):
+# CHINISH_PROD_DATABASE_URL=<production url> pnpm data:offline:full
 cd mobile
 npm ci
 npm run sync
@@ -66,7 +75,16 @@ cd android
 ```
 
 `pnpm data:offline` writes generated assets under `mobile/www/generated/`; these
-are not checked in. The SQLite database ships compressed inside the APK and
+are not checked in, and neither is the dictionary input (`.gitignore` covers
+`*.ndjson.gz`). `DATABASE_URL` must be set explicitly: `data:offline` never
+falls back to a `.env` file, so pointing it at production is always a
+deliberate read-only export. Running `db:migrate`, `db:import`,
+`db:wiktionary` and `data:offline` without the external input produces a
+seed-only pack from the public sources; that is what CI builds when the
+`CHINISH_DICTIONARY_INPUT_URL` secret is not configured (manual runs only),
+and it must not ship as a full-data release. Check `manifest.json` row counts
+(words, senses, examples, synonyms, antonyms) against production before
+releasing. The SQLite database ships compressed inside the APK and
 is extracted into the app's private storage on first use. The public dictionary sources
 and attribution are listed in [the import log](import-log.md) and the
 app's **Nguồn dữ liệu** disclosure. The export excludes user contributions

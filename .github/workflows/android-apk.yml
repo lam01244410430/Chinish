@@ -9,6 +9,9 @@ on:
       - 'prisma/**'
       - 'scripts/build-offline.ts'
       - 'scripts/import-hsk.ts'
+      - 'scripts/import-wiktionary-pos-antonyms.ts'
+      - 'scripts/import-chinish-dictionary.ts'
+      - 'scripts/build-android-full-data.sh'
       - 'src/data/hanviet.json'
       - 'src/lib/dictionary-identity.ts'
       - 'src/lib/hanviet.ts'
@@ -27,6 +30,9 @@ on:
       - 'prisma/**'
       - 'scripts/build-offline.ts'
       - 'scripts/import-hsk.ts'
+      - 'scripts/import-wiktionary-pos-antonyms.ts'
+      - 'scripts/import-chinish-dictionary.ts'
+      - 'scripts/build-android-full-data.sh'
       - 'src/data/hanviet.json'
       - 'src/lib/dictionary-identity.ts'
       - 'src/lib/hanviet.ts'
@@ -74,15 +80,29 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
-      - name: Generate offline data from repository sources
+      # The curated dictionary data is not in this repo. Without the
+      # CHINISH_DICTIONARY_INPUT_URL secret this builds a seed-only pack
+      # (public sources only) so CI stays green; a full-data release APK
+      # is built with scripts/build-android-full-data.sh from external
+      # input, or here on a manual run when the secret points at the
+      # entries file. The secret value is never printed.
+      - name: Generate offline data (seed-only unless external dictionary input is configured)
         working-directory: .
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5433/chinish
+          DICTIONARY_INPUT_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.CHINISH_DICTIONARY_INPUT_URL || '' }}
         run: |
           pnpm install --frozen-lockfile
-          pnpm db:migrate
-          pnpm db:import
-          pnpm data:offline
+          if [[ -n "$DICTIONARY_INPUT_URL" ]]; then
+            curl -fsSL "$DICTIONARY_INPUT_URL" -o "$RUNNER_TEMP/chinish-entries.ndjson.gz"
+            CHINISH_DICTIONARY_INPUT="$RUNNER_TEMP/chinish-entries.ndjson.gz" pnpm data:offline:full
+          else
+            echo "::warning::Seed-only offline pack: curated dictionary data is external and not configured for this run."
+            pnpm db:migrate
+            pnpm db:import
+            pnpm db:wiktionary
+            pnpm data:offline
+          fi
       - run: npm ci
       - run: npm run sync
       - name: Test and build release APK

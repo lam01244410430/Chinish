@@ -88,6 +88,24 @@
     window.scrollTo(0, 0);
   }
 
+  const posLabels = {
+    en: {
+    verb: "Verb", noun: "Noun", adjective: "Adjective", adverb: "Adverb", idiom: "Idiom",
+    proverb: "Proverb", pronoun: "Pronoun", preposition: "Preposition", conjunction: "Conjunction",
+    interjection: "Interjection", particle: "Particle", onomatopoeia: "Onomatopoeia",
+    prefix: "Prefix", suffix: "Suffix", "measure word": "Measure word", classifier: "Classifier",
+    numeral: "Numeral", "proper noun": "Proper noun", transliteration: "Transliteration",
+    },
+    vi: {
+    verb: "Động từ", noun: "Danh từ", adjective: "Tính từ", adverb: "Phó từ", idiom: "Thành ngữ",
+    proverb: "Tục ngữ", pronoun: "Đại từ", preposition: "Giới từ", conjunction: "Liên từ",
+    interjection: "Thán từ", particle: "Trợ từ", onomatopoeia: "Từ tượng thanh",
+    prefix: "Tiền tố", suffix: "Hậu tố", "measure word": "Lượng từ", classifier: "Lượng từ",
+    numeral: "Số từ", "proper noun": "Tên riêng", transliteration: "Phiên âm",
+    },
+  };
+  const posLabel = (pos) => posLabels[locale][String(pos).trim().toLowerCase()] || pos;
+
   const meanings = (word) => {
     const preferred = locale === "en" ? word.en : word.vi;
     return (preferred.length ? preferred : locale === "en" ? word.vi : word.en).slice(0, 2).join(" · ");
@@ -485,11 +503,10 @@
     const shortcuts = el("section");
     shortcuts.append(jumps);
     card.append(shortcuts);
-    const senses = (title, items, empty) => {
-      if (!items.length && !empty) return;
+    const legacySenses = (title, items) => {
+      if (!items.length) return;
       const part = section(title, items.length);
-      if (!items.length) part.append(el("p", empty, "muted"));
-      else if (items.length === 1) part.append(el("p", items[0]));
+      if (items.length === 1) part.append(el("p", items[0]));
       else {
         const rows = el("ol");
         items.forEach((item) => rows.append(el("li", item)));
@@ -497,25 +514,80 @@
       }
       return part;
     };
-    if (locale === "en") senses(m.english, w.en);
-    const vi = senses(m.vietnamese, w.vi, m.noVietnamese);
-    if (w.pos.length) {
-      const tags = el("p", null, "tags");
-      w.pos.forEach((pos) => tags.append(el("span", pos, "badge")));
-      vi.insertBefore(tags, vi.children[1]);
-    }
-    if (locale !== "en") senses(m.english, w.en);
-    if (w.examples.length) {
-      const part = section(m.examples, w.examples.length);
-      w.examples.forEach((example) => {
-        const row = el("div", null, "example");
-        row.append(han("p", example.zh));
-        if (example.pinyin) row.append(el("p", example.pinyin, "pinyin"));
-        if (example.vi) row.append(el("p", example.vi));
-        if (example.en) row.append(el("p", example.en, "muted"));
-        if (example.reference) row.append(el("small", example.reference, "muted"));
-        part.append(row);
+    const exampleLines = (example, lined) => {
+      const row = el("div", null, lined ? "sense-example" : "example");
+      const [speak, warning] = play(example.zh);
+      decorateButton(speak, "play", m.play);
+      const head = el("div", null, "example-head");
+      head.append(speak, han("p", example.zh));
+      row.append(head, warning);
+      if (example.pinyin) row.append(el("p", example.pinyin, "pinyin"));
+      const translation = locale === "en" ? example.en || example.vi : example.vi || example.en;
+      if (translation) row.append(el("p", translation));
+      if (!lined && example.reference) row.append(el("small", example.reference, "muted"));
+      return row;
+    };
+    // Five-line meaning blocks, like the web word page: numbered meaning,
+    // then Chinese definition, grammar pattern and the sense's examples
+    // (sentence + audio, pinyin, translation) under a vertical line that
+    // starts below the number. Lines with no data are omitted.
+    const senseList = Array.isArray(w.senses) ? w.senses : [];
+    const attached = new Set();
+    if (senseList.length) {
+      const groups = [];
+      senseList.forEach((sense) => {
+        const group = groups.find((g) => g.pos === (sense.pos || null));
+        if (group) group.senses.push(sense);
+        else groups.push({ pos: sense.pos || null, senses: [sense] });
       });
+      const allPosless = groups.every((g) => !g.pos);
+      groups.forEach((group) => {
+        const title = group.pos ? posLabel(group.pos) : allPosless && w.pos.length === 1 ? posLabel(w.pos[0]) : m.vietnamese;
+        const part = section(title, group.senses.length);
+        const rows = el("ol", null, "sense-list");
+        group.senses.forEach((sense, index) => {
+          const item = el("li", null, "sense");
+          const meaning = locale === "en" ? sense.meaningEn || sense.meaningVi : sense.meaningVi || sense.meaningEn;
+          const gloss = el("p", null, "sense-gloss");
+          gloss.append(el("span", (index + 1) + ".", "sense-number"));
+          if (meaning) gloss.append(el("span", meaning));
+          item.append(gloss);
+          const examples = w.examples.filter((example) => example.sense === sense.ordinal);
+          examples.forEach((example) => attached.add(example));
+          if (sense.definitionZh || sense.grammarPattern || examples.length) {
+            const children = el("div", null, "meaning-children");
+            if (sense.definitionZh) children.append(han("p", sense.definitionZh));
+            if (sense.grammarPattern) children.append(han("p", sense.grammarPattern));
+            examples.forEach((example) => children.append(exampleLines(example, true)));
+            item.append(children);
+          }
+          rows.append(item);
+        });
+        part.append(rows);
+      });
+      if (locale === "en") legacySenses(m.english, w.en);
+    } else {
+      if (locale === "en") legacySenses(m.english, w.en);
+      const vi = legacySenses(m.vietnamese, w.vi);
+      if (vi && w.pos.length) {
+        const tags = el("p", null, "tags");
+        w.pos.forEach((pos) => tags.append(el("span", posLabel(pos), "badge")));
+        vi.insertBefore(tags, vi.children[1]);
+      }
+      if (locale !== "en") legacySenses(m.english, w.en);
+    }
+    if (w.synonyms && w.synonyms.length) {
+      const part = section(m.synonyms, w.synonyms.length);
+      w.synonyms.forEach((word) => part.append(wordButton(word, "search")));
+    }
+    if (w.antonyms && w.antonyms.length) {
+      const part = section(m.antonyms, w.antonyms.length);
+      w.antonyms.forEach((word) => part.append(wordButton(word, "search")));
+    }
+    const looseExamples = w.examples.filter((example) => !attached.has(example));
+    if (looseExamples.length) {
+      const part = section(m.examples, looseExamples.length);
+      looseExamples.forEach((example) => part.append(exampleLines(example, false)));
     }
     if (jumps.children.length < 2) shortcuts.remove();
     panel.append(card);
