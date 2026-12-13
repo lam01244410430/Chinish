@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ChinishSpeechPlugin.class);
         registerPlugin(RecognitionPlugin.class);
         registerPlugin(DictionaryPlugin.class);
+        registerPlugin(UpdatePlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
 
