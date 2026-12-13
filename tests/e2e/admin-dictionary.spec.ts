@@ -94,7 +94,7 @@ test("dictionary filters and import history are real, accessible, and available 
   }
 });
 
-test("saving only parts of speech after a sense edit does not restore the stale summary", async ({ page, baseURL }) => {
+test("sense edits refresh untouched summaries without discarding a draft", async ({ page, baseURL }) => {
   const id = `mirrored-summary-${tag}`;
   const previous = "gốc từ loại metadatastartqa";
   const replacement = "nghĩa mới metadatanewqa";
@@ -108,6 +108,7 @@ test("saving only parts of speech after a sense edit does not restore the stale 
     await signIn(page, baseURL!, `/admin/dictionary/${id}`);
     const wordForm = page.locator("[data-slot='card']").filter({ has: page.getByRole("heading", { name: "Word details", exact: true }) });
     const pos = wordForm.getByLabel("Parts of speech (comma-separated)");
+    const summary = wordForm.getByLabel("Vietnamese meanings (one per line)");
     const search = async (q: string) => {
       const response = await page.request.get("/api/search", { params: { q } });
       expect(response.ok()).toBe(true);
@@ -130,9 +131,18 @@ test("saving only parts of speech after a sense edit does not restore the stale 
     await pos.fill("adjective");
     await wordForm.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => db.word.findUnique({ where: { id }, select: { pos: true } })).toEqual({ pos: ["adjective"] });
-    await expect(wordForm.getByLabel("Vietnamese meanings (one per line)")).toHaveValue(replacement);
+    await expect(summary).toHaveValue(replacement);
     expect(await search("metadatastartqa")).not.toContain(id);
     expect(await search("metadatanewqa")).toContain(id);
+
+    const draft = "bản nháp chưa lưu";
+    const nextMeaning = "nghĩa mới hơn metadatafinalqa";
+    await summary.fill(draft);
+    await sense.getByLabel("Vietnamese meaning", { exact: true }).fill(nextMeaning);
+    await sense.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(sense.locator("summary")).toContainText(nextMeaning);
+    await expect(summary).toHaveValue(draft);
+    expect(await search("metadatafinalqa")).toContain(id);
   } finally {
     await db.dictionaryOverride.deleteMany({ where: { key: id } });
     await db.word.delete({ where: { id } });
