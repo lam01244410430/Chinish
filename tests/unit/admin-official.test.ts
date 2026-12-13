@@ -18,7 +18,7 @@ const id = "hsk2-6";
 const file = "after-01.png";
 const target = `official/${id}/${file}`;
 const allFiles = expectedOfficialFiles(id).map((name) => `official/${id}/${name}`);
-const input = { id, file, size: 15 };
+const input = { id, file, originalName: file, size: 15 };
 const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
 let actor: Awaited<ReturnType<typeof requirePermission>>;
 
@@ -89,6 +89,8 @@ describe("official paper administration", () => {
   });
 
   it("publishes only an authorized missing asset and makes a complete paper available without the legacy marker", async () => {
+    await expect(prepareOfficialAssetUpload({ ...input, originalName: "page-01.png" })).resolves.toEqual({ error: "invalidAsset" });
+    expect(generateClientTokenFromReadWriteToken).not.toHaveBeenCalled();
     const prepared = await prepareOfficialAssetUpload(input);
     if ("error" in prepared) throw new Error(prepared.error);
     expect(prepared.clientToken).toBe("scoped-upload-pass");
@@ -97,6 +99,8 @@ describe("official paper administration", () => {
     }));
     const granted = { ...input, grantId: prepared.grantId };
     await expect(publishOfficialAsset({ ...granted, file: "page-01.png" })).resolves.toEqual({ error: "invalidAsset" });
+    await expect(publishOfficialAsset({ ...granted, originalName: "page-01.png" })).resolves.toEqual({ error: "invalidAsset" });
+    expect(get).not.toHaveBeenCalled();
     vi.mocked(get).mockResolvedValueOnce(stagedFile(new Uint8Array(8)));
     await expect(publishOfficialAsset(granted)).resolves.toEqual({ error: "invalidAsset" });
     expect(copy).not.toHaveBeenCalled();

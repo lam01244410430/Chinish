@@ -19,10 +19,11 @@ export function OfficialUploadForm({ id, file, type }: { id: string; file: strin
       event.preventDefault();
       const upload = new FormData(event.currentTarget).get("asset");
       if (!(upload instanceof File) || !upload.size) return;
+      if (upload.name !== file) return setError("invalidAsset");
       setError(null);
       startTransition(async () => {
         try {
-          const input = { id, file, size: upload.size };
+          const input = { id, file, originalName: upload.name, size: upload.size };
           const grant = await prepareOfficialAssetUpload(input);
           if ("error" in grant) return setError(grant.error);
           await put(grant.pathname, upload, {

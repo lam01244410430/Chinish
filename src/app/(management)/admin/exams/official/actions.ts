@@ -16,7 +16,8 @@ import { blobStorageEnabled, expectedOfficialFiles } from "@/server/official";
 
 const asset = z.object({ id: z.string().max(20), file: z.string().max(20) });
 const uploadDetails = asset.extend({ size: z.number().int().positive().max(maxOfficialAssetBytes) });
-const uploadGrant = uploadDetails.extend({ grantId: z.string().max(64) });
+const selectedUpload = uploadDetails.extend({ originalName: asset.shape.file });
+const uploadGrant = selectedUpload.extend({ grantId: z.string().max(64) });
 
 function refreshCatalog() {
   revalidatePath("/admin/exams/official");
@@ -101,8 +102,8 @@ export async function repairOfficialPaperAvailability(id: string) {
 
 export async function prepareOfficialAssetUpload(input: unknown) {
   const actor = await requirePermission("exams");
-  const parsed = uploadDetails.safeParse(input);
-  if (!parsed.success) return { error: "invalidAsset" } as const;
+  const parsed = selectedUpload.safeParse(input);
+  if (!parsed.success || parsed.data.originalName !== parsed.data.file) return { error: "invalidAsset" } as const;
   const { id, file, size } = parsed.data;
   const destination = getUploadDestination(id, file);
   if (!destination) return { error: "invalidAsset" } as const;
@@ -137,7 +138,7 @@ export async function prepareOfficialAssetUpload(input: unknown) {
 export async function publishOfficialAsset(input: unknown) {
   const actor = await requirePermission("exams");
   const parsed = uploadGrant.safeParse(input);
-  if (!parsed.success) return { error: "invalidAsset" } as const;
+  if (!parsed.success || parsed.data.originalName !== parsed.data.file) return { error: "invalidAsset" } as const;
   const { id, file, size, grantId } = parsed.data;
   const destination = getUploadDestination(id, file);
   if (!destination) return { error: "invalidAsset" } as const;
