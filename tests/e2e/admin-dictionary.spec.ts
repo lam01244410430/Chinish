@@ -24,16 +24,20 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await db.lessonAttempt.deleteMany({ where: { userId: adminId } });
+  const createdWords = await db.adminAuditLog.findMany({
+    where: { actorId: adminId, action: "dictionary.word.create" }, select: { targetId: true },
+  });
+  const wordIds = [wordId, ...createdWords.map(({ targetId }) => targetId)];
   const childAudits = await db.adminAuditLog.findMany({
     where: { actorId: adminId, targetType: { in: ["wordSense", "example", "wordRelation"] } },
     select: { targetId: true },
   });
   await db.adminAuditLog.deleteMany({ where: { actorId: adminId } });
   await db.dictionaryOverride.deleteMany({
-    where: { OR: [{ key: { in: [wordId, ...childAudits.map(({ targetId }) => targetId)] } }, { entity: "term", key: tag }] },
+    where: { OR: [{ key: { in: [...wordIds, ...childAudits.map(({ targetId }) => targetId)] } }, { entity: "term", key: tag }] },
   });
   await db.hskTerm.deleteMany({ where: { id: tag } });
-  await db.word.deleteMany({ where: { id: wordId } });
+  await db.word.deleteMany({ where: { id: { in: wordIds } } });
   await db.user.deleteMany({ where: { email } });
   await db.$disconnect();
 });
@@ -193,4 +197,23 @@ test("admin edits, assigns, validates, audits, and deletes dictionary records", 
     "dictionary.example.create", "dictionary.example.update", "dictionary.example.delete",
     "dictionary.relation.create", "dictionary.relation.update", "dictionary.relation.delete",
   ]));
+
+  const openNewWord = async () => {
+    await page.goto("/admin/dictionary/new");
+    await page.getByLabel("Simplified", { exact: true }).fill(spelling);
+    await page.getByLabel("Traditional", { exact: true }).fill("詞典測試");
+    await page.getByLabel("Numbered pinyin").fill(reading);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+  };
+  await openNewWord();
+  await expect(page).toHaveURL(`/admin/dictionary/${wordId}`);
+  await wordForm.getByLabel("Simplified", { exact: true }).fill("词典测试甲");
+  await wordForm.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(wordForm.getByRole("status")).toHaveText("Changes saved.");
+  await openNewWord();
+  await expect(page).toHaveURL(/\/admin\/dictionary\/[a-f0-9-]{36}$/);
+  expect(await db.word.findUnique({ where: { id: wordId } })).toMatchObject({ simplified: "词典测试甲" });
+  await openNewWord();
+  await expect(page).toHaveURL("/admin/dictionary/new");
+  await expect(wordForm.getByRole("alert")).toBeVisible();
 });

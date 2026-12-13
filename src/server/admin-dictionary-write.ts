@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { adminWordSearchFields, dictionaryMutation } from "@/lib/admin-dictionary-input";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
@@ -30,7 +31,9 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
       if (input.operation === "saveWord") {
         const { operation: _, ...word } = input;
         const data = { ...word, ...adminWordSearchFields(word) };
-        const id = wordId ?? idOf(keyOf({ trad: word.traditional, simp: word.simplified, pinyin: word.pinyinNumbered }));
+        const sourceId = idOf(keyOf({ trad: word.traditional, simp: word.simplified, pinyin: word.pinyinNumbered }));
+        const id = wordId ?? (await tx.word.findUnique({ where: { id: sourceId }, select: { id: true } })
+          ? randomUUID() : sourceId);
         if (wordId) await tx.word.update({ where: { id }, data });
         else await tx.word.create({ data: { id, ...data, source: "admin" } });
         await setDictionaryOverride(tx, "word", id);
