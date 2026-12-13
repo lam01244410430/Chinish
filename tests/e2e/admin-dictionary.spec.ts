@@ -207,13 +207,21 @@ test("admin edits, assigns, validates, audits, and deletes dictionary records", 
   };
   await openNewWord();
   await expect(page).toHaveURL(`/admin/dictionary/${wordId}`);
-  await wordForm.getByLabel("Simplified", { exact: true }).fill("词典测试甲");
+  const suggest = async (query: string) => {
+    const response = await page.request.get(`/api/search?mode=suggest&q=${encodeURIComponent(query)}`);
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const renamed = "词典测试甲";
+  expect(await suggest(renamed)).toMatchObject({ items: [] });
+  await wordForm.getByLabel("Simplified", { exact: true }).fill(renamed);
   await wordForm.getByRole("button", { name: "Save", exact: true }).click();
   await expect(wordForm.getByRole("status")).toHaveText("Changes saved.");
+  expect(await suggest(renamed)).toMatchObject({ items: [{ id: wordId }] });
   await openNewWord();
   await expect(page).toHaveURL(/\/admin\/dictionary\/[a-f0-9-]{36}$/);
   expect(await db.word.findUnique({ where: { id: wordId } })).toMatchObject({ simplified: "词典测试甲" });
   await openNewWord();
   await expect(page).toHaveURL("/admin/dictionary/new");
-  await expect(wordForm.getByRole("alert")).toBeVisible();
+  await expect(wordForm.getByRole("alert")).toContainText("already exists");
 });

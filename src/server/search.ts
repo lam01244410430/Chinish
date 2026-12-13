@@ -93,8 +93,16 @@ const EXACT_CACHE_MAX = 512;
 const EXACT_CACHE_POSITIVE_TTL = 60_000;
 const EXACT_CACHE_NEGATIVE_TTL = 15_000;
 type ExactCacheEntry = { at: number; value: WordSummary | null };
-const exactCache = new Map<string, ExactCacheEntry>();
-const exactInflight = new Map<string, Promise<WordSummary | null>>();
+const searchGlobal = globalThis as typeof globalThis & {
+  chinishExactWordCache?: {
+    cache: Map<string, ExactCacheEntry>;
+    inflight: Map<string, Promise<WordSummary | null>>;
+  };
+};
+const { cache: exactCache, inflight: exactInflight } = searchGlobal.chinishExactWordCache ??= {
+  cache: new Map(),
+  inflight: new Map(),
+};
 const BROWSE_TYPE_CACHE_TTL = 60_000;
 let browseTypeCache: { at: number; types: BrowseWordType[] } | null = null;
 let browseTypeInflight: Promise<BrowseWordType[]> | null = null;
