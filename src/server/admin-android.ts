@@ -100,9 +100,11 @@ type Update = { state: "missing" | "unavailable" } | {
 };
 
 function forRelease(repoURL: string, release: Release) {
-  const downloadPrefix = `${repoURL}/releases/download/${release.tag_name}/`;
+  const downloadPath = `/releases/download/${release.tag_name}/`;
+  const normalizedRepoURL = repoURL.toLowerCase();
   return release.assets.filter((asset) => assetName.test(asset.name) &&
-    asset.browser_download_url === `${downloadPrefix}${asset.name}`);
+    asset.browser_download_url.slice(0, repoURL.length).toLowerCase() === normalizedRepoURL &&
+    asset.browser_download_url.slice(repoURL.length) === `${downloadPath}${asset.name}`);
 }
 
 async function fetchReleaseAsset(url: string) {

@@ -79,8 +79,8 @@ it("uses GitHub's actual latest for OTA; does not send the token to the download
   await expect(getAndroidReleaseOverview()).resolves.toMatchObject({ ota: "latestNotAndroid", github: { latest: null } });
 });
 
-it("prefers the latest release manifest over a local development pack without sending credentials to the asset", async () => {
-  vi.stubEnv("CHINISH_GITHUB_REPO", "example/chinish");
+it.each(["example/chinish", "ExAmPlE/Chinish"])("prefers the latest release manifest over a local development pack without sending credentials to the asset for %s", async (repo) => {
+  vi.stubEnv("CHINISH_GITHUB_REPO", repo);
   vi.stubEnv("GITHUB_TOKEN", "test-token");
   vi.stubEnv("NODE_ENV", "development");
   const latest = { ...release, assets: [apk, packAsset] };
