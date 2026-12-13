@@ -26,13 +26,14 @@ export type AuditFilters = z.output<typeof auditFilters>;
 const PAGE_SIZE = 25;
 
 export async function listAdminAudit({ actor, action, from, to, page }: AuditFilters) {
+  const actorText = actor.replace(/[\\%_]/g, "\\$&");
   const end = to ? new Date(to) : undefined;
   if (end) end.setUTCDate(end.getUTCDate() + 1);
   const where: Prisma.AdminAuditLogWhereInput = {
     ...(actor ? { OR: [
       { actorId: actor },
-      { actor: { email: { contains: actor, mode: "insensitive" } } },
-      { actor: { name: { contains: actor, mode: "insensitive" } } },
+      { actor: { email: { contains: actorText, mode: "insensitive" } } },
+      { actor: { name: { contains: actorText, mode: "insensitive" } } },
     ] } : {}),
     ...(action ? { action: { contains: action, mode: "insensitive" } } : {}),
     ...((from || end) ? { createdAt: { gte: from ? new Date(from) : undefined, lt: end } } : {}),
