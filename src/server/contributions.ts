@@ -424,7 +424,7 @@ export async function moderateContributions(reviewerId: string, ids: string[], f
         }
         await logAdminAction({
           actorId: reviewerId, action: "community.moderate", targetType: "contribution", targetId: row.id,
-          metadata: from === "REJECTED" || from === "HIDDEN" ? { from, decision } : { decision },
+          metadata: { from, decision },
           createdAt: reviewedAt,
         }, tx);
       }
