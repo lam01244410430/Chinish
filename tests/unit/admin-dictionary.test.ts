@@ -23,6 +23,13 @@ describe("admin dictionary input", () => {
     }).success).toBe(false);
   });
 
+  it("displays compact numbered pinyin with tone marks", () => {
+    const input = adminWordInput.parse({
+      simplified: "学习", traditional: "學習", pinyinNumbered: "xue2xi2", pos: "", meaningEn: "", meaningVi: "",
+    });
+    expect(adminWordSearchFields(input)).toMatchObject({ pinyinMarks: "xué xí", pinyinPlain: "xuexi" });
+  });
+
   it("allows an imported non-Han spelling only when that field is unchanged", () => {
     const existing = { simplified: "110", traditional: "110" };
     const input = dictionaryMutation.parse({

@@ -29,7 +29,7 @@ export function hasValidWordSpelling(
 
 export function adminWordSearchFields({ pinyinNumbered, meaningEn, meaningVi }: z.output<typeof adminWordInput>) {
   return {
-    pinyinMarks: numberedToMarks(pinyinNumbered),
+    pinyinMarks: numberedToMarks(pinyinNumbered.replace(/([a-zü:][1-5])(?=[a-zü])/giu, "$1 ")),
     pinyinPlain: pinyinPlain(pinyinNumbered),
     ...adminWordMeaningSearchFields({ meaningEn, meaningVi }),
   };
