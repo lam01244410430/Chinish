@@ -37,11 +37,13 @@ test("HSK 1 follows the winding road and puts the panda at the first unlocked le
     [390, [0, 52, -6, -52, 4]],
   ] as const) {
     await page.setViewportSize({ width, height: 844 });
+    // Headless Chromium can keep stale calc() positions after a resize; verify each width as it initially loads.
+    await page.reload();
     const positions = await firstRoad.locator(".learn-node-circle").evaluateAll((circles) => {
       const road = circles[0]!.closest(".learn-chapter-path")!.getBoundingClientRect();
       return circles.map((circle) => {
         const box = circle.getBoundingClientRect();
-        return Math.round(box.left + box.width / 2 - (road.left + road.width / 2));
+        return Math.round(box.left + box.width / 2 - (road.left + road.width / 2)) + 0;
       });
     });
     expect(positions).toEqual(offsets);
