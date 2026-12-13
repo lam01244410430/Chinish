@@ -361,7 +361,7 @@ export async function listModerationQueue(status: QueueStatus, cursor?: string, 
         createdAt: r.createdAt.toISOString(),
         reviewedAt: r.reviewedAt?.toISOString() ?? null,
         parent: parent?.body ?? null,
-        approvalBlocked: status === "PENDING" && !!r.parentId && !(parent?.status === "APPROVED" && parent.parentId === null),
+        approvalBlocked: (status === "PENDING" || status === "HIDDEN") && !!r.parentId && !(parent?.status === "APPROVED" && parent.parentId === null),
         likeCount: reactionCounts.get(`${r.id}:LIKE`) ?? 0,
         dislikeCount: reactionCounts.get(`${r.id}:DISLIKE`) ?? 0,
       };
@@ -424,7 +424,7 @@ export async function moderateContributions(reviewerId: string, ids: string[], f
         }
         await logAdminAction({
           actorId: reviewerId, action: "community.moderate", targetType: "contribution", targetId: row.id,
-          metadata: from === "REJECTED" || from === "HIDDEN" ? { from, decision } : { decision },
+          metadata: { from, decision },
           createdAt: reviewedAt,
         }, tx);
       }

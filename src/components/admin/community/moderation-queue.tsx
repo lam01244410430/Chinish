@@ -23,7 +23,9 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
   const [selected, setSelected] = useState<string[]>([]);
   const visibleSelected = items.filter(({ id }) => selected.includes(id));
   const selectedCount = visibleSelected.length;
-  const approvable = visibleSelected.filter((item) => !item.approvalBlocked);
+  const selectedRootIds = new Set(visibleSelected.filter((item) => item.parentId === null).map(({ id }) => id));
+  const approvable = visibleSelected.filter((item) => !item.approvalBlocked
+    || (status === "HIDDEN" && !!item.parentId && selectedRootIds.has(item.parentId)));
   const skippedCount = selectedCount - approvable.length;
   const decisions = queueDecisions[status] as readonly QueueStatus[];
   const label = (decision: QueueStatus) => {
@@ -67,7 +69,7 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
                 onClick={() => decide(targets.map(({ id }) => id), decision)}>{t("admin.community.bulk", { action: label(decision) })}</Button>;
             })}
           </div>
-          {skippedCount > 0 && <p className="basis-full text-sm text-muted-foreground">{t("admin.community.approvalSkipped", { count: skippedCount })}</p>}
+          {skippedCount > 0 && <p className="basis-full text-sm text-muted-foreground">{t(status === "HIDDEN" ? "admin.community.restoreSkipped" : "admin.community.approvalSkipped", { count: skippedCount })}</p>}
         </Card>
         {items.map((item) => (
           <article key={item.id}><Card className="block space-y-3 p-4 sm:p-5">
@@ -82,7 +84,7 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
             </div>
             <p className="wrap-anywhere text-sm text-muted-foreground">{t("admin.community.by", { name: item.author })}</p>
             {item.parent && <p className="wrap-anywhere rounded-lg bg-admin-muted p-3 text-sm"><strong>{t("moderation.replyingTo")}</strong> {item.parent}</p>}
-            {item.approvalBlocked && <p className="text-sm text-muted-foreground">{t("admin.community.approvalBlocked")}</p>}
+            {item.approvalBlocked && <p className="text-sm text-muted-foreground">{t(status === "HIDDEN" ? "admin.community.restoreBlocked" : "admin.community.approvalBlocked")}</p>}
             <p className="wrap-anywhere max-w-[75ch] whitespace-pre-wrap">{item.body}</p>
             {item.language && <p className="text-sm text-muted-foreground">{t(item.language === "vi" ? "moderation.vietnamese" : "moderation.english")}</p>}
             {item.pinyin && <p className="wrap-anywhere text-sm"><TonePinyin text={item.pinyin} /></p>}

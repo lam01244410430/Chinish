@@ -2,6 +2,11 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a signed Android OTA release from main
+        type: boolean
+        default: false
   push:
     paths:
       - 'mobile/**'
@@ -91,7 +96,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5433/chinish
           DICTIONARY_INPUT_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.CHINISH_DICTIONARY_INPUT_URL || '' }}
+          PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
         run: |
+          if [[ "$PUBLISH_RELEASE" == true && ( "$GITHUB_REF" != refs/heads/main || -z "$DICTIONARY_INPUT_URL" ) ]]; then
+            echo "::error::Publishing requires main and the full-data dictionary input."
+            exit 1
+          fi
           pnpm install --frozen-lockfile
           if [[ -n "$DICTIONARY_INPUT_URL" ]]; then
             curl -fsSL "$DICTIONARY_INPUT_URL" -o "$RUNNER_TEMP/chinish-entries.ndjson.gz"
@@ -103,6 +113,12 @@ jobs:
             pnpm db:wiktionary
             pnpm data:offline
           fi
+          if [[ "$PUBLISH_RELEASE" == true ]] && ! jq -e '
+            (.rows.word | numbers) > 1000 and (.rows.curatedSense | numbers) > 0
+          ' mobile/www/generated/manifest.json > /dev/null; then
+            echo "::error::Publishing requires an offline pack with more than 1000 words and curated dictionary senses."
+            exit 1
+          fi
       - run: npm ci
       - run: npm run sync
       - name: Test and build release APK
@@ -112,7 +128,12 @@ jobs:
           CHINISH_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CHINISH_KEY_ALIAS || '' }}
           CHINISH_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CHINISH_STORE_PASSWORD || '' }}
           CHINISH_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.CHINISH_KEY_PASSWORD || '' }}
+          PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
         run: |
+          if [[ "$PUBLISH_RELEASE" == true && -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Publishing requires the existing release signing configuration."
+            exit 1
+          fi
           if [[ -n "$KEYSTORE_BASE64" ]]; then
             umask 077
             export CHINISH_KEYSTORE_PATH="$RUNNER_TEMP/chinish-release.keystore"
@@ -120,8 +141,91 @@ jobs:
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$CHINISH_KEYSTORE_PATH"
           fi
           ./gradlew testReleaseUnitTest assembleRelease
+          if [[ "$PUBLISH_RELEASE" == true ]]; then
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Chinish-Android-release
           path: mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chinish-Android-offline-pack-manifest
+          path: mobile/www/generated/manifest.json
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: android-ota-publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Chinish-Android-release
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: Chinish-Android-offline-pack-manifest
+          path: release
+      - name: Publish APK, OTA update and offline pack manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version_code=$(awk '$1 == "versionCode" {print $2}' mobile/android/app/build.gradle)
+          version_name=$(awk '$1 == "versionName" {gsub(/"/, "", $2); print $2}' mobile/android/app/build.gradle)
+          [[ "$version_code" =~ ^[1-9][0-9]*$ && "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="android-v${version_name}"
+          existing_tag=$(git ls-remote --tags origin "refs/tags/$tag")
+          if [[ -n "$existing_tag" ]]; then
+            echo "::error::Tag $tag already exists. Increment the Android version before publishing."
+            exit 1
+          fi
+          latest_release="$RUNNER_TEMP/latest-release.json"
+          latest_status=$(curl -sS -o "$latest_release" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/latest")
+          case "$latest_status" in
+            200)
+              if jq -e 'any(.assets[]; .name == "update.json")' "$latest_release" > /dev/null; then
+                latest_tag=$(jq -er '.tag_name' "$latest_release")
+                gh release download "$latest_tag" --pattern update.json -O "$RUNNER_TEMP/latest-update.json"
+                if ! latest_code=$(jq -er '.versionCode | select(type == "number" and . > 0 and . == floor)' "$RUNNER_TEMP/latest-update.json"); then
+                  echo "::error::The latest OTA update.json has an invalid versionCode."
+                  exit 1
+                fi
+                if (( version_code <= latest_code )); then
+                  echo "::error::versionCode $version_code must exceed the latest OTA versionCode $latest_code."
+                  exit 1
+                fi
+              fi
+              ;;
+            404) ;;
+            *)
+              echo "::error::Could not check the latest release (HTTP $latest_status)."
+              exit 1
+              ;;
+          esac
+          cd release
+          apk="chinish-${version_name}.apk"
+          mv app-release.apk "$apk"
+          unzip -p "$apk" assets/public/generated/manifest.json > packaged-manifest.json
+          if ! cmp -s packaged-manifest.json manifest.json; then
+            echo "::error::The offline pack manifest does not match the one in the APK."
+            exit 1
+          fi
+          if ! jq -e '
+            (.rows.word | numbers) > 1000 and (.rows.curatedSense | numbers) > 0
+          ' manifest.json > /dev/null; then
+            echo "::error::Publishing requires an offline pack with more than 1000 words and curated dictionary senses."
+            exit 1
+          fi
+          jq -n --argjson versionCode "$version_code" --arg versionName "$version_name" \
+            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${apk}" \
+            --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" --argjson size "$(stat -c %s "$apk")" \
+            '{versionCode:$versionCode, versionName:$versionName, url:$url, sha256:$sha256, size:$size}' > update.json
+          gh release create "$tag" "$apk" update.json manifest.json --target "$GITHUB_SHA" --title "Chinish Android $version_name" --latest

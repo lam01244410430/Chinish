@@ -7,13 +7,20 @@ import { DataTable } from "./data-table";
 import { Badge } from "./ui/badge";
 
 type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
-
 const actionLabels = {
   "community.moderate": "moderationAction",
+  "exams.official.enable": "examPaperEnabled",
+  "exams.official.disable": "examPaperDisabled",
+  "exams.official.upload.prepare": "examAssetPrepared",
+  "exams.official.upload.intent": "examAssetPublishAttempt",
+  "exams.official.upload": "examAssetUploaded",
+  "exams.official.repair": "examPaperRepaired",
   "learning.lesson.update": "lessonAction",
   "users.role": "accountRole",
   "users.status": "accountStatus",
   "users.signout": "accountSignout",
+  "leaderboard.user.hide": "leaderboard.user.hide",
+  "leaderboard.user.unhide": "leaderboard.user.unhide",
 } as const;
 
 export function AuditTable({ rows }: { rows: Row[] }) {
@@ -50,8 +57,9 @@ export function AuditTable({ rows }: { rows: Row[] }) {
         const { targetType, targetId } = row.original;
         const key = `dictionaryTargets.${targetType}`;
         const label = targetType === "contribution" ? t("contribution")
-          : targetType === "lesson" ? t("lesson")
-            : targetType === "user" ? t("user") : t.has(key) ? t(key) : targetType;
+          : targetType === "official_paper" ? t("examPaper")
+            : targetType === "lesson" ? t("lesson")
+              : targetType === "user" ? t("user") : t.has(key) ? t(key) : targetType;
         return (
           <span className="inline-flex gap-2">
             <span>{label}</span>

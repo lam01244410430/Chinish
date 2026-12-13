@@ -68,3 +68,9 @@ Use stable domain-prefixed action identifiers and stable target IDs. Do not log 
 | Analytics & release QA | `leaderboard`, overview metric coordination and end-to-end validation. Preserve learner opt-in and use real metrics only. |
 
 Run `pnpm db:setup` against local PostgreSQL, then `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm test:e2e tests/e2e/admin.spec.ts tests/e2e/contributions.spec.ts`. For the optional screenshot run, set `ADMIN_SCREENSHOT_DIR` to an existing writable directory.
+
+### Leaderboard visibility
+
+`showOnLeaderboard` records the learner's consent. `leaderboardHidden` is a separate audited admin override across the three XP/streak boards and the HSK mock-exam board. Hiding does not change consent, progress, or access to the learner's private XP insertion rank. Removing the override restores eligibility only if the learner is still opted in. Diagnostics flag records for review; they do not hide users automatically.
+
+The public HSK podium keeps the homepage's 500-attempt query limit. The admin HSK tab shows that same podium and, separately, the full eligible ranking, which may differ once the public query limit is reached.

@@ -224,3 +224,38 @@ test("bulk approval leaves a reply to a hidden parent pending without blocking o
   expect(await db.wordContribution.findUnique({ where: { id: reply.id }, select: { status: true } })).toEqual({ status: "PENDING" });
   expect(await db.wordContribution.findUnique({ where: { id: unrelated.id }, select: { status: true } })).toEqual({ status: "APPROVED" });
 });
+
+test("bulk restoration skips blocked replies unless their parent is selected too", async ({ page, baseURL }) => {
+  const prefix = randomUUID();
+  const hidden = { wordId, authorId: learnerId, kind: "COMMENT", status: "HIDDEN", reviewerId: adminId, reviewedAt: new Date() } as const;
+  const parent = await db.wordContribution.create({
+    data: { ...hidden, requestId: randomUUID(), body: `${prefix} root` },
+  });
+  const [reply, unrelated] = await Promise.all([
+    db.wordContribution.create({
+      data: { ...hidden, requestId: randomUUID(), body: `${prefix} candidate reply`, parentId: parent.id },
+    }),
+    db.wordContribution.create({
+      data: { ...hidden, requestId: randomUUID(), body: `${prefix} candidate unrelated` },
+    }),
+  ]);
+  await english(page, baseURL!);
+  await signIn(page, adminEmail, `/admin/community?status=hidden&q=${prefix}%20candidate`);
+  await expect(page.locator("article")).toHaveCount(2);
+  const blocked = page.locator("article", { hasText: reply.body });
+  await expect(blocked.getByRole("button", { name: "Restore visibility", exact: true })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Select this page" }).check();
+  await expect(page.getByText("Restoration skips 1 selected reply whose parent is not visible or selected for restoration.")).toBeVisible();
+  await page.getByRole("button", { name: "Restore visibility selected", exact: true }).click();
+  await expect(page.locator("article", { hasText: unrelated.body })).toHaveCount(0);
+  await expect(blocked).toBeVisible();
+
+  await page.goto(`/admin/community?status=hidden&q=${prefix}`);
+  await expect(page.locator("article")).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Select this page" }).check();
+  await page.getByRole("button", { name: "Restore visibility selected", exact: true }).click();
+  await expect(page.locator("article")).toHaveCount(0);
+  expect(await db.wordContribution.count({
+    where: { id: { in: [parent.id, reply.id, unrelated.id] }, status: "APPROVED" },
+  })).toBe(3);
+});
