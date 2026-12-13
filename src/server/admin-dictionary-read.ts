@@ -15,6 +15,7 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
   const folded = safeSubstring(foldText(q));
   const plain = pinyinPlain(q);
   const matches = { contains: raw, mode: "insensitive" } as const;
+  const numbered = safeSubstring(q.replace(/([a-zü:][1-5])\s*(?=[a-zü])/gi, "$1 "));
   const posRows = await db.$queryRaw<{ pos: string }[]>`
     SELECT DISTINCT unnest(pos) AS pos FROM word
   `;
@@ -26,7 +27,7 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
       { id: q },
       { simplified: matches },
       { traditional: matches },
-      ...(/\d/.test(q) || /[^\x00-\x7F]/.test(q) ? [{ pinyinNumbered: matches }, { pinyinMarks: matches }]
+      ...(/\d/.test(q) || /[^\x00-\x7F]/.test(q) ? [{ pinyinNumbered: matches }, { pinyinNumbered: { ...matches, contains: numbered } }, { pinyinMarks: matches }]
         : plain ? [{ pinyinPlain: { contains: plain } }] : []),
       ...(folded ? [{ searchEn: { contains: folded } }, { searchVi: { contains: folded } }] : []),
       { senses: { some: { OR: [{ meaningVi: matches }, { meaningEn: matches }, { definitionZh: matches }] } } },

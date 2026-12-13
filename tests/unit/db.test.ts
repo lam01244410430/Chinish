@@ -60,6 +60,13 @@ describe("import", () => {
 });
 
 describe("search", () => {
+  it("finds numbered pinyin in the admin dictionary without spaces between syllables", async () => {
+    const filters = { hsk: "1", pos: "", page: 1 } as const;
+    expect((await listAdminWords({ ...filters, q: "xue2xi2" })).rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ simplified: "学习", pinyinMarks: "xué xí" })]),
+    );
+  });
+
   it("uses linked HSK terms rather than an imported variant level for admin filters", async () => {
     const variant = await db.word.findFirstOrThrow({
       where: { hskLevel: { not: null }, hskTerms: { none: {} } },
