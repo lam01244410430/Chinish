@@ -9,10 +9,14 @@ import { getQueue, rateCard, saveWord } from "@/server/review";
 import { searchWords, segmentSentence, findExactWord, clearExactWordCache, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
-import { wordCharacters } from "@/lib/dictionary";
+import { filterLegacyMeanings, wordCharacters } from "@/lib/dictionary";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
 import { syncDictionaryHskLevels, upsertImportedHskTerms } from "@/server/dictionary-overrides";
 import { listAdminWords } from "@/server/admin-dictionary-read";
+import { mutateAdminDictionary } from "@/server/admin-dictionary-write";
+import * as adminAuth from "@/server/admin-auth";
+
+vi.mock("@/server/admin-auth", () => ({ requirePermission: vi.fn() }));
 
 const email = `test-${Date.now()}@example.com`;
 let userId = "";
@@ -60,6 +64,47 @@ describe("import", () => {
 });
 
 describe("search", () => {
+  it("keeps public summaries and search in sync when a mirrored sense changes", async () => {
+    const permission = vi.spyOn(adminAuth, "requirePermission").mockResolvedValue({ id: userId, name: null, email, role: "ADMIN" });
+    async function mutate(wordId: string | null, values: Record<string, string>) {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(values)) data.set(key, value);
+      return mutateAdminDictionary(wordId, data);
+    }
+    const original = "mirrored fixture definition crimson";
+    const updated = "mirrored fixture definition indigo";
+    const unrelated = "unrelated summary fixture";
+    const { wordId } = await mutate(null, {
+      operation: "saveWord", simplified: "學習測試", traditional: "學習測試", pinyinNumbered: "xue2 xi2 ce4 shi4",
+      pos: "", meaningEn: `${original}\n${unrelated}`, meaningVi: "nghĩa thử cũ",
+    });
+    try {
+      expect(wordId).toBeDefined();
+      const id = wordId!;
+      await mutate(id, { operation: "saveSense", ordinal: "1", meaningEn: original, meaningVi: "nghĩa thử cũ" });
+      const sense = await db.wordSense.findFirstOrThrow({ where: { wordId: id } });
+      const before = (await getWord(id, null)).word;
+      expect(filterLegacyMeanings(before.senses, before.meaningVi, before.meaningEn)).toEqual({ vi: [], en: [unrelated] });
+      expect((await searchWords(original)).items.map((item) => item.id)).toContain(id);
+
+      expect(await mutate(id, { operation: "saveSense", id: sense.id, ordinal: "1", meaningEn: updated })).toMatchObject({ status: "saved" });
+      const after = (await getWord(id, null)).word;
+      expect(filterLegacyMeanings(after.senses, after.meaningVi, after.meaningEn)).toEqual({ vi: [], en: [unrelated] });
+      expect((await searchWords(original)).items.map((item) => item.id)).not.toContain(id);
+      expect((await searchWords(updated)).items.map((item) => item.id)).toContain(id);
+
+      expect(await mutate(id, { operation: "deleteSense", id: sense.id })).toMatchObject({ status: "saved" });
+      expect((await getWord(id, null)).word.meaningEn).toEqual([unrelated]);
+      expect((await searchWords(updated)).items.map((item) => item.id)).not.toContain(id);
+    } finally {
+      permission.mockRestore();
+      const audits = await db.adminAuditLog.findMany({ where: { actorId: userId, action: { startsWith: "dictionary." } } });
+      await db.dictionaryOverride.deleteMany({ where: { key: { in: audits.map(({ targetId }) => targetId) } } });
+      await db.adminAuditLog.deleteMany({ where: { id: { in: audits.map(({ id }) => id) } } });
+      if (wordId) await db.word.delete({ where: { id: wordId } });
+    }
+  });
+
   it("clears cached exact matches, misses, and pending lookups on invalidation", async () => {
     try {
       await findExactWord("你好");

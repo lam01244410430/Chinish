@@ -17,7 +17,8 @@ export async function saveDictionary(wordId: string | null, _previous: Dictionar
   if (result.status !== "saved" || !result.wordId) return result;
 
   const operation = fields.get("operation");
-  if (operation === "saveWord" || operation === "deleteWord" || operation === "assignTerm") clearExactWordCache();
+  if (operation === "saveWord" || operation === "deleteWord" || operation === "assignTerm"
+    || operation === "saveSense" || operation === "deleteSense") clearExactWordCache();
   revalidatePath("/admin/dictionary");
   revalidatePath("/admin/imports");
   for (const id of new Set([result.wordId, result.previousWordId])) {

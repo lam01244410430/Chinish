@@ -31,6 +31,12 @@ export function adminWordSearchFields({ pinyinNumbered, meaningEn, meaningVi }: 
   return {
     pinyinMarks: numberedToMarks(pinyinNumbered),
     pinyinPlain: pinyinPlain(pinyinNumbered),
+    ...adminWordMeaningSearchFields({ meaningEn, meaningVi }),
+  };
+}
+
+export function adminWordMeaningSearchFields({ meaningEn, meaningVi }: Pick<z.output<typeof adminWordInput>, "meaningEn" | "meaningVi">) {
+  return {
     glossEn: toGlosses(meaningEn),
     glossVi: toGlosses(meaningVi),
     searchEn: foldText(meaningEn.join(" | ")),

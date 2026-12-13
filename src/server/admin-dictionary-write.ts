@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { adminWordSearchFields, dictionaryMutation, hasValidWordSpelling } from "@/lib/admin-dictionary-input";
+import { adminWordMeaningSearchFields, adminWordSearchFields, dictionaryMutation, hasValidWordSpelling } from "@/lib/admin-dictionary-input";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
 import { logAdminAction } from "./admin-audit";
 import { requirePermission } from "./admin-auth";
@@ -12,6 +12,32 @@ export type DictionaryResult = {
   wordId?: string;
   previousWordId?: string;
 };
+
+type SenseMeanings = { meaningEn: string | null; meaningVi: string | null };
+
+async function syncMirroredSense(
+  tx: Prisma.TransactionClient,
+  word: { id: string; meaningEn: string[]; meaningVi: string[] },
+  before: SenseMeanings,
+  after?: SenseMeanings,
+) {
+  const fields = ["meaningEn", "meaningVi"] as const;
+  const changed = fields.filter((field) => before[field] !== after?.[field] && before[field] && word[field].includes(before[field]));
+  if (!changed.length) return;
+  const remaining = await tx.wordSense.findMany({
+    where: { wordId: word.id }, select: { meaningEn: true, meaningVi: true },
+  });
+  const meanings = { meaningEn: word.meaningEn, meaningVi: word.meaningVi };
+  for (const field of changed) {
+    const keepPrevious = remaining.some((sense) => sense[field] === before[field]);
+    const replacement = after?.[field];
+    meanings[field] = [...new Set(word[field].flatMap((value) => value === before[field]
+      ? [...(keepPrevious ? [value] : []), ...(replacement ? [replacement] : [])]
+      : [value]))];
+  }
+  await tx.word.update({ where: { id: word.id }, data: { ...meanings, ...adminWordMeaningSearchFields(meanings) } });
+  await setDictionaryOverride(tx, "word", word.id);
+}
 
 export async function mutateAdminDictionary(wordId: string | null, fields: FormData): Promise<DictionaryResult> {
   const actor = await requirePermission("dictionary");
@@ -46,7 +72,7 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
         return { status: "saved", wordId: id };
       }
       if (!wordId) return { status: "invalid" };
-      const word = await tx.word.findUnique({ where: { id: wordId }, select: { id: true } });
+      const word = await tx.word.findUnique({ where: { id: wordId }, select: { id: true, meaningEn: true, meaningVi: true } });
       if (!word) return { status: "notFound" };
 
       switch (input.operation) {
@@ -77,9 +103,13 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
         }
         case "saveSense": {
           const { operation: _, id, ...data } = input;
+          const previous = id ? await tx.wordSense.findUniqueOrThrow({
+            where: { wordId_id: { wordId, id } }, select: { meaningEn: true, meaningVi: true },
+          }) : null;
           const sense = id
             ? await tx.wordSense.update({ where: { wordId_id: { wordId, id } }, data })
             : await tx.wordSense.create({ data: { ...data, wordId, source: "admin", sourceRef: "" } });
+          if (previous) await syncMirroredSense(tx, word, previous, sense);
           await setDictionaryOverride(tx, "sense", sense.id);
           await audit(id ? "sense.update" : "sense.create", "wordSense", sense.id, wordId);
           break;
@@ -88,7 +118,8 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
           const examples = await tx.example.findMany({ where: { wordId, senseId: input.id }, select: { id: true } });
           await tx.example.updateMany({ where: { wordId, senseId: input.id }, data: { senseId: null } });
           for (const example of examples) await setDictionaryOverride(tx, "example", example.id);
-          await tx.wordSense.delete({ where: { wordId_id: { wordId, id: input.id } } });
+          const sense = await tx.wordSense.delete({ where: { wordId_id: { wordId, id: input.id } } });
+          await syncMirroredSense(tx, word, sense);
           await setDictionaryOverride(tx, "sense", input.id, true);
           await audit("sense.delete", "wordSense", input.id, wordId);
           break;
