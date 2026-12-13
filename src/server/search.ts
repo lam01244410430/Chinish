@@ -156,7 +156,7 @@ function exactCacheSet(key: string, value: WordSummary | null) {
 /** Test-only introspection for the exact cache (TTL/LRU behavior). The
  *  `at` override lets tests age an entry without fake timers. */
 export const _exactCacheForTests = {
-  clear: () => { exactCache.clear(); exactInflight.clear(); },
+  clear: clearExactWordCache,
   size: () => exactCache.size,
   has: (key: string) => exactCache.has(key),
   set: (key: string, value: WordSummary | null, at = Date.now()) => exactCache.set(key, { at, value }),
@@ -164,6 +164,11 @@ export const _exactCacheForTests = {
   positiveTtl: EXACT_CACHE_POSITIVE_TTL,
   negativeTtl: EXACT_CACHE_NEGATIVE_TTL,
 };
+
+export function clearExactWordCache() {
+  exactCache.clear();
+  exactInflight.clear();
+}
 
 /**
  * The single exact-match resolver shared by suggestions and Enter.
@@ -183,7 +188,7 @@ export async function findExactWord(raw: string): Promise<WordSummary | null> {
   const tracked = exactInflight.size < EXACT_CACHE_MAX;
   const promise = resolveExactWord(q)
     .then((value) => {
-      if (tracked) exactCacheSet(q, value);
+      if (tracked && exactInflight.get(q) === promise) exactCacheSet(q, value);
       return value;
     })
     .finally(() => {

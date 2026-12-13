@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError } from "@/server/errors";
 import { mutateAdminDictionary, type DictionaryResult } from "@/server/admin-dictionary-write";
+import { clearExactWordCache } from "@/server/search";
 
 export async function saveDictionary(wordId: string | null, _previous: DictionaryResult, fields: FormData): Promise<DictionaryResult> {
   let result: DictionaryResult;
@@ -15,6 +16,8 @@ export async function saveDictionary(wordId: string | null, _previous: Dictionar
   }
   if (result.status !== "saved" || !result.wordId) return result;
 
+  const operation = fields.get("operation");
+  if (operation === "saveWord" || operation === "deleteWord" || operation === "assignTerm") clearExactWordCache();
   revalidatePath("/admin/dictionary");
   revalidatePath("/admin/imports");
   for (const id of new Set([result.wordId, result.previousWordId])) {
@@ -24,6 +27,6 @@ export async function saveDictionary(wordId: string | null, _previous: Dictionar
     }
   }
   if (!wordId) redirect(`/admin/dictionary/${encodeURIComponent(result.wordId)}`);
-  if (fields.get("operation") === "deleteWord") redirect("/admin/dictionary");
+  if (operation === "deleteWord") redirect("/admin/dictionary");
   return { status: "saved" };
 }

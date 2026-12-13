@@ -6,7 +6,7 @@ import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords, segmentSentence, findExactWord, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
+import { searchWords, segmentSentence, findExactWord, clearExactWordCache, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
@@ -60,6 +60,21 @@ describe("import", () => {
 });
 
 describe("search", () => {
+  it("clears cached exact matches, misses, and pending lookups on invalidation", async () => {
+    try {
+      await findExactWord("你好");
+      await findExactWord("zzzzqqqqxxxx");
+      expect(_exactCacheForTests.has("你好")).toBe(true);
+      expect(_exactCacheForTests.has("zzzzqqqqxxxx")).toBe(true);
+      const pending = findExactWord("学习");
+      clearExactWordCache();
+      await pending;
+      expect(_exactCacheForTests.size()).toBe(0);
+    } finally {
+      clearExactWordCache();
+    }
+  });
+
   it("finds numbered pinyin in the admin dictionary without spaces between syllables", async () => {
     const filters = { hsk: "1", pos: "", page: 1 } as const;
     expect((await listAdminWords({ ...filters, q: "xue2xi2" })).rows).toEqual(
