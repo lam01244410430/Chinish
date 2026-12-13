@@ -41,9 +41,10 @@ test("HSK badges render on browse, suggestion, phrase words and detail header", 
   await expect(option).toContainText("学习");
   await expect(option).toContainText("HSK 1");
 
-  // Phrase word links carry the badge.
+  // Phrase word links carry the badge; they name the specific entry
+  // (?p=&t=), which canonical-redirects to the bare primary URL.
   await page.goto(`/dictionary?q=${encodeURIComponent("学习你好")}`);
-  await expect(page.locator(`a[href="/dictionary/${encodeURIComponent("学习")}"]`)).toContainText("HSK 1");
+  await expect(page.locator(`a[href^="/dictionary/${encodeURIComponent("学习")}?p="]`)).toContainText("HSK 1");
 
   // Detail header: badge for a leveled word and no label or chip for a null level.
   await page.goto(`/dictionary/${study.id}`);
