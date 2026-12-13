@@ -7,6 +7,9 @@
   if (!bridge || !bridge.nativePromise || !m) return;
   const site = "https://chinish.vercel.app";
   const app = document.querySelector("#app");
+  const brandPath = "assets/brand/";
+  const avatarKey = "chinish.avatar";
+  const defaultAvatar = "ink";
   const tabNames = ["dictionary", "hsk", "games", "review", "more"];
   const routes = [...tabNames, "search", "history", "learn", "flashcards", "me"];
   const levels = ["1", "2", "3", "4", "5", "6", "7-9"];
@@ -16,6 +19,51 @@
   let generation = 0;
   let cards = null;
   let notice = "";
+  let rating = null;
+  let avatar = defaultAvatar;
+  try {
+    const saved = localStorage.getItem(avatarKey);
+    if (Object.prototype.hasOwnProperty.call(m.avatars, saved)) avatar = saved;
+  } catch {}
+
+  let update = null;
+  let updateState = "";
+  let version = "";
+
+  function updateBanner() {
+    const old = document.querySelector("#update");
+    if (!update) {
+      if (old) old.remove();
+      return;
+    }
+    const banner = el("div", null, "update");
+    banner.id = "update";
+    banner.setAttribute("role", "status");
+    const failed = updateState === "failed";
+    banner.append(el("p", updateState === "loading" ? m.updateLoading
+      : (failed ? m.updateFailed + " " : "") + m.updateReady(update.versionName, Math.round(update.size / 1e6))));
+    if (updateState !== "loading") banner.append(button(m.updateInstall, () => {
+      updateState = "loading";
+      updateBanner();
+      bridge.nativePromise("ChinishUpdate", "install", {}).then(() => { updateState = ""; }, () => { updateState = "failed"; }).then(updateBanner);
+    }, "primary"));
+    if (old) old.replaceWith(banner);
+    else {
+      const panel = app.querySelector("section");
+      if (panel) panel.before(banner);
+    }
+  }
+
+  async function checkUpdate() {
+    const result = await bridge.nativePromise("ChinishUpdate", "check", {});
+    version = result.current;
+    if (updateState !== "loading") {
+      update = result.value;
+      updateState = "";
+      updateBanner();
+    }
+    return result;
+  }
   let celebration = 0;
   let searchFocus = false;
   let searchSubmitted = false;
@@ -41,6 +89,18 @@
     node.lang = "zh";
     return node;
   };
+  function art(name, className) {
+    const img = el("img", null, className);
+    img.src = brandPath + name + ".svg";
+    img.alt = "";
+    return img;
+  }
+
+  function scene(pose, message, className) {
+    const box = el("div", null, "brand-scene " + (className || ""));
+    box.append(art(pose, "mascot"), el("p", message));
+    return box;
+  }
 
   function decorateButton(node, name, label) {
     node.classList.add("icon-button", "icon-" + name);
@@ -84,6 +144,7 @@
 
   function show() {
     showing = null;
+    rating = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -140,7 +201,8 @@
     if (token !== generation) return;
     if (!page || !page.words.length) {
       if (!start && !(page && container.querySelector(".panel"))) {
-        container.append(el("p", page ? m.noResults : m.loadError, "muted empty"));
+        container.append(page ? scene("empty", m.noResults, "empty")
+          : el("p", m.loadError, "muted empty"));
       }
       return;
     }
@@ -611,19 +673,30 @@
     if (token !== generation) return;
     if (notice) panel.append(el("p", notice, "muted"));
     if (!all.length) {
-      panel.append(el("p", m.reviewEmpty), el("p", m.guest, "muted"));
+      panel.append(scene("empty", m.reviewEmpty), el("p", m.guest, "muted"));
       return;
     }
     const due = all.filter((c) => Date.parse(c.due) <= Date.now()).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
     panel.append(el("p", m.reviewCount(due.length, all.length), "muted"));
     const card = due[0];
+    if (rating !== null) {
+      const feedback = scene(!card ? "celebrate" : rating < 2 ? "thinking" : "happy",
+        !card ? m.reviewComplete : m.reviewFeedback[rating], "brand-feedback");
+      feedback.setAttribute("role", "status");
+      panel.append(feedback);
+    }
     if (!card) {
-      panel.append(el("p", m.noDue), el("p", m.guest, "muted"));
+      if (rating === null) panel.append(scene("empty", m.noDue));
+      panel.append(el("p", m.guest, "muted"));
       return;
     }
     panel.append(han("h2", card.word.simplified, "big"));
     if (showing !== card.word.id) {
-      panel.append(button(m.showAnswer, () => { showing = card.word.id; render(); }, "primary wide"));
+      panel.append(button(m.showAnswer, () => {
+        rating = null;
+        showing = card.word.id;
+        render();
+      }, "primary wide"));
       return;
     }
     panel.append(el("p", card.word.pinyin, "pinyin lead"), el("p", meanings(card.word)), ...play(card.word.simplified));
@@ -636,6 +709,7 @@
         await data("putCard", { word: card.word.id, data: next });
         Object.assign(card, next);
         showing = null;
+        rating = index;
         notice = "";
       } catch {
         notice = m.storageError;
@@ -643,6 +717,38 @@
       render();
     }, index === 2 ? "primary" : null)));
     panel.append(controls);
+  }
+
+  function avatarPicker(current) {
+    const section = el("section", null, "panel avatar-picker");
+    const title = el("h2", m.avatarPicker);
+    title.id = "avatar-picker";
+    title.tabIndex = -1;
+    section.setAttribute("aria-labelledby", title.id);
+    const options = el("div", null, "avatar-options");
+    const error = el("p", null, "muted");
+    error.setAttribute("role", "status");
+    Object.keys(m.avatars).forEach((id) => {
+      const option = button(null, () => {
+        try {
+          localStorage.setItem(avatarKey, id);
+        } catch {
+          error.textContent = m.avatarError;
+          return;
+        }
+        error.textContent = "";
+        avatar = id;
+        const previous = options.querySelector('[aria-pressed="true"]');
+        if (previous) previous.setAttribute("aria-pressed", "false");
+        option.setAttribute("aria-pressed", "true");
+        current.src = brandPath + "avatar-" + avatar + ".svg";
+      }, "avatar-option");
+      option.setAttribute("aria-pressed", String(avatar === id));
+      option.append(art("avatar-" + id, "avatar-image"), el("span", m.avatars[id]));
+      options.append(option);
+    });
+    section.append(title, el("p", m.avatarHint, "muted"), options, error);
+    return section;
   }
 
   function languagePicker(panel) {
@@ -665,6 +771,20 @@
     languagePicker(panel);
     panel.append(el("h2", m.online));
     m.links.forEach(([label, path]) => panel.append(link(label, path)));
+    const about = el("div", null, "about");
+    const current = el("p", version ? m.version(version) : "", "muted");
+    const status = el("p", null, "muted");
+    status.setAttribute("role", "status");
+    const check = button(m.updateCheck, () => {
+      check.disabled = true;
+      status.textContent = m.updateChecking;
+      checkUpdate().then((result) => {
+        current.textContent = m.version(result.current);
+        status.textContent = result.value ? "" : m.updateNone;
+      }, () => { status.textContent = m.updateOffline; }).then(() => { check.disabled = false; });
+    });
+    about.append(current, check, status);
+    panel.append(about);
     const attribution = el("div", null, "muted small");
     attribution.append(el("h3", m.attribution), el("p", m.sources));
     panel.append(attribution);
@@ -672,10 +792,10 @@
   }
 
   function accountAvatar() {
-    const avatar = el("img", null, "account-avatar");
-    avatar.src = "assets/brand/avatar-ink.svg";
-    avatar.alt = "";
-    return avatar;
+    const img = el("img", null, "account-avatar");
+    img.src = brandPath + "avatar-" + avatar + ".svg";
+    img.alt = "";
+    return img;
   }
 
   function signIn() {
@@ -691,13 +811,15 @@
     const profile = el("div", null, "me-profile");
     const account = el("div", null, "account-copy");
     account.append(signIn(), el("small", m.signInWeb));
-    profile.append(accountAvatar(), account);
+    const current = accountAvatar();
+    profile.append(current, account);
     const shortcuts = el("div", null, "levels");
     shortcuts.append(button(m.history, () => navigate("history")), button(m.settings, () => navigate("more")),
       button(m.review, () => navigate("review")));
     const count = home.streakInfo(home.get("streak", []), new Date()).count;
     panel.append(header, profile, el("p", m.streak + " · " + m.streakCount(count)), shortcuts);
     languagePicker(panel);
+    panel.append(avatarPicker(current));
     panel.append(el("h3", m.savedWords));
     try {
       const saved = await loadCards();
@@ -763,6 +885,7 @@
     document.body.classList.toggle("is-home", atHome);
     if (header.childElementCount) app.append(header);
     app.append(panel, nav);
+    updateBanner();
     if (tab === "games") window.chinishGames.render(panel, { el, button, han, data, play, levels, locale, m: m.game });
     else if (word) {
       searchBar(panel, tab, word);
@@ -795,4 +918,5 @@
     }
   });
   render();
+  checkUpdate().catch(() => {});
 })();
