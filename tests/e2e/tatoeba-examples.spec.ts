@@ -54,16 +54,9 @@ function tatoebaViaEnglishExample(page: Page) {
 }
 
 async function revealExample(page: Page, example: Locator) {
-  const disclosures = page.locator('[data-example-toggle][aria-expanded="false"]:visible');
-  while (!(await example.isVisible()) && await disclosures.count() > 0) {
-    await disclosures.first().click();
-  }
-  const more = page.locator("[data-example-more]:visible");
-  for (let index = 0; !(await example.isVisible()) && index < await more.count(); index++) {
-    const button = more.nth(index);
-    while (!(await example.isVisible()) && await button.isEnabled()) await button.click();
-  }
+  // Examples are never gated behind a toggle or lock; all render immediately.
   await expect(example).toBeVisible();
+  await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
   const ids = await page.locator("[data-example-id]").evaluateAll((rows) =>
     rows.map((row) => row.getAttribute("data-example-id")),
   );

@@ -174,7 +174,14 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
   );
 }
 
-function ExampleDisclosure({ examples, word, locale, glossRow, glossLanguage, description, definition, wordLinks }: {
+/**
+ * One meaning block, Hanzii-style: numbered gloss line, then the child
+ * lines (Chinese definition, example sentence, example pinyin, example
+ * translation) under a vertical line that starts directly below the
+ * number. Lines with no data are omitted; nothing is gated behind a
+ * toggle or lock. Word-level examples (no gloss) render without the line.
+ */
+function MeaningLines({ examples, word, locale, glossRow, glossLanguage, description, definition, wordLinks, lined = false }: {
   examples: ExampleDTO[];
   word: Detail;
   locale: string;
@@ -183,60 +190,28 @@ function ExampleDisclosure({ examples, word, locale, glossRow, glossLanguage, de
   description?: string;
   definition?: string | null;
   wordLinks?: ReactNode;
+  lined?: boolean;
 }) {
-  const t = useTranslations("dictionaryWordUx");
-  const wordText = useTranslations("word");
-  const id = useId();
-  const [visible, setVisible] = useState(1);
-  const [open, setOpen] = useState(false);
-  const [first, ...extra] = examples;
-  const remaining = Math.max(0, extra.length - visible);
-  const toggle = (className: string | undefined, label: ReactNode) => (
-    <button
-      type="button"
-      data-example-toggle
-      className={className}
-      aria-controls={id}
-      aria-expanded={open}
-      aria-describedby={description ? `${id}-description` : undefined}
-      title={description}
-      onClick={(event) => {
-        event.currentTarget.focus();
-        setOpen(!open);
-      }}
-    >
-      {label}
-      <ChinishIcon name="chevron-left" size={18} className={styles.disclosureChevron} />
-    </button>
-  );
-
-  return (
-    <div className="space-y-2" data-example-disclosure>
-      {glossRow && <p lang={glossLanguage}>{toggle(styles.meaningToggle, glossRow)}</p>}
-      {description && <span id={`${id}-description`} className="sr-only">{description}</span>}
+  const children = (
+    <>
       {definition && <p lang="zh-Hans" className="wrap-anywhere">{definition}</p>}
-      {first && <ExampleBlock example={first} word={word} locale={locale} />}
-      {!glossRow && extra.length > 0 && toggle(styles.pill, t("showExamples"))}
-      {(glossRow || extra.length > 0) && (
-        <div id={id} hidden={!open}>
-          {open && (
-            <div className={`space-y-3 ${styles.reveal}`}>
-              {extra.slice(0, visible).map((example) => (
-                <div key={example.id} className={styles.reveal}><ExampleBlock example={example} word={word} locale={locale} /></div>
-              ))}
-              {wordLinks}
-              {extra.length > 1 && (
-                <button type="button" data-example-more className={styles.pill} aria-disabled={remaining === 0} onClick={(event) => {
-                  event.currentTarget.focus();
-                  if (remaining > 0) setVisible(visible + 1);
-                }}>
-                  {remaining > 0 ? t("moreExamples", { count: remaining }) : `${wordText("examples")} · ${examples.length}/${examples.length}`}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+      {examples.map((example) => (
+        <ExampleBlock key={example.id} example={example} word={word} locale={locale} />
+      ))}
+      {wordLinks}
+    </>
+  );
+  const hasChildren = Boolean(definition) || examples.length > 0 || Boolean(wordLinks);
+  return (
+    <div>
+      {glossRow && (
+        <p lang={glossLanguage} title={description} data-meaning-gloss>
+          {glossRow}
+        </p>
       )}
+      {hasChildren && (lined
+        ? <div className={styles.meaningChildren} data-meaning-children>{children}</div>
+        : <div className="space-y-3">{children}</div>)}
     </div>
   );
 }
@@ -694,9 +669,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         : "nhà nước nhỏ thời Thương"
       : gloss;
     return (
-      <li key={key} id={wordLevelGroup || (compactSurname && index === 0) ? "examples" : undefined} className="border-l-2 border-line pl-4">
+      <li key={key} id={wordLevelGroup || (compactSurname && index === 0) ? "examples" : undefined}>
         <div role={wordLevelGroup ? "group" : undefined} aria-label={wordLevelGroup ? `${t("examples")} · ${ux("wordLevelContent")}` : undefined}>
-          <ExampleDisclosure
+          <MeaningLines
+            lined
             examples={examples}
             word={word}
             locale={locale}
@@ -711,10 +687,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             }
             description={description}
             definition={sense?.definitionZh}
-            wordLinks={wordLinks}
+            wordLinks={index === 0 ? wordLinks : undefined}
           />
         </div>
-        {sense && <p className="mt-2 wrap-anywhere text-xs text-muted">{sense.source}{sense.sourceRef ? ` · ${sense.sourceRef}` : ""}</p>}
       </li>
     );
   };
@@ -1291,7 +1266,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           <section id="examples" tabIndex={-1} className={detailCard} aria-label={t("examples")}>
             <SectionHeading id="examples" label={t("examples")} count={wordLevelExamples.length} expanded={!isCollapsed("examples")} onToggle={() => toggleSection("examples")} />
             <div id="examples-content" hidden={isCollapsed("examples")}>
-              <ExampleDisclosure examples={wordLevelExamples} word={word} locale={locale} />
+              <MeaningLines examples={wordLevelExamples} word={word} locale={locale} />
             </div>
           </section>
         )}

@@ -245,7 +245,11 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(generalExample.locator("a")).toHaveCount(0);
   // No continuous line down the meanings table; each numbered sense has its own.
   await expect(page.locator("#pos-noun-content")).not.toHaveClass(/border-l-2/);
-  await expect(page.locator("#pos-noun-content ol > li").first()).toHaveClass(/border-l-2/);
+  // Vertical line sits under the meaning number, spanning its child lines.
+  await expect(page.locator("#pos-noun-content ol > li").first()).not.toHaveClass(/border-l-2/);
+  const children = page.locator("#pos-noun-content [data-meaning-children]").first();
+  await expect(children).toHaveCSS("border-left-width", "2px");
+  await expect(children).toHaveCSS("border-left-style", "solid");
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await capture(page, "detail-1440x900.png", true);
@@ -1067,7 +1071,7 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(compounds.locator("#compounds-content")).toBeHidden();
-  await page.getByRole("link", { name: "Từ ghép", exact: true }).click();
+  await page.getByRole("navigation", { name: "Chuyển tới mục" }).getByRole("link", { name: "Từ ghép", exact: true }).click();
   await expect(compounds.getByRole("button", { name: "Thu gọn phần" })).toHaveAttribute("aria-expanded", "true");
   await expect(compounds.locator("#compounds-content")).toBeVisible();
 
@@ -1168,10 +1172,9 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await expect(page.locator("#examples")).toHaveCount(0);
   await expect(page.locator("#pos-noun [data-testid='example-word-highlight']")).toHaveCount(1);
   await expect(page.locator("#pos-noun [data-testid='example-word-highlight']").first()).toHaveText("测癸");
-  const row = page.locator("#pos-noun [data-example-toggle]");
-  await row.click();
-  await expect(row).toBeFocused();
-  await expect(row).toHaveAttribute("aria-expanded", "true");
+  // Examples are never gated behind a toggle or lock.
+  await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
+  await expect(page.locator("#pos-noun [data-meaning-children]")).toBeVisible();
   await expect(page.locator("#pos-noun")).not.toContainText("Chưa có nội dung mở rộng");
   // Null-POS senses stay in an untitled card.
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
