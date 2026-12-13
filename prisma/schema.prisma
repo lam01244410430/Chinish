@@ -209,6 +209,15 @@ model ImportRun {
   @@map("import_run")
 }
 
+model DictionaryOverride {
+  entity  String
+  key     String
+  deleted Boolean @default(false)
+
+  @@id([entity, key])
+  @@map("dictionary_override")
+}
+
 enum UserRole {
   USER
   MODERATOR

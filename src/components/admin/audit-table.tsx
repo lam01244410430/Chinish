@@ -39,26 +39,34 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     {
       accessorKey: "action", header: t("action"),
       cell: ({ row }) => {
-        const action = row.original.action;
+        const { action, moderationDecision } = row.original;
+        const key = `dictionaryActions.${action.replaceAll(".", "_")}`;
+        const label = Object.hasOwn(actionLabels, action) ? t(actionLabels[action as keyof typeof actionLabels])
+          : t.has(key) ? t(key) : action;
         return (
           <span className="inline-flex flex-wrap gap-2">
-            <Badge variant="secondary">{Object.hasOwn(actionLabels, action) ? t(actionLabels[action as keyof typeof actionLabels]) : action}</Badge>
-            {row.original.moderationDecision && <Badge variant="outline">{tDecision(row.original.moderationDecision)}</Badge>}
+            <Badge variant="secondary">{label}</Badge>
+            {moderationDecision && <Badge variant="outline">{tDecision(moderationDecision)}</Badge>}
           </span>
         );
       },
     },
     {
       id: "target", header: t("target"),
-      cell: ({ row }) => (
-        <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution")
-            : row.original.targetType === "official_paper" ? t("examPaper")
-            : row.original.targetType === "lesson" ? t("lesson")
-              : row.original.targetType === "user" ? t("user") : row.original.targetType}</span>
-          <code className="text-muted-foreground">{row.original.targetId}</code>
-        </span>
-      ),
+      cell: ({ row }) => {
+        const { targetType, targetId } = row.original;
+        const key = `dictionaryTargets.${targetType}`;
+        const label = targetType === "contribution" ? t("contribution")
+          : targetType === "official_paper" ? t("examPaper")
+            : targetType === "lesson" ? t("lesson")
+              : targetType === "user" ? t("user") : t.has(key) ? t(key) : targetType;
+        return (
+          <span className="inline-flex gap-2">
+            <span>{label}</span>
+            <code className="text-muted-foreground">{targetId}</code>
+          </span>
+        );
+      },
     },
   ];
   return <DataTable columns={columns} data={rows} label={t("table")} empty={t("empty")} getRowId={(row) => row.id} />;

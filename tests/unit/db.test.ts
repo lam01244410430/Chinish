@@ -6,11 +6,13 @@ import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords, segmentSentence, findExactWord, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
+import { searchWords, segmentSentence, findExactWord, clearExactWordCache, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
+import { syncDictionaryHskLevels, upsertImportedHskTerms } from "@/server/dictionary-overrides";
+import { listAdminWords } from "@/server/admin-dictionary-read";
 
 const email = `test-${Date.now()}@example.com`;
 let userId = "";
@@ -24,6 +26,26 @@ afterAll(async () => {
 });
 
 describe("import", () => {
+  it("refreshes upstream HSK term fields without undoing an editorial assignment", async () => {
+    const rollback = new Error("rollback HSK import fixture");
+    await expect(db.$transaction(async (tx) => {
+      const term = await tx.hskTerm.findFirstOrThrow({ where: { level: 1 } });
+      const target = await tx.word.findFirstOrThrow({ where: { hskTerms: { none: {} }, id: { not: term.wordId } } });
+      await tx.hskTerm.update({ where: { id: term.id }, data: { wordId: target.id } });
+      await upsertImportedHskTerms(tx, [{
+        id: term.id, word_id: term.wordId, level: 2, level_label: "2",
+        simplified_raw: "你", traditional_raw: "你", pinyin_raw: "ni3",
+        pos: "pronoun", web_no: 999, variants: ["妳"], cedict_keys: [],
+      }], [term.id]);
+      await syncDictionaryHskLevels(tx, [term.wordId, target.id]);
+      expect(await tx.hskTerm.findUnique({ where: { id: term.id } })).toMatchObject({
+        wordId: target.id, level: 2, simplifiedRaw: "你", pinyinRaw: "ni3", variants: ["妳"],
+      });
+      expect(await tx.word.findUnique({ where: { id: target.id } })).toMatchObject({ hskLevel: 2 });
+      throw rollback;
+    })).rejects.toBe(rollback);
+  });
+
   it("has the source row count for every HSK level", async () => {
     const rows = await db.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
     expect(Object.fromEntries(rows.map((r) => [r.levelLabel, r._count]))).toEqual({
@@ -38,6 +60,38 @@ describe("import", () => {
 });
 
 describe("search", () => {
+  it("clears cached exact matches, misses, and pending lookups on invalidation", async () => {
+    try {
+      await findExactWord("你好");
+      await findExactWord("zzzzqqqqxxxx");
+      expect(_exactCacheForTests.has("你好")).toBe(true);
+      expect(_exactCacheForTests.has("zzzzqqqqxxxx")).toBe(true);
+      const pending = findExactWord("学习");
+      clearExactWordCache();
+      await pending;
+      expect(_exactCacheForTests.size()).toBe(0);
+    } finally {
+      clearExactWordCache();
+    }
+  });
+
+  it("finds numbered pinyin in the admin dictionary without spaces between syllables", async () => {
+    const filters = { hsk: "1", pos: "", page: 1 } as const;
+    expect((await listAdminWords({ ...filters, q: "xue2xi2" })).rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ simplified: "学习", pinyinMarks: "xué xí" })]),
+    );
+  });
+
+  it("uses linked HSK terms rather than an imported variant level for admin filters", async () => {
+    const variant = await db.word.findFirstOrThrow({
+      where: { hskLevel: { not: null }, hskTerms: { none: {} } },
+      select: { id: true, hskLevel: true },
+    });
+    const filters = { q: variant.id, pos: "", page: 1 };
+    expect((await listAdminWords({ ...filters, hsk: String(variant.hskLevel) as "1" })).rows).toHaveLength(0);
+    expect((await listAdminWords({ ...filters, hsk: "none" })).rows).toMatchObject([{ id: variant.id, hskTerms: [] }]);
+  });
+
   it("links both source characters in a two-character phrase", async () => {
     const parts = await segmentSentence("书呢");
     expect(parts.map((part) => part.text)).toEqual(["书", "呢"]);

@@ -221,7 +221,12 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
       },
     });
     await recordActivity(tx, userId, xpEarned, now);
-    for (const wordId of failedWordIds) await addCard(tx, userId, wordId, "lesson_fail", now);
+    if (failedWordIds.length) {
+      const words = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM word WHERE id = ANY(${failedWordIds}::text[]) ORDER BY id FOR KEY SHARE
+      `;
+      for (const { id } of words) await addCard(tx, userId, id, "lesson_fail", now);
+    }
   });
 
   const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
