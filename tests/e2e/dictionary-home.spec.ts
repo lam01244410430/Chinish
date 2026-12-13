@@ -204,8 +204,8 @@ test("home landing: desktop layout, real HSK counts, exam medals, no empty notes
   await expect(page.locator("main")).not.toContainText("Thu Hằng");
   // No D04 anywhere.
   await expect(page.locator("main")).not.toContainText("D04");
-  // Footer attribution is present.
-  await expect(page.locator("footer")).toContainText("HSK 3.0 (ivankra/hsk30)");
+  await expect(page.locator("footer")).toContainText("Chinish © 2026");
+  await expect(page.locator("footer")).not.toContainText(/CC-CEDICT|CVDICT|Tatoeba|ivankra/);
   expect(errors).toEqual([]);
 });
 

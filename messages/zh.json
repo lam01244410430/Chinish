@@ -82,11 +82,7 @@
     "listen": "朗读",
     "noVoice": "此浏览器没有中文语音。",
     "traditional": "繁体",
-    "source": "来源：CC-CEDICT、CVDICT（CC BY-SA 4.0）。越南语释义译自 CC-CEDICT，可能有误。",
     "hanVietLabel": "汉越音",
-    "hanVietSource": "汉越音来源：ph0ngp/hanviet-pinyin-wordlist (MIT)",
-    "hanziTreeSource": "汉字拆分：makemeahanzi（LGPL-3.0）",
-    "hanExtFontSource": "罕见汉字字体：基于 Plangothic（OFL-1.1）",
     "radicals": "部首",
     "showTree": "展开字形树",
     "hideTree": "收起字形树",
@@ -270,7 +266,7 @@
     "retry": "重试",
     "notFound": "页面不存在",
     "home": "返回首页",
-    "footer": "数据：HSK 3.0 (ivankra/hsk30)、CC-CEDICT 与 CVDICT (CC BY-SA 4.0)，笔顺：Make Me a Hanzi。",
+    "footer": "Chinish © 2026",
     "more": "查看详情"
   },
   "exam": {
@@ -326,7 +322,6 @@
     "officialTitle": "官方试卷",
     "free": "免费",
     "officialIntro": "HSK 2.0 真题和 HSK 3.0 样卷，按原样显示试卷和原始录音，未作修改。请在右侧答题卡上作答，系统按官方答案评分。本栏目免费。点击“开始”后立即计时。",
-    "officialSource": "来源：汉考国际，",
     "generatedTitle": "自动生成的练习卷",
     "officialBadge": "官方试卷",
     "generatedBadge": "自动生成",
@@ -513,7 +508,7 @@
     "examRank": "第 {rank} 名",
     "examLink": "参加模拟考试",
     "leaderboardLink": "查看排行榜",
-    "footerAttribution": "数据来源：HSK 3.0（ivankra/hsk30）· CC-CEDICT · Tatoeba — Chinish © 2026",
+    "footerAttribution": "Chinish © 2026",
     "exams": {
       "HSK": "HSK",
       "HSKK": "HSKK",

@@ -22,8 +22,7 @@ export default async function ExamPage() {
       <section className="flex flex-col gap-2" data-testid="official-papers">
         <h2 className="text-lg font-bold">{t("officialTitle")} <span className="ml-1 rounded bg-jade px-2 py-0.5 align-middle text-xs font-semibold text-white">{t("free")}</span></h2>
         <p className="text-sm text-muted">
-          {t("officialIntro")} {t("officialSource")}{" "}
-          <a className="underline" href="https://www.chinesetest.cn" target="_blank" rel="noreferrer">www.chinesetest.cn</a>
+          {t("officialIntro")}
         </p>
         <div className="card divide-y divide-line">
           {official.map((p) => (

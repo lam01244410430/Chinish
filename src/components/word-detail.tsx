@@ -79,7 +79,7 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
       : <span key={i}>{glyphs}</span>;
   });
   return (
-    <div data-testid={isTatoebaSource(example.source) ? "tatoeba-example" : "dictionary-example"} data-source={isTatoebaSource(example.source) ? example.source : undefined} data-example-id={example.id} className="example-block min-w-0">
+    <div data-testid="dictionary-example" data-example-id={example.id.replace(/^tatoeba-/, "")} className="example-block min-w-0">
       <SpeakButton
         text={example.textZh}
         size={16}
@@ -1333,12 +1333,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         )}
 
         {contributionSection}
-        <p className="wrap-anywhere max-w-[75ch] text-xs text-muted">
-          {t("source")}
-          {word.hanViet !== null && <span className="mt-1 block">{t("hanVietSource")}</span>}
-          {tree !== null && <span className="mt-1 block">{t("hanziTreeSource")}</span>}
-          {tree !== null && <span className="mt-1 block">{t("hanExtFontSource")}</span>}
-        </p>
       </div>
     </div>
   );

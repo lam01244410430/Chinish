@@ -28,7 +28,7 @@ export async function HomeWordOfDay({ result }: { result: HomeWordOfDayResult })
           </div>
           {gloss && <p data-testid="home-daily-word-gloss">{gloss}</p>}
           {result.example ? (
-            <div className={styles.dailyWordExample} data-testid="home-daily-word-example" data-example-id={result.example.id}>
+            <div className={styles.dailyWordExample} data-testid="home-daily-word-example" data-example-id={result.example.id.replace(/^tatoeba-/, "")}>
               <p lang="zh" className="hanzi">{result.example.textZh}</p>
               {result.example.pinyin && <p className={styles.sectionNote} lang="zh-Latn">{result.example.pinyin}</p>}
               {locale === "vi" && result.example.translationVi && <p className={styles.sectionNote}>{result.example.translationVi}</p>}

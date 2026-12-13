@@ -46,11 +46,11 @@ async function visitWord(page: Page, locale: "vi" | "en" | "zh", wordId: string)
 }
 
 function tatoebaExample(page: Page, scope?: Locator) {
-  return (scope ?? page.locator("body")).getByTestId("tatoeba-example").first();
+  return (scope ?? page.locator("body")).getByTestId("dictionary-example").first();
 }
 
 function tatoebaViaEnglishExample(page: Page) {
-  return page.locator('[data-testid="tatoeba-example"][data-source="tatoeba-via-en"]').first();
+  return page.getByTestId("dictionary-example").first();
 }
 
 async function revealExample(page: Page, example: Locator) {
@@ -76,7 +76,7 @@ async function capture(page: Page, filename: string) {
 test("学习 examples appear under a matching Vietnamese meaning with pinyin and no attribution", async ({ page }) => {
   await page.setViewportSize({ width: 1568, height: 880 });
   await visitWord(page, "vi", studyId);
-  const example = page.locator(".word-meanings-card").getByTestId("tatoeba-example").filter({ hasText: "Tôi không thích học." });
+  const example = page.locator(".word-meanings-card").getByTestId("dictionary-example").filter({ hasText: "Tôi không thích học." });
   await expect(page.locator(".word-meanings-card li [data-example-id]:visible").first()).toBeVisible();
   await revealExample(page, example);
   await expect(example).toHaveCount(1);
@@ -86,15 +86,15 @@ test("学习 examples appear under a matching Vietnamese meaning with pinyin and
   await expectNoAttribution(example);
   await example.scrollIntoViewIfNeeded();
   await capture(page, "learning-example-1568x880.png");
-  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="dictionary-example"] p[lang="zh-Hant"]')).toHaveCount(0);
 });
 
 test("你好 examples use only simplified Chinese text", async ({ page }) => {
   await visitWord(page, "vi", helloId);
   await expect(tatoebaExample(page)).toBeVisible();
-  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hans"]').first()).toBeVisible();
-  await expect(page.locator('[data-testid="tatoeba-example"] p[lang="zh-Hant"]')).toHaveCount(0);
-  await expect(page.getByTestId("tatoeba-example").filter({ hasText: "你好嗎？" })).toHaveCount(0);
+  await expect(page.locator('[data-testid="dictionary-example"] p[lang="zh-Hans"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid="dictionary-example"] p[lang="zh-Hant"]')).toHaveCount(0);
+  await expect(page.getByTestId("dictionary-example").filter({ hasText: "你好嗎？" })).toHaveCount(0);
 });
 
 test("excludes reviewed Tatoeba annotation errors and keeps the corrected twins", async ({ page }) => {
@@ -114,10 +114,10 @@ test("excludes reviewed Tatoeba annotation errors and keeps the corrected twins"
   expect(excludedCat).toBeNull();
 
   await visitWord(page, "vi", catId);
-  const catExample = page.getByTestId("tatoeba-example").filter({ hasText: "Tôi có hai con mèo." });
+  const catExample = page.getByTestId("dictionary-example").filter({ hasText: "Tôi có hai con mèo." });
   await revealExample(page, catExample);
   await expect(catExample).toContainText("zhī māo");
-  await expect(page.getByTestId("tatoeba-example").filter({ hasText: "zhǐ māo" })).toHaveCount(0);
+  await expect(page.getByTestId("dictionary-example").filter({ hasText: "zhǐ māo" })).toHaveCount(0);
 
   const correctBrother = await db.example.findFirst({
     where: { wordId: youngerBrotherId, sourceRef: { contains: "cmn#1178261" } },
@@ -134,12 +134,12 @@ test("excludes reviewed Tatoeba annotation errors and keeps the corrected twins"
   expect(excludedBrother).toBeNull();
 
   await visitWord(page, "vi", youngerBrotherId);
-  await revealExample(page, page.getByTestId("tatoeba-example").filter({ hasText: "Em trai của tôi đang xem ti vi" }));
+  await revealExample(page, page.getByTestId("dictionary-example").filter({ hasText: "Em trai của tôi đang xem ti vi" }));
 });
 
 test("examples use localized English and Chinese display behavior", async ({ page }) => {
   await visitWord(page, "en", studyId);
-  const englishExample = page.getByTestId("tatoeba-example").filter({ hasText: "Everyone must learn on their own in the end." });
+  const englishExample = page.getByTestId("dictionary-example").filter({ hasText: "Everyone must learn on their own in the end." });
   await revealExample(page, englishExample);
   await expect(englishExample.locator('p[lang="en"]')).toContainText("Everyone must learn on their own in the end.");
   await expectNoAttribution(englishExample);

@@ -17,7 +17,7 @@ test("daily word matches the detail example and is shared across locales and vie
   await expect(dailyWord.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
   await link.click();
   await expect(page).toHaveURL(`/dictionary/${id}`);
-  await expect(page.getByTestId("tatoeba-example").first()).toHaveAttribute("data-example-id", exampleId);
+  await expect(page.getByTestId("dictionary-example").first()).toHaveAttribute("data-example-id", exampleId);
 
   const email = `${randomUUID()}@example.com`;
   await page.goto("/signup");

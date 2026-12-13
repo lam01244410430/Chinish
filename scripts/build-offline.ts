@@ -126,7 +126,7 @@ async function buildDictionary() {
   writeManifest(file);
 }
 
-/** Describes the pack that ships in the APK: identity, row counts, sizes and licences. */
+/** Describes the pack that ships in the APK: identity, row counts and sizes. */
 function writeManifest(file: string) {
   const bytes = readFileSync(file);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -143,15 +143,6 @@ function writeManifest(file: string) {
     bytes: statSync(file).size,
     gzipBytes: gzipSync(bytes, { level: 9 }).length,
     rows,
-    wordSources,
-    exampleSources,
-    importLog: createHash("sha256").update(readFileSync("docs/import-log.md")).digest("hex"),
-    licenses: {
-      "CC-CEDICT, CVDICT, English Wiktionary": "CC BY-SA 4.0",
-      "HSK 3.0 (ivankra/hsk30)": "MIT",
-      "Hán Việt (Phong Phan)": "MIT",
-      "Tatoeba": "CC BY 2.0 FR",
-    },
   };
   writeFileSync(path.join(output, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 }
