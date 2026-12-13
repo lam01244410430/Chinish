@@ -12,6 +12,7 @@ const actionLabels = new Map([
   ["exams.official.enable", "examPaperEnabled"],
   ["exams.official.disable", "examPaperDisabled"],
   ["exams.official.upload.prepare", "examAssetPrepared"],
+  ["exams.official.upload.intent", "examAssetPublishAttempt"],
   ["exams.official.upload", "examAssetUploaded"],
   ["exams.official.repair", "examPaperRepaired"],
   ["learning.lesson.update", "lessonAction"],

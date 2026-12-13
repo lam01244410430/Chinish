@@ -156,6 +156,7 @@
     },
     "exams": {
       "makeAvailable": "开放试卷",
+      "repairAssetAudit": "修复试卷文件审计日志",
       "description": "查看自动生成的 HSK 考试记录并管理官方试卷。",
       "official": "官方试卷",
       "version": "HSK 版本",
@@ -232,6 +233,7 @@
       "examPaperDisabled": "已停用官方试卷",
       "examAssetPrepared": "已授权上传官方试卷文件",
       "examAssetUploaded": "已上传官方试卷文件",
+      "examAssetPublishAttempt": "已尝试发布官方试卷文件",
       "examPaper": "官方试卷",
       "lessonAction": "更新课程",
       "lesson": "课程",

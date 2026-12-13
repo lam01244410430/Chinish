@@ -156,6 +156,7 @@
     },
     "exams": {
       "makeAvailable": "Make available",
+      "repairAssetAudit": "Repair asset audit log",
       "description": "Monitor generated HSK exam attempts and manage official papers.",
       "official": "Official papers",
       "version": "HSK version",
@@ -231,6 +232,7 @@
       "examPaperEnabled": "Enabled official paper",
       "examPaperDisabled": "Disabled official paper",
       "examAssetPrepared": "Authorized official asset upload",
+      "examAssetPublishAttempt": "Attempted to publish official asset",
       "examAssetUploaded": "Uploaded official asset",
       "examPaper": "Official paper",
       "lessonAction": "Updated lesson",

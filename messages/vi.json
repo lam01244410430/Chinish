@@ -156,6 +156,7 @@
     },
     "exams": {
       "makeAvailable": "Mở đề cho học viên",
+      "repairAssetAudit": "Khôi phục nhật ký tệp đề thi",
       "description": "Theo dõi lượt thi HSK sinh tự động và quản lý đề thi chính thức.",
       "official": "Đề thi chính thức",
       "version": "Phiên bản HSK",
@@ -232,6 +233,7 @@
       "examPaperDisabled": "Đã tắt đề thi chính thức",
       "examAssetPrepared": "Đã cấp quyền tải tệp đề thi",
       "examAssetUploaded": "Đã tải tệp đề thi lên",
+      "examAssetPublishAttempt": "Đã thử xuất bản tệp đề thi",
       "examPaper": "Đề thi chính thức",
       "lessonAction": "Cập nhật bài học",
       "lesson": "Bài học",

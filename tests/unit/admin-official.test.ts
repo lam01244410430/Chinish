@@ -44,6 +44,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.officialPaperOverride.deleteMany({ where: { paperId: id } });
+  await db.adminAuditLog.deleteMany({ where: { actorId: actor.id } });
   vi.clearAllMocks();
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "test-token");
   vi.stubEnv("OFFICIAL_PAPERS_DIR", undefined);
@@ -119,7 +120,7 @@ describe("official paper administration", () => {
     await expect(startOfficialExam(actor.id, id)).resolves.toHaveProperty("attemptId");
   });
 
-  it("recovers a complete paper when the asset copy succeeded but its database transaction rolled back", async () => {
+  it.each(["prepare retry", "publish retry", "catalog repair"] as const)("recovers a copied asset's audit via %s after database rollback", async (recovery) => {
     await repairOfficialPaperAvailability(id);
     expect(await db.officialPaperOverride.findUnique({ where: { paperId: id } })).toBeNull();
 
@@ -131,10 +132,11 @@ describe("official paper administration", () => {
       return { pathname: target } as never;
     });
     const transaction = db.$transaction.bind(db);
-    const rollback = vi.spyOn(db, "$transaction").mockImplementationOnce((work, options) => transaction(async (tx) => {
+    const rollback = vi.spyOn(db, "$transaction").mockImplementation((work, options) => transaction(async (tx) => {
       if (typeof work !== "function") throw new Error("Expected an interactive transaction");
-      await work(tx);
-      throw new Error("Simulated commit failure after Blob copy");
+      const result = await work(tx);
+      if (vi.mocked(copy).mock.calls.length) throw new Error("Simulated commit failure after Blob copy");
+      return result;
     }, options));
     try {
       await expect(publishOfficialAsset({ ...input, grantId: prepared.grantId })).resolves.toEqual({ error: "uploadFailed" });
@@ -145,11 +147,28 @@ describe("official paper administration", () => {
     const stranded = rows.find((row) => row.id === id)!;
     expect(stranded.assets.every(({ present }) => present)).toBe(true);
     expect(stranded.available).toBe(false);
-    await expect(prepareOfficialAssetUpload(input)).resolves.toEqual({ error: "alreadyPresent" });
+    expect(stranded.needsAuditRepair).toBe(true);
+    const publication = { action: officialActions.upload, targetId: id, actorId: actor.id };
+    expect(await db.adminAuditLog.count({ where: publication })).toBe(0);
     await expect(startOfficialExam(actor.id, id)).rejects.toThrow("Unknown exam");
 
+    if (recovery === "prepare retry") {
+      await expect(prepareOfficialAssetUpload(input)).resolves.toEqual({ error: "alreadyPresent" });
+    } else if (recovery === "publish retry") {
+      await expect(publishOfficialAsset({ ...input, grantId: prepared.grantId })).resolves.toEqual({ error: "alreadyPresent" });
+    } else {
+      await repairOfficialPaperAvailability(id);
+    }
+    const recovered = await db.adminAuditLog.findMany({ where: publication });
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0]?.metadata).toEqual({ file, size: input.size, grantId: prepared.grantId, recovered: true });
+
+    await expect(publishOfficialAsset({ ...input, grantId: prepared.grantId })).resolves.toEqual({ error: "alreadyPresent" });
+    await expect(prepareOfficialAssetUpload(input)).resolves.toEqual({ error: "alreadyPresent" });
     await repairOfficialPaperAvailability(id);
     await repairOfficialPaperAvailability(id);
+    expect(await db.adminAuditLog.count({ where: publication })).toBe(1);
+    expect((await adminOfficialCatalog()).rows.find((row) => row.id === id)?.needsAuditRepair).toBe(false);
     await expect(startOfficialExam(actor.id, id)).resolves.toHaveProperty("attemptId");
     expect(copy).toHaveBeenCalledTimes(1);
     expect(await db.adminAuditLog.count({ where: { actorId: actor.id, action: officialActions.repair, targetId: id } })).toBe(1);

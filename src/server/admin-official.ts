@@ -1,5 +1,7 @@
 import { stat } from "node:fs/promises";
 import { list } from "@vercel/blob";
+import { z } from "zod";
+import { db } from "./db";
 import { blobStorageEnabled, expectedOfficialFiles, officialPaperAvailability, officialFile } from "./official";
 
 export const officialTargetType = "official_paper";
@@ -7,12 +9,18 @@ export const officialActions = {
   enable: "exams.official.enable",
   disable: "exams.official.disable",
   prepare: "exams.official.upload.prepare",
+  intent: "exams.official.upload.intent",
   upload: "exams.official.upload",
   repair: "exams.official.repair",
 } as const;
 
 export const maxOfficialAssetBytes = 100 * 1024 * 1024;
 export const officialUploadLifetime = 15 * 60 * 1000;
+export const officialUploadIntent = z.object({
+  file: z.string().max(20),
+  size: z.number().int().positive().max(maxOfficialAssetBytes),
+  grantId: z.string().max(64),
+});
 
 export async function listOfficialBlobFiles(prefix: string, token?: string) {
   const files = new Set<string>();
@@ -49,8 +57,25 @@ export async function adminOfficialCatalog() {
     officialPaperAvailability(),
     blob ? listOfficialBlobFiles("official/").catch(() => null) : null,
   ]);
+  const pending = new Set<string>();
+  if (blobFiles) {
+    const events = await db.adminAuditLog.findMany({
+      where: { targetType: officialTargetType, action: { in: [officialActions.intent, officialActions.upload] } },
+      select: { action: true, targetId: true, metadata: true },
+    });
+    const published = new Set<string>();
+    for (const event of events) {
+      const parsed = officialUploadIntent.pick({ file: true }).safeParse(event.metadata);
+      if (!parsed.success) continue;
+      const path = `official/${event.targetId}/${parsed.data.file}`;
+      if (event.action === officialActions.upload) published.add(path);
+      else if (blobFiles.has(path)) pending.add(path);
+    }
+    for (const path of published) pending.delete(path);
+  }
   const rows = await Promise.all(papers.map(async (paper) => ({
     ...paper,
+    needsAuditRepair: expectedOfficialFiles(paper.id).some((name) => pending.has(`official/${paper.id}/${name}`)),
     assets: await Promise.all(expectedOfficialFiles(paper.id).map(async (name) => {
       const file = officialFile(paper.id, name)!;
       const present = blob

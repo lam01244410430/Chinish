@@ -50,9 +50,9 @@ export default async function OfficialCatalogPage() {
                       <form action={setOfficialPaperEnabled.bind(null, paper.id, !paper.enabled)}>
                         <Button variant={paper.enabled ? "outline" : "default"} size="sm" type="submit">{t(paper.enabled ? "disablePaper" : "enablePaper")}</Button>
                       </form>
-                      {blob && paper.enabled && !paper.available && present === paper.assets.length && (
+                      {blob && (paper.needsAuditRepair || (paper.enabled && !paper.available && present === paper.assets.length)) && (
                         <form action={repairOfficialPaperAvailability.bind(null, paper.id)}>
-                          <Button size="sm" type="submit">{t("makeAvailable")}</Button>
+                          <Button size="sm" type="submit">{t(paper.enabled && !paper.available && present === paper.assets.length ? "makeAvailable" : "repairAssetAudit")}</Button>
                         </form>
                       )}
                       <span className="text-muted-foreground">{t(paper.available ? "startsAvailable" : "startsUnavailable")}</span>
