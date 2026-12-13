@@ -19,6 +19,8 @@ const actionLabels = {
   "users.role": "accountRole",
   "users.status": "accountStatus",
   "users.signout": "accountSignout",
+  "leaderboard.user.hide": "leaderboard.user.hide",
+  "leaderboard.user.unhide": "leaderboard.user.unhide",
 } as const;
 
 export function AuditTable({ rows }: { rows: Row[] }) {
