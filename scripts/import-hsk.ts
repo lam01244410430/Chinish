@@ -20,7 +20,7 @@ import {
   type CanonicalWordType,
 } from "../src/lib/word-types";
 import { EVIDENCE_RULE_KEYS, classifySenses, hasHanCharacter } from "../src/lib/word-type-evidence";
-import { dictionaryOverrideIndex, lockDictionaryWrites, relationKey, syncDictionaryHskLevels } from "../src/server/dictionary-overrides";
+import { dictionaryOverrideIndex, lockDictionaryWrites, relationKey, syncDictionaryHskLevels, upsertImportedHskTerms } from "../src/server/dictionary-overrides";
 
 const SRC = path.join(__dirname, "..", "data", "sources");
 const HSK_COMMIT = "4ff9e3915ce87baaecd7ebe263085573a4ea3192";
@@ -724,19 +724,13 @@ async function main() {
       });
     }
     const reassigned = terms.filter(({ id }) => overrides.protects("term", id));
-    const upstreamTerms = terms.filter(({ id }) => !overrides.protects("term", id));
-    for (let i = 0; i < upstreamTerms.length; i += BATCH) {
-      await tx.$executeRawUnsafe(
-        `INSERT INTO hsk_term (id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys)
-         SELECT id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys
-         FROM jsonb_to_recordset($1::jsonb) AS x(id text, word_id text, level smallint, level_label text, simplified_raw text, traditional_raw text, pinyin_raw text, pos text, web_no int, variants jsonb, cedict_keys text[])
-         ON CONFLICT (id) DO UPDATE SET word_id = EXCLUDED.word_id, level = EXCLUDED.level, level_label = EXCLUDED.level_label, simplified_raw = EXCLUDED.simplified_raw, traditional_raw = EXCLUDED.traditional_raw, pinyin_raw = EXCLUDED.pinyin_raw, pos = EXCLUDED.pos, web_no = EXCLUDED.web_no, variants = EXCLUDED.variants, cedict_keys = EXCLUDED.cedict_keys`,
-        JSON.stringify(upstreamTerms.slice(i, i + BATCH)),
-      );
+    const protectedTermIds = reassigned.map(({ id }) => id);
+    for (let i = 0; i < terms.length; i += BATCH) {
+      await upsertImportedHskTerms(tx, terms.slice(i, i + BATCH), protectedTermIds);
     }
     if (reassigned.length) {
       const current = await tx.hskTerm.findMany({
-        where: { id: { in: reassigned.map(({ id }) => id) } },
+        where: { id: { in: protectedTermIds } },
         select: { wordId: true },
       });
       await syncDictionaryHskLevels(tx, [...new Set([

@@ -36,3 +36,18 @@ export async function syncDictionaryHskLevels(tx: Prisma.TransactionClient, word
     WHERE w.id = ANY(${wordIds}::text[])
   `;
 }
+
+type ImportedHskTerm = Record<string, unknown> & { id: string; word_id: string };
+
+export async function upsertImportedHskTerms(tx: Prisma.TransactionClient, terms: ImportedHskTerm[], protectedIds: string[]) {
+  await tx.$executeRaw`
+    INSERT INTO hsk_term (id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys)
+    SELECT id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys
+    FROM jsonb_to_recordset(${JSON.stringify(terms)}::jsonb) AS x(id text, word_id text, level smallint, level_label text, simplified_raw text, traditional_raw text, pinyin_raw text, pos text, web_no int, variants jsonb, cedict_keys text[])
+    ON CONFLICT (id) DO UPDATE SET
+      word_id = CASE WHEN hsk_term.id = ANY(${protectedIds}::text[]) THEN hsk_term.word_id ELSE EXCLUDED.word_id END,
+      level = EXCLUDED.level, level_label = EXCLUDED.level_label, simplified_raw = EXCLUDED.simplified_raw,
+      traditional_raw = EXCLUDED.traditional_raw, pinyin_raw = EXCLUDED.pinyin_raw, pos = EXCLUDED.pos,
+      web_no = EXCLUDED.web_no, variants = EXCLUDED.variants, cedict_keys = EXCLUDED.cedict_keys
+  `;
+}

@@ -11,6 +11,7 @@ import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
 import { wordCharacters } from "@/lib/dictionary";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
+import { syncDictionaryHskLevels, upsertImportedHskTerms } from "@/server/dictionary-overrides";
 
 const email = `test-${Date.now()}@example.com`;
 let userId = "";
@@ -24,6 +25,26 @@ afterAll(async () => {
 });
 
 describe("import", () => {
+  it("refreshes upstream HSK term fields without undoing an editorial assignment", async () => {
+    const rollback = new Error("rollback HSK import fixture");
+    await expect(db.$transaction(async (tx) => {
+      const term = await tx.hskTerm.findFirstOrThrow({ where: { level: 1 } });
+      const target = await tx.word.findFirstOrThrow({ where: { hskTerms: { none: {} }, id: { not: term.wordId } } });
+      await tx.hskTerm.update({ where: { id: term.id }, data: { wordId: target.id } });
+      await upsertImportedHskTerms(tx, [{
+        id: term.id, word_id: term.wordId, level: 2, level_label: "2",
+        simplified_raw: "你", traditional_raw: "你", pinyin_raw: "ni3",
+        pos: "pronoun", web_no: 999, variants: ["妳"], cedict_keys: [],
+      }], [term.id]);
+      await syncDictionaryHskLevels(tx, [term.wordId, target.id]);
+      expect(await tx.hskTerm.findUnique({ where: { id: term.id } })).toMatchObject({
+        wordId: target.id, level: 2, simplifiedRaw: "你", pinyinRaw: "ni3", variants: ["妳"],
+      });
+      expect(await tx.word.findUnique({ where: { id: target.id } })).toMatchObject({ hskLevel: 2 });
+      throw rollback;
+    })).rejects.toBe(rollback);
+  });
+
   it("has the source row count for every HSK level", async () => {
     const rows = await db.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
     expect(Object.fromEntries(rows.map((r) => [r.levelLabel, r._count]))).toEqual({
