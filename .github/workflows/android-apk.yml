@@ -113,6 +113,12 @@ jobs:
             pnpm db:wiktionary
             pnpm data:offline
           fi
+          if [[ "$PUBLISH_RELEASE" == true ]] && ! jq -e '
+            (.rows.word | numbers) > 1000 and (.rows.curatedSense | numbers) > 0
+          ' mobile/www/generated/manifest.json > /dev/null; then
+            echo "::error::Publishing requires an offline pack with more than 1000 words and curated dictionary senses."
+            exit 1
+          fi
       - run: npm ci
       - run: npm run sync
       - name: Test and build release APK
@@ -210,6 +216,12 @@ jobs:
           unzip -p "$apk" assets/public/generated/manifest.json > packaged-manifest.json
           if ! cmp -s packaged-manifest.json manifest.json; then
             echo "::error::The offline pack manifest does not match the one in the APK."
+            exit 1
+          fi
+          if ! jq -e '
+            (.rows.word | numbers) > 1000 and (.rows.curatedSense | numbers) > 0
+          ' manifest.json > /dev/null; then
+            echo "::error::Publishing requires an offline pack with more than 1000 words and curated dictionary senses."
             exit 1
           fi
           jq -n --argjson versionCode "$version_code" --arg versionName "$version_name" \
