@@ -270,6 +270,8 @@
       "reopen": "Return to pending",
       "approvalBlocked": "Approve the parent contribution before approving this reply.",
       "approvalSkipped": "Approval skips {count, plural, one {# selected reply whose parent is not approved.} other {# selected replies whose parents are not approved.}}",
+      "restoreBlocked": "Restore the parent contribution before restoring this reply on its own.",
+      "restoreSkipped": "Restoration skips {count, plural, one {# selected reply whose parent is not visible or selected for restoration.} other {# selected replies whose parents are not visible or selected for restoration.}}",
       "updated": "{count, plural, one {Updated # contribution.} other {Updated # contributions.}}",
       "selectPage": "Select this page",
       "selected": "{count, number} selected",

@@ -270,6 +270,8 @@
       "reopen": "Chuyển về chờ duyệt",
       "approvalBlocked": "Hãy duyệt đóng góp gốc trước khi duyệt phản hồi này.",
       "approvalSkipped": "Khi duyệt, bỏ qua {count, number} phản hồi đã chọn vì đóng góp gốc chưa được duyệt.",
+      "restoreBlocked": "Hãy khôi phục đóng góp gốc trước khi khôi phục riêng phản hồi này.",
+      "restoreSkipped": "Khi khôi phục, bỏ qua {count, number} phản hồi đã chọn vì đóng góp gốc không hiển thị và chưa được chọn để khôi phục.",
       "updated": "Đã cập nhật {count, number} đóng góp.",
       "selectPage": "Chọn cả trang",
       "selected": "Đã chọn {count, number}",

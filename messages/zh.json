@@ -270,6 +270,8 @@
       "reopen": "退回待审核",
       "approvalBlocked": "请先通过原贡献，再审核通过此回复。",
       "approvalSkipped": "批量通过时将跳过 {count, number} 条已选回复，因为其原贡献未获通过。",
+      "restoreBlocked": "请先恢复原贡献，再单独恢复此回复。",
+      "restoreSkipped": "批量恢复时将跳过 {count, number} 条已选回复，因为其原贡献不可见且未选中恢复。",
       "updated": "已更新 {count, number} 条投稿。",
       "selectPage": "选择本页",
       "selected": "已选择 {count, number} 条",
