@@ -189,6 +189,7 @@ test("scrub reverses and motion off clears the animation while chapter jumping s
   expect(boss!.y + boss!.height).toBeLessThan(nextBanner!.y);
   const picker = page.getByRole("combobox", { name: "Tới chương" });
   await picker.selectOption("10");
+  await page.getByRole("button", { name: "Đi", exact: true }).click();
   await expect(picker).toHaveValue("");
   const lastChapter = page.getByRole("region", { name: "Chương 10", exact: true });
   await expect(lastChapter).toBeFocused();

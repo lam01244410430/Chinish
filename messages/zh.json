@@ -124,6 +124,7 @@
     "scrollHint": "向下滚动继续",
     "jumpToChapter": "跳转到单元",
     "chooseChapter": "选择单元",
+    "goToChapter": "前往",
     "nextLesson": "下一课",
     "hskLevels": "HSK 等级",
     "hskLevel": "HSK {level}",

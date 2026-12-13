@@ -124,6 +124,7 @@
     "scrollHint": "Scroll to continue",
     "jumpToChapter": "Jump to unit",
     "chooseChapter": "Choose a unit",
+    "goToChapter": "Go",
     "nextLesson": "Next lesson",
     "hskLevels": "HSK levels",
     "hskLevel": "HSK {level}",

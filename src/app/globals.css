@@ -394,13 +394,21 @@ body:has(main > .learn-map) > footer { display: none; }
 .learn-world-note[data-structure] { border: 1px dashed #94a3b8; }
 
 .learn-map-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 16px 2px; }
-.learn-chapter-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-weight: 700; }
+.learn-chapter-form, .learn-chapter-picker {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-weight: 700;
+}
 .learn-chapter-select { position: relative; }
 .learn-chapter-select select {
   appearance: none; min-width: 44px; min-height: 44px; padding: 8px 40px 8px 12px; cursor: pointer;
   border: 1px solid var(--color-muted); border-radius: 10px; background: var(--color-paper); color: var(--color-ink);
 }
 .learn-chapter-select svg { position: absolute; inset-inline-end: 12px; top: 50%; translate: 0 -50%; pointer-events: none; }
+.learn-chapter-form button {
+  min-width: 44px; min-height: 44px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid var(--color-brand-dark); border-radius: 10px; color: var(--color-brand-dark);
+  background: var(--color-paper);
+}
+.learn-chapter-form button:disabled { cursor: default; color: var(--color-muted); border-color: var(--color-line); }
 
 .learn-chapter { position: relative; padding: 14px 0 10px; scroll-margin-top: 130px; }
 .learn-chapter-inner { position: relative; }

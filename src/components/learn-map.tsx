@@ -22,6 +22,7 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
   const [motionOff, setMotionOff] = useState(motionPreference);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [selectedChapter, setSelectedChapter] = useState("");
   const root = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -111,16 +112,24 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
       {tabs}
       {chapterNumbers.length > 1 && (
         <div className="learn-map-controls">
-          <label className="learn-chapter-picker">
-            <span>{t("jumpToChapter")}</span>
-            <span className="learn-chapter-select">
-              <select value="" onChange={(event) => goToChapter(Number(event.target.value))}>
-                <option value="" disabled>{t("chooseChapter")}</option>
-                {chapterNumbers.map((chapter) => <option key={chapter} value={chapter}>{t("unit", { n: chapter })}</option>)}
-              </select>
-              <ChevronDown size={16} aria-hidden />
-            </span>
-          </label>
+          <form className="learn-chapter-form" onSubmit={(event) => {
+            event.preventDefault();
+            if (!selectedChapter) return;
+            goToChapter(Number(selectedChapter));
+            setSelectedChapter("");
+          }}>
+            <label className="learn-chapter-picker">
+              <span>{t("jumpToChapter")}</span>
+              <span className="learn-chapter-select">
+                <select value={selectedChapter} onChange={(event) => setSelectedChapter(event.target.value)}>
+                  <option value="" disabled>{t("chooseChapter")}</option>
+                  {chapterNumbers.map((chapter) => <option key={chapter} value={chapter}>{t("unit", { n: chapter })}</option>)}
+                </select>
+                <ChevronDown size={16} aria-hidden />
+              </span>
+            </label>
+            <button type="submit" disabled={!selectedChapter}>{t("goToChapter")}</button>
+          </form>
           <span className="learn-scroll-hint" data-testid="learn-scroll-hint" aria-hidden>
             {t("scrollHint")} <ArrowDown size={15} />
           </span>
