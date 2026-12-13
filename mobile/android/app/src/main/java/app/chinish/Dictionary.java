@@ -177,8 +177,12 @@ final class Dictionary {
                 examples.put(example);
             }
         }
-        JSONArray antonyms = rows("SELECT " + COLUMNS + " FROM antonym JOIN word ON word.id=antonym.related"
-            + " WHERE antonym.word=? ORDER BY simplified, id", new String[]{id});
+        JSONArray antonyms = new JSONArray();
+        if (DatabaseUtils.longForQuery(database(),
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='antonym'", null) > 0) {
+            antonyms = rows("SELECT " + COLUMNS + " FROM antonym JOIN word ON word.id=antonym.related"
+                + " WHERE antonym.word=? ORDER BY simplified, id", new String[]{id});
+        }
         return word.put("examples", examples).put("antonyms", antonyms);
     }
 
