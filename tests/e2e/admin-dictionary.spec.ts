@@ -24,6 +24,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await db.lessonAttempt.deleteMany({ where: { userId: adminId } });
+  await db.lessonProgress.deleteMany({ where: { userId: adminId } });
   const createdWords = await db.adminAuditLog.findMany({
     where: { actorId: adminId, action: "dictionary.word.create" }, select: { targetId: true },
   });
@@ -185,10 +186,17 @@ test("admin edits, assigns, validates, audits, and deletes dictionary records", 
   } });
   await wordForm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(wordForm.getByRole("alert")).toContainText("unfinished lessons");
-  await db.lessonAttempt.update({ where: { id: attempt.id }, data: { completedAt: new Date() } });
+  const later = new Date(attempt.startedAt.getTime() + 1_000);
+  await db.lessonAttempt.create({ data: {
+    userId: adminId, lessonId: lesson.id, total: 1, correct: 1, score: 1, passed: true,
+    exercises: { exercises: [], keys: [] }, startedAt: later, completedAt: later,
+  } });
   await wordForm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page).toHaveURL("/admin/dictionary");
   expect(await db.word.findUnique({ where: { id: wordId } })).toBeNull();
+  const staleSubmit = await page.request.post(`/api/lessons/${lesson.id}/submit`, { data: { attemptId: attempt.id } });
+  expect(staleSubmit.ok()).toBe(true);
+  expect(await staleSubmit.json()).toMatchObject({ passed: false, total: 1 });
   expect(await db.dictionaryOverride.findUnique({ where: { entity_key: { entity: "word", key: wordId } } })).toMatchObject({ deleted: true });
   const audits = await db.adminAuditLog.findMany({ where: { actorId: adminId } });
   expect(audits.map(({ action }) => action)).toEqual(expect.arrayContaining([

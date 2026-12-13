@@ -58,8 +58,14 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
             tx.wordContribution.count({ where: { wordId } }),
             tx.$queryRaw<{ in_use: boolean }[]>`
               SELECT EXISTS (
-                SELECT 1 FROM lesson_attempt
-                WHERE completed_at IS NULL AND exercises @> ${JSON.stringify({ keys: [{ wordIds: [wordId] }] })}::jsonb
+                SELECT 1 FROM lesson_attempt AS pending
+                WHERE pending.completed_at IS NULL
+                  AND pending.exercises @> ${JSON.stringify({ keys: [{ wordIds: [wordId] }] })}::jsonb
+                  AND NOT EXISTS (
+                    SELECT 1 FROM lesson_attempt AS later
+                    WHERE later.user_id = pending.user_id AND later.lesson_id = pending.lesson_id
+                      AND later.started_at > pending.started_at AND later.completed_at IS NOT NULL AND later.passed
+                  )
               ) AS in_use
             `,
           ]);
