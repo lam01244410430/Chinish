@@ -78,7 +78,7 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
     ["HSK 7–9", 7, "Bãi xương", "Trùm cuối — Địa ngục", 113, 564, "Tháp bậc thầy"],
   ] as const) {
     await page.getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/learn\?level=${level}$`));
+    await expect(page).toHaveURL(new RegExp(`/learn\\?level=${level}$`));
     await expect(page.getByRole("heading", { name: scenarioTitle, exact: true })).toBeVisible();
     await expect(page.getByText("Hoàn thành cấp trước để mở bài đầu tiên của cấp này.", { exact: true })).toBeVisible();
     await expect(page.locator(".learn-chapter-picker")).toBeVisible();
@@ -225,7 +225,7 @@ test("390px shows a compact map without overflow or panda", async ({ page }) => 
   await expect(page.getByTestId("learn-panda")).toBeHidden();
   await expect(page.locator(".learn-node-place").first()).toBeHidden();
   await expect(page.locator(".learn-node-label").first()).toBeVisible();
-  const dot = page.getByRole("button", { name: "Tới Chương 1" });
+  const dot = page.getByRole("button", { name: "Tới Chương 1", exact: true });
   await expect(dot).toHaveCSS("width", "44px");
   await expect(dot).toHaveCSS("height", "44px");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
