@@ -61,7 +61,7 @@ Use stable domain-prefixed action identifiers and stable target IDs. Do not log 
 |---|---|
 | Foundation | Overview, workspace shell, Settings placeholder, auth guards, audit sink/viewer, and Paid placeholder. Paid is not an entitlement surface; no plans or checkout. |
 | Accounts & community | `users`, `community`: roles/status and moderation. Preserve the legacy moderator fallback and record mutations. |
-| Dictionary & imports | `dictionary`, `imports`: words, senses, examples, relations, provenance, import runs; coordinate HSK term changes and offline pack outputs. |
+| Dictionary & imports | `dictionary`, `imports`: words, senses, examples, relations, provenance, import runs; see [Dictionary administration](admin-dictionary.md) for HSK assignment and import protection. |
 | Learning, games & review | `learning`, `games`: HSK units, lessons, exercise types, SRS; do not treat offline app activity as web activity. |
 | Exams & official assets | `exams`: attempts, catalog/manifests and private Blob assets; do not expose protected answer keys. |
 | Android/release operations | `android`: APK/OTA and pack inventory/publishing; device-local records have no admin API. |

@@ -1,0 +1,38 @@
+import type { Prisma } from "@prisma/client";
+
+export type DictionaryEntity = "word" | "sense" | "example" | "relation" | "term";
+
+export function relationKey(wordId: string, kind: string, relatedWordId: string) {
+  return JSON.stringify([wordId, kind, relatedWordId]);
+}
+
+export async function lockDictionaryWrites(tx: Prisma.TransactionClient) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(781242110)`;
+}
+
+export function setDictionaryOverride(tx: Prisma.TransactionClient, entity: DictionaryEntity, key: string, deleted = false) {
+  return tx.dictionaryOverride.upsert({
+    where: { entity_key: { entity, key } },
+    create: { entity, key, deleted },
+    update: { deleted },
+  });
+}
+
+export function dictionaryOverrideIndex(rows: { entity: string; key: string; deleted: boolean }[]) {
+  const index = new Map(rows.map(({ entity, key, deleted }) => [JSON.stringify([entity, key]), deleted]));
+  return {
+    protects: (entity: DictionaryEntity, key: string) => index.has(JSON.stringify([entity, key])),
+    deleted: (entity: DictionaryEntity, key: string) => index.get(JSON.stringify([entity, key])) === true,
+  };
+}
+
+export async function syncDictionaryHskLevels(tx: Prisma.TransactionClient, wordIds: string[]) {
+  if (!wordIds.length) return;
+  await tx.$executeRaw`
+    UPDATE word AS w
+    SET hsk_level = (
+      SELECT min(t.level) FROM hsk_term AS t WHERE t.word_id = w.id
+    )
+    WHERE w.id = ANY(${wordIds}::text[])
+  `;
+}

@@ -71,7 +71,7 @@ test("an admin sees real overview data, navigation, audit filters, and the deskt
   await page.getByRole("button", { name: "Toggle sidebar" }).click();
   await nav.getByRole("link", { name: "Dictionary", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dictionary", exact: true })).toBeVisible();
-  await expect(page.getByText("This module is being built")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Dictionary entries" })).toBeVisible();
   await nav.getByRole("link", { name: "Audit log", exact: true }).click();
   await page.getByLabel("Actor", { exact: true }).fill(adminEmail);
   await page.getByLabel("Action", { exact: true }).fill("community.moderate");
