@@ -485,10 +485,10 @@ describe("path and lessons", () => {
   it("shows a fresh user only lesson 1 unlocked", async () => {
     const path = await getPath(userId);
     const lessons = path.levels.flatMap((l) => l.units.flatMap((u) => u.lessons));
-    expect(lessons.length).toBe(127);
+    expect(lessons.length).toBe(1110);
     expect(lessons.filter((l) => l.status === "unlocked").map((l) => l.id)).toEqual([first]);
     expect(lessons.filter((l) => l.status === "completed")).toEqual([]);
-    expect(path.levels.map((l) => l.playable)).toEqual([true, true, false, false, false, false, false]);
+    expect(path.levels.map((l) => l.playable)).toEqual([true, true, true, true, true, true, true]);
   });
   it("interleaves words from earlier lessons into later lessons", async () => {
     await db.lessonProgress.create({ data: { userId, lessonId: first, status: "completed", bestScore: 1, attempts: 1 } });
