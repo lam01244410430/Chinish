@@ -94,7 +94,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
             {resume?.state === "resume" && <span className={styles.utilityDesc} data-testid="home-learn-progress">
               {t("continueLearningProgress", { answered: resume.answered, total: resume.total, percent: resume.percent })}
             </span>}
-            {learnAction && <span className={styles.utilityDesc}>{learnAction}</span>}
+            {learnAction && <span className={`${styles.utilityDesc} ${resume?.state === "guest" ? styles.signInAction : ""}`}>{learnAction}</span>}
           </Link>
           <div className={styles.utilityStack} data-testid="home-utility-stack">
             <Link href="/review" className={styles.utilityCard}>
