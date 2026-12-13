@@ -8,6 +8,14 @@ import { Badge } from "./ui/badge";
 
 type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
 
+const actionLabels = {
+  "community.moderate": "moderationAction",
+  "learning.lesson.update": "lessonAction",
+  "users.role": "accountRole",
+  "users.status": "accountStatus",
+  "users.signout": "accountSignout",
+} as const;
+
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
   const tDecision = useTranslations("moderation.decisions");
@@ -26,8 +34,8 @@ export function AuditTable({ rows }: { rows: Row[] }) {
       cell: ({ row }) => {
         const { action, moderationDecision } = row.original;
         const key = `dictionaryActions.${action.replaceAll(".", "_")}`;
-        const label = action === "community.moderate" ? t("moderationAction")
-          : action === "learning.lesson.update" ? t("lessonAction") : t.has(key) ? t(key) : action;
+        const label = Object.hasOwn(actionLabels, action) ? t(actionLabels[action as keyof typeof actionLabels])
+          : t.has(key) ? t(key) : action;
         return (
           <span className="inline-flex flex-wrap gap-2">
             <Badge variant="secondary">{label}</Badge>
@@ -42,7 +50,8 @@ export function AuditTable({ rows }: { rows: Row[] }) {
         const { targetType, targetId } = row.original;
         const key = `dictionaryTargets.${targetType}`;
         const label = targetType === "contribution" ? t("contribution")
-          : targetType === "lesson" ? t("lesson") : t.has(key) ? t(key) : targetType;
+          : targetType === "lesson" ? t("lesson")
+            : targetType === "user" ? t("user") : t.has(key) ? t(key) : targetType;
         return (
           <span className="inline-flex gap-2">
             <span>{label}</span>

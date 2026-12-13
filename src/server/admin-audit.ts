@@ -3,11 +3,12 @@ import { z } from "zod";
 import { db } from "./db";
 
 export type AdminAuditEvent = {
-  actorId: string;
+  actorId: string | null;
   action: string;
   targetType: string;
   targetId: string;
   metadata?: Prisma.InputJsonValue;
+  createdAt?: Date;
 };
 
 export function logAdminAction(event: AdminAuditEvent, client: Pick<Prisma.TransactionClient, "adminAuditLog"> = db) {
@@ -28,11 +29,15 @@ const PAGE_SIZE = 25;
 function moderationDecision(action: string, metadata: Prisma.JsonValue) {
   if (action !== "community.moderate" || !metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
   const decision = metadata.decision;
-  return decision === "APPROVED" || decision === "REJECTED" || decision === "HIDDEN" ? decision : null;
+  return decision === "APPROVED" || decision === "REJECTED" || decision === "HIDDEN" || decision === "PENDING" ? decision : null;
+}
+
+export function escapeLike(text: string) {
+  return text.replace(/[\\%_]/g, "\\$&");
 }
 
 export async function listAdminAudit({ actor, action, from, to, page }: AuditFilters) {
-  const actorText = actor.replace(/[\\%_]/g, "\\$&");
+  const actorText = escapeLike(actor);
   const end = to ? new Date(to) : undefined;
   if (end) end.setUTCDate(end.getUTCDate() + 1);
   const where: Prisma.AdminAuditLogWhereInput = {

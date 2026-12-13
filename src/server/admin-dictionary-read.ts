@@ -5,17 +5,17 @@ import { normalizeWordPos } from "@/lib/pos";
 import { foldText, pinyinPlain } from "@/lib/pinyin";
 import readingData from "@/data/hanviet.json";
 import treeData from "@/data/hanzi-tree.json";
+import { escapeLike } from "./admin-audit";
 import { db } from "./db";
 
 const PAGE_SIZE = 25;
-const safeSubstring = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dictionaryFilters>) {
-  const raw = safeSubstring(q);
-  const folded = safeSubstring(foldText(q));
+  const raw = escapeLike(q);
+  const folded = escapeLike(foldText(q));
   const plain = pinyinPlain(q);
   const matches = { contains: raw, mode: "insensitive" } as const;
-  const numbered = safeSubstring(q.replace(/([a-zü:][1-5])\s*(?=[a-zü])/gi, "$1 "));
+  const numbered = escapeLike(q.replace(/([a-zü:][1-5])\s*(?=[a-zü])/gi, "$1 "));
   const posRows = await db.$queryRaw<{ pos: string }[]>`
     SELECT DISTINCT unnest(pos) AS pos FROM word
   `;

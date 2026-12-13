@@ -573,11 +573,13 @@ test("reactions persist and approved replies stay within a visible root thread",
     await expect(pendingReplyCard).toContainText(rootBody);
     await pendingReplyCard.scrollIntoViewIfNeeded();
     await moderator.screenshot({ path: testInfo.outputPath("moderation-pending-reply-1440x900.png") });
-    await moderator.goto(`/moderation/contributions?status=approved`);
-    await moderator.locator("article").filter({ has: moderator.getByText(rootBody, { exact: true }) }).getByRole("button", { name: "Ẩn", exact: true }).click();
-    await moderator.goto("/moderation/contributions");
-    const conflictCard = moderator.locator("article", { hasText: `Conflict reply ${stamp}` });
-    await conflictCard.getByRole("button", { name: "Duyệt", exact: true }).click();
+    const hideTab = await moderator.context().newPage();
+    await hideTab.goto(`/moderation/contributions?status=approved`);
+    const approvedRoot = hideTab.locator("article").filter({ has: hideTab.getByText(rootBody, { exact: true }) });
+    await approvedRoot.getByRole("button", { name: "Ẩn", exact: true }).click();
+    await expect(approvedRoot).toHaveCount(0);
+    await hideTab.close();
+    await pendingReplyCard.getByRole("button", { name: "Duyệt", exact: true }).click();
     await expect(moderator.locator('p[role="alert"]')).toContainText("Mục này đã được duyệt");
     expect((await apiCall(voter, "GET", `/api/words/${wordId}/contributions?parentId=${root.id}`)).status).toBe(404);
     expect((await apiCall(author, "POST", `/api/words/${wordId}/contributions`, { requestId: crypto.randomUUID(), kind: "COMMENT", body: "Hidden", parentId: root.id })).status).toBe(404);

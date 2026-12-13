@@ -240,6 +240,7 @@ model User {
   passwordHash          String?                    @map("password_hash")
   role                  UserRole                   @default(USER)
   status                AccountStatus              @default(ACTIVE)
+  sessionVersion        Int                        @default(0) @map("session_version")
   motionOff             Boolean                    @default(false) @map("motion_off")
   motionPreferenceSet   Boolean                    @default(false) @map("motion_preference_set")
   createdAt             DateTime                   @default(now()) @map("created_at")
@@ -272,6 +273,7 @@ model AdminAuditLog {
   @@index([createdAt, id])
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+  @@index([targetType, targetId, createdAt])
   @@map("admin_audit_log")
 }
 
