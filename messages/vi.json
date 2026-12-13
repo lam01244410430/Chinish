@@ -1,4 +1,95 @@
 {
+  "admin": {
+    "workspace": "Khu vực quản trị",
+    "brand": "Chinish",
+    "navigation": "Điều hướng quản trị",
+    "mobileNavigation": "Chọn một mục trong khu vực quản trị.",
+    "toggleSidebar": "Bật/tắt thanh bên",
+    "close": "Đóng",
+    "breadcrumb": "Đường dẫn điều hướng",
+    "language": "Ngôn ngữ",
+    "lightTheme": "Dùng giao diện sáng",
+    "darkTheme": "Dùng giao diện tối",
+    "accountMenu": "Menu tài khoản",
+    "backToSite": "Về Chinish",
+    "profile": "Hồ sơ",
+    "signOut": "Đăng xuất",
+    "soon": "Sắp ra mắt",
+    "sections": {
+      "content": "Nội dung và học tập",
+      "operations": "Vận hành",
+      "system": "Hệ thống"
+    },
+    "modules": {
+      "overview": "Tổng quan",
+      "users": "Người dùng và quyền",
+      "community": "Cộng đồng và kiểm duyệt",
+      "dictionary": "Từ điển",
+      "imports": "Nhập dữ liệu",
+      "learning": "Lộ trình và bài học",
+      "games": "Trò chơi và SRS",
+      "exams": "Thi thử và đề chính thức",
+      "android": "Bản phát hành Android",
+      "leaderboard": "Bảng xếp hạng",
+      "audit": "Nhật ký quản trị",
+      "settings": "Cài đặt",
+      "paid": "Mua / Paid"
+    },
+    "overview": {
+      "live": "Dữ liệu hiện tại",
+      "description": "Theo dõi tài khoản, hoạt động học tập và nội dung trên Chinish.",
+      "users": "Tài khoản người dùng",
+      "lessons": "Lượt học đã hoàn thành",
+      "reviews": "Lượt ôn đã ghi nhận",
+      "exams": "Lượt thi thử",
+      "contributions": "Đóng góp chờ duyệt",
+      "words": "Mục từ",
+      "senses": "Nghĩa của từ",
+      "examples": "Câu ví dụ",
+      "terms": "Từ vựng HSK",
+      "signups": "Tài khoản mới",
+      "signupsDescription": "Số lượt đăng ký theo ngày trong 14 ngày gần nhất (UTC).",
+      "dictionary": "Dữ liệu từ điển",
+      "dictionaryDescription": "Số lượng trong cơ sở dữ liệu hiện tại."
+    },
+    "denied": {
+      "title": "Không có quyền truy cập",
+      "description": "Tài khoản của bạn không có quyền truy cập mục quản trị này."
+    },
+    "placeholder": {
+      "title": "Mục này đang được phát triển",
+      "description": "Các công cụ quản lý của mục này chưa khả dụng."
+    },
+    "paid": {
+      "title": "Chưa hỗ trợ thanh toán",
+      "description": "Chinish hiện chưa cung cấp gói trả phí hoặc chức năng thanh toán."
+    },
+    "audit": {
+      "description": "Xem các thay đổi quản trị đã ghi nhận. Ngày và giờ tính theo UTC.",
+      "table": "Thao tác quản trị",
+      "actor": "Người thao tác",
+      "action": "Thao tác",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "timestamp": "Thời điểm (UTC)",
+      "target": "Đối tượng",
+      "empty": "Không có thao tác phù hợp.",
+      "unknownActor": "Tài khoản đã xóa hoặc không khả dụng",
+      "filter": "Áp dụng bộ lọc",
+      "clear": "Xóa bộ lọc",
+      "invalid": "Kiểm tra bộ lọc và đảm bảo ngày kết thúc không trước ngày bắt đầu.",
+      "pagination": "Trang nhật ký quản trị",
+      "previous": "Trang trước",
+      "next": "Trang sau",
+      "moderationAction": "Kiểm duyệt đóng góp",
+      "contribution": "Đóng góp"
+    },
+    "localeNames": {
+      "vi": "Tiếng Việt",
+      "en": "English",
+      "zh": "中文"
+    }
+  },
   "nav": {
     "dictionary": "Từ điển",
     "learn": "Học",
@@ -413,6 +504,20 @@
     "status_hidden": "Đã ẩn"
   },
   "moderation": {
+    "emptyQueue": "Không có đóng góp trong hàng đợi này.",
+    "vietnamese": "Tiếng Việt",
+    "english": "Tiếng Anh",
+    "error": "Không thể cập nhật đóng góp.",
+    "kinds": {
+      "COMMENT": "Bình luận",
+      "MEANING": "Nghĩa",
+      "EXAMPLE": "Ví dụ"
+    },
+    "decisions": {
+      "APPROVED": "Đã duyệt",
+      "REJECTED": "Đã từ chối",
+      "HIDDEN": "Đã ẩn"
+    },
     "title": "Duyệt đóng góp",
     "pending": "Đang chờ",
     "approved": "Đã duyệt",

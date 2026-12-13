@@ -1,4 +1,95 @@
 {
+  "admin": {
+    "workspace": "Admin workspace",
+    "brand": "Chinish",
+    "navigation": "Admin navigation",
+    "mobileNavigation": "Open a section of the admin workspace.",
+    "toggleSidebar": "Toggle sidebar",
+    "close": "Close",
+    "breadcrumb": "Breadcrumb",
+    "language": "Language",
+    "lightTheme": "Use light theme",
+    "darkTheme": "Use dark theme",
+    "accountMenu": "Account menu",
+    "backToSite": "Back to Chinish",
+    "profile": "Profile",
+    "signOut": "Log out",
+    "soon": "Coming soon",
+    "sections": {
+      "content": "Content & learning",
+      "operations": "Operations",
+      "system": "System"
+    },
+    "modules": {
+      "overview": "Overview",
+      "users": "Users & roles",
+      "community": "Community & moderation",
+      "dictionary": "Dictionary",
+      "imports": "Imports",
+      "learning": "Learning path & lessons",
+      "games": "Games & SRS",
+      "exams": "Exams & official papers",
+      "android": "Android releases",
+      "leaderboard": "Leaderboard",
+      "audit": "Audit log",
+      "settings": "Settings",
+      "paid": "Paid"
+    },
+    "overview": {
+      "live": "Live database",
+      "description": "Track accounts, learning activity, and content across Chinish.",
+      "users": "User accounts",
+      "lessons": "Completed lesson attempts",
+      "reviews": "Reviews recorded",
+      "exams": "Exam attempts",
+      "contributions": "Pending contributions",
+      "words": "Dictionary entries",
+      "senses": "Word senses",
+      "examples": "Example sentences",
+      "terms": "HSK terms",
+      "signups": "New accounts",
+      "signupsDescription": "Daily signups over the last 14 calendar days (UTC).",
+      "dictionary": "Dictionary coverage",
+      "dictionaryDescription": "Counts from the current database."
+    },
+    "denied": {
+      "title": "Access denied",
+      "description": "Your account does not have access to this admin section."
+    },
+    "placeholder": {
+      "title": "This module is being built",
+      "description": "Management tools for this section are not available yet."
+    },
+    "paid": {
+      "title": "Payments are not available yet",
+      "description": "Chinish is not offering paid plans or checkout at this time."
+    },
+    "audit": {
+      "description": "Review recorded administrative changes. Dates and times are in UTC.",
+      "table": "Administrative actions",
+      "actor": "Actor",
+      "action": "Action",
+      "from": "From date",
+      "to": "To date",
+      "timestamp": "Time (UTC)",
+      "target": "Target",
+      "empty": "No matching actions.",
+      "unknownActor": "Deleted or unavailable account",
+      "filter": "Apply filters",
+      "clear": "Clear filters",
+      "invalid": "Check the filters and make sure the end date is not before the start date.",
+      "pagination": "Audit log pages",
+      "previous": "Previous",
+      "next": "Next",
+      "moderationAction": "Moderated contribution",
+      "contribution": "Contribution"
+    },
+    "localeNames": {
+      "vi": "Tiếng Việt",
+      "en": "English",
+      "zh": "中文"
+    }
+  },
   "nav": {
     "dictionary": "Dictionary",
     "learn": "Learn",
@@ -413,6 +504,20 @@
     "status_hidden": "Hidden"
   },
   "moderation": {
+    "emptyQueue": "No contributions in this queue.",
+    "vietnamese": "Vietnamese",
+    "english": "English",
+    "error": "Could not update the contribution.",
+    "kinds": {
+      "COMMENT": "Comment",
+      "MEANING": "Meaning",
+      "EXAMPLE": "Example"
+    },
+    "decisions": {
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "HIDDEN": "Hidden"
+    },
     "title": "Review contributions",
     "pending": "Pending",
     "approved": "Approved",

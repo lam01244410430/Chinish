@@ -209,6 +209,17 @@ model ImportRun {
   @@map("import_run")
 }
 
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 model User {
   id                    String                     @id @default(cuid())
   email                 String                     @unique
@@ -218,6 +229,8 @@ model User {
   image                 String?
   locale                String                     @default("vi")
   passwordHash          String?                    @map("password_hash")
+  role                  UserRole                   @default(USER)
+  status                AccountStatus              @default(ACTIVE)
   motionOff             Boolean                    @default(false) @map("motion_off")
   motionPreferenceSet   Boolean                    @default(false) @map("motion_preference_set")
   createdAt             DateTime                   @default(now()) @map("created_at")
@@ -232,8 +245,25 @@ model User {
   contributions         WordContribution[]         @relation("ContributionAuthor")
   reviewedContributions WordContribution[]         @relation("ContributionReviewer")
   contributionReactions WordContributionReaction[]
+  adminAuditLogs        AdminAuditLog[]
 
   @@map("user")
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt, id])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@map("admin_audit_log")
 }
 
 model Account {

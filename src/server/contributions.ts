@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { dictionaryMeaningLanguage } from "@/lib/dictionary";
+import { listedUser, requirePermissionForUser } from "./admin-access";
+import { logAdminAction } from "./admin-audit";
 import { db } from "./db";
-import { badRequest, conflict, forbidden, notFound, tooManyRequests } from "./errors";
+import { badRequest, conflict, notFound, tooManyRequests } from "./errors";
 import { displayLeaderboardName } from "./leaderboard";
 import type { ContributionKind, ContributionReaction, ContributionStatus } from "@prisma/client";
 
@@ -297,9 +299,7 @@ export async function submitContribution(wordId: string, authorId: string, rawIn
 
 /** Server-only moderator allowlist, comma-separated user IDs, default empty. */
 export function isModerator(userId: string | null): boolean {
-  if (!userId) return false;
-  const ids = (process.env.CHINISH_MODERATOR_USER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return ids.includes(userId);
+  return !!userId && listedUser(userId, process.env.CHINISH_MODERATOR_USER_IDS);
 }
 
 export async function listModerationQueue(status: "PENDING" | "APPROVED", cursor?: string) {
@@ -339,7 +339,8 @@ export type ModerationDecision = "APPROVED" | "REJECTED" | "HIDDEN";
  * one gets a conflict error.
  */
 export async function moderateContribution(reviewerId: string, id: string, decision: ModerationDecision): Promise<{ id: string; status: ContributionStatus; wordId: string }> {
-  if (!isModerator(reviewerId)) throw forbidden("Only moderators can review contributions");
+  await requirePermissionForUser(reviewerId, "community");
+  if (decision !== "APPROVED" && decision !== "REJECTED" && decision !== "HIDDEN") throw badRequest("Invalid moderation decision");
   const expectedStatus: ContributionStatus = decision === "HIDDEN" ? "APPROVED" : "PENDING";
   return db.$transaction(async (tx) => {
     const existing = await tx.wordContribution.findUnique({ where: { id }, select: { id: true, parentId: true } });
@@ -355,6 +356,10 @@ export async function moderateContribution(reviewerId: string, id: string, decis
       data: { status: decision, reviewedAt: new Date(), reviewerId },
     });
     if (updated.count === 0) throw conflict("This contribution was already reviewed");
+    await logAdminAction({
+      actorId: reviewerId, action: "community.moderate", targetType: "contribution", targetId: id,
+      metadata: { decision },
+    }, tx);
     return tx.wordContribution.findUniqueOrThrow({ where: { id }, select: { id: true, status: true, wordId: true } });
   });
 }

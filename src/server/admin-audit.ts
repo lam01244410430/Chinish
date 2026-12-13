@@ -1,0 +1,54 @@
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { db } from "./db";
+
+export type AdminAuditEvent = {
+  actorId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  metadata?: Prisma.InputJsonValue;
+};
+
+export function logAdminAction(event: AdminAuditEvent, client: Pick<Prisma.TransactionClient, "adminAuditLog"> = db) {
+  return client.adminAuditLog.create({ data: event, select: { id: true } });
+}
+
+export const auditFilters = z.object({
+  actor: z.string().trim().max(160).optional().default(""),
+  action: z.string().trim().max(80).optional().default(""),
+  from: z.union([z.iso.date(), z.literal("")]).optional().default(""),
+  to: z.union([z.iso.date(), z.literal("")]).optional().default(""),
+  page: z.coerce.number().int().min(1).max(10_000).optional().default(1),
+}).refine(({ from, to }) => !from || !to || from <= to);
+
+export type AuditFilters = z.output<typeof auditFilters>;
+const PAGE_SIZE = 25;
+
+export async function listAdminAudit({ actor, action, from, to, page }: AuditFilters) {
+  const end = to ? new Date(to) : undefined;
+  if (end) end.setUTCDate(end.getUTCDate() + 1);
+  const where: Prisma.AdminAuditLogWhereInput = {
+    ...(actor ? { OR: [
+      { actorId: actor },
+      { actor: { email: { contains: actor, mode: "insensitive" } } },
+      { actor: { name: { contains: actor, mode: "insensitive" } } },
+    ] } : {}),
+    ...(action ? { action: { contains: action, mode: "insensitive" } } : {}),
+    ...((from || end) ? { createdAt: { gte: from ? new Date(from) : undefined, lt: end } } : {}),
+  };
+  const rows = await db.adminAuditLog.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE + 1,
+    select: {
+      id: true, action: true, targetType: true, targetId: true, createdAt: true,
+      actor: { select: { name: true, email: true } },
+    },
+  });
+  return {
+    rows: rows.slice(0, PAGE_SIZE).map(({ createdAt, ...row }) => ({ ...row, createdAt: createdAt.toISOString() })),
+    hasNext: rows.length > PAGE_SIZE && page < 10_000,
+  };
+}

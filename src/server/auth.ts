@@ -16,7 +16,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
         const user = await db.user.findUnique({ where: { email: parsed.data.email } });
-        if (!user?.passwordHash) return null;
+        if (!user?.passwordHash || user.status !== "ACTIVE") return null;
         if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) return null;
         return { id: user.id, email: user.email, name: user.name };
       },
@@ -38,6 +38,6 @@ export async function currentUserId(): Promise<string | null> {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
-  // A token can outlive its user (deleted account); treat that as signed out.
-  return (await db.user.count({ where: { id } })) ? id : null;
+  // Existing JWTs can outlive a deletion or suspension.
+  return (await db.user.count({ where: { id, status: "ACTIVE" } })) ? id : null;
 }

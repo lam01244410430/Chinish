@@ -227,6 +227,9 @@ describe("moderation", () => {
       const listedAgain = await listApprovedContributions(wordId, "vi");
       expect(listedAgain.items.map((i) => i.id)).not.toContain(id);
       await expect(moderateContribution(reviewerId, id, "HIDDEN")).rejects.toThrowError(/already reviewed/);
+      const audit = await db.adminAuditLog.findMany({ where: { targetId: id, action: "community.moderate" } });
+      expect(audit.map((row) => row.actorId)).toEqual([reviewerId, reviewerId]);
+      expect(audit.map((row) => row.metadata)).toEqual(expect.arrayContaining([{ decision: "APPROVED" }, { decision: "HIDDEN" }]));
     } finally {
       if (original === undefined) delete process.env.CHINISH_MODERATOR_USER_IDS;
       else process.env.CHINISH_MODERATOR_USER_IDS = original;

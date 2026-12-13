@@ -1,4 +1,95 @@
 {
+  "admin": {
+    "workspace": "管理工作区",
+    "brand": "Chinish",
+    "navigation": "管理导航",
+    "mobileNavigation": "选择管理工作区中的栏目。",
+    "toggleSidebar": "切换侧栏",
+    "close": "关闭",
+    "breadcrumb": "面包屑导航",
+    "language": "语言",
+    "lightTheme": "使用浅色主题",
+    "darkTheme": "使用深色主题",
+    "accountMenu": "账户菜单",
+    "backToSite": "返回 Chinish",
+    "profile": "个人资料",
+    "signOut": "退出登录",
+    "soon": "即将推出",
+    "sections": {
+      "content": "内容与学习",
+      "operations": "运营",
+      "system": "系统"
+    },
+    "modules": {
+      "overview": "总览",
+      "users": "用户与角色",
+      "community": "社区与审核",
+      "dictionary": "词典",
+      "imports": "数据导入",
+      "learning": "学习路径与课程",
+      "games": "游戏与间隔复习",
+      "exams": "模拟考试与官方试卷",
+      "android": "Android 版本",
+      "leaderboard": "排行榜",
+      "audit": "审计日志",
+      "settings": "设置",
+      "paid": "付费"
+    },
+    "overview": {
+      "live": "实时数据库",
+      "description": "查看 Chinish 的账户、学习活动和内容。",
+      "users": "用户账户",
+      "lessons": "已完成的课程作答",
+      "reviews": "已记录的复习",
+      "exams": "模拟考试次数",
+      "contributions": "待审核投稿",
+      "words": "词条",
+      "senses": "词义",
+      "examples": "例句",
+      "terms": "HSK 词汇",
+      "signups": "新账户",
+      "signupsDescription": "最近 14 个日历日的每日注册数（UTC）。",
+      "dictionary": "词典覆盖情况",
+      "dictionaryDescription": "当前数据库中的数量。"
+    },
+    "denied": {
+      "title": "访问受限",
+      "description": "您的账户没有权限访问此管理栏目。"
+    },
+    "placeholder": {
+      "title": "此模块正在开发",
+      "description": "此栏目的管理工具尚不可用。"
+    },
+    "paid": {
+      "title": "暂不支持付费",
+      "description": "Chinish 目前不提供付费方案或结账功能。"
+    },
+    "audit": {
+      "description": "查看已记录的管理变更。日期和时间均为 UTC。",
+      "table": "管理操作",
+      "actor": "操作者",
+      "action": "操作",
+      "from": "开始日期",
+      "to": "结束日期",
+      "timestamp": "时间（UTC）",
+      "target": "对象",
+      "empty": "没有匹配的操作。",
+      "unknownActor": "已删除或不可用的账户",
+      "filter": "应用筛选",
+      "clear": "清除筛选",
+      "invalid": "请检查筛选条件，并确保结束日期不早于开始日期。",
+      "pagination": "审计日志分页",
+      "previous": "上一页",
+      "next": "下一页",
+      "moderationAction": "审核投稿",
+      "contribution": "投稿"
+    },
+    "localeNames": {
+      "vi": "Tiếng Việt",
+      "en": "English",
+      "zh": "中文"
+    }
+  },
   "nav": {
     "dictionary": "词典",
     "learn": "学习",
@@ -411,6 +502,20 @@
     "status_hidden": "已隐藏"
   },
   "moderation": {
+    "emptyQueue": "此队列没有投稿。",
+    "vietnamese": "越南语",
+    "english": "英语",
+    "error": "无法更新投稿。",
+    "kinds": {
+      "COMMENT": "评论",
+      "MEANING": "释义",
+      "EXAMPLE": "例句"
+    },
+    "decisions": {
+      "APPROVED": "已通过",
+      "REJECTED": "已拒绝",
+      "HIDDEN": "已隐藏"
+    },
     "title": "审核贡献",
     "pending": "待审核",
     "approved": "已通过",

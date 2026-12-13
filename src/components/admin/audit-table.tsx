@@ -1,0 +1,38 @@
+"use client";
+
+import type { ColumnDef } from "@tanstack/react-table";
+import { useFormatter, useTranslations } from "next-intl";
+import type { listAdminAudit } from "@/server/admin-audit";
+import { DataTable } from "./data-table";
+import { Badge } from "./ui/badge";
+
+type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
+
+export function AuditTable({ rows }: { rows: Row[] }) {
+  const t = useTranslations("admin.audit");
+  const format = useFormatter();
+  const columns: ColumnDef<Row>[] = [
+    {
+      accessorKey: "createdAt", header: t("timestamp"),
+      cell: ({ row }) => format.dateTime(new Date(row.original.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
+    },
+    {
+      id: "actor", header: t("actor"),
+      cell: ({ row }) => row.original.actor?.name || row.original.actor?.email || t("unknownActor"),
+    },
+    {
+      accessorKey: "action", header: t("action"),
+      cell: ({ row }) => <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>,
+    },
+    {
+      id: "target", header: t("target"),
+      cell: ({ row }) => (
+        <span className="inline-flex gap-2">
+          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType}</span>
+          <code className="text-muted-foreground">{row.original.targetId}</code>
+        </span>
+      ),
+    },
+  ];
+  return <DataTable columns={columns} data={rows} label={t("table")} empty={t("empty")} getRowId={(row) => row.id} />;
+}
