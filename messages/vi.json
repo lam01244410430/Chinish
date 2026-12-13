@@ -65,6 +65,7 @@
       "description": "Chinish hiện chưa cung cấp gói trả phí hoặc chức năng thanh toán."
     },
     "exams": {
+      "makeAvailable": "Mở đề cho học viên",
       "description": "Theo dõi lượt thi HSK sinh tự động và quản lý đề thi chính thức.",
       "official": "Đề thi chính thức",
       "version": "Phiên bản HSK",
@@ -136,6 +137,7 @@
       "uploadFailed": "Không thể tải tệp lên. Hãy thử lại hoặc kiểm tra cấu hình lưu trữ."
     },
     "audit": {
+      "examPaperRepaired": "Đã khôi phục khả năng bắt đầu đề chính thức",
       "examPaperEnabled": "Đã bật đề thi chính thức",
       "examPaperDisabled": "Đã tắt đề thi chính thức",
       "examAssetPrepared": "Đã cấp quyền tải tệp đề thi",

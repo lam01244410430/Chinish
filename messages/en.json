@@ -65,6 +65,7 @@
       "description": "Chinish is not offering paid plans or checkout at this time."
     },
     "exams": {
+      "makeAvailable": "Make available",
       "description": "Monitor generated HSK exam attempts and manage official papers.",
       "official": "Official papers",
       "version": "HSK version",
@@ -136,6 +137,7 @@
       "uploadFailed": "Could not upload the file. Try again or check the storage configuration."
     },
     "audit": {
+      "examPaperRepaired": "Restored official paper availability",
       "examPaperEnabled": "Enabled official paper",
       "examPaperDisabled": "Disabled official paper",
       "examAssetPrepared": "Authorized official asset upload",

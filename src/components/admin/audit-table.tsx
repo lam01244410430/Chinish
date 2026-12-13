@@ -13,6 +13,7 @@ const actionLabels = new Map([
   ["exams.official.disable", "examPaperDisabled"],
   ["exams.official.upload.prepare", "examAssetPrepared"],
   ["exams.official.upload", "examAssetUploaded"],
+  ["exams.official.repair", "examPaperRepaired"],
 ] as const);
 
 export function AuditTable({ rows }: { rows: Row[] }) {

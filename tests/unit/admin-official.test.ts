@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { copy, del, get, list } from "@vercel/blob";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prepareOfficialAssetUpload, publishOfficialAsset, setOfficialPaperEnabled } from "@/app/(management)/admin/exams/official/actions";
+import { prepareOfficialAssetUpload, publishOfficialAsset, repairOfficialPaperAvailability, setOfficialPaperEnabled } from "@/app/(management)/admin/exams/official/actions";
 import { requirePermission } from "@/server/admin-auth";
 import { adminOfficialCatalog, getUploadDestination, officialActions } from "@/server/admin-official";
 import { db } from "@/server/db";
@@ -82,7 +82,8 @@ describe("official paper administration", () => {
     await expect(setOfficialPaperEnabled(id, false)).rejects.toThrow("Permission denied");
     await expect(prepareOfficialAssetUpload(null)).rejects.toThrow("Permission denied");
     await expect(publishOfficialAsset(null)).rejects.toThrow("Permission denied");
-    expect(vi.mocked(requirePermission).mock.calls).toEqual([["exams"], ["exams"], ["exams"]]);
+    await expect(repairOfficialPaperAvailability(id)).rejects.toThrow("Permission denied");
+    expect(vi.mocked(requirePermission).mock.calls).toEqual([["exams"], ["exams"], ["exams"], ["exams"]]);
     expect(list).not.toHaveBeenCalled();
   });
 
@@ -116,5 +117,41 @@ describe("official paper administration", () => {
     await expect(startOfficialExam(actor.id, id)).rejects.toThrow("Unknown exam");
     await setOfficialPaperEnabled(id, true);
     await expect(startOfficialExam(actor.id, id)).resolves.toHaveProperty("attemptId");
+  });
+
+  it("recovers a complete paper when the asset copy succeeded but its database transaction rolled back", async () => {
+    await repairOfficialPaperAvailability(id);
+    expect(await db.officialPaperOverride.findUnique({ where: { paperId: id } })).toBeNull();
+
+    const prepared = await prepareOfficialAssetUpload(input);
+    if ("error" in prepared) throw new Error(prepared.error);
+    vi.mocked(get).mockResolvedValueOnce(stagedFile(png));
+    vi.mocked(copy).mockImplementationOnce(async () => {
+      configureFiles(allFiles);
+      return { pathname: target } as never;
+    });
+    const transaction = db.$transaction.bind(db);
+    const rollback = vi.spyOn(db, "$transaction").mockImplementationOnce((work, options) => transaction(async (tx) => {
+      if (typeof work !== "function") throw new Error("Expected an interactive transaction");
+      await work(tx);
+      throw new Error("Simulated commit failure after Blob copy");
+    }, options));
+    try {
+      await expect(publishOfficialAsset({ ...input, grantId: prepared.grantId })).resolves.toEqual({ error: "uploadFailed" });
+    } finally {
+      rollback.mockRestore();
+    }
+    const { rows } = await adminOfficialCatalog();
+    const stranded = rows.find((row) => row.id === id)!;
+    expect(stranded.assets.every(({ present }) => present)).toBe(true);
+    expect(stranded.available).toBe(false);
+    await expect(prepareOfficialAssetUpload(input)).resolves.toEqual({ error: "alreadyPresent" });
+    await expect(startOfficialExam(actor.id, id)).rejects.toThrow("Unknown exam");
+
+    await repairOfficialPaperAvailability(id);
+    await repairOfficialPaperAvailability(id);
+    await expect(startOfficialExam(actor.id, id)).resolves.toHaveProperty("attemptId");
+    expect(copy).toHaveBeenCalledTimes(1);
+    expect(await db.adminAuditLog.count({ where: { actorId: actor.id, action: officialActions.repair, targetId: id } })).toBe(1);
   });
 });

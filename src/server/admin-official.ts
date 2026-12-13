@@ -8,6 +8,7 @@ export const officialActions = {
   disable: "exams.official.disable",
   prepare: "exams.official.upload.prepare",
   upload: "exams.official.upload",
+  repair: "exams.official.repair",
 } as const;
 
 export const maxOfficialAssetBytes = 100 * 1024 * 1024;
@@ -26,6 +27,11 @@ export async function listOfficialBlobFiles(prefix: string, token?: string) {
 
 export function getUploadDestination(id: string, file: string) {
   return expectedOfficialFiles(id).includes(file) ? officialFile(id, file) : null;
+}
+
+export function hasAllOfficialAssets(id: string, files: ReadonlySet<string>) {
+  const expected = expectedOfficialFiles(id);
+  return expected.length > 0 && expected.every((name) => files.has(`official/${id}/${name}`));
 }
 
 export function isExpectedSignature(type: string, bytes: Uint8Array) {

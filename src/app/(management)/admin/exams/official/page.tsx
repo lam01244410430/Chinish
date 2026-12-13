@@ -7,7 +7,7 @@ import { Button } from "@/components/admin/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/admin/ui/card";
 import { requireAdminPage } from "@/lib/admin-page";
 import { adminOfficialCatalog } from "@/server/admin-official";
-import { setOfficialPaperEnabled } from "./actions";
+import { repairOfficialPaperAvailability, setOfficialPaperEnabled } from "./actions";
 
 export default async function OfficialCatalogPage() {
   await requireAdminPage("exams", "/admin/exams/official");
@@ -50,6 +50,11 @@ export default async function OfficialCatalogPage() {
                       <form action={setOfficialPaperEnabled.bind(null, paper.id, !paper.enabled)}>
                         <Button variant={paper.enabled ? "outline" : "default"} size="sm" type="submit">{t(paper.enabled ? "disablePaper" : "enablePaper")}</Button>
                       </form>
+                      {blob && paper.enabled && !paper.available && present === paper.assets.length && (
+                        <form action={repairOfficialPaperAvailability.bind(null, paper.id)}>
+                          <Button size="sm" type="submit">{t("makeAvailable")}</Button>
+                        </form>
+                      )}
                       <span className="text-muted-foreground">{t(paper.available ? "startsAvailable" : "startsUnavailable")}</span>
                     </div>
                     <p className="text-muted-foreground">{t("assetCount", { present, total: paper.assets.length })}</p>

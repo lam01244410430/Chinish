@@ -65,6 +65,7 @@
       "description": "Chinish 目前不提供付费方案或结账功能。"
     },
     "exams": {
+      "makeAvailable": "开放试卷",
       "description": "查看自动生成的 HSK 考试记录并管理官方试卷。",
       "official": "官方试卷",
       "version": "HSK 版本",
@@ -136,6 +137,7 @@
       "uploadFailed": "无法上传文件，请重试或检查存储配置。"
     },
     "audit": {
+      "examPaperRepaired": "已恢复官方试卷可用状态",
       "examPaperEnabled": "已启用官方试卷",
       "examPaperDisabled": "已停用官方试卷",
       "examAssetPrepared": "已授权上传官方试卷文件",

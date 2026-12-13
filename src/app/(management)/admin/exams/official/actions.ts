@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { copy, del, get } from "@vercel/blob";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { revalidatePath } from "next/cache";
@@ -7,7 +8,7 @@ import { z } from "zod";
 import { logAdminAction } from "@/server/admin-audit";
 import { requirePermission } from "@/server/admin-auth";
 import {
-  getUploadDestination, isExpectedSignature, listOfficialBlobFiles, maxOfficialAssetBytes,
+  getUploadDestination, hasAllOfficialAssets, isExpectedSignature, listOfficialBlobFiles, maxOfficialAssetBytes,
   officialActions, officialTargetType, officialUploadLifetime,
 } from "@/server/admin-official";
 import { db } from "@/server/db";
@@ -22,6 +23,16 @@ function refreshCatalog() {
   revalidatePath("/exam");
 }
 
+async function lockOfficialAssets(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('official_paper_assets'), hashtext(${id}))`;
+}
+
+function markBlobReady(tx: Prisma.TransactionClient, id: string) {
+  return tx.officialPaperOverride.upsert({
+    where: { paperId: id }, create: { paperId: id, blobReady: true }, update: { blobReady: true },
+  });
+}
+
 export async function setOfficialPaperEnabled(id: string, enabled: boolean) {
   const actor = await requirePermission("exams");
   if (typeof id !== "string" || typeof enabled !== "boolean" || !expectedOfficialFiles(id).length) return;
@@ -31,6 +42,23 @@ export async function setOfficialPaperEnabled(id: string, enabled: boolean) {
       actorId: actor.id, action: enabled ? officialActions.enable : officialActions.disable, targetType: officialTargetType, targetId: id,
     }, tx);
   });
+  refreshCatalog();
+}
+
+export async function repairOfficialPaperAvailability(id: string) {
+  const actor = await requirePermission("exams");
+  if (typeof id !== "string" || !expectedOfficialFiles(id).length || !blobStorageEnabled()) return;
+  await db.$transaction(async (tx) => {
+    await lockOfficialAssets(tx, id);
+    const override = await tx.officialPaperOverride.findUnique({ where: { paperId: id } });
+    if (override?.blobReady || override?.enabled === false) return;
+    const files = await listOfficialBlobFiles(`official/${id}/`);
+    if (!hasAllOfficialAssets(id, files)) return;
+    await markBlobReady(tx, id);
+    await logAdminAction({
+      actorId: actor.id, action: officialActions.repair, targetType: officialTargetType, targetId: id,
+    }, tx);
+  }, { timeout: 30_000 });
   refreshCatalog();
 }
 
@@ -103,15 +131,11 @@ export async function publishOfficialAsset(input: unknown) {
       return { error: "invalidAsset" } as const;
     }
     const result = await db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('official_paper_assets'), hashtext(${id}))`;
+      await lockOfficialAssets(tx, id);
       const files = await listOfficialBlobFiles(`official/${id}/`, token);
       if (files.has(destination.blobPath)) return { error: "alreadyPresent" } as const;
       files.add(destination.blobPath);
-      if (expectedOfficialFiles(id).every((name) => files.has(`official/${id}/${name}`))) {
-        await tx.officialPaperOverride.upsert({
-          where: { paperId: id }, create: { paperId: id, blobReady: true }, update: { blobReady: true },
-        });
-      }
+      if (hasAllOfficialAssets(id, files)) await markBlobReady(tx, id);
       await logAdminAction({
         actorId: actor.id, action: officialActions.upload, targetType: officialTargetType, targetId: id, metadata: { file, size },
       }, tx);
