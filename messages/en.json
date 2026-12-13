@@ -123,6 +123,7 @@
     "motionError": "Couldn't save the setting. Try again.",
     "scrollHint": "Scroll to continue",
     "jumpToChapter": "Jump to unit",
+    "chooseChapter": "Choose a unit",
     "nextLesson": "Next lesson",
     "hskLevels": "HSK levels",
     "hskLevel": "HSK {level}",

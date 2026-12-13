@@ -99,6 +99,10 @@ test("mobile fits the HSK chips and gives the chapter picker a full-size touch t
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x).toBeGreaterThanOrEqual(16);
   expect(box.x + box.width).toBeLessThanOrEqual(374);
+  const firstChapter = map.getByRole("region", { name: "Chương 1", exact: true });
+  await picker.selectOption("1");
+  await expect(firstChapter).toBeFocused();
+  await expect(picker).toHaveValue("");
   const chapter = map.getByRole("region", { name: "Chương 5", exact: true });
   await picker.selectOption("5");
   await expect(chapter).toBeFocused();

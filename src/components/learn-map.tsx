@@ -22,7 +22,6 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
   const [motionOff, setMotionOff] = useState(motionPreference);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [activeChapter, setActiveChapter] = useState(chapterNumbers[0]);
   const root = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -53,35 +52,6 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
     }
     ScrollTrigger.refresh();
   }, { scope: root, dependencies: [motionOff], revertOnUpdate: true });
-
-  useLayoutEffect(() => {
-    if (!root.current) return;
-    const chapters = Array.from(root.current.querySelectorAll<HTMLElement>(".learn-chapter"));
-
-    let frame = 0;
-    const updateChapter = () => {
-      frame = 0;
-      const middle = window.innerHeight / 2;
-      let active = chapters[0];
-      for (const chapter of chapters) {
-        if (chapter.getBoundingClientRect().top > middle) break;
-        active = chapter;
-      }
-      if (active) setActiveChapter(Number(active.dataset.chapter));
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(updateChapter);
-    };
-
-    updateChapter();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    };
-  }, []);
 
   async function toggleMotion() {
     if (motionOff == null || saving) return;
@@ -117,7 +87,6 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
   function goToChapter(chapter: number) {
     const target = root.current?.querySelector<HTMLElement>(`[data-chapter="${chapter}"]`);
     if (!target) return;
-    setActiveChapter(chapter);
     target.focus({ preventScroll: true });
     target.scrollIntoView({
       block: "start",
@@ -145,7 +114,8 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
           <label className="learn-chapter-picker">
             <span>{t("jumpToChapter")}</span>
             <span className="learn-chapter-select">
-              <select value={activeChapter} onChange={(event) => goToChapter(Number(event.target.value))}>
+              <select value="" onChange={(event) => goToChapter(Number(event.target.value))}>
+                <option value="" disabled>{t("chooseChapter")}</option>
                 {chapterNumbers.map((chapter) => <option key={chapter} value={chapter}>{t("unit", { n: chapter })}</option>)}
               </select>
               <ChevronDown size={16} aria-hidden />
