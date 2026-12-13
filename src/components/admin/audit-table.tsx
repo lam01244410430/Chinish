@@ -10,6 +10,7 @@ type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
 
 const actionLabels = {
   "community.moderate": "moderationAction",
+  "learning.lesson.update": "lessonAction",
   "users.role": "accountRole",
   "users.status": "accountStatus",
   "users.signout": "accountSignout",
@@ -44,7 +45,9 @@ export function AuditTable({ rows }: { rows: Row[] }) {
       id: "target", header: t("target"),
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType === "user" ? t("user") : row.original.targetType}</span>
+          <span>{row.original.targetType === "contribution" ? t("contribution")
+            : row.original.targetType === "lesson" ? t("lesson")
+              : row.original.targetType === "user" ? t("user") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),
