@@ -10,7 +10,13 @@ type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
 
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
+  const tDecision = useTranslations("moderation.decisions");
   const format = useFormatter();
+  const actionLabels: Record<string, string> = {
+    "community.moderate": t("moderationAction"),
+    "leaderboard.user.hide": t("leaderboard.user.hide"),
+    "leaderboard.user.unhide": t("leaderboard.user.unhide"),
+  };
   const columns: ColumnDef<Row>[] = [
     {
       accessorKey: "createdAt", header: t("timestamp"),
@@ -22,11 +28,12 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     },
     {
       accessorKey: "action", header: t("action"),
-      cell: ({ row }) => <Badge variant="secondary">{({
-        "community.moderate": t("moderationAction"),
-        "leaderboard.user.hide": t("leaderboard.user.hide"),
-        "leaderboard.user.unhide": t("leaderboard.user.unhide"),
-      } as Record<string, string>)[row.original.action] ?? row.original.action}</Badge>,
+      cell: ({ row }) => (
+        <span className="inline-flex flex-wrap gap-2">
+          <Badge variant="secondary">{actionLabels[row.original.action] ?? row.original.action}</Badge>
+          {row.original.moderationDecision && <Badge variant="outline">{tDecision(row.original.moderationDecision)}</Badge>}
+        </span>
+      ),
     },
     {
       id: "target", header: t("target"),
