@@ -158,6 +158,23 @@ describe("search", () => {
     }
   });
 
+  it("finds Vietnamese meanings without matching unrelated pinyin for đi", async () => {
+    const pos = "vietnamese search fixture";
+    const base = { pos: [pos], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [], source: "test" };
+    const pinyinOnly = "admin-vietnamese-search-pinyin";
+    const glossMatch = "admin-vietnamese-search-gloss";
+    await db.word.createMany({ data: [
+      { ...base, id: pinyinOnly, simplified: "兄台测试", traditional: "兄台測試", pinyinNumbered: "xiong1 tai2", pinyinMarks: "xiōng tái", pinyinPlain: "xiongtai" },
+      { ...base, id: glossMatch, simplified: "走测试", traditional: "走測試", pinyinNumbered: "zou3", pinyinMarks: "zǒu", pinyinPlain: "zou", meaningVi: ["đi"], searchVi: "di" },
+    ] });
+    try {
+      const result = await listAdminWords({ q: "đi", hsk: "", pos, page: 1 });
+      expect(result.rows.map((row) => row.id)).toEqual([glossMatch]);
+    } finally {
+      await db.word.deleteMany({ where: { id: { in: [pinyinOnly, glossMatch] } } });
+    }
+  });
+
   it("uses linked HSK terms rather than an imported variant level for admin filters", async () => {
     const variant = await db.word.findFirstOrThrow({
       where: { hskLevel: { not: null }, hskTerms: { none: {} } },

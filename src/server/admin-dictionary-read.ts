@@ -15,6 +15,7 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
   const folded = escapeLike(foldText(q));
   const plain = pinyinPlain(q);
   const hasTone = /\d/.test(q) || toneOf(q) !== 5;
+  const isTonelessPinyin = /^(?:u:|[a-zü '\-])+$/iu.test(q.normalize("NFC"));
   const matches = { contains: raw, mode: "insensitive" } as const;
   const numbered = escapeLike(q.replace(/([a-zü:][1-5])\s*(?=[a-zü])/gi, "$1 "));
   const posRows = await db.$queryRaw<{ pos: string }[]>`
@@ -29,7 +30,7 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
       { simplified: matches },
       { traditional: matches },
       ...(hasTone ? [{ pinyinNumbered: matches }, { pinyinNumbered: { ...matches, contains: numbered } }, { pinyinMarks: matches }]
-        : plain && !/\p{Script=Han}/u.test(q) ? [{ pinyinPlain: { contains: plain } }] : []),
+        : plain && isTonelessPinyin ? [{ pinyinPlain: { contains: plain } }] : []),
       ...(folded ? [{ searchEn: { contains: folded } }, { searchVi: { contains: folded } }] : []),
       { senses: { some: { OR: [{ meaningVi: matches }, { meaningEn: matches }, { definitionZh: matches }] } } },
     ] }),
