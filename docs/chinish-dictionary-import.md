@@ -26,7 +26,11 @@ carry neither `traditional` nor `hskLevel`, so created words get
 - Ambiguous matches (same simplified + numbered pinyin, several
   traditional forms) are skipped and reported, never guessed.
 - Unmatched groups are skipped unless `--create-missing` is passed.
-- Own-source rows absent from the input are removed only with `--prune`
+- For each resolved word, the input replaces its curated senses. Other
+  sources' senses are preserved, and retained examples attached to a removed
+  sense become word-level examples. Include all current senses for every
+  word in a partial input. Removing absent curated senses for other words,
+  or pruning absent curated examples and relations, requires `--prune`
   (never run `--prune` with a partial input).
 
 ## Mapping

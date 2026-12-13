@@ -35,8 +35,8 @@
  * unique word; relations are written in both directions. Dangling and
  * ambiguous references are counted, not invented.
  * - Deterministic ids make re-running idempotent: a second run over the
- * same input reports zero changes. Own-source rows absent from the input
- * are only removed with --prune.
+ * same input reports zero changes. Resolved words replace their curated
+ * senses; removing other absent own-source rows requires --prune.
  * - Internal bookkeeping source is "chinish"; it is not rendered.
  *
  * Usage:
@@ -496,6 +496,7 @@ export type ImportPlan = {
   examples: PlannedExample[];
   relations: PlannedRelation[];
   staleSenseIds: string[];
+  replacedSenseIds: string[];
   staleExampleIds: string[];
   staleRelations: ExistingRelation[];
   ambiguous: { hanzi: string; pinyin: string; candidates: number }[];
@@ -995,10 +996,12 @@ export function planImport(
   ).length;
   stats.wordUpdates = wordUpdates.length;
 
-  const staleSenseIds = existing.senses
-    .filter(
-      (sense) => sense.source === SOURCE && !plannedSenseIds.has(sense.id),
-    )
+  const staleSenses = existing.senses.filter(
+    (sense) => sense.source === SOURCE && !plannedSenseIds.has(sense.id),
+  );
+  const staleSenseIds = staleSenses.map((sense) => sense.id);
+  const replacedSenseIds = staleSenses
+    .filter((sense) => resolvedByWordId.has(sense.wordId))
     .map((sense) => sense.id);
   const staleExampleIds = existing.examples
     .filter(
@@ -1024,6 +1027,7 @@ export function planImport(
     examples,
     relations,
     staleSenseIds,
+    replacedSenseIds,
     staleExampleIds,
     staleRelations,
     ambiguous,
@@ -1138,6 +1142,7 @@ async function main() {
       dryRun: !apply,
       createMissing,
       prune,
+      sensesToRemove: (prune ? plan.staleSenseIds : plan.replacedSenseIds).length,
       dictionaryWordsBefore: words.length,
       ...plan.stats,
       ambiguousSample: plan.ambiguous.slice(0, 20),
@@ -1275,9 +1280,6 @@ WHERE w.id = r.id`;
       const exampleResult = await prisma.example.deleteMany({
         where: { id: { in: plan.staleExampleIds }, source: SOURCE },
       });
-      const senseResult = await prisma.wordSense.deleteMany({
-        where: { id: { in: plan.staleSenseIds }, source: SOURCE },
-      });
       let relationCount = 0;
       for (const relation of plan.staleRelations) {
         const result = await prisma.wordRelation.deleteMany({
@@ -1291,11 +1293,26 @@ WHERE w.id = r.id`;
         relationCount += result.count;
       }
       pruned = {
-        senses: senseResult.count,
+        senses: 0,
         examples: exampleResult.count,
         relations: relationCount,
       };
     }
+
+    let sensesRemoved = 0;
+    const senseIdsToRemove = prune ? plan.staleSenseIds : plan.replacedSenseIds;
+    for (let i = 0; i < senseIdsToRemove.length; i += batch) {
+      const ids = senseIdsToRemove.slice(i, i + batch);
+      const [, removed] = await prisma.$transaction([
+        prisma.example.updateMany({
+          where: { senseId: { in: ids } },
+          data: { senseId: null },
+        }),
+        prisma.wordSense.deleteMany({ where: { id: { in: ids }, source: SOURCE } }),
+      ]);
+      sensesRemoved += removed.count;
+    }
+    if (prune) pruned.senses = sensesRemoved;
 
     console.log(
       JSON.stringify(
@@ -1305,6 +1322,7 @@ WHERE w.id = r.id`;
           wordsUpdated,
           sensesCreated,
           sensesUpdated,
+          sensesRemoved,
           examplesCreated,
           examplesUpdated,
           relationsCreated,

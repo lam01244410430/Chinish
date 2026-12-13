@@ -169,6 +169,22 @@ describe("parseRelationRefs", () => {
 });
 
 describe("planImport", () => {
+  it("replaces only stale curated senses of resolved words without prune", () => {
+    const words = [word({}), word({ id: "w2", simplified: "茶", pinyinNumbered: "cha2" })];
+    const entries = [entry({ senses: ["nước đường"] })];
+    const current = planImport(entries, { ...emptyDb, words }, { createMissing: false }).senses[0]!;
+    const senses = [
+      current,
+      { ...current, id: "old", ordinal: 2, meaningVi: "old gloss" },
+      { ...current, id: "other-source", ordinal: 3, source: "cedict" },
+      { ...current, id: "other-word", wordId: "w2" },
+    ];
+    const plan = planImport(entries, { ...emptyDb, words, senses }, { createMissing: false });
+    expect(plan.replacedSenseIds).toEqual(["old"]);
+    expect(plan.staleSenseIds).toEqual(["old", "other-word"]);
+    expect(plan.senses.map(({ action }) => action)).toEqual(["unchanged"]);
+  });
+
   it("creates 糖水 as one noun sense (explicit senses), definition, grammar and example on it", () => {
     const plan = planImport(
       [
@@ -424,6 +440,7 @@ describe("planImport", () => {
     expect(second.stats.createdWords).toBe(0);
     expect(second.stats.sensesCreated).toBe(0);
     expect(second.stats.sensesUpdated).toBe(0);
+    expect(second.replacedSenseIds).toEqual([]);
     expect(second.stats.examplesCreated).toBe(0);
     expect(second.stats.examplesUpdated).toBe(0);
     expect(second.stats.relationsCreated).toBe(0);
