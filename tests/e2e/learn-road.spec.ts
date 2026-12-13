@@ -50,6 +50,15 @@ test("HSK 1 follows the winding road and puts the panda at the first unlocked le
   }
 });
 
+test("zh chapter dot labels stay on one line", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "locale", value: "zh", url: baseURL! }]);
+  await page.goto("/learn");
+  const label = page.getByRole("button", { name: "前往第 10 章" }).locator("span");
+  await expect(label).toHaveText("10");
+  const box = await label.boundingBox();
+  expect(box!.height).toBeLessThan(20);
+});
+
 test("reduced motion defaults off and an explicit choice survives a new browser context", async ({ page, browser }) => {
   const toggle = page.getByRole("switch", { name: "Chuyển động nền" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
