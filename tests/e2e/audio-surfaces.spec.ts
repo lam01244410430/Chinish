@@ -115,7 +115,7 @@ test("dictionary title, example, and relation use one-click normal playback", as
   await expect(synonymCard.locator("a button")).toHaveCount(0);
   await expect(synonymCard.getByRole("button", { name: "Nghe", exact: true })).toBeVisible();
   await synonymCard.getByRole("button", { name: "Nghe", exact: true }).click();
-  await expect(page).toHaveURL(`/dictionary/${audioWordId}`);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("测己")}`);
   expect((await played(page)).at(-1)?.rate).toBe(1);
   await page.evaluate(() => {
     const u = (window as unknown as { __utterances: { onboundary: ((e: { charIndex: number; charLength: number }) => void) | null }[] }).__utterances.at(-1)!;

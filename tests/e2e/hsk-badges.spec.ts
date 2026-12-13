@@ -13,13 +13,13 @@ test("HSK badges render on browse, suggestion, phrase words and detail header", 
 
   // Browse list: the row link carries the badge; the null-level row has none.
   await page.goto(`/dictionary?q=${encodeURIComponent("学习")}&mode=results`);
-  await expect(page.locator(`a[href="/dictionary/${study.id}"]`)).toContainText("HSK 1");
+  await expect(page.locator(`a[href="/dictionary/${encodeURIComponent("学习")}"]`)).toContainText("HSK 1");
   await page.goto(`/dictionary?q=${encodeURIComponent("不定")}&mode=results`);
-  await expect(page.locator(`a[href="/dictionary/${indefinite.id}"]`)).toContainText("HSK 7-9");
+  await expect(page.locator(`a[href="/dictionary/${encodeURIComponent("不定")}"]`)).toContainText("HSK 7-9");
   await page.goto(`/dictionary?q=${encodeURIComponent("乒乓")}&mode=results`);
   // Positive assertion first: a negated text check passes vacuously on a missing row.
-  await expect(page.locator(`a[href="/dictionary/${pingpong.id}"]`)).toContainText("乒乓");
-  await expect(page.locator(`a[href="/dictionary/${pingpong.id}"]`)).not.toContainText(/HSK [0-9]/);
+  await expect(page.locator(`a[href="/dictionary/${encodeURIComponent("乒乓")}"]`)).toContainText("乒乓");
+  await expect(page.locator(`a[href="/dictionary/${encodeURIComponent("乒乓")}"]`)).not.toContainText(/HSK [0-9]/);
 
   // The row ID agrees with the API: the first browse row for 学习 is the API's first item.
   const api = await page.request.get(`/api/search?q=${encodeURIComponent("学习")}&page=1`);
@@ -41,9 +41,10 @@ test("HSK badges render on browse, suggestion, phrase words and detail header", 
   await expect(option).toContainText("学习");
   await expect(option).toContainText("HSK 1");
 
-  // Phrase word links carry the badge.
+  // Phrase word links carry the badge; they name the specific entry
+  // (?p=&t=), which canonical-redirects to the bare primary URL.
   await page.goto(`/dictionary?q=${encodeURIComponent("学习你好")}`);
-  await expect(page.locator(`a[href="/dictionary/${study.id}"]`)).toContainText("HSK 1");
+  await expect(page.locator(`a[href^="/dictionary/${encodeURIComponent("学习")}?p="]`)).toContainText("HSK 1");
 
   // Detail header: badge for a leveled word and no label or chip for a null level.
   await page.goto(`/dictionary/${study.id}`);
@@ -60,6 +61,6 @@ test("HSK badges render on browse, suggestion, phrase words and detail header", 
   // A long row at 320px still shows its badge without horizontal overflow.
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(`/dictionary?q=${encodeURIComponent("学习")}&mode=results`);
-  await expect(page.locator(`a[href="/dictionary/${study.id}"]`)).toContainText("HSK 1");
+  await expect(page.locator(`a[href="/dictionary/${encodeURIComponent("学习")}"]`)).toContainText("HSK 1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

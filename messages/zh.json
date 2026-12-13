@@ -723,8 +723,6 @@
   },
   "word": {
     "vocabulary": "词语",
-    "viewAllType": "查看全部{type}",
-    "browseCharacter": "查找包含{character}的词",
     "strokes": "笔顺",
     "animate": "演示",
     "practice": "练习",
@@ -1209,7 +1207,6 @@
     "strokeCount": "笔画数",
     "playStrokes": "查看笔顺",
     "practiceStrokes": "练习书写",
-    "wordLevelContent": "词条补充内容",
     "reportError": "报告错误"
   }
 }

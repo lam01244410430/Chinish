@@ -40,7 +40,7 @@ export async function saveWord(userId: string, wordId: string) {
   return { cardId: card.id };
 }
 
-type HomeSavedWord = { id: string; simplified: string; pinyin: string };
+type HomeSavedWord = { id: string; simplified: string; traditional: string; pinyin: string; pinyinNumbered: string };
 
 export type HomeRecentSavedWordsResult =
   | { state: "guest" | "empty" | "legacy" | "unavailable" }
@@ -48,7 +48,7 @@ export type HomeRecentSavedWordsResult =
 
 export async function getHomeRecentSavedWords(userId: string, limit: number): Promise<HomeRecentSavedWordsResult> {
   const words = await db.$queryRaw<HomeSavedWord[]>`
-    SELECT w.id, w.simplified, w.pinyin_marks AS pinyin
+    SELECT w.id, w.simplified, w.traditional, w.pinyin_marks AS pinyin, w.pinyin_numbered AS "pinyinNumbered"
     FROM review_card rc JOIN word w ON w.id = rc.word_id
     WHERE rc.user_id = ${userId} AND rc.saved_at IS NOT NULL
     ORDER BY rc.saved_at DESC, rc.id DESC LIMIT ${limit}`;
@@ -83,6 +83,7 @@ export async function getQueue(userId: string, now = new Date()) {
         simplified: c.word.simplified,
         traditional: c.word.traditional,
         pinyin: c.word.pinyinMarks,
+        pinyinNumbered: c.word.pinyinNumbered,
         meaningEn: c.word.meaningEn,
         meaningVi: c.word.meaningVi,
         hskLevel: c.word.hskLevel,

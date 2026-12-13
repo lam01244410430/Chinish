@@ -723,8 +723,6 @@
   },
   "word": {
     "vocabulary": "Vocabulary",
-    "viewAllType": "View all {type}",
-    "browseCharacter": "Find words containing {character}",
     "strokes": "How to write",
     "animate": "Animate",
     "practice": "Practice",
@@ -1211,7 +1209,6 @@
     "strokeCount": "Stroke count",
     "playStrokes": "View strokes",
     "practiceStrokes": "Practice writing",
-    "wordLevelContent": "About this word",
     "reportError": "Report an error"
   }
 }

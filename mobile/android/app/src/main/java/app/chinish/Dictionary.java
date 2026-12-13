@@ -22,7 +22,7 @@ final class Dictionary {
     private static final int PAGE_SIZE = 20;
     private static final int MAX_SENTENCE = 100;
     private static final int MAX_WORD = 12;
-    private static final String COLUMNS = "id,simplified,traditional,pinyin,vi,en,hanviet,pos,level,source";
+    private static final String COLUMNS = "id,simplified,traditional,pinyin,numbered,vi,en,hanviet,pos,level,source";
     private final Context context;
     private SQLiteDatabase db;
 

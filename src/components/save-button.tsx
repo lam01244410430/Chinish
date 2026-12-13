@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { ChinishIcon } from "./chinish-icons";
 import styles from "./dictionary-search.module.css";
 
-export function SaveButton({ wordId, initialSaved, signedIn, compact = false, variant, pending = false, onStatus }: { wordId: string; initialSaved: boolean; signedIn: boolean; compact?: boolean; variant?: "pill"; pending?: boolean; onStatus?: (status: "saved" | "unsaved" | "saveFailed") => void }) {
+export function SaveButton({ wordId, wordHref, initialSaved, signedIn, compact = false, variant, pending = false, onStatus }: { wordId: string; wordHref?: string; initialSaved: boolean; signedIn: boolean; compact?: boolean; variant?: "pill"; pending?: boolean; onStatus?: (status: "saved" | "unsaved" | "saveFailed") => void }) {
   const t = useTranslations();
   const router = useRouter();
   const [saved, setSaved] = useState(initialSaved);
@@ -25,7 +25,7 @@ export function SaveButton({ wordId, initialSaved, signedIn, compact = false, va
 
   async function toggle() {
     if (request.current || pending) return;
-    if (!signedIn) return router.push(`/login?next=/dictionary/${wordId}`);
+    if (!signedIn) return router.push(`/login?next=${encodeURIComponent(wordHref ?? window.location.pathname + window.location.search)}`);
     const initialStatus = status.current;
     request.current = true;
     setBusy(true);

@@ -353,7 +353,7 @@ test("home landing: signed-in save flow via the history panel", async ({ page })
   await page.goto("/");
   await page.getByRole("combobox", { name: "Nhập chữ Hán" }).fill("命运");
   await page.getByRole("option", { name: /命运/ }).first().click();
-  await expect(page).toHaveURL(/\/dictionary\/[0-9a-f]{16}$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("命运")}`);
   await page.goto("/");
   const panel = page.getByTestId("home-history-panel");
   const row = panel.locator("li", { hasText: "命运" }).first();

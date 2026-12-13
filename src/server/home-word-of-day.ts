@@ -22,7 +22,7 @@ type DailyExample = {
   translationEn: string | null;
   translationVi: string | null;
 };
-type DailyWord = { id: string; simplified: string; pinyin: string; level: number; glossVi: string; glossEn: string | null };
+type DailyWord = { id: string; simplified: string; traditional: string; pinyin: string; pinyinNumbered: string; level: number; glossVi: string; glossEn: string | null };
 
 export type HomeWordOfDayResult =
   | { state: "ready"; date: string; word: DailyWord; example: DailyExample | null }
@@ -51,7 +51,7 @@ export async function queryHomeWordOfDay(date: string, source: Pick<Prisma.Trans
       FROM eligible
       WHERE has_example OR (SELECT count(*) FROM eligible WHERE has_example) < 30
     )
-    SELECT w.id, w.simplified, w.pinyin_marks AS pinyin, coalesce(w.hsk_level, r.level) AS level,
+    SELECT w.id, w.simplified, w.traditional, w.pinyin_marks AS pinyin, w.pinyin_numbered AS "pinyinNumbered", coalesce(w.hsk_level, r.level) AS level,
       r.vi AS "glossVi", en.value AS "glossEn", coalesce(ex.rows, '[]'::jsonb) AS examples
     FROM ranked r JOIN word w ON w.id = r.id
     LEFT JOIN LATERAL (
@@ -71,7 +71,7 @@ export async function queryHomeWordOfDay(date: string, source: Pick<Prisma.Trans
   return { state: "ready", date, word, example: sortTatoebaExamples(examples)[0] ?? null };
 }
 
-const cachedWord = unstable_cache((date: string) => queryHomeWordOfDay(date), ["home-word-of-day-v1"], { revalidate: 172_800 });
+const cachedWord = unstable_cache((date: string) => queryHomeWordOfDay(date), ["home-word-of-day-v2"], { revalidate: 172_800 });
 
 export function getHomeWordOfDay(now = new Date()): Promise<HomeWordOfDayResult> {
   return cachedWord(homeCivilDate(now));

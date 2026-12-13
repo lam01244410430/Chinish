@@ -16,9 +16,10 @@ type ReplyDraft = { parentId: string; body: string; requestId: string; attempted
 
 const KIND_ORDER: Kind[] = ["COMMENT", "MEANING", "EXAMPLE"];
 
-function ContributionItem({ item, wordId, signedIn, isReply = false, replies, repliesOpen, repliesCursor, reactionBusyIds, reactionErrorId, replyComposer, onReact, onRetryReaction, onReply, onToggleReplies, onLoadMoreReplies }: {
+function ContributionItem({ item, wordId, wordHref, signedIn, isReply = false, replies, repliesOpen, repliesCursor, reactionBusyIds, reactionErrorId, replyComposer, onReact, onRetryReaction, onReply, onToggleReplies, onLoadMoreReplies }: {
   item: PublicContribution;
   wordId: string;
+  wordHref?: string;
   signedIn: boolean;
   isReply?: boolean;
   replies?: PublicContribution[];
@@ -35,7 +36,7 @@ function ContributionItem({ item, wordId, signedIn, isReply = false, replies, re
 }) {
   const t = useTranslations("contributions");
   const locale = useLocale();
-  const loginHref = `/login?next=${encodeURIComponent(`/dictionary/${wordId}#contributions`)}`;
+  const loginHref = `/login?next=${encodeURIComponent(`${wordHref ?? "/dictionary"}#contributions`)}`;
   const actionClass = (pressed: boolean) => `inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${pressed ? "border-brand bg-brand-soft text-brand-dark" : "border-line text-muted"}`;
   return (
     <li className="min-w-0 rounded-xl bg-paper p-4">
@@ -68,7 +69,7 @@ function ContributionItem({ item, wordId, signedIn, isReply = false, replies, re
       {reactionErrorId === item.id && <div role="alert" className="mt-2 text-sm text-brand-dark">{t("reactionError")} <button type="button" className="underline" onClick={() => onRetryReaction(item.id)}>{t("retry")}</button></div>}
       {!isReply && repliesOpen && (
         <ul className="mt-3 space-y-3 border-l-2 border-line pl-3">
-          {replies?.map((reply) => <ContributionItem key={reply.id} item={reply} wordId={wordId} signedIn={signedIn} isReply reactionBusyIds={reactionBusyIds} reactionErrorId={reactionErrorId} onReact={onReact} onRetryReaction={onRetryReaction} onReply={onReply} onToggleReplies={onToggleReplies} onLoadMoreReplies={onLoadMoreReplies} />)}
+          {replies?.map((reply) => <ContributionItem key={reply.id} item={reply} wordId={wordId} wordHref={wordHref} signedIn={signedIn} isReply reactionBusyIds={reactionBusyIds} reactionErrorId={reactionErrorId} onReact={onReact} onRetryReaction={onRetryReaction} onReply={onReply} onToggleReplies={onToggleReplies} onLoadMoreReplies={onLoadMoreReplies} />)}
           {repliesCursor && <li><button type="button" className="btn btn-ghost min-h-11" onClick={() => onLoadMoreReplies(item)}>{t("loadOlder")}</button></li>}
         </ul>
       )}
@@ -77,8 +78,9 @@ function ContributionItem({ item, wordId, signedIn, isReply = false, replies, re
   );
 }
 
-export function WordContributions({ wordId, initialItems, initialCursor, initialTotal, ownStatuses, signedIn }: {
+export function WordContributions({ wordId, wordHref, initialItems, initialCursor, initialTotal, ownStatuses, signedIn }: {
   wordId: string;
+  wordHref?: string;
   initialItems: PublicContribution[];
   initialCursor: string | null;
   initialTotal: number;
@@ -337,6 +339,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
               key={item.id}
               item={item}
               wordId={wordId}
+              wordHref={wordHref}
               signedIn={signedIn}
               replies={thread?.items}
               repliesOpen={thread?.open}
@@ -382,7 +385,7 @@ export function WordContributions({ wordId, initialItems, initialCursor, initial
       {replySent && <p role="status" className="text-sm font-semibold text-jade-dark">{t("sentForReview")}</p>}
 
       {!signedIn && (
-        <Link href={`/login?next=${encodeURIComponent(`/dictionary/${wordId}#contributions`)}`} className="btn btn-primary min-h-11 self-start">{t("loginToContribute")}</Link>
+        <Link href={`/login?next=${encodeURIComponent(`${wordHref ?? "/dictionary"}#contributions`)}`} className="btn btn-primary min-h-11 self-start">{t("loginToContribute")}</Link>
       )}
 
       {signedIn && (

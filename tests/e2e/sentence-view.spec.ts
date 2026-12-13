@@ -81,7 +81,7 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
   const search = page.getByRole("combobox", { name: "Nhập chữ Hán" });
   await search.fill("你好");
   await search.press("Enter");
-  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("你好")}`);
 
   // Out-of-order: a delayed first response must not overwrite the newer suggestion.
   // The in-flight 学 fetch is aborted when the query changes, so its response
@@ -158,7 +158,7 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
   await expect(suggestions3.getByRole("option")).toContainText("xué xí");
   await expect(search3).not.toHaveAttribute("aria-activedescendant", /.+/);
   await search3.press("Enter");
-  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("学习")}`);
 
   // Pointer activation remains available without a nested tab stop.
   await page.goto("/dictionary");
@@ -167,7 +167,7 @@ test("search box: fast Enter, out-of-order responses, IME composition, no-JS res
   const option = page.getByRole("listbox", { name: "Gợi ý" }).getByRole("option");
   await expect(option).toContainText("xué xí");
   await option.click();
-  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("学习")}`);
 
   // A deliberate submit with a sentence still uses the server resolver.
   await page.goto("/dictionary");
@@ -231,7 +231,7 @@ test("dictionary resolves without JavaScript", async ({ browser }) => {
   await page.goto("/dictionary");
   await page.getByRole("combobox", { name: "Nhập chữ Hán" }).fill("你好");
   await page.locator('form[role="search"] button[type="submit"]').click();
-  await expect(page).toHaveURL(/\/dictionary\/[a-z0-9]+$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("你好")}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("你好");
   await ctx.close();
 });
