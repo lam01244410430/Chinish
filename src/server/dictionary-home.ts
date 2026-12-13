@@ -167,20 +167,33 @@ function parseResultSections(result: unknown): SectionScore | null {
  * - Cohort: every SUBMITTED HSK attempt (standard "2.0" or "3.0", any level).
  * - One row per person: their best attempt by score ratio (correct/total);
  *   a ratio tie keeps the earliest submission.
- * - Only users with showOnLeaderboard opted in appear.
+ * - Only opted-in users without an administrative visibility override appear.
  * - Ranking: ratio desc, then earliest submission, then user id (stable).
  * - Displayed score is the genuine fraction correct/total — there is no
  *   invented points field.
  */
 export async function getHomeExamBoard(): Promise<HomeExamBoardResult> {
+  const board = await getRankedExamBoard("podium");
+  return board.state === "ok" ? { state: "ok", rows: board.rows.slice(0, 3) } : board;
+}
+
+export async function getRankedExamBoard(scope: "podium" | "full" = "full"): Promise<HomeExamBoardResult> {
   try {
     const attempts = await db.examAttempt.findMany({
-      where: { standard: { in: ["2.0", "3.0"] }, submittedAt: { not: null } },
-      include: {
-        user: { select: { id: true, name: true, email: true, image: true, showOnLeaderboard: true } },
+      where: {
+        standard: { in: ["2.0", "3.0"] },
+        submittedAt: { not: null },
+        ...(scope === "full" ? { user: { showOnLeaderboard: true, leaderboardHidden: false } } : {}),
       },
-      orderBy: { submittedAt: "asc" },
-      take: 500,
+      select: {
+        user: { select: { id: true, name: true, email: true, image: true, showOnLeaderboard: true, leaderboardHidden: true } },
+        userId: true,
+        standard: true,
+        level: true,
+        result: true,
+        submittedAt: true,
+      },
+      ...(scope === "podium" ? { orderBy: { submittedAt: "asc" }, take: 500 } : {}),
     });
     type Best = {
       user: (typeof attempts)[number]["user"];
@@ -192,7 +205,7 @@ export async function getHomeExamBoard(): Promise<HomeExamBoardResult> {
     };
     const best = new Map<string, Best>();
     for (const attempt of attempts) {
-      if (!attempt.user.showOnLeaderboard || !attempt.submittedAt) continue;
+      if (!attempt.submittedAt || !attempt.user.showOnLeaderboard || attempt.user.leaderboardHidden) continue;
       const score = parseResultSections(attempt.result);
       if (!score) continue;
       const ratio = score.correct / score.total;
@@ -209,8 +222,7 @@ export async function getHomeExamBoard(): Promise<HomeExamBoardResult> {
       }
     }
     const ranked = [...best.values()]
-      .sort((a, b) => b.ratio - a.ratio || +a.submittedAt - +b.submittedAt || (a.user.id < b.user.id ? -1 : 1))
-      .slice(0, 3);
+      .sort((a, b) => b.ratio - a.ratio || +a.submittedAt - +b.submittedAt || (a.user.id < b.user.id ? -1 : 1));
     if (ranked.length === 0) return { state: "empty" };
     return {
       state: "ok",

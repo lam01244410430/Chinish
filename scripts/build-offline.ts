@@ -35,6 +35,7 @@ async function buildDictionary() {
   if (!words || !levels) throw new Error("Seed the local Chinish dictionary before building offline assets.");
   rmSync(temp, { force: true });
   const sqlite = new DatabaseSync(temp);
+  let curatedSenses = 0;
   try {
     sqlite.exec(`
       CREATE TABLE word (id TEXT NOT NULL UNIQUE, simplified TEXT NOT NULL, traditional TEXT NOT NULL,
@@ -92,6 +93,7 @@ async function buildDictionary() {
         for (const s of word.senses) {
           sense.run(word.id, s.ordinal, s.pos, s.meaningVi, s.meaningEn, s.definitionZh, s.grammarPattern);
           senses++;
+          if (s.source === "chinish") curatedSenses++;
         }
         for (const relation of word.outgoingRelations) {
           if (relation.kind === "SYNONYM") { synonym.run(word.id, relation.relatedWordId); synonyms++; }
@@ -123,16 +125,16 @@ async function buildDictionary() {
   }
   const file = path.join(output, "dictionary.sqlite");
   renameSync(temp, file);
-  writeManifest(file);
+  writeManifest(file, curatedSenses);
 }
 
 /** Describes the pack that ships in the APK: identity, row counts and sizes. */
-function writeManifest(file: string) {
+function writeManifest(file: string, curatedSenses: number) {
   const bytes = readFileSync(file);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const sqlite = new DatabaseSync(file, { readOnly: true });
   const count = (table: string) => Number((sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n);
-  const rows = { word: count("word"), sense: count("sense"), example: count("example"), hsk: count("hsk"), synonym: count("synonym"), antonym: count("antonym") };
+  const rows = { word: count("word"), sense: count("sense"), curatedSense: curatedSenses, example: count("example"), hsk: count("hsk"), synonym: count("synonym"), antonym: count("antonym") };
   sqlite.close();
   const manifest = {
     id: sha256.slice(0, 12),

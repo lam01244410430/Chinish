@@ -6,11 +6,17 @@ import { answerExercise, startLesson, submitLesson } from "@/server/lessons";
 import { getPath } from "@/server/path";
 import { getProgress } from "@/server/progress";
 import { getQueue, rateCard, saveWord } from "@/server/review";
-import { searchWords, segmentSentence, findExactWord, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
+import { searchWords, segmentSentence, findExactWord, clearExactWordCache, _exactCacheForTests, getAllowedBrowseTypes, _browseTypeCacheForTests } from "@/server/search";
 import type { Exercise, ExerciseKey } from "@/server/types";
 import { getWord } from "@/server/words";
-import { wordCharacters } from "@/lib/dictionary";
+import { filterLegacyMeanings, wordCharacters } from "@/lib/dictionary";
 import { idOf, keyOf } from "@/lib/dictionary-identity";
+import { syncDictionaryHskLevels, upsertImportedHskTerms } from "@/server/dictionary-overrides";
+import { listAdminWords } from "@/server/admin-dictionary-read";
+import { mutateAdminDictionary } from "@/server/admin-dictionary-write";
+import * as adminAuth from "@/server/admin-auth";
+
+vi.mock("@/server/admin-auth", () => ({ requirePermission: vi.fn() }));
 
 const email = `test-${Date.now()}@example.com`;
 let userId = "";
@@ -24,6 +30,26 @@ afterAll(async () => {
 });
 
 describe("import", () => {
+  it("refreshes upstream HSK term fields without undoing an editorial assignment", async () => {
+    const rollback = new Error("rollback HSK import fixture");
+    await expect(db.$transaction(async (tx) => {
+      const term = await tx.hskTerm.findFirstOrThrow({ where: { level: 1 } });
+      const target = await tx.word.findFirstOrThrow({ where: { hskTerms: { none: {} }, id: { not: term.wordId } } });
+      await tx.hskTerm.update({ where: { id: term.id }, data: { wordId: target.id } });
+      await upsertImportedHskTerms(tx, [{
+        id: term.id, word_id: term.wordId, level: 2, level_label: "2",
+        simplified_raw: "你", traditional_raw: "你", pinyin_raw: "ni3",
+        pos: "pronoun", web_no: 999, variants: ["妳"], cedict_keys: [],
+      }], [term.id]);
+      await syncDictionaryHskLevels(tx, [term.wordId, target.id]);
+      expect(await tx.hskTerm.findUnique({ where: { id: term.id } })).toMatchObject({
+        wordId: target.id, level: 2, simplifiedRaw: "你", pinyinRaw: "ni3", variants: ["妳"],
+      });
+      expect(await tx.word.findUnique({ where: { id: target.id } })).toMatchObject({ hskLevel: 2 });
+      throw rollback;
+    })).rejects.toBe(rollback);
+  });
+
   it("has the source row count for every HSK level", async () => {
     const rows = await db.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
     expect(Object.fromEntries(rows.map((r) => [r.levelLabel, r._count]))).toEqual({
@@ -38,6 +64,131 @@ describe("import", () => {
 });
 
 describe("search", () => {
+  it("keeps public summaries and search in sync when a mirrored sense changes", async () => {
+    const permission = vi.spyOn(adminAuth, "requirePermission").mockResolvedValue({ id: userId, name: null, email, role: "ADMIN" });
+    async function mutate(wordId: string | null, values: Record<string, string>) {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(values)) data.set(key, value);
+      return mutateAdminDictionary(wordId, data);
+    }
+    const original = "mirrored fixture definition crimson";
+    const updated = "mirrored fixture definition indigo";
+    const unrelated = "unrelated summary fixture";
+    const spelling = { simplified: "學習測試", traditional: "學習測試", pinyinNumbered: "xue2 xi2 ce4 shi4" };
+    const { id } = await db.word.create({
+      data: {
+        id: "mirrored-summary-fixture", ...spelling, pinyinMarks: "xué xí cè shì", pinyinPlain: "xuexiceshi",
+        pos: [], meaningVi: ["nghĩa thử cũ"], glossVi: [], meaningEn: [original, unrelated],
+        glossEn: [original, unrelated], searchEn: `${original} | ${unrelated}`, source: "wiktionary",
+      },
+    });
+    try {
+      const sense = await db.wordSense.create({ data: {
+        wordId: id, ordinal: 1, meaningEn: original, meaningVi: "nghĩa thử cũ", source: "wiktionary", sourceRef: "",
+      } });
+      const before = (await getWord(id, null)).word;
+      expect(filterLegacyMeanings(before.senses, before.meaningVi, before.meaningEn)).toEqual({ vi: [], en: [unrelated] });
+      expect((await searchWords(original)).items.map((item) => item.id)).toContain(id);
+
+      expect(await mutate(id, {
+        ...spelling, operation: "saveWord", pos: "noun", meaningEn: `${original}\n${unrelated}`, meaningVi: "nghĩa thử cũ",
+      })).toMatchObject({ status: "saved" });
+      expect(await mutate(id, { operation: "saveSense", id: sense.id, ordinal: "1", meaningEn: updated })).toMatchObject({ status: "saved" });
+      const after = (await getWord(id, null)).word;
+      expect(filterLegacyMeanings(after.senses, after.meaningVi, after.meaningEn)).toEqual({ vi: ["nghĩa thử cũ"], en: [unrelated] });
+      expect((await searchWords(original)).items.map((item) => item.id)).not.toContain(id);
+      expect((await searchWords(updated)).items.map((item) => item.id)).toContain(id);
+
+      expect(await mutate(id, { operation: "deleteSense", id: sense.id })).toMatchObject({ status: "saved" });
+      expect((await getWord(id, null)).word.meaningEn).toEqual([unrelated]);
+      expect((await searchWords(updated)).items.map((item) => item.id)).not.toContain(id);
+
+      const independent = await db.wordSense.create({ data: {
+        wordId: id, ordinal: 1, meaningEn: original, source: "wiktionary", sourceRef: "",
+      } });
+      expect(await mutate(id, { ...spelling, operation: "saveWord", pos: "", meaningEn: original, meaningVi: "" })).toMatchObject({ status: "saved" });
+      expect(await mutate(id, { ...spelling, operation: "saveWord", pos: "noun", meaningEn: original, meaningVi: "" })).toMatchObject({ status: "saved" });
+      expect(await mutate(id, { operation: "saveSense", id: independent.id, ordinal: "1", meaningEn: updated })).toMatchObject({ status: "saved" });
+      expect((await getWord(id, null)).word.meaningEn).toEqual([original]);
+      expect((await searchWords(original)).items.map((item) => item.id)).toContain(id);
+      expect(await mutate(id, { operation: "deleteSense", id: independent.id })).toMatchObject({ status: "saved" });
+      expect((await getWord(id, null)).word.meaningEn).toEqual([original]);
+    } finally {
+      permission.mockRestore();
+      const audits = await db.adminAuditLog.findMany({ where: { actorId: userId, action: { startsWith: "dictionary." } } });
+      await db.dictionaryOverride.deleteMany({ where: { key: { in: [id, ...audits.map(({ targetId }) => targetId)] } } });
+      await db.adminAuditLog.deleteMany({ where: { id: { in: audits.map(({ id }) => id) } } });
+      await db.word.delete({ where: { id } });
+    }
+  });
+
+  it("clears cached exact matches, misses, and pending lookups on invalidation", async () => {
+    try {
+      await findExactWord("你好");
+      await findExactWord("zzzzqqqqxxxx");
+      expect(_exactCacheForTests.has("你好")).toBe(true);
+      expect(_exactCacheForTests.has("zzzzqqqqxxxx")).toBe(true);
+      const pending = findExactWord("学习");
+      clearExactWordCache();
+      await pending;
+      expect(_exactCacheForTests.size()).toBe(0);
+    } finally {
+      clearExactWordCache();
+    }
+  });
+
+  it("finds numbered pinyin in the admin dictionary without spaces between syllables", async () => {
+    const filters = { hsk: "1", pos: "", page: 1 } as const;
+    expect((await listAdminWords({ ...filters, q: "xue2xi2" })).rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ simplified: "学习", pinyinMarks: "xué xí" })]),
+    );
+  });
+
+  it("finds a pinyin-only 绿 entry for each toneless spelling", async () => {
+    const pos = "pinyin test";
+    const { id } = await db.word.create({
+      data: {
+        id: "admin-umlaut-search", simplified: "绿", traditional: "緑", pinyinNumbered: "lu:4", pinyinMarks: "lǜ",
+        pinyinPlain: "lv", pos: [pos], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [], source: "test",
+      },
+    });
+    try {
+      for (const q of ["lü", "lv", "lu:"]) {
+        const result = await listAdminWords({ q, hsk: "", pos, page: 1 });
+        expect(result.rows.map((row) => row.id), q).toContain(id);
+      }
+    } finally {
+      await db.word.delete({ where: { id } });
+    }
+  });
+
+  it("finds Vietnamese meanings without matching unrelated pinyin for đi", async () => {
+    const pos = "vietnamese search fixture";
+    const base = { pos: [pos], meaningEn: [], meaningVi: [], glossEn: [], glossVi: [], source: "test" };
+    const pinyinOnly = "admin-vietnamese-search-pinyin";
+    const glossMatch = "admin-vietnamese-search-gloss";
+    await db.word.createMany({ data: [
+      { ...base, id: pinyinOnly, simplified: "兄台测试", traditional: "兄台測試", pinyinNumbered: "xiong1 tai2", pinyinMarks: "xiōng tái", pinyinPlain: "xiongtai" },
+      { ...base, id: glossMatch, simplified: "走测试", traditional: "走測試", pinyinNumbered: "zou3", pinyinMarks: "zǒu", pinyinPlain: "zou", meaningVi: ["đi"], searchVi: "di" },
+    ] });
+    try {
+      const result = await listAdminWords({ q: "đi", hsk: "", pos, page: 1 });
+      expect(result.rows.map((row) => row.id)).toEqual([glossMatch]);
+    } finally {
+      await db.word.deleteMany({ where: { id: { in: [pinyinOnly, glossMatch] } } });
+    }
+  });
+
+  it("uses linked HSK terms rather than an imported variant level for admin filters", async () => {
+    const variant = await db.word.findFirstOrThrow({
+      where: { hskLevel: { not: null }, hskTerms: { none: {} } },
+      select: { id: true, hskLevel: true },
+    });
+    const filters = { q: variant.id, pos: "", page: 1 };
+    expect((await listAdminWords({ ...filters, hsk: String(variant.hskLevel) as "1" })).rows).toHaveLength(0);
+    expect((await listAdminWords({ ...filters, hsk: "none" })).rows).toMatchObject([{ id: variant.id, hskTerms: [] }]);
+  });
+
   it("links both source characters in a two-character phrase", async () => {
     const parts = await segmentSentence("书呢");
     expect(parts.map((part) => part.text)).toEqual(["书", "呢"]);

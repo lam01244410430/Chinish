@@ -4,6 +4,7 @@ import { get } from "@vercel/blob";
 import manifest from "../../data/official-papers.json";
 import type { ExamKeys, ExamPaper, SheetType } from "./exam-gen";
 import type { ExamStandard, SectionKind } from "./exam-spec";
+import { db } from "./db";
 
 /**
  * Official HSK papers published by Chinese Testing International on chinesetest.cn.
@@ -47,8 +48,7 @@ export async function installedIds(): Promise<Set<string>> {
   return ids;
 }
 
-export async function listOfficialPapers() {
-  const installed = await installedIds();
+export function officialPaperCatalog() {
   return PAPERS.map((p) => ({
     id: p.id,
     standard: p.standard as ExamStandard,
@@ -56,13 +56,32 @@ export async function listOfficialPapers() {
     title: p.title,
     sourcePage: p.source.page,
     sections: p.sections.map((s) => ({ kind: s.kind as SectionKind, questions: s.items.length, minutes: s.minutes })),
-    available: installed.has(p.id),
   }));
+}
+
+function isAvailable(id: string, installed: Set<string>, override?: { enabled: boolean; blobReady: boolean } | null) {
+  return override?.enabled !== false && (installed.has(id) || (blobStorageEnabled() && override?.blobReady === true));
+}
+
+export async function officialPaperAvailability() {
+  const [installed, overrides] = await Promise.all([installedIds(), db.officialPaperOverride.findMany()]);
+  const byId = new Map(overrides.map((row) => [row.paperId, row]));
+  return officialPaperCatalog().map((p) => ({
+    ...p,
+    enabled: byId.get(p.id)?.enabled !== false,
+    available: isAvailable(p.id, installed, byId.get(p.id)),
+  }));
+}
+
+export async function listOfficialPapers() {
+  return (await officialPaperAvailability()).filter((p) => p.enabled);
 }
 
 export async function officialExam(id: string): Promise<{ standard: string; level: number; paper: ExamPaper; keys: ExamKeys } | null> {
   const p = find(id);
-  if (!p || !(await installedIds()).has(id)) return null;
+  if (!p) return null;
+  const [installed, override] = await Promise.all([installedIds(), db.officialPaperOverride.findUnique({ where: { paperId: id } })]);
+  if (!isAvailable(id, installed, override)) return null;
   const keys: ExamKeys = {};
   const sections = p.sections.map((s) => ({
     kind: s.kind as SectionKind,
@@ -88,6 +107,13 @@ export function referenceAnswers(id: string): Record<string, string> {
 }
 
 const FILE = /^(?:page-\d{2}\.png|after-\d{2}\.png|audio\.mp3)$/;
+
+export function expectedOfficialFiles(id: string): string[] {
+  const paper = find(id);
+  if (!paper) return [];
+  const names = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}.png`);
+  return [...names("page", paper.pages), "audio.mp3", ...names("after", paper.afterPages)];
+}
 
 /** Path of one paper file, or null when the name is not one this module serves. */
 export function officialFile(id: string, file: string): { path: string; blobPath: string; type: string; afterExam: boolean } | null {

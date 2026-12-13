@@ -93,8 +93,16 @@ const EXACT_CACHE_MAX = 512;
 const EXACT_CACHE_POSITIVE_TTL = 60_000;
 const EXACT_CACHE_NEGATIVE_TTL = 15_000;
 type ExactCacheEntry = { at: number; value: WordSummary | null };
-const exactCache = new Map<string, ExactCacheEntry>();
-const exactInflight = new Map<string, Promise<WordSummary | null>>();
+const searchGlobal = globalThis as typeof globalThis & {
+  chinishExactWordCache?: {
+    cache: Map<string, ExactCacheEntry>;
+    inflight: Map<string, Promise<WordSummary | null>>;
+  };
+};
+const { cache: exactCache, inflight: exactInflight } = searchGlobal.chinishExactWordCache ??= {
+  cache: new Map(),
+  inflight: new Map(),
+};
 const BROWSE_TYPE_CACHE_TTL = 60_000;
 let browseTypeCache: { at: number; types: BrowseWordType[] } | null = null;
 let browseTypeInflight: Promise<BrowseWordType[]> | null = null;
@@ -156,7 +164,7 @@ function exactCacheSet(key: string, value: WordSummary | null) {
 /** Test-only introspection for the exact cache (TTL/LRU behavior). The
  *  `at` override lets tests age an entry without fake timers. */
 export const _exactCacheForTests = {
-  clear: () => { exactCache.clear(); exactInflight.clear(); },
+  clear: clearExactWordCache,
   size: () => exactCache.size,
   has: (key: string) => exactCache.has(key),
   set: (key: string, value: WordSummary | null, at = Date.now()) => exactCache.set(key, { at, value }),
@@ -164,6 +172,11 @@ export const _exactCacheForTests = {
   positiveTtl: EXACT_CACHE_POSITIVE_TTL,
   negativeTtl: EXACT_CACHE_NEGATIVE_TTL,
 };
+
+export function clearExactWordCache() {
+  exactCache.clear();
+  exactInflight.clear();
+}
 
 /**
  * The single exact-match resolver shared by suggestions and Enter.
@@ -183,7 +196,7 @@ export async function findExactWord(raw: string): Promise<WordSummary | null> {
   const tracked = exactInflight.size < EXACT_CACHE_MAX;
   const promise = resolveExactWord(q)
     .then((value) => {
-      if (tracked) exactCacheSet(q, value);
+      if (tracked && exactInflight.get(q) === promise) exactCacheSet(q, value);
       return value;
     })
     .finally(() => {
