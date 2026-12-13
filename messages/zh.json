@@ -116,7 +116,7 @@
       "validation": "OTA 清单校验",
       "validationDescription": "将 update.json 与 GitHub 最新 OTA 发布中的 APK 比对，不验证 APK 签名。",
       "packDetails": "离线包清单",
-      "packDescription": "显示当前部署环境生成的离线包，而非已发布 APK 的内容。",
+      "packDescription": "使用最新 Android 版本发布的清单。开发环境中，如果发布版本没有清单，则显示本地离线包。",
       "passed": "通过",
       "invalid": "失败",
       "digestUnverified": "GitHub 未提供可比对的摘要",
@@ -127,10 +127,10 @@
       "prerelease": "预发行版",
       "noApk": "没有 APK 文件。",
       "emptyReleases": "未找到 Android 发布。",
-      "packState": {
-        "available": "已生成",
-        "missing": "当前部署环境未生成离线包。",
-        "invalid": "清单无法读取或无效。"
+      "packSource": {
+        "release": "GitHub 发布清单",
+        "local": "本地开发清单（非已发布 APK）",
+        "unavailable": "离线包清单不可用。"
       },
       "checks": {
         "versionCode": "版本号为正整数",

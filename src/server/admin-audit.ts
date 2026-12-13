@@ -31,8 +31,12 @@ function moderationDecision(action: string, metadata: Prisma.JsonValue) {
   return decision === "APPROVED" || decision === "REJECTED" || decision === "HIDDEN" ? decision : null;
 }
 
+export function escapePrismaContains(text: string) {
+  return text.replace(/[\\%_]/g, "\\$&");
+}
+
 export async function listAdminAudit({ actor, action, from, to, page }: AuditFilters) {
-  const actorText = actor.replace(/[\\%_]/g, "\\$&");
+  const actorText = escapePrismaContains(actor);
   const end = to ? new Date(to) : undefined;
   if (end) end.setUTCDate(end.getUTCDate() + 1);
   const where: Prisma.AdminAuditLogWhereInput = {

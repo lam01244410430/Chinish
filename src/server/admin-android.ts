@@ -105,6 +105,29 @@ function forRelease(repoURL: string, release: Release) {
     asset.browser_download_url === `${downloadPrefix}${asset.name}`);
 }
 
+async function fetchReleaseAsset(url: string) {
+  const response = await fetch(url, { ...fetchOptions, signal: AbortSignal.timeout(5_000) });
+  if (!response.ok) throw new Error("GitHub asset unavailable");
+  return response;
+}
+
+async function getOfflinePack(assetURL: string | undefined) {
+  if (assetURL) {
+    try {
+      const response = await fetchReleaseAsset(assetURL);
+      const manifest = offlineManifest.parse(await response.json());
+      return { source: "release", manifest } as const;
+    } catch {
+      return { source: "unavailable" } as const;
+    }
+  }
+  if (process.env.NODE_ENV === "development") {
+    const local = await readOfflinePackManifest();
+    if (local.state === "available") return { source: "local", manifest: local.manifest } as const;
+  }
+  return { source: "unavailable" } as const;
+}
+
 async function readRelease(repoURL: string, release: Release) {
   const assets = forRelease(repoURL, release);
   const apks = assets.filter(({ name }) => name.toLowerCase().endsWith(".apk"));
@@ -112,8 +135,7 @@ async function readRelease(repoURL: string, release: Release) {
   let update: Update = { state: "missing" };
   if (manifest) {
     try {
-      const response = await fetch(manifest.browser_download_url, { ...fetchOptions, signal: AbortSignal.timeout(5_000) });
-      if (!response.ok) throw new Error("GitHub asset unavailable");
+      const response = await fetchReleaseAsset(manifest.browser_download_url);
       const payload: unknown = await response.json().catch((error: unknown) => {
         if (error instanceof SyntaxError) return null;
         throw error;
@@ -164,9 +186,12 @@ async function readGitHub(repo: string, repoURL: string) {
       state: "available", releases,
       latest: releases.find((release) => release.tag === latestAndroid?.tag_name) ?? null,
       latestTag: latest?.tag_name ?? null,
+      packAssetURL: latestAndroid
+        ? forRelease(repoURL, latestAndroid).find(({ name }) => name === "manifest.json")?.browser_download_url
+        : undefined,
     } as const;
   } catch {
-    return { state: "unavailable" as const, releases: [], latest: null, latestTag: null };
+    return { state: "unavailable" as const, releases: [], latest: null, latestTag: null, packAssetURL: undefined };
   }
 }
 
@@ -174,7 +199,8 @@ export async function getAndroidReleaseOverview() {
   const configuredRepo = process.env.CHINISH_GITHUB_REPO ?? defaultRepo;
   const repo = /^[\w-]+\/[\w.-]+$/.test(configuredRepo) ? configuredRepo : defaultRepo;
   const repoURL = `https://github.com/${repo}`;
-  const [build, offline, github] = await Promise.all([readBuildGradle(), readOfflinePackManifest(), readGitHub(repo, repoURL)]);
+  const [build, { packAssetURL, ...github }] = await Promise.all([readBuildGradle(), readGitHub(repo, repoURL)]);
+  const offline = await getOfflinePack(packAssetURL);
   const update = github.latest?.update;
   const ota = github.state === "unavailable" ? "githubUnavailable"
     : !github.latest ? (github.latestTag ? "latestNotAndroid" : "noRelease")

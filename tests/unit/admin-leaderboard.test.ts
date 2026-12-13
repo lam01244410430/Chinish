@@ -82,3 +82,23 @@ it("rejects a missing account without writing a successful audit event", async (
   await expect(setUserLeaderboardHidden({ actorId, userId, hidden: true })).rejects.toMatchObject({ status: 404 });
   expect(await db.adminAuditLog.count({ where: { actorId, targetId: userId } })).toBe(0);
 });
+
+it("treats wildcard characters literally in account names, emails, and exact IDs", async () => {
+  const search = `${run}_%-\\Match`;
+  const matchingEmailId = `${run}-literal-email`;
+  const matchingNameId = `${run}-literal-name`;
+  const decoyId = `${run}-wildcard-decoy`;
+  const fixtureIds = [search, matchingNameId, matchingEmailId, decoyId];
+  try {
+    await db.user.createMany({ data: [
+      { id: search, email: `${run}-literal-id@example.test` },
+      { id: matchingNameId, name: `Learner ${search}`, email: `${matchingNameId}@example.test` },
+      { id: matchingEmailId, email: `learner.${search}@example.test` },
+      { id: decoyId, name: `Learner ${run}xx-Match`, email: `${run}xx-Match@example.test` },
+    ] });
+    const { accounts } = await getAdminLeaderboardOverview(search);
+    expect(accounts.map(({ id }) => id).sort()).toEqual([search, matchingNameId, matchingEmailId].sort());
+  } finally {
+    await db.user.deleteMany({ where: { id: { in: fixtureIds } } });
+  }
+});

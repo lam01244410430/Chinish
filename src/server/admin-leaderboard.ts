@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { revalidateTag } from "next/cache";
-import { logAdminAction } from "./admin-audit";
+import { escapePrismaContains, logAdminAction } from "./admin-audit";
 import { db } from "./db";
 import { getHomeExamBoard, getRankedExamBoard, type HomeExamBoardResult } from "./dictionary-home";
 import { notFound } from "./errors";
@@ -63,6 +63,7 @@ async function findAnomalies(now: Date) {
 
 export async function getAdminLeaderboardOverview(search = "") {
   const now = new Date();
+  const searchText = escapePrismaContains(search);
   const [active, optedIn, visible, hidden, total, today, streak, podium, exam, anomalies, accounts] = await Promise.all([
     db.user.count({ where: { status: "ACTIVE" } }),
     db.user.count({ where: { showOnLeaderboard: true } }),
@@ -77,8 +78,8 @@ export async function getAdminLeaderboardOverview(search = "") {
     search ? db.user.findMany({
       where: { OR: [
         { id: search },
-        { email: { contains: search, mode: "insensitive" } },
-        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: searchText, mode: "insensitive" } },
+        { name: { contains: searchText, mode: "insensitive" } },
       ] },
       select: accountFields,
       orderBy: { id: "asc" },

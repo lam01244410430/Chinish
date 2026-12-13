@@ -116,7 +116,7 @@
       "validation": "Kiểm tra manifest OTA",
       "validationDescription": "Đối chiếu update.json với APK của bản OTA mới nhất trên GitHub. Không kiểm tra chữ ký APK.",
       "packDetails": "Manifest gói ngoại tuyến",
-      "packDescription": "Thông tin về gói tạo tại môi trường này, không phải nội dung APK đã phát hành.",
+      "packDescription": "Đọc manifest của bản phát hành Android mới nhất. Trong môi trường phát triển, nếu bản phát hành không có manifest thì hiển thị gói cục bộ.",
       "passed": "Đạt",
       "invalid": "Không đạt",
       "digestUnverified": "GitHub không cung cấp mã băm để đối chiếu",
@@ -127,10 +127,10 @@
       "prerelease": "Bản thử nghiệm",
       "noApk": "Không có tệp APK.",
       "emptyReleases": "Không tìm thấy bản phát hành Android.",
-      "packState": {
-        "available": "Đã tạo",
-        "missing": "Chưa tạo tại môi trường này.",
-        "invalid": "Manifest không đọc được hoặc không hợp lệ."
+      "packSource": {
+        "release": "Manifest từ bản phát hành GitHub",
+        "local": "Manifest cục bộ (không phải APK đã phát hành)",
+        "unavailable": "Không có manifest gói ngoại tuyến."
       },
       "checks": {
         "versionCode": "Mã phiên bản là số nguyên dương",

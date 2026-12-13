@@ -47,9 +47,9 @@ export default async function AdminAndroidPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("android.pack")}</CardTitle>
-            <CardDescription>{t(`android.packState.${offline.state}`)}</CardDescription>
+            <CardDescription>{t(`android.packSource.${offline.source}`)}</CardDescription>
           </CardHeader>
-          {offline.state === "available" && <CardContent><code className="text-xs">{offline.manifest.id}</code></CardContent>}
+          {offline.source !== "unavailable" && <CardContent><code className="text-xs">{offline.manifest.id}</code></CardContent>}
         </Card>
         <Card>
           <CardHeader>
@@ -85,7 +85,7 @@ export default async function AdminAndroidPage() {
             <CardDescription>{t("android.packDescription")}</CardDescription>
           </CardHeader>
           <CardContent>
-            {offline.state === "available" ? (
+            {offline.source !== "unavailable" ? (
               <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 text-sm">
                 <dt>{t("android.packFields.file")}</dt><dd className="break-all">{offline.manifest.file}</dd>
                 <dt>{t("android.packFields.schema")}</dt><dd>{format.number(offline.manifest.schema)}</dd>
@@ -97,7 +97,7 @@ export default async function AdminAndroidPage() {
                   <PackCount key={key} label={t(`android.packFields.${key}`)} value={format.number(offline.manifest.rows[key])} />
                 ))}
               </dl>
-            ) : <p className="text-sm text-muted-foreground">{t(`android.packState.${offline.state}`)}</p>}
+            ) : <p className="text-sm text-muted-foreground">{t("android.packSource.unavailable")}</p>}
           </CardContent>
         </Card>
       </div>
