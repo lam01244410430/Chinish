@@ -10,6 +10,7 @@ type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
 
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
+  const tDecision = useTranslations("moderation.decisions");
   const format = useFormatter();
   const columns: ColumnDef<Row>[] = [
     {
@@ -22,7 +23,12 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     },
     {
       accessorKey: "action", header: t("action"),
-      cell: ({ row }) => <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>,
+      cell: ({ row }) => (
+        <span className="inline-flex flex-wrap gap-2">
+          <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>
+          {row.original.moderationDecision && <Badge variant="outline">{tDecision(row.original.moderationDecision)}</Badge>}
+        </span>
+      ),
     },
     {
       id: "target", header: t("target"),
