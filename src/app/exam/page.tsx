@@ -7,9 +7,9 @@ import { listExamAttempts } from "@/server/exams";
 import { listOfficialPapers } from "@/server/official";
 
 export default async function ExamPage({ searchParams }: { searchParams: Promise<{ standard?: string }> }) {
-  const userId = await requireUserPage("/exam");
   const requestedStandard = (await searchParams).standard;
   const standard: ExamStandard = requestedStandard === "2.0" ? "2.0" : "3.0";
+  const userId = await requireUserPage(standard === "2.0" ? "/exam?standard=2.0" : "/exam");
   const t = await getTranslations("exam");
   const attempts = await listExamAttempts(userId);
   const official = (await listOfficialPapers()).filter((paper) => paper.standard === standard);
