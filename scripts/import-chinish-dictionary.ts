@@ -17,8 +17,11 @@
  * - Entries are grouped by simplified + converted numbered pinyin; duplicate
  * groups merge into one word with deduplicated senses.
  * - A group matches an existing word by simplified + numbered pinyin (and
- * traditional when the entry carries one). Several candidates means the
- * group is ambiguous and skipped, never guessed. Unmatched groups are
+ * traditional when the entry carries one). Several candidates (traditional
+ * variants sharing simplified + pinyin) are narrowed by Lam's rule
+ * (2026-12-13): prefer a candidate with an HSK level, then a candidate
+ * whose traditional form equals its simplified form; if still several,
+ * the group is ambiguous and skipped, never guessed. Unmatched groups are
  * skipped unless --create-missing is passed.
  * - Sense boundaries are explicit: entry.senses when present (merged
  * glosses keep ';' inside one sense, e.g. 糖水 is one sense while 讨厌
@@ -81,6 +84,7 @@ export type ExistingWord = {
   simplified: string;
   traditional: string;
   pinyinNumbered: string;
+  hskLevel?: number | null;
   pos: string[];
   meaningVi: string[];
   glossVi: string[];
@@ -516,6 +520,22 @@ type Group = {
   entries: ChinishEntry[];
 };
 
+/** Narrow several match candidates by Lam's rule; null when still ambiguous. */
+export function pickCandidate(
+  candidates: ExistingWord[],
+): ExistingWord | null {
+  if (candidates.length === 1) return candidates[0]!;
+  let pool = candidates;
+  const withHsk = pool.filter((word) => word.hskLevel != null);
+  if (withHsk.length > 0) pool = withHsk;
+  if (pool.length === 1) return pool[0]!;
+  const sameForm = pool.filter(
+    (word) => word.traditional === word.simplified,
+  );
+  if (sameForm.length > 0) pool = sameForm;
+  return pool.length === 1 ? pool[0]! : null;
+}
+
 export function planImport(
   entries: ChinishEntry[],
   existing: {
@@ -626,6 +646,10 @@ export function planImport(
       candidates = candidates.filter(
         (word) => word.traditional === group.traditional,
       );
+    }
+    if (candidates.length > 1) {
+      const picked = pickCandidate(candidates);
+      if (picked) candidates = [picked];
     }
     if (candidates.length > 1) {
       stats.ambiguousGroups += 1;
@@ -1063,6 +1087,7 @@ async function main() {
             simplified: true,
             traditional: true,
             pinyinNumbered: true,
+            hskLevel: true,
             pos: true,
             meaningVi: true,
             glossVi: true,

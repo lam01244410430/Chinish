@@ -5,6 +5,7 @@ import {
   marksToNumbered,
   parseRelationRefs,
   parseSupplementaryClasses,
+  pickCandidate,
   planImport,
   type ChinishEntry,
   type ExistingWord,
@@ -248,7 +249,7 @@ describe("planImport", () => {
     const ambiguousB = word({
       id: "b",
       simplified: "行",
-      traditional: "餸",
+      traditional: "行",
       pinyinNumbered: "hang2",
     });
     const plan = planImport(
@@ -277,6 +278,84 @@ describe("planImport", () => {
     expect(plan.stats.matchedWords).toBe(1);
     expect(plan.stats.relationRefsDangling).toBe(1);
     expect(plan.stats.relationRefsSelf).toBe(1);
+  });
+
+  it("disambiguates traditional variants: HSK first, then traditional == simplified", () => {
+    const biao = (partial: Partial<ExistingWord>) =>
+      word({
+        simplified: "表",
+        pinyinNumbered: "biao3",
+        ...partial,
+      });
+    // HSK candidate wins even when its traditional form differs.
+    expect(
+      pickCandidate([
+        biao({ id: "plain", traditional: "表" }),
+        biao({ id: "hsk", traditional: "錶", hskLevel: 2 }),
+      ])?.id,
+    ).toBe("hsk");
+    // No HSK anywhere: traditional == simplified wins.
+    expect(
+      pickCandidate([
+        biao({ id: "variant", traditional: "錶" }),
+        biao({ id: "plain", traditional: "表" }),
+      ])?.id,
+    ).toBe("plain");
+    // Both HSK: traditional == simplified breaks the tie.
+    expect(
+      pickCandidate([
+        biao({ id: "hsk-variant", traditional: "錶", hskLevel: 2 }),
+        biao({ id: "hsk-plain", traditional: "表", hskLevel: 2 }),
+      ])?.id,
+    ).toBe("hsk-plain");
+    // Still several after both rules: ambiguous, never guessed.
+    expect(
+      pickCandidate([
+        biao({ id: "a", traditional: "錶", hskLevel: 2 }),
+        biao({ id: "b", traditional: "裱", hskLevel: 3 }),
+      ]),
+    ).toBeNull();
+    expect(
+      pickCandidate([
+        biao({ id: "a", traditional: "表" }),
+        biao({ id: "b", traditional: "表" }),
+      ]),
+    ).toBeNull();
+  });
+
+  it("matches a group to the HSK candidate instead of skipping it as ambiguous", () => {
+    const plan = planImport(
+      [
+        entry({
+          hanzi: "表",
+          pinyin: "biǎo",
+          nghia_vi_checked: "đồng hồ; bảng",
+          senses: ["đồng hồ; bảng"],
+        }),
+      ],
+      {
+        ...emptyDb,
+        words: [
+          word({
+            id: "plain",
+            simplified: "表",
+            traditional: "表",
+            pinyinNumbered: "biao3",
+          }),
+          word({
+            id: "hsk",
+            simplified: "表",
+            traditional: "錶",
+            pinyinNumbered: "biao3",
+            hskLevel: 2,
+          }),
+        ],
+      },
+      { createMissing: false },
+    );
+    expect(plan.stats.ambiguousGroups).toBe(0);
+    expect(plan.stats.matchedWords).toBe(1);
+    expect(plan.senses[0]!.wordId).toBe("hsk");
   });
 
   it("is idempotent: planning against the imported state yields zero changes", () => {

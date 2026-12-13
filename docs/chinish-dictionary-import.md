@@ -51,6 +51,10 @@ carry neither `traditional` nor `hskLevel`, so created words get
 - `Word.meaningVi` / `glossVi` / `searchVi` are synced from the imported
   senses (search and lessons read word-level meanings); classification is
   merged into `Word.pos` without dropping existing values.
+- Several match candidates (traditional variants sharing simplified +
+  pinyin) are narrowed by Lam's rule (2026-12-13): prefer a candidate with
+  an HSK level, then traditional == simplified; still several means the
+  group is skipped as ambiguous, never guessed.
 - Synonyms/antonyms resolve only when the target hanzi is a unique word;
   relations are written in both directions. Dangling (12–14%) and
   ambiguous references are counted in the report, not invented.
