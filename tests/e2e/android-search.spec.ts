@@ -14,14 +14,22 @@ test("Android word details show the originating query or the word opened from hi
     });
     const hello = word("hello", "你好", "nǐ hǎo", "xin chào", "hello");
     const one = word("one", "一", "yī", "một", "one");
+    const good = word("good", "好", "hǎo", "tốt", "good");
+    const bad = word("bad", "坏", "huài", "xấu", "bad");
     Object.assign(window, {
       Capacitor: {
         async nativePromise(_plugin: string, method: string, options: { query?: string; id?: string }) {
           if (method === "search") {
-            const words = options.query === "nihao" ? [hello] : options.query === "一" ? [one] : [];
+            const words = options.query === "nihao" ? [hello] : options.query === "一" ? [one]
+              : options.query === "hao" ? [good] : [];
             return { value: { words, more: false } };
           }
-          if (method === "detail") return { value: options.id === hello.id ? hello : one };
+          if (method === "detail") {
+            if (options.id === hello.id) return { value: hello };
+            if (options.id === one.id) return { value: one };
+            if (options.id === good.id) return { value: { ...good, antonyms: [bad] } };
+            return { value: bad };
+          }
           if (method === "cards") return { value: [] };
           if (method === "practice") return { value: [hello] };
           throw new Error("Unexpected Android method: " + method);
@@ -119,4 +127,11 @@ test("Android word details show the originating query or the word opened from hi
   await expect(pause).toBeFocused();
   await page.clock.fastForward(7000);
   await expect(active).not.toHaveAttribute("aria-label", before!);
+
+  await search.fill("hao");
+  await result("好").click();
+  await expect(page.getByRole("heading", { name: /Antonyms/ })).toBeVisible();
+  await result("坏").click();
+  await expect(page.getByRole("heading", { name: "坏", exact: true })).toBeVisible();
+  await expect(search).toHaveValue("坏");
 });

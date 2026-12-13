@@ -177,7 +177,9 @@ final class Dictionary {
                 examples.put(example);
             }
         }
-        return word.put("examples", examples);
+        JSONArray antonyms = rows("SELECT " + COLUMNS + " FROM antonym JOIN word ON word.id=antonym.related"
+            + " WHERE antonym.word=? ORDER BY simplified, id", new String[]{id});
+        return word.put("examples", examples).put("antonyms", antonyms);
     }
 
     private JSONArray rows(String sql, String[] values) throws IOException, JSONException {

@@ -505,6 +505,10 @@
       vi.insertBefore(tags, vi.children[1]);
     }
     if (locale !== "en") senses(m.english, w.en);
+    if (w.antonyms && w.antonyms.length) {
+      const part = section(m.antonyms, w.antonyms.length);
+      w.antonyms.forEach((word) => part.append(wordButton(word, "search")));
+    }
     if (w.examples.length) {
       const part = section(m.examples, w.examples.length);
       w.examples.forEach((example) => {

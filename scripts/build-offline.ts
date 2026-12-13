@@ -30,12 +30,14 @@ async function buildDictionary() {
       CREATE TABLE hsk (level TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY(level, word)) WITHOUT ROWID;
       CREATE TABLE example (word TEXT NOT NULL, zh TEXT NOT NULL, pinyin TEXT, vi TEXT, en TEXT, source TEXT NOT NULL,
         reference TEXT);
+      CREATE TABLE antonym (word TEXT NOT NULL, related TEXT NOT NULL, PRIMARY KEY(word, related)) WITHOUT ROWID;
       BEGIN;
     `);
     const insert = sqlite.prepare("INSERT INTO word VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
     const gloss = sqlite.prepare("INSERT INTO gloss (docid, terms) VALUES (?,?)");
     const hsk = sqlite.prepare("INSERT OR IGNORE INTO hsk VALUES (?,?)");
     const example = sqlite.prepare("INSERT INTO example VALUES (?,?,?,?,?,?,?)");
+    const antonym = sqlite.prepare("INSERT INTO antonym VALUES (?,?)");
     let after: string | undefined;
     let examples = 0;
     for (;;) {
@@ -46,6 +48,11 @@ async function buildDictionary() {
         include: {
           examples: { where: { source: { in: exampleSources } }, orderBy: { id: "asc" } },
           hskTerms: { select: { levelLabel: true } },
+          outgoingRelations: {
+            where: { kind: "ANTONYM", relatedWord: { source: { in: wordSources } } },
+            select: { relatedWordId: true },
+            orderBy: { relatedWordId: "asc" },
+          },
         },
       });
       if (!batch.length) break;
@@ -58,6 +65,7 @@ async function buildDictionary() {
         );
         gloss.run(BigInt(lastInsertRowid), foldText([...word.meaningVi, ...word.meaningEn, hv ?? ""].join(" . ")));
         for (const term of word.hskTerms) hsk.run(term.levelLabel, word.id);
+        for (const relation of word.outgoingRelations) antonym.run(word.id, relation.relatedWordId);
         for (const e of word.examples) {
           example.run(word.id, e.textZh, e.pinyin, e.translationVi, e.translationEn, e.source, e.sourceRef);
           examples++;
@@ -91,11 +99,11 @@ function writeManifest(file: string) {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const sqlite = new DatabaseSync(file, { readOnly: true });
   const count = (table: string) => Number((sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n);
-  const rows = { word: count("word"), example: count("example"), hsk: count("hsk") };
+  const rows = { word: count("word"), example: count("example"), hsk: count("hsk"), antonym: count("antonym") };
   sqlite.close();
   const manifest = {
     id: sha256.slice(0, 12),
-    schema: 1,
+    schema: 2,
     search: "fts4-unicode61",
     file: "dictionary.sqlite",
     sha256,

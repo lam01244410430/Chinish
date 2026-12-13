@@ -9,6 +9,7 @@ on:
       - 'prisma/**'
       - 'scripts/build-offline.ts'
       - 'scripts/import-hsk.ts'
+      - 'scripts/import-wiktionary-pos-antonyms.ts'
       - 'src/data/hanviet.json'
       - 'src/lib/dictionary-identity.ts'
       - 'src/lib/hanviet.ts'
@@ -27,6 +28,7 @@ on:
       - 'prisma/**'
       - 'scripts/build-offline.ts'
       - 'scripts/import-hsk.ts'
+      - 'scripts/import-wiktionary-pos-antonyms.ts'
       - 'src/data/hanviet.json'
       - 'src/lib/dictionary-identity.ts'
       - 'src/lib/hanviet.ts'
@@ -82,6 +84,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm db:migrate
           pnpm db:import
+          pnpm db:wiktionary
           pnpm data:offline
       - run: npm ci
       - run: npm run sync

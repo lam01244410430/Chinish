@@ -27,6 +27,7 @@ window.chinishVi = {
   english: "Tiếng Anh",
   noVietnamese: "Chưa có nghĩa tiếng Việt cho từ này.",
   examples: "Ví dụ",
+  antonyms: "Từ trái nghĩa",
   contribute: "Góp ý cho từ này (cần mạng)",
   reviewEmpty: "Chưa có thẻ nào. Mở một từ và chọn “Lưu để ôn” để bắt đầu.",
   reviewCount: (due, total) => due + " thẻ đến hạn · " + total + " thẻ đã lưu",

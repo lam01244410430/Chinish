@@ -42,7 +42,9 @@ revision, run `node scripts/build-android-handwriting.mjs /path/to/graphics.txt`
 The recognizer matches stroke count, order and shape; it does not require a handwriting service.
 
 The dictionary is a read-only SQLite file (`dictionary.sqlite`, FTS4 for
-meanings, B-tree indexes for characters and pinyin). `manifest.json` next to it
+meanings, B-tree indexes for characters and pinyin). It includes parts of speech
+and antonyms derived from [English Wiktionary](wiktionary-pos-antonyms.md).
+`manifest.json` next to it
 records the pack id, SHA-256, sizes, row counts, sources and licences; the app
 shows it under **Thêm › Nguồn dữ liệu**. The same local database produces the
 same file byte for byte.
@@ -57,6 +59,7 @@ and `DATABASE_URL` to a **local** PostgreSQL database. From the repo root:
 pnpm install --frozen-lockfile
 pnpm db:migrate
 pnpm db:import
+pnpm db:wiktionary
 pnpm data:offline
 cd mobile
 npm ci
