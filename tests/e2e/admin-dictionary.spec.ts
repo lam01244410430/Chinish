@@ -135,14 +135,29 @@ test("sense edits refresh untouched summaries without discarding a draft", async
     expect(await search("metadatastartqa")).not.toContain(id);
     expect(await search("metadatanewqa")).toContain(id);
 
-    const draft = "bản nháp chưa lưu";
+    await summary.fill(`${replacement} `);
+    await wordForm.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(wordForm.getByRole("status")).toHaveText("Changes saved.");
+
     const nextMeaning = "nghĩa mới hơn metadatafinalqa";
-    await summary.fill(draft);
     await sense.getByLabel("Vietnamese meaning", { exact: true }).fill(nextMeaning);
     await sense.getByRole("button", { name: "Save", exact: true }).click();
     await expect(sense.locator("summary")).toContainText(nextMeaning);
-    await expect(summary).toHaveValue(draft);
+    await pos.fill("verb");
+    await wordForm.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => db.word.findUnique({ where: { id }, select: { pos: true } })).toEqual({ pos: ["verb"] });
+    await expect(summary).toHaveValue(nextMeaning);
+    expect(await search("metadatanewqa")).not.toContain(id);
     expect(await search("metadatafinalqa")).toContain(id);
+
+    const draft = "bản nháp chưa lưu";
+    const latestMeaning = "nghĩa mới nhất metadatalatestqa";
+    await summary.fill(draft);
+    await sense.getByLabel("Vietnamese meaning", { exact: true }).fill(latestMeaning);
+    await sense.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(sense.locator("summary")).toContainText(latestMeaning);
+    await expect(summary).toHaveValue(draft);
+    expect(await search("metadatalatestqa")).toContain(id);
   } finally {
     await db.dictionaryOverride.deleteMany({ where: { key: id } });
     await db.word.delete({ where: { id } });

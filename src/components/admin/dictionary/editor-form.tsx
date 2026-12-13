@@ -1,24 +1,23 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/admin/ui/button";
 import { Textarea } from "@/components/admin/ui/textarea";
 import { saveDictionary } from "@/app/(management)/admin/dictionary/actions";
 
 export function SummaryField({ label, name, value }: { label: string; name: string; value: string }) {
-  const [serverValue, setServerValue] = useState(value);
-  const [draft, setDraft] = useState<string | null>(null);
-  if (serverValue !== value) {
-    setServerValue(value);
-    if (draft === value) setDraft(null);
-  }
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const serverValue = useRef(value);
+  useLayoutEffect(() => {
+    if (textarea.current?.value === serverValue.current) textarea.current.value = value;
+    serverValue.current = value;
+  }, [value]);
 
   return (
     <label className="grid min-w-0 gap-1 text-sm font-medium">
       {label}
-      <Textarea aria-label={label} name={name} maxLength={20_000} value={draft ?? value}
-        onChange={(event) => setDraft(event.target.value === value ? null : event.target.value)} />
+      <Textarea ref={textarea} aria-label={label} name={name} maxLength={20_000} defaultValue={value} />
     </label>
   );
 }

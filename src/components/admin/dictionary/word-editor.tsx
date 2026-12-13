@@ -134,7 +134,7 @@ export async function WordEditor({ word }: { word: Word | null }) {
       </div>
 
       <Section title={t("wordDetails")}>
-        <EditorForm wordId={word?.id ?? null} operation="saveWord" deleteOperation={word ? "deleteWord" : undefined}>
+        <EditorForm wordId={word?.id ?? null} operation="saveWord" deleteOperation={word ? "deleteWord" : undefined} reset>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("simplified")} name="simplified" defaultValue={word?.simplified} required maxLength={120} />
             <Field label={t("traditional")} name="traditional" defaultValue={word?.traditional} required maxLength={120} />
