@@ -4,12 +4,26 @@ import { planLevel } from "../src/server/path-plan";
 
 const PLAYABLE_LEVELS = [1, 2];
 
+function incompletePath(detail: string): never {
+  throw new Error(`Incomplete learning path: ${detail}. No changes were made. Restore a complete path from backup or repair it with a versioned data migration that preserves existing IDs, edits, and learner progress. Do not delete curriculum rows to rerun db:path.`);
+}
+
 async function main() {
   const prisma = new PrismaClient();
   try {
     const count = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`LOCK TABLE unit, lesson IN SHARE ROW EXCLUSIVE MODE`;
-      if (await tx.unit.count()) return null;
+      if (await tx.unit.count()) {
+        const emptyUnit = await tx.unit.findFirst({
+          where: { lessons: { none: {} } }, orderBy: { id: "asc" }, select: { id: true },
+        });
+        if (emptyUnit) incompletePath(`unit "${emptyUnit.id}" has no lessons`);
+        const emptyLesson = await tx.lesson.findFirst({
+          where: { words: { none: {} } }, orderBy: { pathOrder: "asc" }, select: { id: true },
+        });
+        if (emptyLesson) incompletePath(`lesson "${emptyLesson.id}" has no words`);
+        return null;
+      }
       let pathOrder = 0;
       for (const level of PLAYABLE_LEVELS) {
         const terms = await tx.hskTerm.findMany({ where: { level }, orderBy: { id: "asc" }, select: { id: true } });

@@ -132,6 +132,10 @@ test("edits ordered terms, previews the saved lesson, and preserves learner reco
   await page.getByRole("button", { name: "Save lesson" }).click();
   await expect(page.getByRole("status")).toContainText("Saved.");
   expect((await db.lesson.findUnique({ where: { id: lessonId } }))?.published).toBe(true);
+  await page.goto("/admin/audit?action=learning.lesson.update");
+  const auditRow = page.getByRole("row").filter({ hasText: lessonId }).first();
+  await expect(auditRow.getByText("Updated lesson", { exact: true })).toBeVisible();
+  await expect(auditRow.getByText("Lesson", { exact: true })).toBeVisible();
 });
 
 test("renders recorded game and SRS usage and captures all three module pages at desktop and 390px", async ({ page, baseURL }) => {
