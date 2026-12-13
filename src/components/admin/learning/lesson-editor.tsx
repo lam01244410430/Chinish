@@ -106,7 +106,10 @@ export function LessonEditor({ id, revision, title, published, termIds, terms, s
               <div className="space-y-2">
                 <label className="grid gap-2 text-sm font-medium">
                   {t("wordSearch")}
-                  <Input type="search" placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+                  <Input type="search" placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+                    }} />
                 </label>
                 <p className="text-sm text-muted-foreground">{t(search && !matches.length ? "noTerms" : "searchHelp")}</p>
                 <ul className="space-y-1">

@@ -93,6 +93,7 @@ test("edits ordered terms, previews the saved lesson, and preserves learner reco
   await expect(page.getByText("No more matching terms.")).toBeVisible();
   const added = await db.hskTerm.findFirstOrThrow({ where: { level, lessonWords: { none: { lessonId } } }, orderBy: { id: "asc" } });
   await page.getByLabel("Find a term in this level").fill(added.id);
+  await page.getByLabel("Find a term in this level").press("Enter");
   await page.getByRole("button", { name: /^Add / }).first().click();
   await page.getByRole("combobox", { name: "Publication status" }).click();
   await page.getByRole("option", { name: "Unpublished", exact: true }).click();
@@ -109,6 +110,7 @@ test("edits ordered terms, previews the saved lesson, and preserves learner reco
   expect(await db.lesson.findUnique({
     where: { id: lessonId }, include: { words: { orderBy: { position: "asc" } }, attempts: true, progress: true },
   })).toEqual(snapshot);
+  expect(await db.adminAuditLog.count({ where: { targetId: lessonId } })).toBe(1);
   expect(await db.adminAuditLog.findFirst({ where: { targetId: lessonId } })).toMatchObject({
     action: "learning.lesson.update", metadata: { changedFields: ["title", "published", "words"], published: false },
   });
