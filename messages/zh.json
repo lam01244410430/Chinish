@@ -208,7 +208,7 @@
       "validation": "OTA 清单校验",
       "validationDescription": "将 update.json 与 GitHub 最新 OTA 发布中的 APK 比对，不验证 APK 签名。",
       "packDetails": "离线包清单",
-      "packDescription": "使用最新 Android 版本发布的清单。开发环境中，如果发布版本没有清单，则显示本地离线包。",
+      "packDescription": "使用最新 Android 版本发布的清单。开发环境中，如果发布清单不可用或无效，则显示本地离线包。",
       "passed": "通过",
       "invalid": "失败",
       "digestUnverified": "GitHub 未提供可比对的摘要",

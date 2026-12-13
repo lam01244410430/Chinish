@@ -95,10 +95,32 @@ it("prefers the latest release manifest over a local development pack without se
   vi.stubGlobal("fetch", fetchMock);
   await expect(getAndroidReleaseOverview()).resolves.toMatchObject({ offline: { source: "release", manifest: { id: "published-pack" } } });
   expect(read).toHaveBeenCalledTimes(1);
+});
 
-  fetchMock.mockImplementation(async (url) => {
-    if (url === packAsset.browser_download_url) return Response.json({ id: "malformed" });
+it.each([
+  ["invalid manifest", () => Response.json({ id: "malformed" })],
+  ["malformed JSON", () => new Response("{")],
+  ["failed download", () => new Response(null, { status: 503 })],
+])("falls back only in development when the release manifest has %s", async (_case, assetResponse) => {
+  vi.stubEnv("CHINISH_GITHUB_REPO", "example/chinish");
+  const latest = { ...release, assets: [apk, packAsset] };
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url === packAsset.browser_download_url) return assetResponse();
     return Response.json(url.endsWith("/latest") ? latest : [latest]);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  read.mockImplementation(async (file: string) => file.endsWith("build.gradle") ? gradle : JSON.stringify(pack));
+
+  vi.stubEnv("NODE_ENV", "production");
+  await expect(getAndroidReleaseOverview()).resolves.toMatchObject({ offline: { source: "unavailable" } });
+  expect(fetchMock).toHaveBeenCalledWith(packAsset.browser_download_url, expect.anything());
+  expect(read).toHaveBeenCalledTimes(1);
+
+  vi.stubEnv("NODE_ENV", "development");
+  await expect(getAndroidReleaseOverview()).resolves.toMatchObject({ offline: { source: "local", manifest: { id: "pack" } } });
+  read.mockImplementation(async (file: string) => {
+    if (file.endsWith("build.gradle")) return gradle;
+    throw Object.assign(new Error(), { code: "ENOENT" });
   });
   await expect(getAndroidReleaseOverview()).resolves.toMatchObject({ offline: { source: "unavailable" } });
 });

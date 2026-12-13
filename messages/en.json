@@ -208,7 +208,7 @@
       "validation": "OTA manifest checks",
       "validationDescription": "Checks update.json against the APK asset on GitHub’s latest Android OTA release. This does not verify APK signing.",
       "packDetails": "Offline pack manifest",
-      "packDescription": "Uses the latest Android release’s published manifest. In development, a local pack is shown if the release has no manifest.",
+      "packDescription": "Uses the latest Android release’s published manifest. In development, a local pack is shown if the release manifest is unavailable or invalid.",
       "passed": "Passed",
       "invalid": "Failed",
       "digestUnverified": "No GitHub digest to compare",

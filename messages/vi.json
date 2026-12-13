@@ -208,7 +208,7 @@
       "validation": "Kiểm tra manifest OTA",
       "validationDescription": "Đối chiếu update.json với APK của bản OTA mới nhất trên GitHub. Không kiểm tra chữ ký APK.",
       "packDetails": "Manifest gói ngoại tuyến",
-      "packDescription": "Đọc manifest của bản phát hành Android mới nhất. Trong môi trường phát triển, nếu bản phát hành không có manifest thì hiển thị gói cục bộ.",
+      "packDescription": "Đọc manifest của bản phát hành Android mới nhất. Trong môi trường phát triển, nếu không đọc được manifest hoặc manifest không hợp lệ thì hiển thị gói cục bộ.",
       "passed": "Đạt",
       "invalid": "Không đạt",
       "digestUnverified": "GitHub không cung cấp mã băm để đối chiếu",

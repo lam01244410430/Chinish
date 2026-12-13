@@ -113,13 +113,9 @@ async function fetchReleaseAsset(url: string) {
 
 async function getOfflinePack(assetURL: string | undefined) {
   if (assetURL) {
-    try {
-      const response = await fetchReleaseAsset(assetURL);
-      const manifest = offlineManifest.parse(await response.json());
-      return { source: "release", manifest } as const;
-    } catch {
-      return { source: "unavailable" } as const;
-    }
+    const payload: unknown = await fetchReleaseAsset(assetURL).then((response) => response.json()).catch(() => null);
+    const manifest = offlineManifest.safeParse(payload);
+    if (manifest.success) return { source: "release", manifest: manifest.data } as const;
   }
   if (process.env.NODE_ENV === "development") {
     const local = await readOfflinePackManifest();
