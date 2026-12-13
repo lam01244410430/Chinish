@@ -68,17 +68,24 @@ async function main() {
         if (level < highestExistingLevel) {
           incompletePath(`level ${level} is missing while level ${highestExistingLevel} already exists`);
         }
+        const unitRows = [];
+        const lessonRows = [];
+        const wordRows = [];
         for (const [u, lessons] of plannedUnits.entries()) {
           const unitId = canonicalUnitId(level, u + 1);
-          await tx.unit.create({ data: { id: unitId, level, index: u + 1 } });
+          unitRows.push({ id: unitId, level, index: u + 1 });
           for (const [l, termIds] of lessons.entries()) {
-            await tx.lesson.create({ data: {
-              id: `${unitId}-l${l + 1}`, unitId, index: l + 1, pathOrder: ++pathOrder,
-              words: { createMany: { data: termIds.map((hskTermId, position) => ({ hskTermId, position })) } },
-            } });
+            const lessonId = `${unitId}-l${l + 1}`;
+            lessonRows.push({ id: lessonId, unitId, index: l + 1, pathOrder: ++pathOrder });
+            for (const [position, hskTermId] of termIds.entries()) {
+              wordRows.push({ lessonId, hskTermId, position });
+            }
             created += 1;
           }
         }
+        await tx.unit.createMany({ data: unitRows });
+        await tx.lesson.createMany({ data: lessonRows });
+        await tx.lessonWord.createMany({ data: wordRows });
         highestExistingLevel = level;
       }
       return created;
