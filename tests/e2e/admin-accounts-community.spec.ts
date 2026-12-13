@@ -227,7 +227,7 @@ test("bulk approval leaves a reply to a hidden parent pending without blocking o
 
 test("bulk restoration skips blocked replies unless their parent is selected too", async ({ page, baseURL }) => {
   const prefix = randomUUID();
-  const hidden = { wordId, authorId: learnerId, kind: "COMMENT", status: "HIDDEN" } as const;
+  const hidden = { wordId, authorId: learnerId, kind: "COMMENT", status: "HIDDEN", reviewerId: adminId, reviewedAt: new Date() } as const;
   const parent = await db.wordContribution.create({
     data: { ...hidden, requestId: randomUUID(), body: `${prefix} root` },
   });
