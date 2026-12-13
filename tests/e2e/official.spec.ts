@@ -12,14 +12,14 @@ test("official paper from start to result", async ({ page }) => {
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/exam$/);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByTestId("official-papers")).toContainText("www.chinesetest.cn");
+  await expect(page.getByTestId("official-papers")).not.toContainText("chinesetest.cn");
 
   // The key pages stay closed until this user has handed the paper in.
   expect((await page.request.get("/api/official/hsk3-1/after-01.png")).status()).toBe(403);
 
   await page.getByTestId("exam-start-hsk3-1").click();
   await expect(page.getByTestId("exam-room")).toBeVisible();
-  await expect(page.getByTestId("official-source")).toContainText("www.chinesetest.cn");
+  await expect(page.getByTestId("official-source")).toHaveCount(0);
   await expect(page.getByTestId("official-audio")).toHaveAttribute("src", "/api/official/hsk3-1/audio.mp3");
   const firstPage = page.getByTestId("official-pages").locator("img").first();
   await expect.poll(() => firstPage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -45,7 +45,7 @@ test("official paper from start to result", async ({ page }) => {
 
   await expect(page.getByTestId("exam-result")).toBeVisible();
   await expect(page.getByTestId("exam-total")).toHaveText("1/40");
-  await expect(page.getByTestId("official-source")).toContainText("www.chinesetest.cn");
+  await expect(page.getByTestId("official-source")).toHaveCount(0);
   expect((await page.request.get("/api/official/hsk3-1/after-01.png")).status()).toBe(200);
   expect(errors).toEqual([]);
 });

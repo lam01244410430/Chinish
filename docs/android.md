@@ -44,13 +44,12 @@ The recognizer matches stroke count, order and shape; it does not require a hand
 The dictionary is a read-only SQLite file (`dictionary.sqlite`, schema 3,
 FTS4 for meanings, B-tree indexes for characters and pinyin). It carries the
 same curated senses as the website (Vietnamese meaning, Chinese definition,
-grammar pattern, sense examples), synonyms and antonyms, and parts of speech
-derived from [English Wiktionary](wiktionary-pos-antonyms.md). The app reads
+grammar pattern, sense examples), synonyms, antonyms and parts of speech. The app reads
 schema 1/2 packs too: missing sense/synonym tables are guarded, so an older
 pack still opens.
 `manifest.json` next to it
-records the pack id, SHA-256, sizes, row counts, sources and licences; the app
-shows it under **Thêm › Nguồn dữ liệu**. The same local database produces the
+records the pack id, SHA-256, sizes and row counts; the app
+shows the pack counts under **Thêm**. The same local database produces the
 same file byte for byte.
 
 ## Build
@@ -80,14 +79,12 @@ are not checked in, and neither is the dictionary input (`.gitignore` covers
 falls back to a `.env` file, so pointing it at production is always a
 deliberate read-only export. Running `db:migrate`, `db:import`,
 `db:wiktionary` and `data:offline` without the external input produces a
-seed-only pack from the public sources; that is what CI builds when the
+seed-only pack; that is what CI builds when the
 `CHINISH_DICTIONARY_INPUT_URL` secret is not configured (manual runs only),
 and it must not ship as a full-data release. Check `manifest.json` row counts
 (words, senses, examples, synonyms, antonyms) against production before
 releasing. The SQLite database ships compressed inside the APK and
-is extracted into the app's private storage on first use. The public dictionary sources
-and attribution are listed in [the import log](import-log.md) and the
-app's **Nguồn dữ liệu** disclosure. The export excludes user contributions
+is extracted into the app's private storage on first use. The export excludes user contributions
 and does not read user or review tables.
 
 With no signing values, the output is `app/build/outputs/apk/release/app-release-unsigned.apk`.

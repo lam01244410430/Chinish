@@ -51,8 +51,6 @@ window.chinishEn = {
   },
   online: "Online · opens in browser",
   links: [["Lessons", "/learn"], ["Exams", "/exam"], ["Leaderboard", "/leaderboard"], ["Account", "/profile"]],
-  attribution: "Data sources",
-  sources: "HSK 3.0 (ivankra/hsk30, MIT); CC-CEDICT, CVDICT and English Wiktionary (CC BY-SA 4.0); Hán Việt (Phong Phan, MIT); examples and translations from Tatoeba (CC BY 2.0 FR).",
   pack: (p) => "Dictionary pack " + p.id + ": " + p.rows.word + " words, " + (p.rows.sense || 0) + " senses, " + p.rows.example + " examples, " + p.rows.hsk + " HSK terms.",
   language: "App language", settings: "Settings", signIn: "Sign in", signInWeb: "Opens Chinish in your browser. Internet required.",
   close: "Close",

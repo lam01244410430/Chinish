@@ -142,7 +142,7 @@ test("VI 亲切 shows one gloss group with all three sourced word examples visib
   const card = page.locator("#pos-adjective");
   const group = card.getByRole("group", { name: "Ví dụ · Nội dung chung của từ" });
   const examples = page.locator("[data-example-id]");
-  const ids = ["432901", "810108", "832082"].map((id) => `tatoeba-${id}-${qinqieId}`);
+  const ids = ["432901", "810108", "832082"].map((id) => `${id}-${qinqieId}`);
   await expect(card.locator("ol > li")).toHaveCount(1);
   await expect(page.locator("#examples")).toHaveCount(1);
   await expect(card.locator('p[lang="zh-Hans"]:not(.example-sentence)')).toHaveCount(0);

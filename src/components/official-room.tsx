@@ -111,11 +111,6 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   if (!exam) return <p className="p-10 text-center text-muted">{t("loading")}</p>;
   const info = exam.paper.official!;
   const file = (name: string) => `/api/official/${info.id}/${name}`;
-  const source = (
-    <p className="text-xs text-muted" data-testid="official-source">
-      {t("officialSource")} <a className="underline" href={info.sourcePage} target="_blank" rel="noreferrer">www.chinesetest.cn</a>
-    </p>
-  );
 
   if (exam.status === "submitted") {
     const correct = exam.result.reduce((n, r) => n + r.correct, 0);
@@ -125,7 +120,6 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
         <div>
           <h1 className="hanzi text-2xl font-extrabold">{info.title}</h1>
           <p className="mt-1 text-sm text-muted">{t("officialNote")}</p>
-          {source}
         </div>
         <div className="grid gap-3 sm:grid-cols-4">
           {exam.result.map((r) => (
@@ -236,7 +230,6 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
               <img key={p} src={file(p)} alt={`${info.title} ${i + 1}/${info.pages}`} loading={i < 2 ? "eager" : "lazy"} className="mx-auto w-full max-w-4xl bg-white shadow" />
             ))}
           </div>
-          <div className="border-t border-line px-3 py-1.5">{source}</div>
         </main>
 
         <aside className="card flex max-h-[45vh] shrink-0 flex-col gap-2 p-3 md:max-h-none md:w-80">

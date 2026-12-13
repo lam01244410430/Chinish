@@ -93,8 +93,6 @@ window.chinishVi = {
   },
   online: "Cần mạng · mở trong trình duyệt",
   links: [["Bài học", "/learn"], ["Đề thi", "/exam"], ["Bảng xếp hạng", "/leaderboard"], ["Tài khoản", "/profile"]],
-  attribution: "Nguồn dữ liệu",
-  sources: "HSK 3.0 (ivankra/hsk30, MIT); CC-CEDICT, CVDICT và English Wiktionary (CC BY-SA 4.0); Hán Việt (Phong Phan, MIT); ví dụ và bản dịch từ Tatoeba (CC BY 2.0 FR).",
   pack: (p) => "Gói từ điển " + p.id + ": " + p.rows.word + " từ, " + (p.rows.sense || 0) + " nghĩa, " + p.rows.example + " ví dụ, " + p.rows.hsk + " mục HSK.",
   language: "Ngôn ngữ ứng dụng", settings: "Cài đặt", signIn: "Đăng nhập", signInWeb: "Mở Chinish trong trình duyệt. Cần kết nối Internet.",
   close: "Đóng",

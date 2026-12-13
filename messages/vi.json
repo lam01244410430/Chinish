@@ -82,11 +82,7 @@
     "listen": "Nghe",
     "noVoice": "Trình duyệt này không có giọng đọc tiếng Trung.",
     "traditional": "Phồn thể",
-    "source": "Nguồn: CC-CEDICT, CVDICT (CC BY-SA 4.0). Nghĩa tiếng Việt được dịch từ CC-CEDICT và có thể còn lỗi.",
     "hanVietLabel": "Âm Hán-Việt",
-    "hanVietSource": "Âm Hán-Việt: ph0ngp/hanviet-pinyin-wordlist (MIT)",
-    "hanziTreeSource": "Phân tích chữ: makemeahanzi (LGPL-3.0)",
-    "hanExtFontSource": "Font chữ hiếm: dựa trên Plangothic (OFL-1.1)",
     "radicals": "Bộ",
     "showTree": "Xem sơ đồ chữ",
     "hideTree": "Thu gọn sơ đồ chữ",
@@ -272,7 +268,7 @@
     "retry": "Thử lại",
     "notFound": "Không tìm thấy trang",
     "home": "Về trang chủ",
-    "footer": "Dữ liệu: HSK 3.0 (ivankra/hsk30), CC-CEDICT và CVDICT (CC BY-SA 4.0), nét chữ: Make Me a Hanzi.",
+    "footer": "Chinish © 2026",
     "more": "Xem chi tiết"
   },
   "exam": {
@@ -328,7 +324,6 @@
     "officialTitle": "Đề chính thức",
     "free": "Miễn phí",
     "officialIntro": "Đề thi thật HSK 2.0 và đề mẫu HSK 3.0, hiện nguyên trang đề và audio gốc, không chỉnh sửa. Bạn điền phiếu trả lời bên cạnh; bài được chấm theo đáp án do đơn vị ra đề công bố. Mục này miễn phí. Đồng hồ chạy ngay khi bấm Bắt đầu.",
-    "officialSource": "Nguồn: Chinese Testing International,",
     "generatedTitle": "Đề luyện tập tự sinh",
     "officialBadge": "đề chính thức",
     "generatedBadge": "đề tự sinh",
@@ -515,7 +510,7 @@
     "examRank": "Hạng {rank}",
     "examLink": "Thi thử",
     "leaderboardLink": "Xem bảng xếp hạng",
-    "footerAttribution": "Nguồn dữ liệu: HSK 3.0 (ivankra/hsk30) · CC-CEDICT · Tatoeba — Chinish © 2026",
+    "footerAttribution": "Chinish © 2026",
     "exams": {
       "HSK": "HSK",
       "HSKK": "HSKK",

@@ -392,7 +392,7 @@ test("usage notes follow the selected locale for 上衣", async ({ page }) => {
   await expect(page.locator("#usage")).toContainText("CL:");
 });
 
-test("shows Hán-Việt readings and attribution in every locale only when unambiguous", async ({ page }) => {
+test("shows Hán-Việt readings in every locale only when unambiguous, with no source line", async ({ page }) => {
   const study = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   const bank = await db.word.findFirstOrThrow({ where: { simplified: "银行" }, select: { id: true } });
 
@@ -408,7 +408,7 @@ test("shows Hán-Việt readings and attribution in every locale only when unamb
     }));
     expect(styles.color).toBe(styles.parentColor);
     expect(styles.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    await expect(page.getByText("ph0ngp/hanviet-pinyin-wordlist (MIT)", { exact: false })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(/ph0ngp|CC-CEDICT|CVDICT|makemeahanzi|Plangothic/);
   }
 
   await visitLocale(page, "vi", `/dictionary/${bank.id}`);

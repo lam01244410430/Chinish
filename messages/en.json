@@ -82,11 +82,7 @@
     "listen": "Listen",
     "noVoice": "This browser has no Chinese voice.",
     "traditional": "Traditional",
-    "source": "Sources: CC-CEDICT, CVDICT (CC BY-SA 4.0). Vietnamese meanings are translated from CC-CEDICT and may contain errors.",
     "hanVietLabel": "Sino-Vietnamese reading",
-    "hanVietSource": "Sino-Vietnamese reading: ph0ngp/hanviet-pinyin-wordlist (MIT)",
-    "hanziTreeSource": "Character decomposition: makemeahanzi (LGPL-3.0)",
-    "hanExtFontSource": "Rare character font: based on Plangothic (OFL-1.1)",
     "radicals": "Radicals",
     "showTree": "Show character tree",
     "hideTree": "Hide character tree",
@@ -272,7 +268,7 @@
     "retry": "Try again",
     "notFound": "Page not found",
     "home": "Go home",
-    "footer": "Data: HSK 3.0 (ivankra/hsk30), CC-CEDICT and CVDICT (CC BY-SA 4.0), strokes: Make Me a Hanzi.",
+    "footer": "Chinish © 2026",
     "more": "Details"
   },
   "exam": {
@@ -328,7 +324,6 @@
     "officialTitle": "Official papers",
     "free": "Free",
     "officialIntro": "Real HSK 2.0 papers and the HSK 3.0 sample papers, shown as published with the original recording, unmodified. You fill in the answer sheet beside the paper; it is marked against the publisher's answer key. This section is free. The clock starts when you press Start.",
-    "officialSource": "Source: Chinese Testing International,",
     "generatedTitle": "Generated practice papers",
     "officialBadge": "official paper",
     "generatedBadge": "generated",
@@ -515,7 +510,7 @@
     "examRank": "Rank {rank}",
     "examLink": "Take a mock exam",
     "leaderboardLink": "View leaderboard",
-    "footerAttribution": "Data sources: HSK 3.0 (ivankra/hsk30) · CC-CEDICT · Tatoeba — Chinish © 2026",
+    "footerAttribution": "Chinish © 2026",
     "exams": {
       "HSK": "HSK",
       "HSKK": "HSKK",

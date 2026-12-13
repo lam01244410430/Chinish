@@ -771,6 +771,9 @@
     languagePicker(panel);
     panel.append(el("h2", m.online));
     m.links.forEach(([label, path]) => panel.append(link(label, path)));
+    const packInfo = el("div", null, "muted small");
+    panel.append(packInfo);
+    data("pack").then((pack) => packInfo.append(el("p", m.pack(pack))), () => {});
     const about = el("div", null, "about");
     const current = el("p", version ? m.version(version) : "", "muted");
     const status = el("p", null, "muted");
@@ -785,10 +788,6 @@
     });
     about.append(current, check, status);
     panel.append(about);
-    const attribution = el("div", null, "muted small");
-    attribution.append(el("h3", m.attribution), el("p", m.sources));
-    panel.append(attribution);
-    data("pack").then((pack) => attribution.append(el("p", m.pack(pack))), () => {});
   }
 
   function accountAvatar() {
