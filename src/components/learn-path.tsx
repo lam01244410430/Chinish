@@ -3,10 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties } from "react";
+import { getLearnScenario, LEARN_SCENARIO_ACTS } from "@/lib/learn-scenarios";
 import type { getPath } from "@/server/path";
 
 type Level = Awaited<ReturnType<typeof getPath>>["levels"][number];
-type Lesson = Level["units"][number]["lessons"][number];
 
 const desktopOffsets = [0, 78, -8, -78, 6];
 const mobileOffsets = [0, 52, -6, -52, 4];
@@ -50,33 +50,66 @@ function roadPath(offsets: number[], rowHeight: number, count: number) {
   }).join(" ");
 }
 
-function displayChapters(level: Level) {
-  if (level.units.length) return level.units;
-  return Array.from({ length: 3 }, (_, chapter) => ({
-    id: `preview-${chapter + 1}`,
-    index: chapter + 1,
-    lessons: Array.from({ length: 5 }, (_, i): Lesson => ({
-      id: `preview-${chapter + 1}-${i + 1}`,
-      index: i + 1,
-      status: "locked",
-      bestScore: null,
-    })),
-  }));
-}
-
 export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
   level: Level;
   firstUnlockedId?: string;
   practiceWord: { simplified: string; pinyinMarks: string } | null;
 }) {
   const t = await getTranslations("learn");
-  const chapters = displayChapters(level);
+  const chapters = level.units;
   const currentChapter = chapters.find((chapter) => chapter.lessons.some((lesson) => lesson.id === firstUnlockedId));
   const world = level.level === 1 ? "village" : level.level === 5 ? "city" : level.level === 7 ? "dungeon" : null;
   const footer = await getTranslations("dictionaryHome");
+  const scenario = getLearnScenario(level.level);
+  const scenarioKey = `scenarios.levels.${level.level}`;
+  const allLessons = chapters.flatMap((chapter) => chapter.lessons);
+  const doneCount = allLessons.filter((lesson) => lesson.status === "completed").length;
+  const next = chapters.flatMap((chapter) => chapter.lessons.map((lesson) => ({ chapter, lesson })))
+    .find(({ lesson }) => lesson.id === firstUnlockedId);
+  const hasPath = allLessons.length > 0;
+  const allLocked = hasPath && allLessons.every((lesson) => lesson.status === "locked");
 
   return (
     <>
+      <section className="learn-scenario" data-tone={scenario.tone} data-planned={!hasPath || undefined} aria-labelledby="learn-scenario-title">
+        <div className="learn-scenario-head">
+          <div>
+            <span>{t("scenarioLabel")}</span>
+            <h2 id="learn-scenario-title">{t(`${scenarioKey}.title`)}</h2>
+          </div>
+          <strong>{hasPath ? t("scenarioProgress", { done: doneCount, total: allLessons.length, pct: level.progressPct }) : t("scenarioPlanned")}</strong>
+        </div>
+        <p className="learn-scenario-mission">{t(`${scenarioKey}.mission`)}</p>
+        {allLocked && <p className="learn-scenario-lock">{t("scenarioLocked")}</p>}
+        <div className="learn-scenario-body">
+          <ol>
+            {LEARN_SCENARIO_ACTS.map((act, index) => {
+              const Icon = scenario.icons[act];
+              return (
+                <li key={act}>
+                  <span className="learn-scenario-icon" aria-hidden><Icon size={18} /></span>
+                  <div>
+                    <span>{t("scenarioStep", { n: index + 1 })}</span>
+                    <strong>{t(`${scenarioKey}.acts.${act}.title`)}</strong>
+                    <p>{t(`${scenarioKey}.acts.${act}.text`)}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          {next && (
+            <Link className="learn-scenario-next" href={`/learn/lesson/${next.lesson.id}`} prefetch={false}>
+              <span>{t("scenarioNext")}</span>
+              <strong>{t("scenarioNextLesson", { unit: next.chapter.index, lesson: next.lesson.index })}</strong>
+            </Link>
+          )}
+        </div>
+        {hasPath && (
+          <div className="learn-scenario-progress" aria-hidden>
+            <span style={{ width: `${level.progressPct}%` }} />
+          </div>
+        )}
+      </section>
       {chapters.map((chapter) => {
         const index = chapter.index;
         const isCurrent = chapter === currentChapter;
@@ -99,7 +132,7 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                 </div>
                 <span>{t("done", { done, total: chapter.lessons.length })}</span>
               </div>
-              <div className="learn-chapter-path" data-paper={!terrain || undefined} style={{
+              <div className="learn-chapter-path" data-paper={!terrain || undefined} data-tone={scenario.tone} style={{
                 "--lesson-count": chapter.lessons.length,
               } as CSSProperties}>
                 {terrain && (
@@ -111,7 +144,7 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                   <svg width="100%" height="100%">
                     <g>
                       <path className="learn-road-desktop" d={roadPath(desktopOffsets, 124, chapter.lessons.length)} />
-                      <path className="learn-road-mobile" d={roadPath(mobileOffsets, 104, chapter.lessons.length)} />
+                      <path className="learn-road-mobile" d={roadPath(mobileOffsets, 96, chapter.lessons.length)} />
                     </g>
                   </svg>
                 </div>
@@ -185,12 +218,14 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
           </section>
         );
       })}
-      <div className="learn-legend">
-        <span data-status="completed">{t("legendDone")}</span>
-        <span data-status="unlocked">{t("legendCurrent")}</span>
-        <span data-status="locked">{t("locked")}</span>
-        <span className="learn-legend-note">{t("legendNote")}</span>
-      </div>
+      {hasPath && (
+        <div className="learn-legend">
+          <span data-status="completed">{t("legendDone")}</span>
+          <span data-status="unlocked">{t("legendCurrent")}</span>
+          <span data-status="locked">{t("locked")}</span>
+          <span className="learn-legend-note">{t("legendNote")}</span>
+        </div>
+      )}
       <footer className="learn-footer">{footer("footerAttribution")}</footer>
     </>
   );

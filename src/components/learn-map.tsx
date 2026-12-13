@@ -3,7 +3,7 @@
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { saveLearnMotion } from "@/app/learn/actions";
@@ -22,8 +22,10 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
   const [motionOff, setMotionOff] = useState(motionPreference);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [activeChapter, setActiveChapter] = useState(chapterNumbers[0]);
+  const [activeChapter, setActiveChapter] = useState(chapterNumbers[0] ?? 1);
   const root = useRef<HTMLDivElement>(null);
+  const usesChapterPicker = chapterNumbers.length > 12;
+  const activeChapterIndex = Math.max(0, chapterNumbers.indexOf(activeChapter));
 
   useLayoutEffect(() => {
     let local = null;
@@ -58,6 +60,14 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
   }, { scope: root, dependencies: [motionOff], revertOnUpdate: true });
 
   useLayoutEffect(() => {
+    const nav = root.current?.querySelector<HTMLElement>(".learn-chapter-dots");
+    const active = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!nav || !active) return;
+    nav.scrollLeft += active.getBoundingClientRect().left - nav.getBoundingClientRect().left
+      - (nav.clientWidth - active.clientWidth) / 2;
+  }, [activeChapter]);
+
+  useLayoutEffect(() => {
     if (!root.current) return;
     const chapters = Array.from(root.current.querySelectorAll<HTMLElement>(".learn-chapter"));
     const tabs = root.current.querySelector<HTMLElement>(".learn-world-tabs");
@@ -71,6 +81,7 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
     const updateChapter = () => {
       frame = 0;
       const middle = window.innerHeight / 2;
+      if (!chapters.length) return;
       let active = chapters[0];
       for (const chapter of chapters) {
         if (chapter.getBoundingClientRect().top > middle) break;
@@ -131,7 +142,7 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
   }
 
   return (
-    <div className="learn-map" ref={root} data-motion={motionOff === false ? "on" : "off"}>
+    <div className="learn-map" ref={root} data-motion={motionOff === false ? "on" : "off"} data-chapter-nav={usesChapterPicker ? "picker" : "dots"}>
       <div className="learn-map-header">
         <h1>{t("title")}</h1>
         <div className="learn-motion">
@@ -146,19 +157,37 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
       {saveFailed && <p className="learn-world-note" role="alert">{t("motionError")}</p>}
       {tabs}
       {children}
-      {chapterNumbers.length > 1 && (
+      {chapterNumbers.length > 1 && !usesChapterPicker && (
         <div className="learn-scroll-hint" data-testid="learn-scroll-hint" aria-hidden>
           {t("scrollHint")} <ArrowDown size={15} />
         </div>
       )}
-      <nav className="learn-chapter-dots" aria-label={t("chapterProgress")}>
-        {chapterNumbers.map((chapter) => (
-          <button key={chapter} type="button" aria-current={chapter === activeChapter ? "location" : undefined}
-            aria-label={t("jumpToChapter", { n: chapter })} onClick={() => goToChapter(chapter)}>
-            <span aria-hidden>{t("chapterDot", { n: chapter })}</span>
+      {usesChapterPicker ? (
+        <nav className="learn-chapter-picker" aria-label={t("chapterProgress")}>
+          <button type="button" aria-label={t("previousChapter")} disabled={activeChapterIndex <= 0}
+            onClick={() => goToChapter(chapterNumbers[activeChapterIndex - 1]!)}>
+            <ChevronLeft size={20} aria-hidden />
           </button>
-        ))}
-      </nav>
+          <select aria-label={t("jumpChapterLabel")} value={activeChapter} onChange={(event) => goToChapter(Number(event.target.value))}>
+            {chapterNumbers.map((chapter) => (
+              <option key={chapter} value={chapter}>{t("chapterOption", { n: chapter, total: chapterNumbers.length })}</option>
+            ))}
+          </select>
+          <button type="button" aria-label={t("nextChapter")} disabled={activeChapterIndex >= chapterNumbers.length - 1}
+            onClick={() => goToChapter(chapterNumbers[activeChapterIndex + 1]!)}>
+            <ChevronRight size={20} aria-hidden />
+          </button>
+        </nav>
+      ) : (
+        <nav className="learn-chapter-dots" aria-label={t("chapterProgress")}>
+          {chapterNumbers.map((chapter) => (
+            <button key={chapter} type="button" aria-current={chapter === activeChapter ? "location" : undefined}
+              aria-label={t("jumpToChapter", { n: chapter })} onClick={() => goToChapter(chapter)}>
+              <span aria-hidden>{t("chapterDot", { n: chapter })}</span>
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

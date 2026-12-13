@@ -1,5 +1,5 @@
 /**
- * Builds the learning path for HSK 1 and HSK 2 from the imported HSK terms.
+ * Builds the learning path for every imported HSK band.
  * Terms are taken in source ID order, 10 per lesson, 5 lessons per unit.
  * Idempotent: ids are deterministic and rows are upserted.
  */
@@ -7,14 +7,13 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { planLevel } from "../src/server/path-plan";
 
-const PLAYABLE_LEVELS = [1, 2];
-
 async function main() {
   const prisma = new PrismaClient();
+  const levels = await prisma.hskTerm.findMany({ distinct: ["level"], orderBy: { level: "asc" }, select: { level: true } });
   let pathOrder = 0;
   const lessonIds: string[] = [];
   const unitIds: string[] = [];
-  for (const level of PLAYABLE_LEVELS) {
+  for (const { level } of levels) {
     const terms = await prisma.hskTerm.findMany({ where: { level }, orderBy: { id: "asc" }, select: { id: true } });
     const units = planLevel(terms.map((t) => t.id));
     for (const [u, lessons] of units.entries()) {

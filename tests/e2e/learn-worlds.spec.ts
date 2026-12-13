@@ -22,6 +22,11 @@ test.afterAll(async () => {
 });
 
 test("terrain stages and worlds preserve their baked colours", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "Làng khởi đầu", exact: true })).toBeVisible();
+  await expect(page.getByText("Mở cổng làng", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sống trong làng", { exact: true })).toBeVisible();
+  await expect(page.getByText("Vượt ải HSK 1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Học tiếp.*Chương 1 · Bài 1/ })).toHaveAttribute("href", "/learn/lesson/hsk1-u1-l1");
   const banners = page.getByTestId("chapter-banner");
   const terrains = page.getByTestId("chapter-terrain");
   const nodes = page.getByTestId("lesson-node");
@@ -68,17 +73,20 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
   expect(golden[0]!).toBeGreaterThan(golden[1]! + 20);
   expect(golden[1]!).toBeGreaterThan(golden[2]! + 70);
 
-  for (const [label, level, place, bossTag] of [
-    ["HSK 5", 5, "Quảng trường", "Trùm chương"],
-    ["HSK 7–9", 7, "Bãi xương", "Trùm cuối — Địa ngục"],
+  for (const [label, level, place, bossTag, unitCount, lessonCount, scenarioTitle] of [
+    ["HSK 5", 5, "Quảng trường", "Trùm chương", 22, 107, "Trung tâm chuyên nghiệp"],
+    ["HSK 7–9", 7, "Bãi xương", "Trùm cuối — Địa ngục", 113, 564, "Tháp bậc thầy"],
   ] as const) {
     await page.getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/learn\\?level=${level}$`));
-    await expect(banners).toHaveCount(3);
-    await expect(terrains).toHaveCount(3);
+    await expect(page).toHaveURL(new RegExp(`/learn\?level=${level}$`));
+    await expect(page.getByRole("heading", { name: scenarioTitle, exact: true })).toBeVisible();
+    await expect(page.getByText("Hoàn thành cấp trước để mở bài đầu tiên của cấp này.", { exact: true })).toBeVisible();
+    await expect(page.locator(".learn-chapter-picker")).toBeVisible();
+    await expect(banners).toHaveCount(unitCount);
+    await expect(terrains).toHaveCount(unitCount);
     await expect(page.getByText("Sắp ra mắt", { exact: true })).toHaveCount(0);
-    await expect(nodes).toHaveCount(15);
-    await expect(page.locator('[data-testid="lesson-node"][data-status="locked"]')).toHaveCount(15);
+    await expect(nodes).toHaveCount(lessonCount);
+    await expect(page.locator('[data-testid="lesson-node"][data-status="locked"]')).toHaveCount(lessonCount);
     await expect(nodes.getByRole("link")).toHaveCount(0);
     await expect(page.getByTestId("learn-panda")).toHaveCount(0);
     await expect(firstChapter.first()).toContainText("Bài 1");
@@ -136,12 +144,19 @@ test("real progress reaches the HSK 1 finale and unlocks the plain HSK 2 path", 
   await expect(page.getByTestId("chapter-terrain")).toHaveCount(0);
   await expect(page.getByTestId("lesson-node")).toHaveCount(77);
   await expect(page.getByRole("link", { name: "Bài 1", exact: true })).toHaveAttribute("href", "/learn/lesson/hsk2-u1-l1");
+  const chapterPicker = page.getByRole("combobox", { name: "Chọn chương" });
+  await expect(chapterPicker).toBeVisible();
+  await chapterPicker.selectOption({ label: "Chương 2/16" });
+  await expect(chapterPicker).toHaveValue("2");
   await expect(page.locator(".learn-node-place")).toHaveCount(0);
   await expect(page.getByText("Sắp ra mắt", { exact: true })).toHaveCount(0);
 
   await page.getByRole("link", { name: "HSK 3", exact: true }).click();
-  await expect(page.getByTestId("chapter-banner")).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Trường học và công sở", exact: true })).toBeVisible();
+  await expect(page.getByTestId("chapter-banner")).toHaveCount(20);
   await expect(page.getByTestId("chapter-terrain")).toHaveCount(0);
+  await expect(page.getByTestId("lesson-node")).toHaveCount(98);
+  await expect(page.locator(".learn-chapter-picker")).toBeVisible();
   await expect(page.getByText("Sắp ra mắt", { exact: true })).toHaveCount(0);
   await expect(page.locator(".learn-world-note")).toHaveCount(0);
 });
@@ -207,5 +222,8 @@ test("390px shows a compact map without overflow or panda", async ({ page }) => 
   await expect(page.getByTestId("learn-panda")).toBeHidden();
   await expect(page.locator(".learn-node-place").first()).toBeHidden();
   await expect(page.locator(".learn-node-label").first()).toBeVisible();
+  const dot = page.getByRole("button", { name: "Tới Chương 1" });
+  await expect(dot).toHaveCSS("width", "44px");
+  await expect(dot).toHaveCSS("height", "44px");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

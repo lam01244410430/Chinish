@@ -134,11 +134,13 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("lesson-quiz")).toHaveCount(0);
   await page.goto("/learn");
 
-  // A not-yet-built world has a locked map, no lesson links, no note.
+  // HSK 7–9 is present but stays locked until the earlier bands are passed.
   await page.goto("/learn?level=7");
+  await expect(page.getByRole("heading", { name: "Tháp bậc thầy", exact: true })).toBeVisible();
   await expect(page.getByText("Sắp ra mắt")).toHaveCount(0);
-  await expect(nodes).toHaveCount(15);
+  await expect(nodes).toHaveCount(564);
   await expect(nodes.getByRole("link")).toHaveCount(0);
+  await expect(page.locator(".learn-chapter-picker")).toBeVisible();
   await expect(page.getByTestId("learn-panda")).toHaveCount(0);
 
   // Guests are redirected to login.

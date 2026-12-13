@@ -23,7 +23,7 @@ export default async function LearnPage({ searchParams }: { searchParams: Promis
 
   return (
     <LearnMap key={`${userId}:${level.level}`} userId={userId} motionPreference={user.motionPreferenceSet ? user.motionOff : null}
-      chapterNumbers={level.units.length ? level.units.map((unit) => unit.index) : [1, 2, 3]}
+      chapterNumbers={level.units.map((unit) => unit.index)}
       tabs={
         <nav className="learn-world-tabs" aria-label="HSK">
           {path.levels.map((world) => (
