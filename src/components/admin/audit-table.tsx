@@ -8,6 +8,14 @@ import { Badge } from "./ui/badge";
 
 type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
 
+const actionLabels = {
+  "community.moderate": "moderationAction",
+  "learning.lesson.update": "lessonAction",
+  "users.role": "accountRole",
+  "users.status": "accountStatus",
+  "users.signout": "accountSignout",
+} as const;
+
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
   const tDecision = useTranslations("moderation.decisions");
@@ -24,13 +32,11 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     {
       accessorKey: "action", header: t("action"),
       cell: ({ row }) => {
-        const { action, moderationDecision } = row.original;
-        const label = action === "community.moderate" ? t("moderationAction")
-          : action === "learning.lesson.update" ? t("lessonAction") : action;
+        const action = row.original.action;
         return (
           <span className="inline-flex flex-wrap gap-2">
-            <Badge variant="secondary">{label}</Badge>
-            {moderationDecision && <Badge variant="outline">{tDecision(moderationDecision)}</Badge>}
+            <Badge variant="secondary">{Object.hasOwn(actionLabels, action) ? t(actionLabels[action as keyof typeof actionLabels]) : action}</Badge>
+            {row.original.moderationDecision && <Badge variant="outline">{tDecision(row.original.moderationDecision)}</Badge>}
           </span>
         );
       },
@@ -40,7 +46,8 @@ export function AuditTable({ rows }: { rows: Row[] }) {
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
           <span>{row.original.targetType === "contribution" ? t("contribution")
-            : row.original.targetType === "lesson" ? t("lesson") : row.original.targetType}</span>
+            : row.original.targetType === "lesson" ? t("lesson")
+              : row.original.targetType === "user" ? t("user") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),

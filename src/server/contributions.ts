@@ -1,7 +1,9 @@
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { queueDecisions, type QueueStatus } from "@/lib/admin-community";
 import { dictionaryMeaningLanguage } from "@/lib/dictionary";
 import { listedUser, requirePermissionForUser } from "./admin-access";
-import { logAdminAction } from "./admin-audit";
+import { escapeLike, logAdminAction } from "./admin-audit";
 import { db } from "./db";
 import { badRequest, conflict, notFound, tooManyRequests } from "./errors";
 import { displayLeaderboardName } from "./leaderboard";
@@ -302,31 +304,68 @@ export function isModerator(userId: string | null): boolean {
   return !!userId && listedUser(userId, process.env.CHINISH_MODERATOR_USER_IDS);
 }
 
-export async function listModerationQueue(status: "PENDING" | "APPROVED", cursor?: string) {
+export async function listModerationQueue(status: QueueStatus, cursor?: string, filters: {
+  kind?: ContributionKind; q?: string; author?: string;
+} = {}) {
   const decoded = cursor ? decodeContributionCursor(cursor) : null;
+  const queryText = escapeLike(filters.q ?? "");
+  const authorText = escapeLike(filters.author ?? "");
   const rows = await db.wordContribution.findMany({
     where: {
       status,
-      ...(decoded ? { OR: [{ createdAt: { gt: decoded.createdAt } }, { createdAt: decoded.createdAt, id: { gt: decoded.id } }] } : {}),
+      kind: filters.kind,
+      AND: [
+        ...(decoded ? [{ OR: [{ createdAt: { gt: decoded.createdAt } }, { createdAt: decoded.createdAt, id: { gt: decoded.id } }] }] : []),
+        ...(filters.q ? [{ OR: [
+          { id: filters.q },
+          { body: { contains: queryText, mode: "insensitive" as const } },
+          { word: { OR: [{ simplified: { contains: queryText } }, { traditional: { contains: queryText } }] } },
+        ] }] : []),
+        ...(filters.author ? [{ author: { OR: [
+          { id: filters.author },
+          { name: { contains: authorText, mode: "insensitive" as const } },
+          { email: { contains: authorText, mode: "insensitive" as const } },
+        ] } }] : []),
+      ],
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: MODERATION_PAGE_SIZE + 1,
-    include: { word: { select: { id: true, simplified: true, traditional: true, pinyinMarks: true } } },
+    select: {
+      id: true, parentId: true, body: true, kind: true, status: true, language: true,
+      pinyin: true, translationVi: true, translationEn: true, sourceNote: true, createdAt: true, reviewedAt: true,
+      author: { select: { name: true, email: true } },
+      reviewer: { select: { name: true, email: true } },
+      word: { select: { id: true, simplified: true, pinyinMarks: true } },
+    },
   });
   const page = rows.slice(0, MODERATION_PAGE_SIZE);
   const last = page[page.length - 1];
   const parentIds = [...new Set(page.flatMap((r) => r.parentId ? [r.parentId] : []))];
-  const parents = parentIds.length
-    ? await db.wordContribution.findMany({ where: { id: { in: parentIds } }, select: { id: true, body: true, kind: true } })
-    : [];
-  const parentById = new Map(parents.map((parent) => [parent.id, { body: parent.body, kind: parent.kind }]));
+  const [parents, reactions] = await Promise.all([
+    parentIds.length ? db.wordContribution.findMany({
+      where: { id: { in: parentIds } }, select: { id: true, body: true, status: true, parentId: true },
+    }) : [],
+    page.length ? db.wordContributionReaction.groupBy({
+      by: ["contributionId", "kind"], where: { contributionId: { in: page.map(({ id }) => id) } }, _count: { _all: true },
+    }) : [],
+  ]);
+  const parentById = new Map(parents.map((parent) => [parent.id, parent]));
+  const reactionCounts = new Map(reactions.map((group) => [`${group.contributionId}:${group.kind}`, group._count._all]));
   return {
-    items: page.map((r) => ({
-      ...toPublic(r),
-      status: r.status as "PENDING" | "APPROVED",
-      word: r.word,
-      parent: r.parentId ? parentById.get(r.parentId) ?? null : null,
-    })),
+    items: page.map((r) => {
+      const parent = r.parentId ? parentById.get(r.parentId) : undefined;
+      return {
+        ...r,
+        author: r.author.name || r.author.email,
+        reviewer: r.reviewer ? r.reviewer.name || r.reviewer.email : null,
+        createdAt: r.createdAt.toISOString(),
+        reviewedAt: r.reviewedAt?.toISOString() ?? null,
+        parent: parent?.body ?? null,
+        approvalBlocked: status === "PENDING" && !!r.parentId && !(parent?.status === "APPROVED" && parent.parentId === null),
+        likeCount: reactionCounts.get(`${r.id}:LIKE`) ?? 0,
+        dislikeCount: reactionCounts.get(`${r.id}:DISLIKE`) ?? 0,
+      };
+    }),
     nextCursor: rows.length > MODERATION_PAGE_SIZE && last ? encodeContributionCursor(last.createdAt, last.id) : null,
   };
 }
@@ -339,29 +378,84 @@ export type ModerationDecision = "APPROVED" | "REJECTED" | "HIDDEN";
  * one gets a conflict error.
  */
 export async function moderateContribution(reviewerId: string, id: string, decision: ModerationDecision): Promise<{ id: string; status: ContributionStatus; wordId: string }> {
-  await requirePermissionForUser(reviewerId, "community");
   if (decision !== "APPROVED" && decision !== "REJECTED" && decision !== "HIDDEN") throw badRequest("Invalid moderation decision");
-  const expectedStatus: ContributionStatus = decision === "HIDDEN" ? "APPROVED" : "PENDING";
-  return db.$transaction(async (tx) => {
-    const existing = await tx.wordContribution.findUnique({ where: { id }, select: { id: true, parentId: true } });
-    if (!existing) throw notFound("Contribution");
-    if (decision === "APPROVED" && existing.parentId) {
-      const roots = await tx.$queryRaw<Array<{ status: string; parent_id: string | null }>>`
-        SELECT status::text, parent_id FROM word_contribution WHERE id = ${existing.parentId} FOR UPDATE
-      `;
-      if (roots[0]?.status !== "APPROVED" || roots[0]?.parent_id !== null) throw conflict("The parent contribution is no longer visible");
-    }
-    const updated = await tx.wordContribution.updateMany({
-      where: { id, status: expectedStatus },
-      data: { status: decision, reviewedAt: new Date(), reviewerId },
+  const [result] = await moderateContributions(reviewerId, [id], decision === "HIDDEN" ? "APPROVED" : "PENDING", decision);
+  return result!;
+}
+
+export async function moderateContributions(reviewerId: string, ids: string[], from: QueueStatus, decision: QueueStatus) {
+  await requirePermissionForUser(reviewerId, "community");
+  const transitions: readonly QueueStatus[] = queueDecisions[from] ?? [];
+  if (!transitions.includes(decision) || ids.length < 1 || ids.length > MODERATION_PAGE_SIZE || new Set(ids).size !== ids.length) {
+    throw badRequest("Invalid moderation decision");
+  }
+  try {
+    return await db.$transaction(async (tx) => {
+      const rows = await tx.wordContribution.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, parentId: true, wordId: true, reviewedAt: true, reviewerId: true },
+        orderBy: { id: "asc" },
+      });
+      if (rows.length !== ids.length) throw notFound("Contribution");
+      const ordered = [...rows.filter((row) => !row.parentId), ...rows.filter((row) => row.parentId)];
+      const reviewedAt = new Date();
+      for (const row of ordered) {
+        if (decision === "APPROVED" && row.parentId) {
+          const roots = await tx.$queryRaw<Array<{ status: string; parent_id: string | null }>>`
+            SELECT status::text, parent_id FROM word_contribution WHERE id = ${row.parentId} FOR UPDATE
+          `;
+          if (roots[0]?.status !== "APPROVED" || roots[0]?.parent_id !== null) throw conflict("The parent contribution is no longer visible");
+        }
+        const updated = await tx.wordContribution.updateMany({
+          where: { id: row.id, status: from },
+          data: decision === "PENDING"
+            ? { status: decision, reviewedAt: null, reviewerId: null }
+            : { status: decision, reviewedAt, reviewerId },
+        });
+        if (updated.count === 0) throw conflict("This contribution was already reviewed");
+        if (row.reviewedAt && !(await tx.adminAuditLog.findFirst({
+          where: { action: "community.moderate", targetType: "contribution", targetId: row.id },
+          select: { id: true },
+        }))) {
+          await logAdminAction({
+            actorId: row.reviewerId, action: "community.moderate", targetType: "contribution", targetId: row.id,
+            metadata: { decision: from }, createdAt: row.reviewedAt,
+          }, tx);
+        }
+        await logAdminAction({
+          actorId: reviewerId, action: "community.moderate", targetType: "contribution", targetId: row.id,
+          metadata: from === "REJECTED" || from === "HIDDEN" ? { from, decision } : { decision },
+          createdAt: reviewedAt,
+        }, tx);
+      }
+      return rows.map(({ id, wordId }) => ({ id, wordId, status: decision }));
     });
-    if (updated.count === 0) throw conflict("This contribution was already reviewed");
-    await logAdminAction({
-      actorId: reviewerId, action: "community.moderate", targetType: "contribution", targetId: id,
-      metadata: { decision },
-    }, tx);
-    return tx.wordContribution.findUniqueOrThrow({ where: { id }, select: { id: true, status: true, wordId: true } });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") throw conflict("This contribution changed concurrently");
+    throw error;
+  }
+}
+
+export async function getModerationHistory(id: string, page: number) {
+  const item = await db.wordContribution.findUnique({
+    where: { id },
+    select: {
+      id: true, body: true, status: true, reviewedAt: true,
+      reviewer: { select: { name: true, email: true } },
+    },
   });
+  if (!item) return null;
+  const rows = await db.adminAuditLog.findMany({
+    where: { action: "community.moderate", targetType: "contribution", targetId: id },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * MODERATION_PAGE_SIZE, take: MODERATION_PAGE_SIZE + 1,
+    select: { id: true, createdAt: true, metadata: true, actor: { select: { name: true, email: true } } },
+  });
+  const events = rows.slice(0, MODERATION_PAGE_SIZE);
+  if (page === 1 && events.length === 0 && item.reviewedAt) {
+    events.push({ id: item.id, createdAt: item.reviewedAt, actor: item.reviewer, metadata: { decision: item.status } });
+  }
+  return { body: item.body, events, hasNext: rows.length > MODERATION_PAGE_SIZE && page < 100_000 };
 }
 
 export async function reactToContribution(
