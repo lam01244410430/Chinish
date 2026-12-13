@@ -18,7 +18,12 @@ for (const width of [1920, 1440, 390]) {
     await expect(page.locator("input[name=q]")).toHaveValue("命运");
     await expect(page.getByRole("link", { name: "Quay lại", exact: true })).toHaveAttribute("href", "/dictionary");
     const categories = page.getByTestId("word-type-navigation-scroll");
-    await expect(categories.getByRole("link", { name: "Từ vựng" })).toHaveAttribute("aria-current", "true");
+    if (width === 390) {
+      await expect(categories).toBeHidden();
+    } else {
+      await expect(categories).toBeVisible();
+      await expect(categories.getByRole("link", { name: "Từ vựng" })).toHaveAttribute("aria-current", "true");
+    }
     await expect(page.getByTestId("traditional-word")).toHaveText("命運");
     const meaning = page.locator("#pos-noun").filter({ hasText: "số phận; định mệnh" });
     await expect(meaning).toBeVisible();
@@ -60,7 +65,8 @@ for (const width of [1920, 1440, 390]) {
     });
     const canvas = width === 390 ? layout.clientWidth - 32 : layout.clientWidth * 0.9;
     expect(layout.scrollWidth).toBe(layout.clientWidth);
-    for (const box of [layout.canvas, layout.grid, layout.tabs]) {
+    const measuredBoxes = width === 390 ? [layout.canvas, layout.grid] : [layout.canvas, layout.grid, layout.tabs];
+    for (const box of measuredBoxes) {
       expect(Math.abs(box.width - canvas)).toBeLessThanOrEqual(2);
       expect(Math.abs(box.x - (layout.clientWidth - canvas) / 2)).toBeLessThanOrEqual(2);
     }
