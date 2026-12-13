@@ -55,16 +55,18 @@ enum WordRelationKind {
 }
 
 model WordSense {
-  id        String    @id @default(cuid())
-  wordId    String    @map("word_id")
-  word      Word      @relation(fields: [wordId], references: [id], onDelete: Cascade)
-  ordinal   Int
-  pos       String?
-  meaningVi String?   @map("meaning_vi")
-  meaningEn String?   @map("meaning_en")
-  source    String
-  sourceRef String    @map("source_ref")
-  examples  Example[]
+  id             String    @id @default(cuid())
+  wordId         String    @map("word_id")
+  word           Word      @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  ordinal        Int
+  pos            String?
+  meaningVi      String?   @map("meaning_vi")
+  meaningEn      String?   @map("meaning_en")
+  definitionZh   String?   @map("definition_zh")
+  grammarPattern String?   @map("grammar_pattern")
+  source         String
+  sourceRef      String    @map("source_ref")
+  examples       Example[]
 
   @@unique([wordId, ordinal], map: "word_sense_word_id_ordinal_key")
   @@unique([wordId, id], map: "word_sense_word_id_id_key")

@@ -20,6 +20,7 @@ export type WordSenseDetail = {
   source: string;
   sourceRef: string;
   definitionZh?: string | null;
+  grammarPattern?: string | null;
 };
 
 export type CharacterRadical = { char: string; hanViet: string | null };

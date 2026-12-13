@@ -59,7 +59,9 @@
       "suffix": "Suffix",
       "measureWord": "Measure word",
       "classifier": "Classifier",
-      "numeral": "Numeral"
+      "numeral": "Numeral",
+      "properNoun": "Proper noun",
+      "transliteration": "Transliteration"
     }
   },
   "word": {

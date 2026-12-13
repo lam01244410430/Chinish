@@ -59,7 +59,9 @@
       "suffix": "Hậu tố",
       "measureWord": "Lượng từ",
       "classifier": "Lượng từ",
-      "numeral": "Số từ"
+      "numeral": "Số từ",
+      "properNoun": "Tên riêng",
+      "transliteration": "Phiên âm"
     }
   },
   "word": {
