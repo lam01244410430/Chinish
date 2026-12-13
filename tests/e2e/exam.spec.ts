@@ -105,3 +105,43 @@ test("listening plays at most twice at normal speed", async ({ page }) => {
   await page.waitForTimeout(1000);
   expect(await page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played.length)).toBe(0);
 });
+
+test("exam lists filter by HSK standard and use neutral start buttons", async ({ page }) => {
+  const email = `e2e-exam-standards-${Date.now()}@example.com`;
+  createdEmails.push(email);
+
+  await page.goto("/signup?next=/exam");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Mật khẩu").fill("password123");
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/exam");
+
+  const expectStandard = async (standard: "2.0" | "3.0") => {
+    const activeTab = page.getByRole("link", { name: standard, exact: true });
+    await expect(activeTab).toHaveAttribute("aria-current", "page");
+    await expect(activeTab).toHaveAttribute("href", `/exam?standard=${standard}`);
+
+    const officialStandards = await page.locator('[data-testid="official-papers"] [data-standard]').evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-standard")),
+    );
+    expect(officialStandards.length).toBeGreaterThan(0);
+    expect(officialStandards.every((value) => value === standard)).toBe(true);
+    await expect(page.locator('[data-testid="official-papers"] .btn-primary')).toHaveCount(0);
+
+    const generated = page.getByTestId("generated-papers");
+    await expect(generated).toHaveAttribute("data-standard", standard);
+    const generatedIds = await generated.locator('button[data-testid^="exam-start-"]').evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("data-testid")),
+    );
+    expect(generatedIds.length).toBeGreaterThan(0);
+    expect(generatedIds.every((id) => id?.startsWith(`exam-start-${standard}-`))).toBe(true);
+    await expect(generated.locator(".btn-primary")).toHaveCount(0);
+  };
+
+  await expectStandard("3.0");
+  await page.goto("/exam?standard=invalid");
+  await expectStandard("3.0");
+  await page.getByRole("link", { name: "2.0", exact: true }).click();
+  await expect(page).toHaveURL(/\/exam\?standard=2\.0$/);
+  await expectStandard("2.0");
+});
