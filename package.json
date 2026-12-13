@@ -20,6 +20,7 @@
     "data:hanzi-tree": "tsx scripts/build-hanzi-tree.ts",
     "data:tatoeba": "tsx scripts/fetch-tatoeba.ts",
     "data:offline": "tsx scripts/build-offline.ts",
+    "data:offline:full": "bash scripts/build-android-full-data.sh",
     "official:upload": "tsx scripts/upload-official-papers.ts",
     "postinstall": "prisma generate",
     "db:wiktionary": "tsx scripts/import-wiktionary-pos-antonyms.ts",

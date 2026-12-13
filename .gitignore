@@ -12,3 +12,6 @@ coverage
 .vercel
 data/official
 mobile/www/generated/
+# Curated dictionary data is external input, never committed.
+*.ndjson.gz
+chinish-dictionary-entries*

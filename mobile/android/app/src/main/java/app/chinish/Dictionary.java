@@ -169,15 +169,62 @@ final class Dictionary {
         JSONArray words = rows("SELECT " + COLUMNS + " FROM word WHERE id=?", new String[]{id});
         if (words.length() == 0) return null;
         JSONObject word = words.getJSONObject(0);
+        // Schema 3 packs carry senses and synonyms and link examples to a
+        // sense ordinal; schema 1/2 packs lack those tables/column, so every
+        // read below is guarded and old packs keep working unchanged.
+        boolean exampleSense = hasColumn("example", "sense");
         JSONArray examples = new JSONArray();
-        try (Cursor c = database().rawQuery("SELECT zh,pinyin,vi,en,reference FROM example WHERE word=?", new String[]{id})) {
+        try (Cursor c = database().rawQuery("SELECT zh,pinyin,vi,en,reference"
+                + (exampleSense ? ",sense" : "") + " FROM example WHERE word=?", new String[]{id})) {
             while (c.moveToNext()) {
                 JSONObject example = new JSONObject();
-                for (int i = 0; i < c.getColumnCount(); i++) example.put(c.getColumnName(i), c.getString(i));
+                for (int i = 0; i < c.getColumnCount(); i++) {
+                    if ("sense".equals(c.getColumnName(i))) {
+                        example.put("sense", c.isNull(i) ? JSONObject.NULL : c.getInt(i));
+                    } else {
+                        example.put(c.getColumnName(i), c.getString(i));
+                    }
+                }
                 examples.put(example);
             }
         }
-        return word.put("examples", examples);
+        JSONArray senses = new JSONArray();
+        if (hasTable("sense")) {
+            try (Cursor c = database().rawQuery(
+                    "SELECT ordinal,pos,meaning_vi,meaning_en,definition_zh,grammar_pattern"
+                        + " FROM sense WHERE word=? ORDER BY ordinal", new String[]{id})) {
+                while (c.moveToNext()) {
+                    JSONObject sense = new JSONObject();
+                    sense.put("ordinal", c.getInt(0));
+                    sense.put("pos", c.getString(1));
+                    sense.put("meaningVi", c.getString(2));
+                    sense.put("meaningEn", c.getString(3));
+                    sense.put("definitionZh", c.getString(4));
+                    sense.put("grammarPattern", c.getString(5));
+                    senses.put(sense);
+                }
+            }
+        }
+        return word.put("examples", examples).put("senses", senses)
+            .put("synonyms", related(id, "synonym")).put("antonyms", related(id, "antonym"));
+    }
+
+    private boolean hasTable(String table) throws IOException {
+        return DatabaseUtils.longForQuery(database(),
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", new String[]{table}) > 0;
+    }
+
+    private boolean hasColumn(String table, String column) throws IOException {
+        try (Cursor c = database().rawQuery("PRAGMA table_info(" + table + ")", null)) {
+            while (c.moveToNext()) if (column.equals(c.getString(1))) return true;
+        }
+        return false;
+    }
+
+    private JSONArray related(String id, String table) throws IOException, JSONException {
+        if (!hasTable(table)) return new JSONArray();
+        return rows("SELECT " + COLUMNS + " FROM " + table + " JOIN word ON word.id=" + table + ".related"
+            + " WHERE " + table + ".word=? ORDER BY simplified, id", new String[]{id});
     }
 
     private JSONArray rows(String sql, String[] values) throws IOException, JSONException {
