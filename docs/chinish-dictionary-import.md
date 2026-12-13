@@ -12,8 +12,9 @@ field names (`hanzi`, `pinyin`, `sheet`, `nghia_vi_checked`, `zh_explain`,
 `example_zh`, `example_pinyin`, `example_vi`, `grammar`, `synonyms`,
 `antonyms`, `phan_loai_bo_sung`, `can_lam_duyet`, `phan_loai_chinh`).
 Export from the canonical chunk list (`merge_final.chunk_files()`), never a
-recursive glob. Optional `traditional` / `hskLevel` are honoured when
-present; chunks carry neither, so created words get
+recursive glob. Optional `senses` (explicit sense boundaries, list of
+strings), `traditional` / `hskLevel` are honoured when present; chunks
+carry neither `traditional` nor `hskLevel`, so created words get
 `traditional = simplified` and `hskLevel = null`.
 
 ## Safety
@@ -35,10 +36,13 @@ present; chunks carry neither, so created words get
   one word with deduplicated senses.
 - Matching: simplified + numbered pinyin (+ traditional when known), with a
   unique case-insensitive fallback for capitalisation differences.
-- Senses: meaning split on top-level `;` (parenthesis-aware), one
-  `WordSense` per segment. Sense POS comes from classification
-  (`sheet`, or `phan_loai_chinh` for originally-unclassified entries, plus
-  extra classes parsed from `phan_loai_bo_sung`); a parenthetical class
+- Senses: explicit boundaries from `entry.senses` when present, one
+  `WordSense` per listed sense; merged glosses keep `;` inside one sense
+  (糖水 = 1 sense, 讨厌 = 2). Entries without usable `senses` (sense data
+  is not applied to every chunk yet) fall back to a single sense holding
+  the whole meaning — `;` is never split on. Sense POS comes from
+  classification (`sheet`, or `phan_loai_chinh` for originally-unclassified
+  entries, plus extra classes parsed from `phan_loai_bo_sung`); a parenthetical class
   hint in the segment wins; when segment and class counts are equal they
   zip in order (讨厌 → verb, adjective). `Tên riêng` → `proper noun`,
   `Phiên âm` → `transliteration`, `Chưa phân loại` → no POS.

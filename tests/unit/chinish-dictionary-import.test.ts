@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   entryPosList,
+  entrySenses,
   marksToNumbered,
   parseRelationRefs,
   parseSupplementaryClasses,
   planImport,
-  splitSenses,
   type ChinishEntry,
   type ExistingWord,
 } from "../../scripts/import-chinish-dictionary";
@@ -61,24 +61,52 @@ describe("marksToNumbered", () => {
   });
 });
 
-describe("splitSenses", () => {
-  it("splits on top-level semicolons only", () => {
-    expect(splitSenses("a; b (x; y); c")).toEqual(["a", "b (x; y)", "c"]);
-    expect(splitSenses("ghét, không ưa; đáng ghét, phiền phức")).toEqual([
-      "ghét, không ưa",
-      "đáng ghét, phiền phức",
+describe("entrySenses", () => {
+  it("uses explicit senses verbatim: 糖水 merged glosses stay one sense", () => {
+    expect(
+      entrySenses(
+        entry({
+          senses: [
+            "nước đường; đồ uống ngọt; món tráng miệng ngọt kiểu Quảng Đông (tong sui)",
+          ],
+        }),
+      ),
+    ).toEqual([
+      "nước đường; đồ uống ngọt; món tráng miệng ngọt kiểu Quảng Đông (tong sui)",
     ]);
   });
 
-  it("strips sense numbering", () => {
-    expect(splitSenses("① tim gan; ② cục cưng")).toEqual([
-      "tim gan",
-      "cục cưng",
+  it("uses explicit senses verbatim: 讨厌 is two senses", () => {
+    expect(
+      entrySenses(
+        entry({
+          hanzi: "讨厌",
+          nghia_vi_checked: "ghét, không ưa; đáng ghét, phiền phức",
+          senses: ["ghét, không ưa", "đáng ghét, phiền phức"],
+        }),
+      ),
+    ).toEqual(["ghét, không ưa", "đáng ghét, phiền phức"]);
+  });
+
+  it("trims explicit senses and drops blanks", () => {
+    expect(
+      entrySenses(entry({ senses: ["  ghét  ", "", "   ", "phiền phức"] })),
+    ).toEqual(["ghét", "phiền phức"]);
+  });
+
+  it("falls back to the whole meaning as one sense, never splitting ';'", () => {
+    // No senses field (sense data not yet applied to the chunk).
+    expect(entrySenses(entry({}))).toEqual([
+      "nước đường; đồ uống ngọt; món tráng miệng ngọt kiểu Quảng Đông (tong sui)",
     ]);
-    expect(splitSenses("1. lao tới; 2. va chạm")).toEqual([
-      "lao tới",
-      "va chạm",
-    ]);
+    // Empty / all-blank senses fall back the same way.
+    expect(entrySenses(entry({ senses: [] }))).toHaveLength(1);
+    expect(entrySenses(entry({ senses: ["", "  "] }))).toHaveLength(1);
+    expect(
+      entrySenses(
+        entry({ nghia_vi_checked: "ghét, không ưa; đáng ghét, phiền phức" }),
+      ),
+    ).toEqual(["ghét, không ưa; đáng ghét, phiền phức"]);
   });
 });
 
@@ -119,21 +147,41 @@ describe("parseRelationRefs", () => {
 });
 
 describe("planImport", () => {
-  it("creates a word with noun senses, definition, grammar and example on the first sense", () => {
-    const plan = planImport([entry({ grammar: "một bát" })], emptyDb, {
-      createMissing: true,
-    });
+  it("creates 糖水 as one noun sense (explicit senses), definition, grammar and example on it", () => {
+    const plan = planImport(
+      [
+        entry({
+          grammar: "một bát",
+          senses: [
+            "nước đường; đồ uống ngọt; món tráng miệng ngọt kiểu Quảng Đông (tong sui)",
+          ],
+        }),
+      ],
+      emptyDb,
+      { createMissing: true },
+    );
     expect(plan.stats.createdWords).toBe(1);
     expect(plan.wordCreates[0]!.pos).toEqual(["noun"]);
-    expect(plan.wordCreates[0]!.meaningVi).toHaveLength(3);
-    expect(plan.senses).toHaveLength(3);
-    expect(plan.senses.every((sense) => sense.pos === "noun")).toBe(true);
+    expect(plan.wordCreates[0]!.meaningVi).toEqual([
+      "nước đường; đồ uống ngọt; món tráng miệng ngọt kiểu Quảng Đông (tong sui)",
+    ]);
+    expect(plan.senses).toHaveLength(1);
+    expect(plan.senses[0]!.pos).toBe("noun");
+    expect(plan.senses[0]!.meaningVi).toContain("đồ uống ngọt");
     expect(plan.senses[0]!.definitionZh).toContain("广式甜汤");
     expect(plan.senses[0]!.grammarPattern).toBe("một bát");
-    expect(plan.senses[1]!.definitionZh).toBeNull();
     expect(plan.examples).toHaveLength(1);
     expect(plan.examples[0]!.senseId).toBe(plan.senses[0]!.id);
     expect(plan.examples[0]!.translationVi).toContain("chè ngọt");
+  });
+
+  it("plans one whole-meaning sense when the chunk has no senses yet", () => {
+    const plan = planImport([entry({})], emptyDb, { createMissing: true });
+    expect(plan.senses).toHaveLength(1);
+    expect(plan.senses[0]!.meaningVi).toBe(
+      "nước đường; đồ uống ngọt; món tráng miệng ngọt kiểu Quảng Đông (tong sui)",
+    );
+    expect(plan.wordCreates[0]!.meaningVi).toHaveLength(1);
   });
 
   it("assigns verb/adjective senses for 讨厌 and merges POS into an existing word", () => {
@@ -142,6 +190,7 @@ describe("planImport", () => {
       pinyin: "tǎo yàn",
       sheet: "Động từ",
       nghia_vi_checked: "ghét, không ưa; đáng ghét, phiền phức",
+      senses: ["ghét, không ưa", "đáng ghét, phiền phức"],
       zh_explain: "厌恶、不喜欢；也指惹人厌烦。",
       example_zh: "我讨厌鱼。",
       phan_loai_bo_sung: "Tính từ",
@@ -167,6 +216,11 @@ describe("planImport", () => {
       { createMissing: false },
     );
     expect(plan.stats.matchedWords).toBe(1);
+    expect(plan.senses).toHaveLength(2);
+    expect(plan.senses.map((sense) => sense.meaningVi)).toEqual([
+      "ghét, không ưa",
+      "đáng ghét, phiền phức",
+    ]);
     expect(plan.senses.map((sense) => sense.pos)).toEqual([
       "verb",
       "adjective",

@@ -7,7 +7,8 @@
  * with the chunk field names: hanzi, pinyin, sheet, nghia_vi_checked,
  * zh_explain, example_zh, example_pinyin, example_vi, grammar, synonyms,
  * antonyms, phan_loai_bo_sung, can_lam_duyet, phan_loai_chinh. Optional
- * `traditional` and `hskLevel` fields are honoured when present.
+ * `senses` (explicit sense boundaries, list of strings), `traditional`
+ * and `hskLevel` fields are honoured when present.
  *
  * Rules (see docs/chinish-dictionary-import.md):
  * - Dry run by default; pass --apply to write. DATABASE_URL must be set
@@ -19,9 +20,12 @@
  * traditional when the entry carries one). Several candidates means the
  * group is ambiguous and skipped, never guessed. Unmatched groups are
  * skipped unless --create-missing is passed.
- * - Senses are the meaning split on top-level ';' (parenthesis-aware), one
- * sense per segment. The Chinese explanation and grammar pattern attach
- * to the first sense of their entry; the example attaches to that sense.
+ * - Sense boundaries are explicit: entry.senses when present (merged
+ * glosses keep ';' inside one sense, e.g. 糖水 is one sense while 讨厌
+ * is two). Entries without usable senses fall back to a single sense
+ * holding the whole meaning; ';' is never split on. The Chinese
+ * explanation and grammar pattern attach to the first sense of their
+ * entry; the example attaches to that sense.
  * - Word.meaningVi/glossVi/searchVi are synced from the imported senses and
  * classification is merged into Word.pos (existing values are kept).
  * - Synonym/antonym references resolve only when the target hanzi is a
@@ -57,6 +61,7 @@ export type ChinishEntry = {
   pinyin: string;
   sheet?: string;
   nghia_vi_checked: string;
+  senses?: string[];
   zh_explain?: string;
   example_zh?: string;
   example_pinyin?: string;
@@ -338,22 +343,24 @@ export function marksToNumbered(pinyin: string): string {
 }
 
 /**
- * Split a meaning into senses on top-level ';' / '；' (parenthesis-aware),
- * stripping leading sense numbering (①, 1., 1), (1)). Commas and slashes
- * stay inside a sense: they separate near-synonym glosses, not senses.
+ * Explicit sense boundaries for an entry. When entry.senses carries usable
+ * strings they are the senses verbatim (trimmed, blanks dropped): a merged
+ * gloss keeps its ';' inside one sense (糖水 = 1 sense, 讨厌 = 2). Sense
+ * data is not applied to every chunk yet, so entries without usable senses
+ * fall back to a single sense holding the whole meaning. ';' is never a
+ * sense boundary on its own.
  */
-export function splitSenses(meaning: string): string[] {
-  const segments = splitTopLevel(meaning ?? "", ";；")
-    .map((segment) =>
-      segment
-        .trim()
-        .replace(/^[①-⑳]\s*/, "")
-        .replace(/^\(\d+\)\s*/, "")
-        .replace(/^\d+\s*[.)、]\s*/, "")
-        .trim(),
-    )
-    .filter(Boolean);
-  return segments.length ? segments : [meaning.trim()].filter(Boolean);
+export function entrySenses(
+  entry: Pick<ChinishEntry, "nghia_vi_checked" | "senses">,
+): string[] {
+  if (Array.isArray(entry.senses)) {
+    const senses = entry.senses
+      .filter((sense): sense is string => typeof sense === "string")
+      .map((sense) => sense.trim())
+      .filter(Boolean);
+    if (senses.length) return senses;
+  }
+  return [(entry.nghia_vi_checked ?? "").trim()].filter(Boolean);
 }
 
 /** Parenthetical class hint inside a sense segment, e.g. "rất (phó từ)". */
@@ -738,7 +745,7 @@ export function planImport(
         const classes = entryPosList(entry);
         for (const pos of classes)
           if (!wordPos.includes(pos)) wordPos.push(pos);
-        const segments = splitSenses(entry.nghia_vi_checked);
+        const segments = entrySenses(entry);
         let firstSense: PlannedSense | null = null;
         segments.forEach((segment, index) => {
           const hint = segmentPosHint(segment);
