@@ -22,13 +22,19 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     },
     {
       accessorKey: "action", header: t("action"),
-      cell: ({ row }) => <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>,
+      cell: ({ row }) => {
+        const { action } = row.original;
+        const label = action === "community.moderate" ? t("moderationAction")
+          : action === "learning.lesson.update" ? t("lessonAction") : action;
+        return <Badge variant="secondary">{label}</Badge>;
+      },
     },
     {
       id: "target", header: t("target"),
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType}</span>
+          <span>{row.original.targetType === "contribution" ? t("contribution")
+            : row.original.targetType === "lesson" ? t("lesson") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),
