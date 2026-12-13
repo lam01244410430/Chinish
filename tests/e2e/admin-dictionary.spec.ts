@@ -164,6 +164,39 @@ test("sense edits refresh untouched summaries without discarding a draft", async
   }
 });
 
+test("a CRLF summary refreshes after a mirrored sense edit without a reload", async ({ page, baseURL }) => {
+  const id = `mirrored-crlf-${tag}`;
+  const previous = "dòng cũ metadataoldcrlf\r\ndòng tiếp theo";
+  const replacement = "nghĩa mới metadatafreshcrlf";
+  await db.word.create({ data: {
+    id, simplified: "葡萄", traditional: "葡萄", pinyinNumbered: "pu2 tao2", pinyinMarks: "pú táo", pinyinPlain: "putao",
+    pos: [], meaningEn: [], glossEn: [], meaningVi: [previous], glossVi: [],
+    senses: { create: { ordinal: 1, meaningVi: previous, source: "chinish", sourceRef: "" } },
+    source: "chinish",
+  } });
+  try {
+    await signIn(page, baseURL!, `/admin/dictionary/${id}`);
+    const wordForm = page.locator("[data-slot='card']").filter({ has: page.getByRole("heading", { name: "Word details", exact: true }) });
+    const summary = wordForm.getByLabel("Vietnamese meanings (one per line)");
+    await expect(summary).toHaveValue(previous.replace("\r\n", "\n"));
+    const sense = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: "Sense 1:" }) });
+    await sense.locator("summary").click();
+    await sense.getByLabel("Vietnamese meaning", { exact: true }).fill(replacement);
+    await sense.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(sense.locator("summary")).toContainText(replacement);
+
+    await wordForm.getByLabel("Parts of speech (comma-separated)").fill("noun");
+    await wordForm.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(wordForm.getByRole("status")).toHaveText("Changes saved.");
+    expect(await db.word.findUnique({ where: { id }, select: { pos: true, meaningVi: true } }))
+      .toEqual({ pos: ["noun"], meaningVi: [replacement] });
+    await expect(summary).toHaveValue(replacement);
+  } finally {
+    await db.dictionaryOverride.deleteMany({ where: { key: id } });
+    await db.word.delete({ where: { id } });
+  }
+});
+
 test("admin edits, assigns, validates, audits, and deletes dictionary records", async ({ page, baseURL }) => {
   page.setDefaultTimeout(10_000);
   await signIn(page, baseURL!, "/admin/dictionary/new");

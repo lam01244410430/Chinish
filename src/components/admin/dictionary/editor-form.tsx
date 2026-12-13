@@ -6,18 +6,25 @@ import { Button } from "@/components/admin/ui/button";
 import { Textarea } from "@/components/admin/ui/textarea";
 import { saveDictionary } from "@/app/(management)/admin/dictionary/actions";
 
+function normalizeTextareaValue(value: string) {
+  return value.replace(/\r\n?/g, "\n");
+}
+
 export function SummaryField({ label, name, value }: { label: string; name: string; value: string }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const serverValue = useRef(value);
+  const normalizedValue = normalizeTextareaValue(value);
+  const serverValue = useRef(normalizedValue);
   useLayoutEffect(() => {
-    if (textarea.current?.value === serverValue.current) textarea.current.value = value;
-    serverValue.current = value;
-  }, [value]);
+    if (textarea.current && normalizeTextareaValue(textarea.current.value) === serverValue.current) {
+      textarea.current.value = normalizedValue;
+    }
+    serverValue.current = normalizedValue;
+  }, [normalizedValue]);
 
   return (
     <label className="grid min-w-0 gap-1 text-sm font-medium">
       {label}
-      <Textarea ref={textarea} aria-label={label} name={name} maxLength={20_000} defaultValue={value} />
+      <Textarea ref={textarea} aria-label={label} name={name} maxLength={20_000} defaultValue={normalizedValue} />
     </label>
   );
 }
