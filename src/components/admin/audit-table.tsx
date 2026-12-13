@@ -8,6 +8,13 @@ import { Badge } from "./ui/badge";
 
 type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
 
+const actionLabels = {
+  "community.moderate": "moderationAction",
+  "users.role": "accountRole",
+  "users.status": "accountStatus",
+  "users.signout": "accountSignout",
+} as const;
+
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
   const format = useFormatter();
@@ -22,13 +29,16 @@ export function AuditTable({ rows }: { rows: Row[] }) {
     },
     {
       accessorKey: "action", header: t("action"),
-      cell: ({ row }) => <Badge variant="secondary">{row.original.action === "community.moderate" ? t("moderationAction") : row.original.action}</Badge>,
+      cell: ({ row }) => {
+        const action = row.original.action;
+        return <Badge variant="secondary">{Object.hasOwn(actionLabels, action) ? t(actionLabels[action as keyof typeof actionLabels]) : action}</Badge>;
+      },
     },
     {
       id: "target", header: t("target"),
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType}</span>
+          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType === "user" ? t("user") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),

@@ -3,11 +3,12 @@ import { z } from "zod";
 import { db } from "./db";
 
 export type AdminAuditEvent = {
-  actorId: string;
+  actorId: string | null;
   action: string;
   targetType: string;
   targetId: string;
   metadata?: Prisma.InputJsonValue;
+  createdAt?: Date;
 };
 
 export function logAdminAction(event: AdminAuditEvent, client: Pick<Prisma.TransactionClient, "adminAuditLog"> = db) {
