@@ -630,6 +630,7 @@
       "EXAMPLE": "Example"
     },
     "decisions": {
+      "PENDING": "Returned to pending",
       "APPROVED": "Approved",
       "REJECTED": "Rejected",
       "HIDDEN": "Hidden"

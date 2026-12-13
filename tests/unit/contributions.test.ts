@@ -305,6 +305,24 @@ describe("moderation", () => {
     expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(second.id));
   });
 
+  it("matches literal LIKE metacharacters in queue content and author names", async () => {
+    const prefix = randomUUID();
+    for (const character of ["x", "_", "%", "\\"]) {
+      const name = `${prefix}${character}name`;
+      const authorId = await freshAuthor();
+      await db.user.update({ where: { id: authorId }, data: { name } });
+      await db.wordContribution.create({
+        data: { authorId, wordId, requestId: randomUUID(), kind: "COMMENT", body: `${prefix}${character}body` },
+      });
+    }
+    for (const character of ["_", "%", "\\"]) {
+      const q = `${prefix}${character}body`;
+      const author = `${prefix}${character}name`;
+      expect((await listModerationQueue("PENDING", undefined, { q })).items.map((item) => item.body)).toEqual([q]);
+      expect((await listModerationQueue("PENDING", undefined, { author })).items.map((item) => item.author)).toEqual([author]);
+    }
+  });
+
   it("pages the moderation queue at 50 with a cursor to the rest", async () => {
     const pageAuthorId = await freshAuthor();
     // Seeded directly: submitContribution enforces the 5-per-24h quota.

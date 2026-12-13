@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { resolveAdminRole } from "./admin-access";
-import { logAdminAction } from "./admin-audit";
+import { escapeLike, logAdminAction } from "./admin-audit";
 import { db } from "./db";
 import { ApiError, conflict, forbidden, notFound } from "./errors";
 import { getProgress } from "./progress";
@@ -32,6 +32,7 @@ export function effectiveRole(user: Parameters<typeof resolveAdminRole>[0]) {
 }
 
 export async function listAdminUsers(filters: z.infer<typeof userFilters>) {
+  const queryText = escapeLike(filters.q);
   const sort: Record<typeof filters.sort, Prisma.UserOrderByWithRelationInput> = {
     newest: { createdAt: "desc" },
     oldest: { createdAt: "asc" },
@@ -45,8 +46,8 @@ export async function listAdminUsers(filters: z.infer<typeof userFilters>) {
       status: filters.status,
       ...(filters.q ? { OR: [
         { id: filters.q },
-        { name: { contains: filters.q, mode: "insensitive" as const } },
-        { email: { contains: filters.q, mode: "insensitive" as const } },
+        { name: { contains: queryText, mode: "insensitive" as const } },
+        { email: { contains: queryText, mode: "insensitive" as const } },
       ] } : {}),
     },
     orderBy: [sort[filters.sort], { id: "asc" }],
@@ -110,7 +111,7 @@ export async function changeAdminUser(actorId: string, id: string, change: z.inf
       if (id === actorId && effectiveRole(next) !== "ADMIN") {
         throw new ApiError(409, "self_lockout", "Cannot remove your own admin access");
       }
-      const invalidate = next.status === "SUSPENDED" || change.type === "signout";
+      const invalidate = target.status === "SUSPENDED" || next.status === "SUSPENDED" || change.type === "signout";
       await tx.user.update({
         where: { id },
         data: { role: next.role, status: next.status, ...(invalidate ? { sessionVersion: { increment: 1 } } : {}) },

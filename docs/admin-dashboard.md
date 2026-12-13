@@ -47,7 +47,7 @@ await db.$transaction(async (tx) => {
 
 Use stable domain-prefixed action identifiers and stable target IDs. Do not log passwords, emails, tokens, exam answer keys, raw request payloads or unnecessary learner content in metadata. The database sets the actor relation to null if the account is deleted, leaving the action and target intact. The current moderation service writes `community.moderate` on a successful decision only. There is no public create/edit/delete API for audit records.
 
-`GET /api/admin/audit` and `/admin/audit` use the same filters: `actor` (ID or name/email substring), `action` (action identifier substring), `from`/`to` (inclusive UTC dates in `YYYY-MM-DD`), `page` (25 records per page, newest first). The response is `{ rows, hasNext }` and intentionally excludes metadata. Add translated display labels for new actions in the audit namespace; keep identifier values stable for filtering.
+`GET /api/admin/audit` and `/admin/audit` use the same filters: `actor` (ID or name/email substring), `action` (action identifier substring), `from`/`to` (inclusive UTC dates in `YYYY-MM-DD`), `page` (25 records per page, newest first). The response is `{ rows, hasNext }` and intentionally excludes raw metadata. A row's `moderationDecision` is an allowlisted status for `community.moderate` or `null` when unavailable. Add translated display labels for new actions in the audit namespace; keep identifier values stable for filtering.
 
 ## UI rules
 

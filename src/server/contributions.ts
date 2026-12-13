@@ -3,7 +3,7 @@ import { z } from "zod";
 import { queueDecisions, type QueueStatus } from "@/lib/admin-community";
 import { dictionaryMeaningLanguage } from "@/lib/dictionary";
 import { listedUser, requirePermissionForUser } from "./admin-access";
-import { logAdminAction } from "./admin-audit";
+import { escapeLike, logAdminAction } from "./admin-audit";
 import { db } from "./db";
 import { badRequest, conflict, notFound, tooManyRequests } from "./errors";
 import { displayLeaderboardName } from "./leaderboard";
@@ -308,6 +308,8 @@ export async function listModerationQueue(status: QueueStatus, cursor?: string, 
   kind?: ContributionKind; q?: string; author?: string;
 } = {}) {
   const decoded = cursor ? decodeContributionCursor(cursor) : null;
+  const queryText = escapeLike(filters.q ?? "");
+  const authorText = escapeLike(filters.author ?? "");
   const rows = await db.wordContribution.findMany({
     where: {
       status,
@@ -316,13 +318,13 @@ export async function listModerationQueue(status: QueueStatus, cursor?: string, 
         ...(decoded ? [{ OR: [{ createdAt: { gt: decoded.createdAt } }, { createdAt: decoded.createdAt, id: { gt: decoded.id } }] }] : []),
         ...(filters.q ? [{ OR: [
           { id: filters.q },
-          { body: { contains: filters.q, mode: "insensitive" as const } },
-          { word: { OR: [{ simplified: { contains: filters.q } }, { traditional: { contains: filters.q } }] } },
+          { body: { contains: queryText, mode: "insensitive" as const } },
+          { word: { OR: [{ simplified: { contains: queryText } }, { traditional: { contains: queryText } }] } },
         ] }] : []),
         ...(filters.author ? [{ author: { OR: [
           { id: filters.author },
-          { name: { contains: filters.author, mode: "insensitive" as const } },
-          { email: { contains: filters.author, mode: "insensitive" as const } },
+          { name: { contains: authorText, mode: "insensitive" as const } },
+          { email: { contains: authorText, mode: "insensitive" as const } },
         ] } }] : []),
       ],
     },
@@ -400,7 +402,9 @@ export async function moderateContributions(reviewerId: string, ids: string[], f
         }
         const updated = await tx.wordContribution.updateMany({
           where: { id: row.id, status: from },
-          data: { status: decision, reviewedAt, reviewerId },
+          data: decision === "PENDING"
+            ? { status: decision, reviewedAt: null, reviewerId: null }
+            : { status: decision, reviewedAt, reviewerId },
         });
         if (updated.count === 0) throw conflict("This contribution was already reviewed");
         if (row.reviewedAt && !(await tx.adminAuditLog.findFirst({

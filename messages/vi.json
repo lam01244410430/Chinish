@@ -630,6 +630,7 @@
       "EXAMPLE": "Ví dụ"
     },
     "decisions": {
+      "PENDING": "Đã đưa về chờ duyệt",
       "APPROVED": "Đã duyệt",
       "REJECTED": "Đã từ chối",
       "HIDDEN": "Đã ẩn"

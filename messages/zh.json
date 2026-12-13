@@ -628,6 +628,7 @@
       "EXAMPLE": "例句"
     },
     "decisions": {
+      "PENDING": "已退回待审核",
       "APPROVED": "已通过",
       "REJECTED": "已拒绝",
       "HIDDEN": "已隐藏"

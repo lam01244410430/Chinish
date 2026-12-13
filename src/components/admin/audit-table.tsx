@@ -17,6 +17,7 @@ const actionLabels = {
 
 export function AuditTable({ rows }: { rows: Row[] }) {
   const t = useTranslations("admin.audit");
+  const tDecision = useTranslations("moderation.decisions");
   const format = useFormatter();
   const columns: ColumnDef<Row>[] = [
     {
@@ -31,7 +32,12 @@ export function AuditTable({ rows }: { rows: Row[] }) {
       accessorKey: "action", header: t("action"),
       cell: ({ row }) => {
         const action = row.original.action;
-        return <Badge variant="secondary">{Object.hasOwn(actionLabels, action) ? t(actionLabels[action as keyof typeof actionLabels]) : action}</Badge>;
+        return (
+          <span className="inline-flex flex-wrap gap-2">
+            <Badge variant="secondary">{Object.hasOwn(actionLabels, action) ? t(actionLabels[action as keyof typeof actionLabels]) : action}</Badge>
+            {row.original.moderationDecision && <Badge variant="outline">{tDecision(row.original.moderationDecision)}</Badge>}
+          </span>
+        );
       },
     },
     {

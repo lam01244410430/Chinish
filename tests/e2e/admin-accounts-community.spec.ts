@@ -178,4 +178,18 @@ test("filter, bulk-approve, hide, restore, and read moderator history", async ({
   expect((await publicResponse.json()).items).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: featured.id, author: { name: "Mei Tran", image: null } }),
   ]));
+
+  const { id: reopenedId } = await db.wordContribution.create({
+    data: { wordId, authorId: learnerId, requestId: randomUUID(), kind: "EXAMPLE", body: "我们正在学习。", sourceNote: batch },
+  });
+  await page.goto(`/admin/community?q=${reopenedId}`);
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(page.getByText("No contributions in this queue.")).toBeVisible();
+  await page.getByRole("link", { name: "Rejected", exact: true }).click();
+  await page.getByRole("button", { name: "Return to pending", exact: true }).click();
+  await expect(page.getByText("No contributions in this queue.")).toBeVisible();
+  await page.goto(`/admin/audit?actor=${encodeURIComponent(adminEmail)}&action=community.moderate`);
+  const auditRows = page.getByRole("row").filter({ hasText: reopenedId });
+  await expect(auditRows.getByText("Returned to pending", { exact: true })).toBeVisible();
+  await expect(auditRows.getByText("Rejected", { exact: true })).toBeVisible();
 });
