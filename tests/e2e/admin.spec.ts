@@ -19,7 +19,7 @@ test.beforeAll(async () => {
     db.user.create({ data: { email: learnerEmail, passwordHash, name: "Test Learner" } }),
   ]);
   adminId = admin.id;
-  await db.adminAuditLog.create({ data: { actorId: adminId, action: "community.moderate", targetType: "contribution", targetId: runId } });
+  await db.adminAuditLog.create({ data: { actorId: adminId, action: "community.moderate", targetType: "contribution", targetId: runId, metadata: { decision: "REJECTED", internal: "not exposed" } } });
 });
 
 test.afterAll(async () => {
@@ -77,13 +77,16 @@ test("an admin sees real overview data, navigation, audit filters, and the deskt
   await page.getByLabel("Action", { exact: true }).fill("community.moderate");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("table", { name: "Administrative actions" })).toContainText(runId);
+  await expect(page.getByRole("row").filter({ hasText: runId }).getByText("Rejected", { exact: true })).toBeVisible();
   await page.getByLabel("From date").fill("2000-01-01");
   await page.getByLabel("To date").fill("2000-12-31");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("table")).toContainText("No matching actions.");
   const result = await page.request.get("/api/admin/audit", { params: { actor: adminEmail, action: "community.moderate" } });
   expect(result.status()).toBe(200);
-  expect(await result.json()).toMatchObject({ rows: [{ targetId: runId }], hasNext: false });
+  const audit = await result.json();
+  expect(audit).toMatchObject({ rows: [{ targetId: runId, moderationDecision: "REJECTED" }], hasNext: false });
+  expect(audit.rows[0]).not.toHaveProperty("metadata");
   await nav.getByRole("link", { name: "Paid Coming soon" }).click();
   await expect(page.getByRole("heading", { name: "Payments are not available yet" })).toBeVisible();
   await expect(page.getByRole("button", { name: /buy|checkout/i })).toHaveCount(0);
