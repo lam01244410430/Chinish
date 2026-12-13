@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   entryPosList,
@@ -7,6 +11,7 @@ import {
   parseSupplementaryClasses,
   pickCandidate,
   planImport,
+  readEntries,
   type ChinishEntry,
   type ExistingWord,
 } from "../../scripts/import-chinish-dictionary";
@@ -43,6 +48,22 @@ const emptyDb = {
   relations: [],
   maxOrdinalByWord: new Map<string, number>(),
 };
+
+it("reads plain and gzip NDJSON independently of the filename", () => {
+  const dir = mkdtempSync(join(tmpdir(), "chinish-import-"));
+  try {
+    const entries = [entry({}), entry({ hanzi: "茶" })];
+    const ndjson = entries.map((row) => JSON.stringify(row)).join("\n");
+    const plain = join(dir, "plain.ndjson.gz");
+    const gzip = join(dir, "compressed.ndjson");
+    writeFileSync(plain, ndjson);
+    writeFileSync(gzip, gzipSync(ndjson));
+    expect(readEntries(plain)).toEqual(entries);
+    expect(readEntries(gzip)).toEqual(entries);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 describe("marksToNumbered", () => {
   it("converts tone marks, neutral tone, ü and keeps capitalisation", () => {
@@ -148,6 +169,33 @@ describe("parseRelationRefs", () => {
 });
 
 describe("planImport", () => {
+  it("retains senses from excluded rows when a limit splits a word", () => {
+    const entries = [entry({ senses: ["nước đường"] }), entry({ senses: ["chè ngọt"] })];
+    const words = [word({})];
+    const first = planImport(entries, { ...emptyDb, words }, { createMissing: false });
+    const existing = { ...emptyDb, words, senses: first.senses };
+    const limited = planImport(entries, existing, { createMissing: false, limit: 1 });
+    expect(limited.senses).toHaveLength(1);
+    expect(limited.staleSenseIds).toEqual([first.senses[1]!.id]);
+    expect(limited.replacedSenseIds).toEqual([]);
+  });
+
+  it("replaces only stale curated senses of resolved words without prune", () => {
+    const words = [word({}), word({ id: "w2", simplified: "茶", pinyinNumbered: "cha2" })];
+    const entries = [entry({ senses: ["nước đường"] })];
+    const current = planImport(entries, { ...emptyDb, words }, { createMissing: false }).senses[0]!;
+    const senses = [
+      current,
+      { ...current, id: "old", ordinal: 2, meaningVi: "old gloss" },
+      { ...current, id: "other-source", ordinal: 3, source: "cedict" },
+      { ...current, id: "other-word", wordId: "w2" },
+    ];
+    const plan = planImport(entries, { ...emptyDb, words, senses }, { createMissing: false });
+    expect(plan.replacedSenseIds).toEqual(["old"]);
+    expect(plan.staleSenseIds).toEqual(["old", "other-word"]);
+    expect(plan.senses.map(({ action }) => action)).toEqual(["unchanged"]);
+  });
+
   it("creates 糖水 as one noun sense (explicit senses), definition, grammar and example on it", () => {
     const plan = planImport(
       [
@@ -403,6 +451,7 @@ describe("planImport", () => {
     expect(second.stats.createdWords).toBe(0);
     expect(second.stats.sensesCreated).toBe(0);
     expect(second.stats.sensesUpdated).toBe(0);
+    expect(second.replacedSenseIds).toEqual([]);
     expect(second.stats.examplesCreated).toBe(0);
     expect(second.stats.examplesUpdated).toBe(0);
     expect(second.stats.relationsCreated).toBe(0);

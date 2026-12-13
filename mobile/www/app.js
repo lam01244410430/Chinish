@@ -631,10 +631,11 @@
     } else {
       if (locale === "en") legacySenses(m.english, w.en);
       const vi = legacySenses(m.vietnamese, w.vi);
-      if (vi && w.pos.length) {
+      if (w.pos.length) {
         const tags = el("p", null, "tags");
         w.pos.forEach((pos) => tags.append(el("span", posLabel(pos), "badge")));
-        vi.insertBefore(tags, vi.children[1]);
+        if (vi) vi.insertBefore(tags, vi.children[1]);
+        else hero.insertBefore(tags, actions);
       }
       if (locale !== "en") legacySenses(m.english, w.en);
     }
