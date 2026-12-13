@@ -67,3 +67,40 @@ test("reduced motion defaults off and an explicit choice survives a new browser 
     await other.close();
   }
 });
+
+test("mobile fits the HSK chips and gives the chapter picker a full-size touch target", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const map = page.locator(".learn-map");
+  const tabs = map.getByRole("navigation", { name: "Các cấp độ HSK" });
+  const links = tabs.getByRole("link");
+  await expect(links).toHaveCount(7);
+  expect(await links.evaluateAll((chips) => {
+    const bounds = chips[0]!.parentElement!.getBoundingClientRect();
+    return chips.every((chip) => {
+      const { left, right } = chip.getBoundingClientRect();
+      return left >= bounds.left && right <= bounds.right;
+    });
+  })).toBe(true);
+
+  const nodes = map.getByTestId("lesson-node");
+  await expect(nodes.first()).toHaveAttribute("data-focus", "current");
+  await expect(nodes.nth(1)).toHaveAttribute("data-focus", "next");
+  await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");
+  await expect(map.locator(".learn-node[data-focus]")).toHaveCount(2);
+  expect(await map.evaluate((root) => Array.from(root.querySelectorAll("*")).filter((element) =>
+    element.checkVisibility() && !element.closest(".sr-only")
+    && Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+    && parseFloat(getComputedStyle(element).fontSize) < 12
+  ).length)).toBe(0);
+
+  const picker = map.getByRole("combobox", { name: "Tới chương" });
+  const box = (await picker.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(16);
+  expect(box.x + box.width).toBeLessThanOrEqual(374);
+  const chapter = map.getByRole("region", { name: "Chương 5", exact: true });
+  await picker.selectOption("5");
+  await expect(chapter).toBeFocused();
+  await expect(chapter.getByTestId("chapter-banner")).toBeInViewport();
+});
