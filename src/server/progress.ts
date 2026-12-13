@@ -25,7 +25,10 @@ export async function recordActivity(tx: Tx, userId: string, xp: number, now: Da
 export async function getProgress(userId: string, now = new Date()) {
   const [p, lessons, passed, reviewsDue, reviewsToday, today] = await Promise.all([
     db.userProgress.findUnique({ where: { userId } }),
-    db.lesson.findMany({ select: { id: true, unit: { select: { level: true } } } }),
+    db.lesson.findMany({
+      where: { OR: [{ published: true }, { progress: { some: { userId, bestScore: { gte: PASS_SCORE } } } }] },
+      select: { id: true, unit: { select: { level: true } } },
+    }),
     db.lessonProgress.findMany({ where: { userId, bestScore: { gte: PASS_SCORE } }, select: { lessonId: true } }),
     db.reviewCard.count({ where: { userId, due: { lte: now } } }),
     db.reviewLog.count({ where: { userId, reviewedAt: { gte: utcDay(now) } } }),

@@ -14,6 +14,7 @@ const actionLabels = new Map([
   ["exams.official.upload.prepare", "examAssetPrepared"],
   ["exams.official.upload", "examAssetUploaded"],
   ["exams.official.repair", "examPaperRepaired"],
+  ["learning.lesson.update", "lessonAction"],
 ] as const);
 
 export function AuditTable({ rows }: { rows: Row[] }) {
@@ -46,7 +47,9 @@ export function AuditTable({ rows }: { rows: Row[] }) {
       id: "target", header: t("target"),
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
-          <span>{row.original.targetType === "contribution" ? t("contribution") : row.original.targetType === "official_paper" ? t("examPaper") : row.original.targetType}</span>
+          <span>{row.original.targetType === "contribution" ? t("contribution")
+            : row.original.targetType === "official_paper" ? t("examPaper")
+            : row.original.targetType === "lesson" ? t("lesson") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
         </span>
       ),
