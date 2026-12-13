@@ -1032,11 +1032,9 @@ export function planImport(
   };
 }
 
-function readEntries(inputPath: string): ChinishEntry[] {
+export function readEntries(inputPath: string): ChinishEntry[] {
   const raw = readFileSync(inputPath);
-  const text = (inputPath.endsWith(".gz") ? gunzipSync(raw) : raw).toString(
-    "utf8",
-  );
+  const text = (raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw).toString("utf8");
   const trimmed = text.trim();
   if (trimmed.startsWith("[")) return JSON.parse(trimmed) as ChinishEntry[];
   return trimmed
