@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import type { dictionaryFilters, importHistoryFilters } from "@/lib/admin-dictionary-input";
 import { normalizeWordPos } from "@/lib/pos";
-import { foldText, pinyinPlain } from "@/lib/pinyin";
+import { foldText, pinyinPlain, toneOf } from "@/lib/pinyin";
 import readingData from "@/data/hanviet.json";
 import treeData from "@/data/hanzi-tree.json";
 import { escapeLike } from "./admin-audit";
@@ -14,6 +14,7 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
   const raw = escapeLike(q);
   const folded = escapeLike(foldText(q));
   const plain = pinyinPlain(q);
+  const hasTone = /\d/.test(q) || toneOf(q) !== 5;
   const matches = { contains: raw, mode: "insensitive" } as const;
   const numbered = escapeLike(q.replace(/([a-zü:][1-5])\s*(?=[a-zü])/gi, "$1 "));
   const posRows = await db.$queryRaw<{ pos: string }[]>`
@@ -27,8 +28,8 @@ export async function listAdminWords({ q, hsk, pos, page }: z.output<typeof dict
       { id: q },
       { simplified: matches },
       { traditional: matches },
-      ...(/\d/.test(q) || /[^\x00-\x7F]/.test(q) ? [{ pinyinNumbered: matches }, { pinyinNumbered: { ...matches, contains: numbered } }, { pinyinMarks: matches }]
-        : plain ? [{ pinyinPlain: { contains: plain } }] : []),
+      ...(hasTone ? [{ pinyinNumbered: matches }, { pinyinNumbered: { ...matches, contains: numbered } }, { pinyinMarks: matches }]
+        : plain && !/\p{Script=Han}/u.test(q) ? [{ pinyinPlain: { contains: plain } }] : []),
       ...(folded ? [{ searchEn: { contains: folded } }, { searchVi: { contains: folded } }] : []),
       { senses: { some: { OR: [{ meaningVi: matches }, { meaningEn: matches }, { definitionZh: matches }] } } },
     ] }),

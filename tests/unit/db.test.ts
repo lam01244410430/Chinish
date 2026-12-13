@@ -127,6 +127,14 @@ describe("search", () => {
     );
   });
 
+  it("finds 绿 for each spelling of toneless lü in the admin dictionary", async () => {
+    for (const q of ["lü", "lv", "lu:"]) {
+      expect((await listAdminWords({ q, hsk: "2", pos: "", page: 1 })).rows).toEqual(
+        expect.arrayContaining([expect.objectContaining({ simplified: "绿", pinyinMarks: "lǜ" })]),
+      );
+    }
+  });
+
   it("uses linked HSK terms rather than an imported variant level for admin filters", async () => {
     const variant = await db.word.findFirstOrThrow({
       where: { hskLevel: { not: null }, hskTerms: { none: {} } },
