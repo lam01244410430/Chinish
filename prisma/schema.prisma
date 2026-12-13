@@ -209,15 +209,39 @@ model ImportRun {
   @@map("import_run")
 }
 
+model DictionaryOverride {
+  entity  String
+  key     String
+  deleted Boolean @default(false)
+
+  @@id([entity, key])
+  @@map("dictionary_override")
+}
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 model User {
   id                    String                     @id @default(cuid())
   email                 String                     @unique
   emailVerified         DateTime?                  @map("email_verified")
   name                  String?
   showOnLeaderboard     Boolean                    @default(false) @map("show_on_leaderboard")
+  leaderboardHidden     Boolean                    @default(false) @map("leaderboard_hidden")
   image                 String?
   locale                String                     @default("vi")
   passwordHash          String?                    @map("password_hash")
+  role                  UserRole                   @default(USER)
+  status                AccountStatus              @default(ACTIVE)
+  sessionVersion        Int                        @default(0) @map("session_version")
   motionOff             Boolean                    @default(false) @map("motion_off")
   motionPreferenceSet   Boolean                    @default(false) @map("motion_preference_set")
   createdAt             DateTime                   @default(now()) @map("created_at")
@@ -232,8 +256,26 @@ model User {
   contributions         WordContribution[]         @relation("ContributionAuthor")
   reviewedContributions WordContribution[]         @relation("ContributionReviewer")
   contributionReactions WordContributionReaction[]
+  adminAuditLogs        AdminAuditLog[]
 
   @@map("user")
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt, id])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId, createdAt])
+  @@map("admin_audit_log")
 }
 
 model Account {
@@ -288,6 +330,9 @@ model Lesson {
   unit      Unit             @relation(fields: [unitId], references: [id], onDelete: Cascade)
   index     Int
   pathOrder Int              @unique @map("path_order")
+  title     String?
+  published Boolean          @default(true)
+  revision  Int              @default(0)
   words     LessonWord[]
   attempts  LessonAttempt[]
   progress  LessonProgress[]
@@ -416,5 +461,14 @@ model ExamAttempt {
   result       Json?
 
   @@index([userId, startedAt])
+  @@index([origin, startedAt(sort: Desc), id(sort: Desc)])
   @@map("exam_attempt")
+}
+
+model OfficialPaperOverride {
+  paperId   String  @id @map("paper_id")
+  enabled   Boolean @default(true)
+  blobReady Boolean @default(false) @map("blob_ready")
+
+  @@map("official_paper_override")
 }

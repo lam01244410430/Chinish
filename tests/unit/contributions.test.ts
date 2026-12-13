@@ -6,10 +6,12 @@ import { db } from "@/server/db";
 import {
   isModerator,
   contributionInputSchema,
+  getModerationHistory,
   listApprovedContributions,
   listModerationQueue,
   listOwnContributionStatuses,
   moderateContribution,
+  moderateContributions,
   submitContribution,
 } from "@/server/contributions";
 
@@ -207,6 +209,34 @@ describe("submitContribution", () => {
 });
 
 describe("moderation", () => {
+  it("rolls back a stale batch and restores hidden items with reviewer history", async () => {
+    const author = await freshAuthor();
+    const [pending, hidden] = await Promise.all([
+      submitContribution(wordId, author, comment()),
+      submitContribution(wordId, author, comment()),
+    ]);
+    const reviewedAt = new Date("2025-01-01T00:00:00Z");
+    await db.wordContribution.update({ where: { id: hidden.id }, data: { status: "HIDDEN", reviewerId, reviewedAt } });
+    const original = process.env.CHINISH_MODERATOR_USER_IDS;
+    process.env.CHINISH_MODERATOR_USER_IDS = reviewerId;
+    try {
+      await expect(moderateContributions(reviewerId, [pending.id, hidden.id], "PENDING", "REJECTED"))
+        .rejects.toMatchObject({ code: "conflict" });
+      expect(await db.wordContribution.findUnique({ where: { id: pending.id } })).toMatchObject({ status: "PENDING" });
+      expect(await db.adminAuditLog.count({ where: { targetId: pending.id } })).toBe(0);
+      await moderateContributions(reviewerId, [hidden.id], "HIDDEN", "APPROVED");
+      expect((await getModerationHistory(hidden.id, 1))?.events).toMatchObject([
+        { actor: { email: reviewerEmail }, metadata: { from: "HIDDEN", decision: "APPROVED" } },
+        { actor: { email: reviewerEmail }, metadata: { decision: "HIDDEN" }, createdAt: reviewedAt },
+      ]);
+      expect((await listApprovedContributions(wordId, "vi")).items.map(({ id }) => id)).toContain(hidden.id);
+    } finally {
+      if (original === undefined) delete process.env.CHINISH_MODERATOR_USER_IDS;
+      else process.env.CHINISH_MODERATOR_USER_IDS = original;
+      await db.adminAuditLog.deleteMany({ where: { targetId: { in: [pending.id, hidden.id] } } });
+    }
+  });
+
   it("approves pending items, hides approved ones, and conflicts on a second decision", async () => {
     const modAuthorId = await freshAuthor();
     const { id } = await submitContribution(wordId, modAuthorId, comment());
@@ -227,6 +257,12 @@ describe("moderation", () => {
       const listedAgain = await listApprovedContributions(wordId, "vi");
       expect(listedAgain.items.map((i) => i.id)).not.toContain(id);
       await expect(moderateContribution(reviewerId, id, "HIDDEN")).rejects.toThrowError(/already reviewed/);
+      const audit = await db.adminAuditLog.findMany({ where: { targetId: id, action: "community.moderate" } });
+      expect(audit.map((row) => row.actorId)).toEqual([reviewerId, reviewerId]);
+      expect(audit.map((row) => row.metadata)).toEqual(expect.arrayContaining([
+        { from: "PENDING", decision: "APPROVED" },
+        { from: "APPROVED", decision: "HIDDEN" },
+      ]));
     } finally {
       if (original === undefined) delete process.env.CHINISH_MODERATOR_USER_IDS;
       else process.env.CHINISH_MODERATOR_USER_IDS = original;
@@ -270,6 +306,24 @@ describe("moderation", () => {
     const queue = await listModerationQueue("PENDING");
     const ids = queue.items.map((i) => i.id);
     expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(second.id));
+  });
+
+  it("matches literal LIKE metacharacters in queue content and author names", async () => {
+    const prefix = randomUUID();
+    for (const character of ["x", "_", "%", "\\"]) {
+      const name = `${prefix}${character}name`;
+      const authorId = await freshAuthor();
+      await db.user.update({ where: { id: authorId }, data: { name } });
+      await db.wordContribution.create({
+        data: { authorId, wordId, requestId: randomUUID(), kind: "COMMENT", body: `${prefix}${character}body` },
+      });
+    }
+    for (const character of ["_", "%", "\\"]) {
+      const q = `${prefix}${character}body`;
+      const author = `${prefix}${character}name`;
+      expect((await listModerationQueue("PENDING", undefined, { q })).items.map((item) => item.body)).toEqual([q]);
+      expect((await listModerationQueue("PENDING", undefined, { author })).items.map((item) => item.author)).toEqual([author]);
+    }
   });
 
   it("pages the moderation queue at 50 with a cursor to the rest", async () => {

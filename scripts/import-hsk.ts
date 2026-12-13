@@ -20,6 +20,7 @@ import {
   type CanonicalWordType,
 } from "../src/lib/word-types";
 import { EVIDENCE_RULE_KEYS, classifySenses, hasHanCharacter } from "../src/lib/word-type-evidence";
+import { dictionaryOverrideIndex, lockDictionaryWrites, relationKey, syncDictionaryHskLevels, upsertImportedHskTerms } from "../src/server/dictionary-overrides";
 
 const SRC = path.join(__dirname, "..", "data", "sources");
 const HSK_COMMIT = "4ff9e3915ce87baaecd7ebe263085573a4ea3192";
@@ -242,7 +243,7 @@ async function main() {
   const discrepancies: string[] = [];
   const perLevel: Record<string, number> = {};
   const noMeaning: string[] = [];
-  const terms: Record<string, unknown>[] = [];
+  const terms: (Record<string, unknown> & { id: string; word_id: string })[] = [];
 
   for (const row of hsk) {
     const level = row.Level === "7-9" ? 7 : Number(row.Level);
@@ -646,121 +647,141 @@ async function main() {
   const tatoebaDate = /^- Downloaded: (.+)$/m.exec(
     readFileSync(path.join(SRC, "tatoeba", "SOURCE.md"), "utf8"),
   )?.[1] ?? "unknown";
-  const BATCH = 2000;
-  for (let i = 0; i < allWords.length; i += BATCH) {
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO word (id, simplified, traditional, pinyin_numbered, pinyin_marks, pinyin_plain, pos, meaning_en, meaning_vi, gloss_en, gloss_vi, search_en, search_vi, hsk_level, source)
-       SELECT id, simplified, traditional, pinyin_numbered, pinyin_marks, pinyin_plain, pos, meaning_en, meaning_vi, gloss_en, gloss_vi, search_en, search_vi, hsk_level, source
-       FROM jsonb_to_recordset($1::jsonb) AS x(id text, simplified text, traditional text, pinyin_numbered text, pinyin_marks text, pinyin_plain text, pos text[], meaning_en text[], meaning_vi text[], gloss_en text[], gloss_vi text[], search_en text, search_vi text, hsk_level smallint, source text)
-       ON CONFLICT (id) DO UPDATE SET simplified = EXCLUDED.simplified, traditional = EXCLUDED.traditional, pinyin_numbered = EXCLUDED.pinyin_numbered, pinyin_marks = EXCLUDED.pinyin_marks, pinyin_plain = EXCLUDED.pinyin_plain, pos = EXCLUDED.pos, meaning_en = EXCLUDED.meaning_en, meaning_vi = EXCLUDED.meaning_vi, gloss_en = EXCLUDED.gloss_en, gloss_vi = EXCLUDED.gloss_vi, search_en = EXCLUDED.search_en, search_vi = EXCLUDED.search_vi, hsk_level = EXCLUDED.hsk_level, source = EXCLUDED.source`,
-      JSON.stringify(allWords.slice(i, i + BATCH)),
-    );
-  }
-  let importedWordSenses = 0;
-  for (const fact of wiktionary.entries.filter((candidate) => candidate.newEntry)) {
-    const word = words.get(fact.key);
-    if (!word) continue;
-    const senseId = idOf(`wiktionary-sense:${fact.key}`);
-    const existing = await prisma.wordSense.findUnique({ where: { id: senseId } });
-    if (existing && (existing.wordId !== word.id || existing.source !== "wiktionary")) {
-      throw new Error(`Wiktionary sense ID conflicts with another row: ${senseId}`);
+  const importedWordSenses = await prisma.$transaction(async (tx) => {
+    await lockDictionaryWrites(tx);
+    const overrides = dictionaryOverrideIndex(await tx.dictionaryOverride.findMany());
+    const importWords = allWords.filter(({ id }) => !overrides.protects("word", id));
+    const BATCH = 2000;
+    for (let i = 0; i < importWords.length; i += BATCH) {
+      await tx.$executeRawUnsafe(
+        `INSERT INTO word (id, simplified, traditional, pinyin_numbered, pinyin_marks, pinyin_plain, pos, meaning_en, meaning_vi, gloss_en, gloss_vi, search_en, search_vi, hsk_level, source)
+         SELECT id, simplified, traditional, pinyin_numbered, pinyin_marks, pinyin_plain, pos, meaning_en, meaning_vi, gloss_en, gloss_vi, search_en, search_vi, hsk_level, source
+         FROM jsonb_to_recordset($1::jsonb) AS x(id text, simplified text, traditional text, pinyin_numbered text, pinyin_marks text, pinyin_plain text, pos text[], meaning_en text[], meaning_vi text[], gloss_en text[], gloss_vi text[], search_en text, search_vi text, hsk_level smallint, source text)
+         ON CONFLICT (id) DO UPDATE SET simplified = EXCLUDED.simplified, traditional = EXCLUDED.traditional, pinyin_numbered = EXCLUDED.pinyin_numbered, pinyin_marks = EXCLUDED.pinyin_marks, pinyin_plain = EXCLUDED.pinyin_plain, pos = EXCLUDED.pos, meaning_en = EXCLUDED.meaning_en, meaning_vi = EXCLUDED.meaning_vi, gloss_en = EXCLUDED.gloss_en, gloss_vi = EXCLUDED.gloss_vi, search_en = EXCLUDED.search_en, search_vi = EXCLUDED.search_vi, hsk_level = EXCLUDED.hsk_level, source = EXCLUDED.source`,
+        JSON.stringify(importWords.slice(i, i + BATCH)),
+      );
     }
-    let ordinal = existing?.ordinal;
-    if (ordinal === undefined) {
-      const occupied = new Set((await prisma.wordSense.findMany({
-        where: { wordId: word.id },
-        select: { ordinal: true },
-      })).map((sense) => sense.ordinal));
-      ordinal = 1;
-      while (occupied.has(ordinal)) ordinal++;
-    }
-    await prisma.wordSense.upsert({
-      where: { id: senseId },
-      create: {
-        id: senseId,
-        wordId: word.id,
-        ordinal,
-        pos: fact.types.join(","),
-        meaningEn: (fact.meaningEn ?? []).join("; "),
-        meaningVi: null,
-        source: "wiktionary",
-        sourceRef: fact.revisionUrl,
-      },
-      update: {
-        pos: fact.types.join(","),
-        meaningEn: (fact.meaningEn ?? []).join("; "),
-        meaningVi: null,
-        source: "wiktionary",
-        sourceRef: fact.revisionUrl,
-      },
-    });
-    importedWordSenses++;
-  }
-  for (const relation of wiktionaryRelations) {
-    await prisma.wordRelation.upsert({
-      where: {
-        wordId_kind_relatedWordId: {
-          wordId: relation.wordId,
-          kind: "SYNONYM",
-          relatedWordId: relation.relatedWordId,
+    let importedWordSenses = 0;
+    for (const fact of wiktionary.entries.filter((candidate) => candidate.newEntry)) {
+      const word = words.get(fact.key);
+      if (!word) continue;
+      const senseId = idOf(`wiktionary-sense:${fact.key}`);
+      if (overrides.deleted("word", word.id) || overrides.protects("sense", senseId)) continue;
+      const existing = await tx.wordSense.findUnique({ where: { id: senseId } });
+      if (existing && (existing.wordId !== word.id || existing.source !== "wiktionary")) {
+        throw new Error(`Wiktionary sense ID conflicts with another row: ${senseId}`);
+      }
+      let ordinal = existing?.ordinal;
+      if (ordinal === undefined) {
+        const occupied = new Set((await tx.wordSense.findMany({
+          where: { wordId: word.id },
+          select: { ordinal: true },
+        })).map((sense) => sense.ordinal));
+        ordinal = 1;
+        while (occupied.has(ordinal)) ordinal++;
+      }
+      await tx.wordSense.upsert({
+        where: { id: senseId },
+        create: {
+          id: senseId,
+          wordId: word.id,
+          ordinal,
+          pos: fact.types.join(","),
+          meaningEn: (fact.meaningEn ?? []).join("; "),
+          meaningVi: null,
+          source: "wiktionary",
+          sourceRef: fact.revisionUrl,
         },
+        update: {
+          pos: fact.types.join(","),
+          meaningEn: (fact.meaningEn ?? []).join("; "),
+          meaningVi: null,
+          source: "wiktionary",
+          sourceRef: fact.revisionUrl,
+        },
+      });
+      importedWordSenses++;
+    }
+    for (const relation of wiktionaryRelations) {
+      if (overrides.deleted("word", relation.wordId) || overrides.deleted("word", relation.relatedWordId)
+        || overrides.protects("relation", relationKey(relation.wordId, "SYNONYM", relation.relatedWordId))) continue;
+      await tx.wordRelation.upsert({
+        where: {
+          wordId_kind_relatedWordId: {
+            wordId: relation.wordId,
+            kind: "SYNONYM",
+            relatedWordId: relation.relatedWordId,
+          },
+        },
+        create: {
+          wordId: relation.wordId,
+          relatedWordId: relation.relatedWordId,
+          kind: "SYNONYM",
+          source: "wiktionary",
+          sourceRef: relation.sourceRef,
+        },
+        update: { source: "wiktionary", sourceRef: relation.sourceRef },
+      });
+    }
+    const reassigned = terms.filter(({ id }) => overrides.protects("term", id));
+    const protectedTermIds = reassigned.map(({ id }) => id);
+    for (let i = 0; i < terms.length; i += BATCH) {
+      await upsertImportedHskTerms(tx, terms.slice(i, i + BATCH), protectedTermIds);
+    }
+    if (reassigned.length) {
+      const current = await tx.hskTerm.findMany({
+        where: { id: { in: protectedTermIds } },
+        select: { wordId: true },
+      });
+      await syncDictionaryHskLevels(tx, [...new Set([
+        ...reassigned.map(({ word_id }) => word_id),
+        ...current.map(({ wordId }) => wordId),
+      ])]);
+    }
+    const importExamples = tatoeba.rows.filter(({ id, wordId }) =>
+      !overrides.deleted("word", wordId) && !overrides.protects("example", id));
+    const conflictingExample = await tx.example.findFirst({
+      where: {
+        id: { in: importExamples.map((example) => example.id) },
+        source: { notIn: ["tatoeba", "tatoeba-via-en"] },
       },
-      create: {
-        wordId: relation.wordId,
-        relatedWordId: relation.relatedWordId,
-        kind: "SYNONYM",
-        source: "wiktionary",
-        sourceRef: relation.sourceRef,
-      },
-      update: { source: "wiktionary", sourceRef: relation.sourceRef },
+      select: { id: true },
     });
-  }
-  for (let i = 0; i < terms.length; i += BATCH) {
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO hsk_term (id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys)
-       SELECT id, word_id, level, level_label, simplified_raw, traditional_raw, pinyin_raw, pos, web_no, variants, cedict_keys
-       FROM jsonb_to_recordset($1::jsonb) AS x(id text, word_id text, level smallint, level_label text, simplified_raw text, traditional_raw text, pinyin_raw text, pos text, web_no int, variants jsonb, cedict_keys text[])
-       ON CONFLICT (id) DO UPDATE SET word_id = EXCLUDED.word_id, level = EXCLUDED.level, level_label = EXCLUDED.level_label, simplified_raw = EXCLUDED.simplified_raw, traditional_raw = EXCLUDED.traditional_raw, pinyin_raw = EXCLUDED.pinyin_raw, pos = EXCLUDED.pos, web_no = EXCLUDED.web_no, variants = EXCLUDED.variants, cedict_keys = EXCLUDED.cedict_keys`,
-      JSON.stringify(terms.slice(i, i + BATCH)),
-    );
-  }
-  const conflictingExample = await prisma.example.findFirst({
-    where: {
-      id: { in: tatoeba.rows.map((example) => example.id) },
-      source: { notIn: ["tatoeba", "tatoeba-via-en"] },
-    },
-    select: { id: true },
-  });
-  if (conflictingExample) throw new Error(`Tatoeba example ID conflicts with another source: ${conflictingExample.id}`);
-  const tatoebaRecords = tatoeba.rows.map((example) => ({
-    id: example.id,
-    word_id: example.wordId,
-    text_zh: example.textZh,
-    pinyin: example.pinyin,
-    translation_en: example.translationEn,
-    translation_vi: example.translationVi,
-    source: example.source,
-    source_ref: example.sourceRef,
-    sense_id: example.senseId,
-  }));
-  for (let i = 0; i < tatoebaRecords.length; i += BATCH) {
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO example (id, word_id, text_zh, pinyin, translation_en, translation_vi, source, source_ref, sense_id)
-       SELECT id, word_id, text_zh, pinyin, translation_en, translation_vi, source, source_ref, sense_id
-       FROM jsonb_to_recordset($1::jsonb) AS x(id text, word_id text, text_zh text, pinyin text, translation_en text, translation_vi text, source text, source_ref text, sense_id text)
-       ON CONFLICT (id) DO UPDATE SET word_id = EXCLUDED.word_id, text_zh = EXCLUDED.text_zh, pinyin = EXCLUDED.pinyin, translation_en = EXCLUDED.translation_en, translation_vi = EXCLUDED.translation_vi, source = EXCLUDED.source, source_ref = EXCLUDED.source_ref, sense_id = EXCLUDED.sense_id
-       WHERE example.source IN ('tatoeba', 'tatoeba-via-en')
-         AND (example.word_id, example.text_zh, example.pinyin, example.translation_en, example.translation_vi, example.source, example.source_ref, example.sense_id)
-         IS DISTINCT FROM (EXCLUDED.word_id, EXCLUDED.text_zh, EXCLUDED.pinyin, EXCLUDED.translation_en, EXCLUDED.translation_vi, EXCLUDED.source, EXCLUDED.source_ref, EXCLUDED.sense_id)`,
-      JSON.stringify(tatoebaRecords.slice(i, i + BATCH)),
-    );
-  }
-  await prisma.example.deleteMany({
-    where: {
-      source: { in: ["tatoeba", "tatoeba-via-en"] },
-      id: { notIn: tatoeba.rows.map((example) => example.id) },
-    },
-  });
+    if (conflictingExample) throw new Error(`Tatoeba example ID conflicts with another source: ${conflictingExample.id}`);
+    const tatoebaRecords = importExamples.map((example) => ({
+      id: example.id,
+      word_id: example.wordId,
+      text_zh: example.textZh,
+      pinyin: example.pinyin,
+      translation_en: example.translationEn,
+      translation_vi: example.translationVi,
+      source: example.source,
+      source_ref: example.sourceRef,
+      sense_id: example.senseId,
+    }));
+    for (let i = 0; i < tatoebaRecords.length; i += BATCH) {
+      await tx.$executeRawUnsafe(
+        `INSERT INTO example (id, word_id, text_zh, pinyin, translation_en, translation_vi, source, source_ref, sense_id)
+         SELECT id, word_id, text_zh, pinyin, translation_en, translation_vi, source, source_ref, sense_id
+         FROM jsonb_to_recordset($1::jsonb) AS x(id text, word_id text, text_zh text, pinyin text, translation_en text, translation_vi text, source text, source_ref text, sense_id text)
+         ON CONFLICT (id) DO UPDATE SET word_id = EXCLUDED.word_id, text_zh = EXCLUDED.text_zh, pinyin = EXCLUDED.pinyin, translation_en = EXCLUDED.translation_en, translation_vi = EXCLUDED.translation_vi, source = EXCLUDED.source, source_ref = EXCLUDED.source_ref, sense_id = EXCLUDED.sense_id
+         WHERE example.source IN ('tatoeba', 'tatoeba-via-en')
+           AND (example.word_id, example.text_zh, example.pinyin, example.translation_en, example.translation_vi, example.source, example.source_ref, example.sense_id)
+           IS DISTINCT FROM (EXCLUDED.word_id, EXCLUDED.text_zh, EXCLUDED.pinyin, EXCLUDED.translation_en, EXCLUDED.translation_vi, EXCLUDED.source, EXCLUDED.source_ref, EXCLUDED.sense_id)`,
+        JSON.stringify(tatoebaRecords.slice(i, i + BATCH)),
+      );
+    }
+    await tx.example.deleteMany({
+      where: {
+        source: { in: ["tatoeba", "tatoeba-via-en"] },
+        id: { notIn: tatoeba.rows.map((example) => example.id) },
+        NOT: { id: { in: (await tx.dictionaryOverride.findMany({
+          where: { entity: "example", deleted: false }, select: { key: true },
+        })).map(({ key }) => key) } },
+      },
+    });
+    return importedWordSenses;
+  }, { timeout: 120_000, maxWait: 10_000 });
 
   const dbLevels = await prisma.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
   const dbCount = Object.fromEntries(dbLevels.map((l) => [l.levelLabel, l._count]));

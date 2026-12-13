@@ -122,10 +122,16 @@ To check and install it:
 "$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-The **Android APK** GitHub Actions workflow builds and uploads the APK. Builds on
+The **Android APK** GitHub Actions workflow uploads the APK and its offline pack
+`manifest.json` as build artifacts. Builds on
 `main` can sign with `CHINISH_KEYSTORE_BASE64` (the base64-encoded keystore) plus
 the three alias/password secrets above. Other branches and pull requests build
 an unsigned artifact.
+
+To publish from Actions, manually run the workflow on `main` with **publish**
+enabled. The run requires the existing signing secrets and full dictionary input.
+It verifies the signed APK and publishes it with `update.json` and the matching
+offline pack `manifest.json` in a new `android-vX.Y.Z` GitHub Release.
 
 ## Updates
 
@@ -137,14 +143,16 @@ keeps the app's data and refuses an APK signed with another key. Without a
 network the check fails silently. The WebView itself still loads nothing
 remote; the page's Content-Security-Policy is unchanged.
 
-To publish a signed build as version `X.Y.Z` (the latest release must be the
-Android one, and must not be a pre-release):
+To publish a signed full-data build manually as version `X.Y.Z` (the latest
+release must be the Android one, and must not be a pre-release), extract the
+pack manifest from that same APK:
 
 ```sh
 apk=chinish-X.Y.Z.apk
 cp mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
+unzip -p "$apk" assets/public/generated/manifest.json > manifest.json
 printf '{"versionCode":%s,"versionName":"X.Y.Z","url":"https://github.com/lam01244410430/Chinish/releases/download/android-vX.Y.Z/%s","sha256":"%s","size":%s}\n' \
   "$(grep -oP 'versionCode \K\d+' mobile/android/app/build.gradle)" "$apk" \
   "$(sha256sum "$apk" | cut -d' ' -f1)" "$(stat -c %s "$apk")" > update.json
-gh release create android-vX.Y.Z "$apk" update.json --title "Chinish Android X.Y.Z" --latest
+gh release create android-vX.Y.Z "$apk" update.json manifest.json --title "Chinish Android X.Y.Z" --latest
 ```
