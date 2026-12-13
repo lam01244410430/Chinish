@@ -15,6 +15,13 @@ export type DictionaryResult = {
 
 type SenseMeanings = { meaningEn: string | null; meaningVi: string | null };
 
+async function hasImportedSummary(tx: Prisma.TransactionClient, wordId: string) {
+  const overrides = await tx.dictionaryOverride.findMany({
+    where: { key: wordId, entity: { in: ["word", "sense-summary"] } },
+  });
+  return !overrides.some(({ entity }) => entity === "word") || overrides.some(({ entity }) => entity === "sense-summary");
+}
+
 async function syncMirroredSense(
   tx: Prisma.TransactionClient,
   word: { id: string; source: string; meaningEn: string[]; meaningVi: string[] },
@@ -27,10 +34,7 @@ async function syncMirroredSense(
   const previous = before[field];
   const replacement = after?.[field];
   if (!previous || previous === replacement || word[field].filter((value) => value === previous).length !== 1) return;
-  const overrides = await tx.dictionaryOverride.findMany({
-    where: { key: word.id, entity: { in: ["word", "sense-summary"] } },
-  });
-  if (overrides.some(({ entity }) => entity === "word") && !overrides.some(({ entity }) => entity === "sense-summary")) return;
+  if (!await hasImportedSummary(tx, word.id)) return;
   if (await tx.wordSense.findFirst({
     where: { wordId: word.id, [field]: previous }, select: { id: true },
   })) return;
@@ -61,7 +65,7 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
       if (input.operation === "saveWord") {
         const { operation: _, ...word } = input;
         const existing = wordId ? await tx.word.findUnique({
-          where: { id: wordId }, select: { simplified: true, traditional: true },
+          where: { id: wordId }, select: { simplified: true, traditional: true, meaningEn: true, meaningVi: true },
         }) : null;
         if (wordId && !existing) return { status: "notFound" };
         if (!hasValidWordSpelling(word, existing)) return { status: "invalid" };
@@ -69,10 +73,14 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
         const sourceId = idOf(keyOf({ trad: word.traditional, simp: word.simplified, pinyin: word.pinyinNumbered }));
         const id = wordId ?? (await tx.word.findUnique({ where: { id: sourceId }, select: { id: true } })
           ? randomUUID() : sourceId);
+        const keepImportedSummary = existing && (["meaningEn", "meaningVi"] as const).every((field) =>
+          word[field].length === existing[field].length && word[field].every((value, index) => value === existing[field][index]))
+          && await hasImportedSummary(tx, id);
         if (wordId) await tx.word.update({ where: { id }, data });
         else await tx.word.create({ data: { id, ...data, source: "admin" } });
         await setDictionaryOverride(tx, "word", id);
-        await tx.dictionaryOverride.deleteMany({ where: { entity: "sense-summary", key: id } });
+        if (keepImportedSummary) await setDictionaryOverride(tx, "sense-summary", id);
+        else await tx.dictionaryOverride.deleteMany({ where: { entity: "sense-summary", key: id } });
         await audit(wordId ? "word.update" : "word.create", "word", id);
         return { status: "saved", wordId: id };
       }

@@ -90,6 +90,9 @@ describe("search", () => {
       expect(filterLegacyMeanings(before.senses, before.meaningVi, before.meaningEn)).toEqual({ vi: [], en: [unrelated] });
       expect((await searchWords(original)).items.map((item) => item.id)).toContain(id);
 
+      expect(await mutate(id, {
+        ...spelling, operation: "saveWord", pos: "noun", meaningEn: `${original}\n${unrelated}`, meaningVi: "nghĩa thử cũ",
+      })).toMatchObject({ status: "saved" });
       expect(await mutate(id, { operation: "saveSense", id: sense.id, ordinal: "1", meaningEn: updated })).toMatchObject({ status: "saved" });
       const after = (await getWord(id, null)).word;
       expect(filterLegacyMeanings(after.senses, after.meaningVi, after.meaningEn)).toEqual({ vi: ["nghĩa thử cũ"], en: [unrelated] });
@@ -104,6 +107,7 @@ describe("search", () => {
         wordId: id, ordinal: 1, meaningEn: original, source: "wiktionary", sourceRef: "",
       } });
       expect(await mutate(id, { ...spelling, operation: "saveWord", pos: "", meaningEn: original, meaningVi: "" })).toMatchObject({ status: "saved" });
+      expect(await mutate(id, { ...spelling, operation: "saveWord", pos: "noun", meaningEn: original, meaningVi: "" })).toMatchObject({ status: "saved" });
       expect(await mutate(id, { operation: "saveSense", id: independent.id, ordinal: "1", meaningEn: updated })).toMatchObject({ status: "saved" });
       expect((await getWord(id, null)).word.meaningEn).toEqual([original]);
       expect((await searchWords(original)).items.map((item) => item.id)).toContain(id);
