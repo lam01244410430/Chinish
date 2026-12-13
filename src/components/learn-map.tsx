@@ -87,6 +87,8 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
         if (chapter.getBoundingClientRect().top > middle) break;
         active = chapter;
       }
+      const atPageEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      if (atPageEnd) active = chapters[chapters.length - 1];
       if (active) setActiveChapter(Number(active.dataset.chapter));
     };
     const schedule = () => {

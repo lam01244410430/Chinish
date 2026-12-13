@@ -148,6 +148,9 @@ test("real progress reaches the HSK 1 finale and unlocks the plain HSK 2 path", 
   await expect(chapterPicker).toBeVisible();
   await chapterPicker.selectOption({ label: "Chương 2/16" });
   await expect(chapterPicker).toHaveValue("2");
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  await chapterPicker.selectOption({ label: "Chương 16/16" });
+  await expect(chapterPicker).toHaveValue("16");
   await expect(page.locator(".learn-node-place")).toHaveCount(0);
   await expect(page.getByText("Sắp ra mắt", { exact: true })).toHaveCount(0);
 
