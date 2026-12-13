@@ -451,5 +451,14 @@ model ExamAttempt {
   result       Json?
 
   @@index([userId, startedAt])
+  @@index([origin, startedAt(sort: Desc), id(sort: Desc)])
   @@map("exam_attempt")
+}
+
+model OfficialPaperOverride {
+  paperId   String  @id @map("paper_id")
+  enabled   Boolean @default(true)
+  blobReady Boolean @default(false) @map("blob_ready")
+
+  @@map("official_paper_override")
 }

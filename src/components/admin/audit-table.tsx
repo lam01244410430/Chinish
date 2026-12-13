@@ -7,9 +7,14 @@ import { DataTable } from "./data-table";
 import { Badge } from "./ui/badge";
 
 type Row = Awaited<ReturnType<typeof listAdminAudit>>["rows"][number];
-
 const actionLabels = {
   "community.moderate": "moderationAction",
+  "exams.official.enable": "examPaperEnabled",
+  "exams.official.disable": "examPaperDisabled",
+  "exams.official.upload.prepare": "examAssetPrepared",
+  "exams.official.upload.intent": "examAssetPublishAttempt",
+  "exams.official.upload": "examAssetUploaded",
+  "exams.official.repair": "examPaperRepaired",
   "learning.lesson.update": "lessonAction",
   "users.role": "accountRole",
   "users.status": "accountStatus",
@@ -46,6 +51,7 @@ export function AuditTable({ rows }: { rows: Row[] }) {
       cell: ({ row }) => (
         <span className="inline-flex gap-2">
           <span>{row.original.targetType === "contribution" ? t("contribution")
+            : row.original.targetType === "official_paper" ? t("examPaper")
             : row.original.targetType === "lesson" ? t("lesson")
               : row.original.targetType === "user" ? t("user") : row.original.targetType}</span>
           <code className="text-muted-foreground">{row.original.targetId}</code>
