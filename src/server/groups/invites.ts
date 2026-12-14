@@ -68,11 +68,27 @@ export async function recordFailedJoinAttempt(
   ipDigest: string | null,
   now = new Date(),
 ): Promise<boolean> {
+  await lockJoinAttemptKeys(tx, userId, ipDigest);
+  const { userAttempts, ipAttempts } = await countRecentJoinAttempts(tx, userId, ipDigest, now);
+
+  if (userAttempts >= USER_ATTEMPT_LIMIT || ipAttempts >= IP_ATTEMPT_LIMIT) return false;
+  await tx.groupJoinAttempt.create({ data: { userId, ipDigest, createdAt: now } });
+  return true;
+}
+
+async function lockJoinAttemptKeys(tx: Prisma.TransactionClient, userId: string, ipDigest: string | null): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
   if (ipDigest) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${ipDigest}, 0))`;
   }
+}
 
+async function countRecentJoinAttempts(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  ipDigest: string | null,
+  now: Date,
+): Promise<{ userAttempts: number; ipAttempts: number }> {
   const since = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
   await tx.groupJoinAttempt.deleteMany({
     where: { createdAt: { lt: since }, OR: [{ userId }, ...(ipDigest ? [{ ipDigest }] : [])] },
@@ -84,9 +100,16 @@ export async function recordFailedJoinAttempt(
     ? await tx.groupJoinAttempt.count({ where: { ipDigest, createdAt: { gte: since } } })
     : 0;
 
-  if (userAttempts >= USER_ATTEMPT_LIMIT || ipAttempts >= IP_ATTEMPT_LIMIT) return false;
-  await tx.groupJoinAttempt.create({ data: { userId, ipDigest, createdAt: now } });
-  return true;
+  return { userAttempts, ipAttempts };
+}
+
+export async function assertJoinAttemptAllowed(userId: string, ipDigest: string | null, now = new Date()): Promise<void> {
+  const allowed = await db.$transaction(async (tx) => {
+    await lockJoinAttemptKeys(tx, userId, ipDigest);
+    const { userAttempts, ipAttempts } = await countRecentJoinAttempts(tx, userId, ipDigest, now);
+    return userAttempts < USER_ATTEMPT_LIMIT && ipAttempts < IP_ATTEMPT_LIMIT;
+  });
+  if (!allowed) throw tooManyRequests("Too many failed group join attempts");
 }
 
 export async function registerFailedJoinAttempt(userId: string, ipDigest: string | null): Promise<void> {

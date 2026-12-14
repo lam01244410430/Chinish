@@ -2,7 +2,7 @@ import { Prisma, type GroupGoalUnit, type GroupVisibility } from "@prisma/client
 import { z } from "zod";
 import { db } from "@/server/db";
 import { ApiError, badRequest, forbidden, notFound } from "@/server/errors";
-import { inviteCodeDigest, issueInvite, normalizeInviteCode, recordFailedJoinAttempt, registerFailedJoinAttempt } from "./invites";
+import { assertJoinAttemptAllowed, inviteCodeDigest, issueInvite, normalizeInviteCode, recordFailedJoinAttempt, registerFailedJoinAttempt } from "./invites";
 import { utcWeekStart } from "./week";
 
 const goalSchema = z.object({
@@ -67,6 +67,11 @@ async function requireGroup(tx: Tx, groupId: string) {
 
 async function requireOwner(tx: Tx, groupId: string, actorId: string) {
   const group = await requireGroup(tx, groupId);
+  const membership = await tx.groupMember.findFirst({
+    where: { groupId, userId: actorId, leftAt: null },
+    select: { id: true },
+  });
+  if (!membership) throw notFound("Group");
   if (group.ownerId !== actorId) throw forbidden("Only the group owner can do that");
   return group;
 }
@@ -197,6 +202,7 @@ async function joinLockedGroup(tx: Tx, groupId: string, userId: string, now: Dat
 }
 
 export async function joinByCode(userId: string, rawCode: string, ipDigest: string | null): Promise<ReturnType<typeof memberResult>> {
+  await assertJoinAttemptAllowed(userId, ipDigest);
   const normalized = normalizeInviteCode(rawCode);
   if (!normalized) {
     await registerFailedJoinAttempt(userId, ipDigest);
@@ -277,10 +283,11 @@ export async function leaveGroup(userId: string, groupId: string): Promise<{ lef
     const successors = await tx.$queryRaw<Array<{ user_id: string }>>`
       SELECT member.user_id
       FROM "group_member" AS member
+      JOIN "user" AS account ON account.id = member.user_id
       WHERE member.group_id = ${groupId}
         AND member.left_at IS NULL
         AND member.user_id <> ${userId}
-      ORDER BY EXISTS (
+      ORDER BY (account.status = 'ACTIVE') DESC, EXISTS (
         SELECT 1 FROM "group_connection" AS connection
         WHERE connection.group_id = member.group_id
           AND connection.user_id = member.user_id
@@ -309,8 +316,14 @@ export async function transferOwner(actorId: string, groupId: string, targetUser
   return db.$transaction(async (tx) => {
     if (!(await lockGroup(tx, groupId))) throw notFound("Group");
     const group = await requireOwner(tx, groupId, actorId);
-    const target = await tx.groupMember.findFirst({ where: { groupId, userId: targetUserId, leftAt: null } });
+    const target = await tx.groupMember.findFirst({
+      where: { groupId, userId: targetUserId, leftAt: null },
+      include: { user: { select: { status: true } } },
+    });
     if (!target) throw notFound("Group member");
+    if (target.user.status === "SUSPENDED") {
+      throw groupConflict("target_unavailable", "Target member is unavailable");
+    }
     if (group.ownerId !== targetUserId) {
       await tx.studyGroup.update({ where: { id: groupId }, data: { ownerId: targetUserId } });
       await writeEvent(tx, groupId, actorId, "owner_transferred", { fromUserId: actorId, toUserId: targetUserId });

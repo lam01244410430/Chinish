@@ -1,3 +1,4 @@
+import { Prisma, type GroupGoalUnit } from "@prisma/client";
 import { db } from "@/server/db";
 import { badRequest, notFound } from "@/server/errors";
 import { getEffectiveGroupGoal } from "@/server/group-goals";
@@ -17,16 +18,16 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } {
   return { createdAt, id: parts[1] };
 }
 
-async function groupCard(group: {
+type GroupCardData = {
   id: string;
   name: string;
   capacity: number;
   locked: boolean;
-}, weekStart: Date) {
-  const [memberCount, goal] = await Promise.all([
-    db.groupMember.count({ where: { groupId: group.id, leftAt: null } }),
-    getEffectiveGroupGoal(group.id, weekStart),
-  ]);
+};
+
+type EffectiveGoal = { unit: GroupGoalUnit; target: number } | null;
+
+function toGroupCard(group: GroupCardData, memberCount: number, goal: EffectiveGoal) {
   return {
     id: group.id,
     name: group.name,
@@ -35,6 +36,45 @@ async function groupCard(group: {
     goal,
     locked: group.locked,
   };
+}
+
+async function groupCard(group: GroupCardData, weekStart: Date) {
+  const [memberCount, goal] = await Promise.all([
+    db.groupMember.count({ where: { groupId: group.id, leftAt: null } }),
+    getEffectiveGroupGoal(group.id, weekStart),
+  ]);
+  return toGroupCard(group, memberCount, goal);
+}
+
+async function groupCards(groups: GroupCardData[], weekStart: Date) {
+  if (!groups.length) return [];
+
+  const groupIds = groups.map((group) => group.id);
+  const [memberCounts, goals] = await Promise.all([
+    db.groupMember.groupBy({
+      by: ["groupId"],
+      where: { groupId: { in: groupIds }, leftAt: null },
+      _count: { _all: true },
+    }),
+    db.$queryRaw<Array<{ group_id: string; unit: GroupGoalUnit; target: number }>>`
+      SELECT DISTINCT ON ("group_id")
+        "group_id",
+        "unit"::text AS "unit",
+        "target"
+      FROM "group_goal"
+      WHERE "group_id" IN (${Prisma.join(groupIds)})
+        AND "week_start" <= ${weekStart}::date
+      ORDER BY "group_id", "week_start" DESC
+    `,
+  ]);
+  const memberCountByGroup = new Map(memberCounts.map((row) => [row.groupId, row._count._all]));
+  const goalByGroup = new Map(
+    goals.map((goal) => [goal.group_id, { unit: goal.unit, target: goal.target }]),
+  );
+
+  return groups.map((group) =>
+    toGroupCard(group, memberCountByGroup.get(group.id) ?? 0, goalByGroup.get(group.id) ?? null),
+  );
 }
 
 function isExpired(group: { status: string; deleteAfter: Date | null }, now: Date): boolean {
@@ -130,7 +170,7 @@ export async function listLobby(cursor?: string) {
     select: { id: true, name: true, capacity: true, locked: true, createdAt: true },
   });
   const page = groups.slice(0, LOBBY_PAGE_SIZE);
-  const items = await Promise.all(page.map((group) => groupCard(group, weekStart)));
+  const items = await groupCards(page, weekStart);
   const last = page[page.length - 1];
   return {
     items,
