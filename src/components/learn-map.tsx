@@ -26,13 +26,22 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
   const orientationStorageKey = `chinish:learn:orientation:${userId}`;
   const [motionOff, setMotionOff] = useState(motionPreference);
   const [orientation, setOrientation] = useState<Orientation>("horizontal");
+  const [compact, setCompact] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [activeChapter, setActiveChapter] = useState(chapterNumbers[0] ?? 1);
   const [pendingChapter, setPendingChapter] = useState("");
   const root = useRef<HTMLDivElement>(null);
-  const usesChapterPicker = chapterNumbers.length > 12;
+  const usesChapterPicker = chapterNumbers.length > 12 || (compact && orientation === "horizontal");
   const activeChapterIndex = Math.max(0, chapterNumbers.indexOf(activeChapter));
+
+  useLayoutEffect(() => {
+    const media = matchMedia("(max-width: 720px)");
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   useLayoutEffect(() => {
     let local = null;

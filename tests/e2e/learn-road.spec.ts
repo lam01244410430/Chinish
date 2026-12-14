@@ -111,6 +111,9 @@ test("mobile fits the HSK chips and gives the chapter picker a full-size touch t
     && parseFloat(getComputedStyle(element).fontSize) < 12
   ).length)).toBe(0);
 
+  await page.getByRole("button", { name: "Ngang", exact: true }).click();
+  await expect(map.getByRole("combobox", { name: "Chọn chương" })).toBeVisible();
+
   await page.goto("/learn?level=2");
   const picker = map.getByRole("combobox", { name: "Chọn chương" });
   const box = (await picker.boundingBox())!;
