@@ -283,10 +283,11 @@ export async function leaveGroup(userId: string, groupId: string): Promise<{ lef
     const successors = await tx.$queryRaw<Array<{ user_id: string }>>`
       SELECT member.user_id
       FROM "group_member" AS member
+      JOIN "user" AS account ON account.id = member.user_id
       WHERE member.group_id = ${groupId}
         AND member.left_at IS NULL
         AND member.user_id <> ${userId}
-      ORDER BY EXISTS (
+      ORDER BY (account.status = 'ACTIVE') DESC, EXISTS (
         SELECT 1 FROM "group_connection" AS connection
         WHERE connection.group_id = member.group_id
           AND connection.user_id = member.user_id
@@ -315,8 +316,14 @@ export async function transferOwner(actorId: string, groupId: string, targetUser
   return db.$transaction(async (tx) => {
     if (!(await lockGroup(tx, groupId))) throw notFound("Group");
     const group = await requireOwner(tx, groupId, actorId);
-    const target = await tx.groupMember.findFirst({ where: { groupId, userId: targetUserId, leftAt: null } });
+    const target = await tx.groupMember.findFirst({
+      where: { groupId, userId: targetUserId, leftAt: null },
+      include: { user: { select: { status: true } } },
+    });
     if (!target) throw notFound("Group member");
+    if (target.user.status === "SUSPENDED") {
+      throw groupConflict("target_unavailable", "Target member is unavailable");
+    }
     if (group.ownerId !== targetUserId) {
       await tx.studyGroup.update({ where: { id: groupId }, data: { ownerId: targetUserId } });
       await writeEvent(tx, groupId, actorId, "owner_transferred", { fromUserId: actorId, toUserId: targetUserId });

@@ -238,6 +238,46 @@ describe("study group transactions", () => {
     expect((await makeGroup(soloOwner)).group.ownerId).toBe(soloOwner);
   });
 
+  it("prefers active members over suspended online successors", async () => {
+    const ownerId = await makeUser("status-owner");
+    const suspendedId = await makeUser("suspended-successor");
+    const activeId = await makeUser("active-successor");
+    const room = await makeGroup(ownerId);
+    const suspendedMember = await joinByCode(suspendedId, room.inviteCode, null);
+    const activeMember = await joinByCode(activeId, room.inviteCode, null);
+    await db.groupMember.update({
+      where: { id: suspendedMember.id },
+      data: { joinedAt: new Date("2020-01-01T00:00:00Z") },
+    });
+    await db.groupMember.update({
+      where: { id: activeMember.id },
+      data: { joinedAt: new Date("2021-01-01T00:00:00Z") },
+    });
+    await db.user.update({ where: { id: suspendedId }, data: { status: "SUSPENDED" } });
+    await db.groupConnection.create({
+      data: {
+        groupId: room.group.id,
+        userId: suspendedId,
+        connectionId: randomUUID(),
+        validUntil: new Date(Date.now() + 60_000),
+      },
+    });
+
+    await leaveGroup(ownerId, room.group.id);
+    expect((await db.studyGroup.findUnique({ where: { id: room.group.id } }))?.ownerId).toBe(activeId);
+  });
+
+  it("rejects ownership transfer to a suspended member", async () => {
+    const ownerId = await makeUser("transfer-suspended-owner");
+    const targetId = await makeUser("transfer-suspended-target");
+    const room = await makeGroup(ownerId);
+    await joinByCode(targetId, room.inviteCode, null);
+    await db.user.update({ where: { id: targetId }, data: { status: "SUSPENDED" } });
+
+    await expectError(transferOwner(ownerId, room.group.id, targetId), 409, "target_unavailable");
+    expect((await db.studyGroup.findUnique({ where: { id: room.group.id } }))?.ownerId).toBe(ownerId);
+  });
+
   it("keeps ownership and active membership consistent when transfer and owner leave race", async () => {
     const ownerId = await makeUser("concurrent-owner");
     const targetId = await makeUser("concurrent-target");
