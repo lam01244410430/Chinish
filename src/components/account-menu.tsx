@@ -78,6 +78,10 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
     if (hoverOnly.current) timer.current = setTimeout(() => setOpen(false), 240);
   }
 
+  function keepHoverFocus(event: Event | PointerEvent) {
+    if (hoverOnly.current) event.preventDefault();
+  }
+
   return (
     <DropdownMenu.Root modal={false} open={open} onOpenChange={(next) => {
       clearTimeout(timer.current);
@@ -106,18 +110,18 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
           onPointerEnter={() => clearTimeout(timer.current)}
           onPointerLeave={leaveHover}
           onKeyDown={useExplicitInteraction}
-          onOpenAutoFocus={(event) => { if (hoverOnly.current) event.preventDefault(); }}
-          onCloseAutoFocus={(event) => { if (hoverOnly.current) event.preventDefault(); }}
+          onOpenAutoFocus={keepHoverFocus}
+          onCloseAutoFocus={keepHoverFocus}
         >
           <DropdownMenu.Label className={styles.label}>{name}</DropdownMenu.Label>
           <DropdownMenu.Separator className={styles.separator} />
           {links.map(({ href, label, icon: Icon }) => (
-            <DropdownMenu.Item key={href} className={styles.item} asChild>
+            <DropdownMenu.Item key={href} className={styles.item} onPointerMove={keepHoverFocus} onPointerLeave={keepHoverFocus} asChild>
               <Link href={href}><Icon size={17} aria-hidden />{label}</Link>
             </DropdownMenu.Item>
           ))}
           <DropdownMenu.Separator className={styles.separator} />
-          <DropdownMenu.Item className={styles.item} onSelect={() => signOutForm.current?.requestSubmit()}>
+          <DropdownMenu.Item className={styles.item} onPointerMove={keepHoverFocus} onPointerLeave={keepHoverFocus} onSelect={() => signOutForm.current?.requestSubmit()}>
             <LogOut size={17} aria-hidden />{profile("signOut")}
           </DropdownMenu.Item>
         </AccountMenuContent>

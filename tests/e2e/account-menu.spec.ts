@@ -74,8 +74,14 @@ test("avatar hover opens the account menu without interrupting dictionary typing
   await expect(suggestions).toBeVisible();
 
   await page.getByRole("button", { name: "Account menu for Alex Chen" }).hover();
-  await expect(page.getByRole("menuitem", { name: "Dashboard" })).toBeVisible();
+  const dashboard = page.getByRole("menuitem", { name: "Dashboard" });
+  await expect(dashboard).toBeVisible();
+  await expect(search).toBeFocused();
+  await dashboard.hover();
   await expect(suggestions).toBeVisible();
+  await expect(search).toBeFocused();
+  await page.getByRole("link", { name: "Chinish", exact: true }).hover();
+  await expect(dashboard).toBeHidden();
   await expect(search).toBeFocused();
   await page.keyboard.type("hao");
   await expect(search).toHaveValue("nihao");

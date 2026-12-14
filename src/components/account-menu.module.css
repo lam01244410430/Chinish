@@ -105,4 +105,7 @@
 
 .item svg { flex: none; }
 .item[data-highlighted] { background: var(--account-highlight); }
+@media (hover: hover) {
+  .item:hover { background: var(--account-highlight); }
+}
 .separator { margin: 4px; border-top: 1px solid var(--account-border); }
