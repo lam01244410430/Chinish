@@ -20,7 +20,7 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-test("HSK 1 follows the winding road and puts the panda at the first unlocked lesson", async ({ page }) => {
+test("HSK 1 supports horizontal and vertical maps and puts the panda at the first unlocked lesson", async ({ page }) => {
   const nodes = page.getByTestId("lesson-node");
   await expect(nodes).toHaveCount(50);
   await expect(nodes.first()).toHaveAttribute("data-status", "unlocked");
@@ -32,23 +32,29 @@ test("HSK 1 follows the winding road and puts the panda at the first unlocked le
   await expect(page.getByText("Luyện phát âm", { exact: true })).toHaveCount(0);
 
   const firstRoad = page.locator(".learn-chapter-path").first();
-  for (const [width, offsets] of [
-    [1280, [0, 78, -8, -78, 6]],
-    [390, [0, 52, -6, -52, 4]],
-  ] as const) {
-    await page.setViewportSize({ width, height: 844 });
-    // Headless Chromium can keep stale calc() positions after a resize; verify each width as it initially loads.
-    await page.reload();
-    const positions = await firstRoad.locator(".learn-node-circle").evaluateAll((circles) => {
-      const road = circles[0]!.closest(".learn-chapter-path")!.getBoundingClientRect();
-      return circles.map((circle) => {
-        const box = circle.getBoundingClientRect();
-        const offset = Math.round(box.left + box.width / 2 - (road.left + road.width / 2));
-        return offset === 0 ? 0 : offset;
-      });
+  const positions = async () => firstRoad.locator(".learn-node-circle").evaluateAll((circles) => {
+    const road = circles[0]!.closest(".learn-chapter-path")!.getBoundingClientRect();
+    return circles.map((circle) => {
+      const box = circle.getBoundingClientRect();
+      const offset = Math.round(box.left + box.width / 2 - (road.left + road.width / 2));
+      return offset === 0 ? 0 : offset;
     });
-    expect(positions).toEqual(offsets);
-  }
+  });
+
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.reload();
+  await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "horizontal");
+  await expect.poll(positions).toEqual([-462, -231, 0, 231, 462]);
+
+  await page.getByRole("button", { name: "Dọc", exact: true }).click();
+  await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "vertical");
+  await expect.poll(positions).toEqual([0, 230, 28, -230, -14]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Headless Chromium can keep stale calc() positions after a resize; verify the width as it initially loads.
+  await page.reload();
+  await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "vertical");
+  await expect.poll(positions).toEqual([0, 52, -6, -52, 4]);
 });
 
 test("zh chapter dot labels stay on one line", async ({ page, baseURL }) => {
@@ -105,7 +111,8 @@ test("mobile fits the HSK chips and gives the chapter picker a full-size touch t
     && parseFloat(getComputedStyle(element).fontSize) < 12
   ).length)).toBe(0);
 
-  const picker = map.getByRole("combobox", { name: "Tới chương" });
+  await page.goto("/learn?level=2");
+  const picker = map.getByRole("combobox", { name: "Chọn chương" });
   const box = (await picker.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);

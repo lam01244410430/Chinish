@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
 import type { ExerciseKey } from "../../src/server/types";
+import { answerLessonQuestion, answerVisibleLessonQuestion } from "./lesson-answers";
 
 const db = new PrismaClient();
 test.afterAll(() => db.$disconnect());
@@ -91,6 +92,7 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
   await page.waitForURL(/\/learn/);
   await page.goto("/learn/lesson/hsk1-u1-l1");
   await expect(page.getByTestId("lesson-intro")).toBeVisible();
+  await expect(page.locator(".lesson-game > .learn-world-backdrop")).toHaveAttribute("data-level", "1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __played: { rate: number }[] }).__played[0]?.rate)).toBe(0.5);
   await page.getByRole("button", { name: "Nghe bình thường", exact: true }).click();
@@ -113,18 +115,11 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
     await expect(quiz).toBeVisible();
     const index = Number(await quiz.getAttribute("data-index"));
     const key = keys[index]!;
+    if (key.type === "arrange_chars") await expect(page.getByTestId("arrange-bank").getByRole("button")).toHaveCount([...key.correct].length);
+    if (key.type === "translate_zh") await expect(quiz.locator(".card").first()).not.toBeEmpty();
     const wrong = index === 0 && !seen.has(index);
     seen.add(index);
-    if (key.type === "matching") {
-      const left = Object.keys(key.pairs);
-      for (let i = 0; i < left.length; i++) {
-        await page.locator(`[data-left="${left[i]}"]`).click();
-        await page.locator(`[data-right="${key.pairs[left[(i + (wrong ? 1 : 0)) % left.length]!]}"]`).click();
-      }
-    } else {
-      const options = await quiz.locator("[data-option]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-option")!));
-      await page.locator(`[data-option="${wrong ? options.find((id) => id !== key.correct)! : key.correct}"]`).click();
-    }
+    await answerLessonQuestion(page, key, wrong);
     const before = await page.evaluate(() => performance.now());
     await page.getByTestId("check").evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
     await expect(page.getByTestId("feedback")).toBeVisible();
@@ -214,11 +209,7 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
     expect(closed.ok()).toBe(true);
     await sibling.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
     const quiz = sibling.getByTestId("lesson-quiz");
-    if (await quiz.getAttribute("data-type") === "matching") {
-      const left = await quiz.locator("[data-left]").all();
-      const right = await quiz.locator("[data-right]").all();
-      for (let i = 0; i < left.length; i++) { await left[i]!.click(); await right[i]!.click(); }
-    } else await quiz.locator("[data-option]").first().click();
+    await answerVisibleLessonQuestion(sibling);
     await sibling.getByTestId("check").click();
     await expect(sibling.getByRole("alert").filter({ hasText: "đã được nộp" })).toContainText("đã được nộp");
     await sibling.getByRole("button", { name: "Bắt đầu bài làm mới" }).click();
@@ -245,11 +236,7 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
       await route.fulfill({ status: 200, contentType: "application/x-ndjson", body: `${JSON.stringify(grade)}\n${JSON.stringify({ type: "error", code: "attempt_closed" })}\n` });
     }, { times: 1 });
     await sibling.getByRole("button", { name: "Bỏ qua, luyện luôn" }).click();
-    if (await quiz.getAttribute("data-type") === "matching") {
-      const left = await quiz.locator("[data-left]").all();
-      const right = await quiz.locator("[data-right]").all();
-      for (let i = 0; i < left.length; i++) { await left[i]!.click(); await right[i]!.click(); }
-    } else await quiz.locator("[data-option]").first().click();
+    await answerVisibleLessonQuestion(sibling);
     await sibling.getByTestId("check").click();
     await expect(sibling.getByRole("alert").filter({ hasText: "đã được nộp" })).toBeVisible();
     await expect(sibling.getByTestId("feedback")).toHaveCount(0);
@@ -305,16 +292,7 @@ test("lesson result at 80% shows one star", async ({ page }) => {
       // Two wrong first attempts: 8/10 correct is exactly the 80% pass line, one star.
       const wrong = (index === 0 || index === 1) && !seen.has(index);
       seen.add(index);
-      if (key.type === "matching") {
-        const left = Object.keys(key.pairs);
-        for (let i = 0; i < left.length; i++) {
-          await page.locator(`[data-left="${left[i]}"]`).click();
-          await page.locator(`[data-right="${key.pairs[left[(i + (wrong ? 1 : 0)) % left.length]!]}"]`).click();
-        }
-      } else {
-        const options = await quiz.locator("[data-option]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-option")!));
-        await page.locator(`[data-option="${wrong ? options.find((id) => id !== key.correct)! : key.correct}"]`).click();
-      }
+      await answerLessonQuestion(page, key, wrong);
       await page.getByTestId("check").evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
       await expect(page.getByTestId("feedback")).toBeVisible();
       await expect(page.getByTestId("feedback")).toHaveAttribute("data-correct", String(!wrong));

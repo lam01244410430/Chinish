@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import type { ExerciseKey } from "../../src/server/types";
+import { answerLessonQuestion } from "./lesson-answers";
 
 /** Smoke flow: search -> word -> sign up -> lesson -> review. Needs a seeded database. */
 const db = new PrismaClient();
@@ -185,25 +187,12 @@ async function playLesson(page: Page, wrongCount: number, userId: string, skipIn
     await expect(quiz.or(result)).toBeVisible();
     if (await result.isVisible()) return;
     const index = (await quiz.getAttribute("data-index"))!;
-    const type = await quiz.getAttribute("data-type");
     const firstPass = !seen.has(index);
     seen.add(index);
     const answerWrong = firstPass && wrong < wrongCount;
     if (answerWrong) wrong++;
-    const key = await correctAnswer(page, index, userId);
-    if (type === "matching") {
-      const pairs = key as Record<string, string>;
-      const lefts = Object.keys(pairs);
-      const rights = answerWrong ? [...lefts.slice(1).map((l) => pairs[l]!), pairs[lefts[0]!]!] : lefts.map((l) => pairs[l]!);
-      for (let i = 0; i < lefts.length; i++) {
-        await page.locator(`[data-left="${lefts[i]}"]`).click();
-        await page.locator(`[data-right="${rights[i]}"]`).click();
-      }
-    } else {
-      const options = await quiz.locator("[data-option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-option")!));
-      const pick = answerWrong ? options.find((o) => o !== key)! : (key as string);
-      await page.locator(`[data-option="${pick}"]`).click();
-    }
+    const exerciseKey = await exerciseKeyAt(page, index, userId);
+    await answerLessonQuestion(page, exerciseKey, answerWrong);
     await page.getByTestId("check").click();
     await expect(page.getByTestId("feedback")).toHaveAttribute("data-correct", String(!answerWrong));
     if (await page.evaluate(() => innerWidth <= 360)) {
@@ -218,10 +207,10 @@ async function playLesson(page: Page, wrongCount: number, userId: string, skipIn
 }
 
 /** The answer key never reaches the browser, so the test reads it from the database. */
-async function correctAnswer(page: Page, index: string, userId: string): Promise<string | Record<string, string>> {
+async function exerciseKeyAt(page: Page, index: string, userId: string) {
   const url = new URL(page.url());
   const lessonId = url.pathname.split("/").pop()!;
   const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { lessonId, userId }, orderBy: { startedAt: "desc" } });
-  const key = (attempt.exercises as { keys: ({ correct?: string; pairs?: Record<string, string> })[] }).keys[Number(index)]!;
-  return key.correct ?? key.pairs!;
+  const key = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys[Number(index)]!;
+  return key;
 }

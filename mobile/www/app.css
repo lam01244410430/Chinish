@@ -281,6 +281,9 @@ progress::-webkit-progress-bar { background: var(--color-line); border-radius: 8
 .game-options { display: grid; gap: 8px; min-width: 0; }
 .game-options button { text-align: left; overflow-wrap: anywhere; }
 .game-options button.hanzi { font-size: 20px; }
+.game-arrange-selected, .game-arrange-bank { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-arrange-selected { min-height: 52px; padding: 4px; border: 1px dashed var(--color-line); border-radius: 12px; }
+.game-token { min-width: 48px; min-height: 48px; justify-content: center; text-align: center; }
 .game-pairs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; align-items: start; }
 .game-paired, button.game-correct { border-color: var(--color-jade-dark); color: var(--color-jade-dark); }
 .game-feedback.game-right, .game-stars { color: var(--color-jade-dark); }

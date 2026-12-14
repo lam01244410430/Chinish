@@ -141,7 +141,7 @@ test("real progress reaches the HSK 1 finale and unlocks the plain HSK 2 path", 
   await db.lessonProgress.create({ data: progress[49]! });
   await page.goto("/learn?level=2");
   await expect(page.getByTestId("chapter-banner")).toHaveCount(16);
-  await expect(page.getByTestId("chapter-terrain")).toHaveCount(0);
+  await expect(page.getByTestId("chapter-terrain")).toHaveCount(16);
   await expect(page.getByTestId("lesson-node")).toHaveCount(77);
   await expect(page.getByRole("link", { name: "Bài 1", exact: true })).toHaveAttribute("href", "/learn/lesson/hsk2-u1-l1");
   const chapterPicker = page.getByRole("combobox", { name: "Chọn chương" });
@@ -205,10 +205,7 @@ test("scrub reverses and motion off clears the animation while chapter jumping s
   const boss = await first.getByTestId("lesson-node").nth(4).boundingBox();
   const nextBanner = await boundary.getByTestId("chapter-banner").boundingBox();
   expect(boss!.y + boss!.height).toBeLessThan(nextBanner!.y);
-  const picker = page.getByRole("combobox", { name: "Tới chương" });
-  await picker.selectOption("10");
-  await page.getByRole("button", { name: "Đi", exact: true }).click();
-  await expect(picker).toHaveValue("");
+  await page.getByRole("button", { name: "Tới Chương 10", exact: true }).click();
   const lastChapter = page.getByRole("region", { name: "Chương 10", exact: true });
   await expect(lastChapter).toBeFocused();
   await expect(lastChapter.getByTestId("chapter-banner")).toBeInViewport();
@@ -226,6 +223,7 @@ test("scrub reverses and motion off clears the animation while chapter jumping s
 
 test("390px shows a compact map without overflow or panda", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Dọc", exact: true }).click();
   await expect(page.getByTestId("learn-panda")).toBeHidden();
   await expect(page.locator(".learn-node-place").first()).toBeHidden();
   await expect(page.locator(".learn-node-label").first()).toBeVisible();

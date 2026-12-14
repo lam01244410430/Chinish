@@ -48,7 +48,10 @@ describe("path", () => {
 });
 
 describe("exercises", () => {
-  const word = (i: number): LessonWordData => ({ id: `w${i}`, simplified: `字${i}`, pinyin: `zi${i}`, meaningEn: `meaning ${i}`, meaningVi: `nghĩa ${i}` });
+  const word = (i: number): LessonWordData => ({
+    id: `w${i}`, simplified: `字${i}`, pinyin: `zi${i}`, meaningEn: `meaning ${i}`, meaningVi: `nghĩa ${i}`,
+    examples: [{ id: `e${i}`, textZh: `这是句子${i}。`, translationEn: `sentence ${i}`, translationVi: `câu ${i}` }],
+  });
   const lesson = Array.from({ length: 10 }, (_, i) => word(i));
   const pool = Array.from({ length: 60 }, (_, i) => word(i + 100));
 
@@ -64,10 +67,15 @@ describe("exercises", () => {
         expect(e.left.length).toBe(4);
         expect(isCorrect(key, Object.fromEntries(e.left.map((o) => [o.id, o.id])))).toBe(true);
         expect(isCorrect(key, {})).toBe(false);
+      } else if (e.type === "arrange_chars") {
+        expect(e.tokens.length).toBeGreaterThanOrEqual(2);
+        expect(key.type === "arrange_chars" && e.tokens.toSorted((a, b) => a.id.localeCompare(b.id)).map((token) => token.text).join("") === key.correct).toBe(true);
+        expect(isCorrect(key, key.type === "arrange_chars" ? key.correct : "")).toBe(true);
+        expect(isCorrect(key, "nope")).toBe(false);
       } else {
         expect(e.options.length).toBe(4);
         expect(new Set(e.options.map((o) => o.id)).size).toBe(4);
-        expect(key.type !== "matching" && e.options.some((o) => o.id === key.correct)).toBe(true);
+        expect(key.type !== "matching" && key.type !== "arrange_chars" && e.options.some((o) => o.id === key.correct)).toBe(true);
         expect(isCorrect(key, key.type !== "matching" ? key.correct : "")).toBe(true);
         expect(isCorrect(key, "nope")).toBe(false);
       }
@@ -82,13 +90,19 @@ describe("exercises", () => {
       for (const lessonWords of [target, [...target, ...target.map((t) => ({ ...t, id: "x", simplified: "x", pinyin: "x" }))]]) {
         const { exercises } = generateExercises(lessonWords, [...clashing, ...fine], seededRng(seed));
         for (const e of exercises) {
-          if (e.type === "matching") continue;
+          if (e.type === "matching" || e.type === "arrange_chars") continue;
           const labels = e.options.flatMap((o) => [o.label.zh, o.label.vi, o.label.en].filter(Boolean));
           expect(new Set(labels).size).toBe(labels.length);
           if (e.prompt.hanzi === "还") expect(e.options.map((o) => o.id)).not.toContain("b");
         }
       }
     }
+  });
+  it("increases production and sentence exercises as path difficulty rises", () => {
+    const hard = (difficulty: number) => generateExercises(lesson, pool, seededRng(11), [], difficulty).exercises
+      .filter((e) => e.type === "arrange_chars" || e.type === "translate_vi" || e.type === "translate_zh").length;
+    expect(hard(0)).toBe(2);
+    expect(hard(1)).toBeGreaterThan(hard(0));
   });
   it("is deterministic for a seed", () => {
     expect(generateExercises(lesson, pool, seededRng(3))).toEqual(generateExercises(lesson, pool, seededRng(3)));

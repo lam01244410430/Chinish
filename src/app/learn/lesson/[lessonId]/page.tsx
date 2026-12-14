@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { LessonPlayer } from "@/components/lesson-player";
 import { requireUserPage } from "@/lib/session";
+import { db } from "@/server/db";
 import { getHomeLessonAttempt } from "@/server/lessons";
 
 export default async function LessonPage({ params, searchParams }: {
@@ -12,13 +13,15 @@ export default async function LessonPage({ params, searchParams }: {
   const path = `/learn/lesson/${encodeURIComponent(lessonId)}`;
   const href = attempt === undefined ? path : `${path}?attempt=${encodeURIComponent(typeof attempt === "string" ? attempt : "")}`;
   const userId = await requireUserPage(href);
-  if (attempt === undefined) return <LessonPlayer key={`${userId}:${lessonId}`} lessonId={lessonId} userId={userId} />;
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { motionOff: true, motionPreferenceSet: true } });
+  const motionOff = user.motionPreferenceSet && user.motionOff;
+  if (attempt === undefined) return <LessonPlayer key={`${userId}:${lessonId}`} lessonId={lessonId} userId={userId} motionOff={motionOff} />;
 
   let loadFailed = false;
   const restore = typeof attempt === "string" && attempt.length <= 128 && attempt
     ? await getHomeLessonAttempt(userId, lessonId, attempt).catch(() => { loadFailed = true; return null; })
     : null;
-  if (restore) return <LessonPlayer key={`${userId}:${lessonId}:${restore.attemptId}`} lessonId={lessonId} userId={userId} restore={restore} />;
+  if (restore) return <LessonPlayer key={`${userId}:${lessonId}:${restore.attemptId}`} lessonId={lessonId} userId={userId} motionOff={motionOff} restore={restore} />;
   const t = await getTranslations("lesson");
   const tc = await getTranslations("common");
   return (

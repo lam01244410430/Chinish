@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import type { ExerciseKey } from "../../src/server/types";
+import { answerLessonQuestion } from "./lesson-answers";
 
 const db = new PrismaClient();
 test.afterAll(() => db.$disconnect());
@@ -264,15 +265,7 @@ test("lesson intro and listening replay expose direct normal and slow actions wi
       await expect(quiz.locator("button[data-playing='true']")).toHaveCount(1);
       return;
     }
-    if (key.type === "matching") {
-      const left = Object.keys(key.pairs);
-      for (const id of left) {
-        await page.locator(`[data-left="${id}"]`).click();
-        await page.locator(`[data-right="${key.pairs[id]}"]`).click();
-      }
-    } else {
-      await page.locator(`[data-option="${key.correct}"]`).click();
-    }
+    await answerLessonQuestion(page, key);
     await page.getByTestId("check").click();
     await expect(page.getByTestId("feedback")).toBeVisible();
     await page.getByTestId("continue").click();
@@ -315,14 +308,7 @@ test("explanation replay is slow-capable while review stays normal-only", async 
   const attempt = await db.lessonAttempt.findFirstOrThrow({ where: { userId: user.id }, orderBy: { startedAt: "desc" } });
   const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
   const key = keys[0]!;
-  if (key.type === "matching") {
-    for (const id of Object.keys(key.pairs)) {
-      await page.locator(`[data-left="${id}"]`).click();
-      await page.locator(`[data-right="${key.pairs[id]}"]`).click();
-    }
-  } else {
-    await page.locator(`[data-option="${key.correct}"]`).click();
-  }
+  await answerLessonQuestion(page, key);
   await page.getByTestId("check").click();
   const feedback = page.getByTestId("feedback");
   await expect(feedback).toBeVisible();

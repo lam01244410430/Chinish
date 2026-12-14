@@ -133,17 +133,22 @@
       let selected = null;
       const pairs = Object.create(null);
       const matching = exercise.type === "matching";
+      const arranging = exercise.type === "arrange_chars";
+      const arrangement = [];
       const label = (item) => item.label.vi || item.label.zh;
-      const answerText = () => matching
+      const answerText = () => arranging ? key.correct : matching
         ? exercise.left.map((item) => label(item) + " — " + label(exercise.right.find((option) => option.id === key.pairs[item.id]))).join(" · ")
         : label(exercise.options.find((option) => option.id === key.correct));
 
       function verify() {
         if (check.disabled) return;
-        const correct = round.check(matching ? pairs : choice);
+        const answer = arranging
+          ? arrangement.map((id) => exercise.tokens.find((token) => token.id === id).text).join("")
+          : matching ? pairs : choice;
+        const correct = round.check(answer);
         items.forEach(({ node, id }) => {
           node.disabled = true;
-          if (!matching && id === key.correct) node.classList.add("game-correct");
+          if (!matching && !arranging && id === key.correct) node.classList.add("game-correct");
         });
         check.remove();
         const status = el("div", null, "panel game-feedback " + (correct ? "game-right" : "game-wrong"));
@@ -164,7 +169,41 @@
         return node;
       }
 
-      if (matching) {
+      if (arranging) {
+        const card = el("div", null, "panel game-prompt");
+        card.append(el("p", label({ label: exercise.prompt.meaning }), "lead"), el("p", exercise.prompt.pinyin, "pinyin"));
+        panel.append(card);
+        controls.className = "game-options";
+        const selectedBox = el("div", null, "game-options game-arrange-selected");
+        const bank = el("div", null, "game-options game-arrange-bank");
+        controls.append(selectedBox, bank);
+        function updateArrange() {
+          items.length = 0;
+          selectedBox.textContent = "";
+          bank.textContent = "";
+          arrangement.forEach((id, index) => {
+            const token = exercise.tokens.find((item) => item.id === id);
+            const node = button(token.text, () => {
+              arrangement.splice(index, 1);
+              updateArrange();
+            }, "hanzi game-token game-paired");
+            node.lang = "zh";
+            items.push({ node, id });
+            selectedBox.append(node);
+          });
+          exercise.tokens.filter((token) => !arrangement.includes(token.id)).forEach((token) => {
+            const node = button(token.text, () => {
+              arrangement.push(token.id);
+              updateArrange();
+            }, "hanzi game-token");
+            node.lang = "zh";
+            items.push({ node, id: token.id });
+            bank.append(node);
+          });
+          check.disabled = arrangement.length !== exercise.tokens.length;
+        }
+        updateArrange();
+      } else if (matching) {
         panel.append(el("p", m.matching, "muted"));
         controls.className = "game-pairs";
         const left = el("div", null, "game-options");
@@ -218,6 +257,7 @@
           card.append(...play(prompt.audioText, () => { pinyin.hidden = false; }), pinyin);
         } else {
           if (prompt.hanzi) card.append(han("p", prompt.hanzi, "big"));
+          if (prompt.translation) card.append(el("p", label({ label: prompt.translation }), "lead"));
           if (prompt.pinyin) card.append(el("p", prompt.pinyin, "pinyin lead"));
         }
         panel.append(card);

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
 import type { ExerciseKey } from "../../src/server/types";
+import { answerLessonQuestion } from "./lesson-answers";
 
 const db = new PrismaClient();
 const lessonId = "hsk1-u1-l1";
@@ -117,14 +118,7 @@ test("source: retries saved wrong answers and keeps their first-pass grade", asy
     await page.goto(`${lessonPath}?attempt=${attempt.id}`);
     await expect(page.getByTestId("lesson-quiz")).toHaveAttribute("data-index", "0");
     const first = keys[0]!;
-    if (first.type === "matching") {
-      for (const [left, right] of Object.entries(first.pairs)) {
-        await page.locator(`[data-left="${left}"]`).click();
-        await page.locator(`[data-right="${right}"]`).click();
-      }
-    } else {
-      await page.locator(`[data-option="${first.correct}"]`).click();
-    }
+    await answerLessonQuestion(page, first);
     await page.getByTestId("check").click();
     await expect(page.getByTestId("feedback")).toHaveAttribute("data-correct", "true");
     await page.getByTestId("continue").click();

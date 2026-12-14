@@ -5,9 +5,9 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowDown, ArrowDownUp, ArrowLeftRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { saveLearnMotion } from "@/app/learn/actions";
-import { getLearnWorld, LEARN_PARTICLES } from "@/lib/learn-worlds";
+import { LearnWorldBackdrop } from "./learn-world-backdrop";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -33,7 +33,6 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
   const root = useRef<HTMLDivElement>(null);
   const usesChapterPicker = chapterNumbers.length > 12;
   const activeChapterIndex = Math.max(0, chapterNumbers.indexOf(activeChapter));
-  const world = getLearnWorld(level);
 
   useLayoutEffect(() => {
     let local = null;
@@ -193,24 +192,7 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
   return (
     <div className="learn-map" ref={root} data-motion={motionOff === false ? "on" : "off"} data-orientation={orientation}
       data-chapter-nav={usesChapterPicker ? "picker" : "dots"} data-level={level}>
-      <div className="learn-world-backdrop" data-level={level} data-particle={world.particle} aria-hidden>
-        <div className="learn-world-shapes" />
-        {world.strip && (
-          <div className="learn-world-strip" style={{ backgroundImage: `url("/learn/strips/strip-v5-1-${world.strip}.png")` }} />
-        )}
-        <div className="learn-world-particles">
-          {LEARN_PARTICLES.map((particle, index) => (
-            <span key={index} style={{
-              "--x": `${particle.x}%`,
-              "--y": `${particle.y}%`,
-              "--size": `${particle.size}px`,
-              "--delay": `${particle.delay}s`,
-              "--duration": `${particle.duration}s`,
-            } as CSSProperties} />
-          ))}
-        </div>
-        <div className="learn-world-vignette" />
-      </div>
+      <LearnWorldBackdrop level={level} />
 
       <div className="learn-map-shell">
         <div className="learn-map-header">
