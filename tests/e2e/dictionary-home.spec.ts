@@ -125,7 +125,7 @@ async function login(page: Page, email: string) {
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
-  await expect(page.locator("header a[href='/profile']")).toBeVisible();
+  await expect(page.locator("[data-site-header]").getByRole("button", { name: /^Menu tài khoản của / })).toBeVisible();
 }
 
 function lastUtcDays(n: number): string[] {
