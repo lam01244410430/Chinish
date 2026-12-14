@@ -231,6 +231,7 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
       const targetRect = target.getBoundingClientRect();
       const trackRect = track.getBoundingClientRect();
       const centered = track.scrollLeft + targetRect.left - trackRect.left - (track.clientWidth - targetRect.width) / 2;
+      track.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
       track.scrollTo({ left: centered, behavior });
       return;
     }

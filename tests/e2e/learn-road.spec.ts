@@ -81,8 +81,13 @@ test("HSK 1 supports horizontal and vertical maps and puts the panda at the firs
   for (let step = 0; step < 6; step++) await page.mouse.wheel(0, 80);
   await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(350);
   const initialScroll = await track.evaluate((element) => element.scrollLeft);
+  await page.evaluate(() => scrollTo(0, 0));
   await page.getByRole("button", { name: "Chương sau", exact: true }).click();
   await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(initialScroll + 500);
+  await expect.poll(() => track.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= window.innerHeight;
+  })).toBe(true);
 
   await page.getByRole("button", { name: "Dọc", exact: true }).click();
   await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "vertical");
