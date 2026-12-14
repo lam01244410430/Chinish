@@ -24,6 +24,9 @@ model Word {
   searchEn          String             @default("") @map("search_en")
   searchVi          String             @default("") @map("search_vi")
   hskLevel          Int?               @map("hsk_level") @db.SmallInt
+  /// Sino-Vietnamese reading, seeded from external data (scripts/seed-hanviet.ts).
+  /// Null when unknown: the UI omits it entirely, never shows a placeholder.
+  hanviet           String?
   source            String
   hskTerms          HskTerm[]
   examples          Example[]
@@ -52,6 +55,23 @@ enum WordRelationKind {
   ANTONYM
 
   @@map("word_relation_kind")
+}
+
+/// Per-character Hán Việt readings. status/source are internal moderation
+/// metadata only: never expose them in DTOs or render them on the product UI.
+/// kind is "pinyin" (reading for that numbered pinyin) or "general"
+/// (pinyin is "" when the character has no pinyin-keyed reading).
+model CharHanviet {
+  char    String
+  pinyin  String @default("")
+  hanviet String
+  kind    String
+  status  String
+  source  String
+
+  @@id([char, pinyin, kind])
+  @@index([char])
+  @@map("char_hanviet")
 }
 
 model WordSense {
@@ -91,6 +111,7 @@ enum ContributionKind {
   COMMENT
   MEANING
   EXAMPLE
+  HANVIET
 
   @@map("contribution_kind")
 }

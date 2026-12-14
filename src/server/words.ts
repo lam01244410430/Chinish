@@ -15,7 +15,7 @@ type RelatedRow = Parameters<typeof toSummary>[0];
 /** Same shape as toSummary, for a full Prisma Word model instead of a raw row. */
 function toSummaryFromWord(w: {
   id: string; simplified: string; traditional: string; pinyinMarks: string; pinyinNumbered?: string;
-  meaningEn: string[]; meaningVi: string[]; hskLevel: number | null;
+  meaningEn: string[]; meaningVi: string[]; hskLevel: number | null; hanviet?: string | null;
 }): WordSummary {
   return {
     id: w.id,
@@ -23,7 +23,7 @@ function toSummaryFromWord(w: {
     traditional: w.traditional,
     pinyin: w.pinyinMarks,
     pinyinNumbered: w.pinyinNumbered,
-    hanViet: hanVietReading(w.traditional, w.pinyinMarks),
+    hanViet: w.hanviet ?? hanVietReading(w.traditional, w.pinyinMarks),
     meaningEn: w.meaningEn[0] ?? null,
     meaningVi: w.meaningVi[0] ?? null,
     hskLevel: w.hskLevel,
@@ -57,6 +57,36 @@ export async function resolveWordSegment(segment: string, reading?: string, trad
   const group = await db.word.findMany({ where: { simplified: chosen.simplified }, select, orderBy: [...orderBy] });
   const primary = primaryWordCandidate(group, chosen);
   return { id: chosen.id, simplified: chosen.simplified, traditional: chosen.traditional, pinyinNumbered: chosen.pinyinNumbered, primary: chosen.id === primary.id };
+}
+
+/**
+ * Composes a reading from the seeded char_hanviet table when the word
+ * itself has none (unseeded or ambiguous words). Exact (char, pinyin)
+ * rows win, then a general row, then a lone pinyin row. Any character
+ * without a row suppresses the whole reading; status/source stay internal.
+ */
+async function charHanVietReading(w: { simplified: string; traditional: string; pinyinNumbered: string }): Promise<string | null> {
+  const chars = [...w.traditional];
+  const syllables = w.pinyinNumbered.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (chars.length === 0 || chars.length !== syllables.length) return null;
+  const rows = await db.charHanviet.findMany({
+    where: { char: { in: [...new Set([...chars, ...w.simplified])] } },
+    select: { char: true, pinyin: true, hanviet: true, kind: true },
+  });
+  if (rows.length === 0) return null;
+  const byChar = new Map<string, typeof rows>();
+  for (const row of rows) byChar.set(row.char, [...(byChar.get(row.char) ?? []), row]);
+  const result: string[] = [];
+  for (let i = 0; i < chars.length; i += 1) {
+    const options = byChar.get(chars[i]!) ?? byChar.get([...w.simplified][i] ?? "") ?? [];
+    const exact = options.find((row) => row.kind === "pinyin" && row.pinyin === syllables[i]);
+    const general = options.find((row) => row.kind === "general");
+    const lone = options.length === 1 ? options[0] : undefined;
+    const reading = (exact ?? general ?? lone)?.hanviet.split("/")[0]?.trim();
+    if (!reading) return null;
+    result.push(reading);
+  }
+  return result.join(" ");
 }
 
 export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; compounds: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean }> {
@@ -129,7 +159,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   const chars = [...new Set(simplifiedPositions)];
   const related = chars.length
     ? await db.$queryRaw<RelatedRow[]>`
-        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
+        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
         FROM word
         WHERE id <> ${id} AND simplified <> ${w.simplified} AND simplified LIKE ANY (${chars.map((c) => `%${c}%`)})
         ORDER BY hsk_level NULLS LAST, char_length(simplified), id
@@ -152,7 +182,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   // words (后 'empress' vs 後 'after', both hòu), and the row gloss tells
   // them apart.
   const alternateRows = await db.$queryRaw<RelatedRow[]>`
-    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
+    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
     FROM word
     WHERE id <> ${id} AND (simplified = ${w.simplified} OR traditional = ${w.traditional})
     ORDER BY hsk_level NULLS LAST, id`;
@@ -166,7 +196,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   const traditionalChars = [...new Set(traditionalPositions)];
   const charRows = simplifiedPositions.length > 1 || traditionalPositions.length > 1
     ? await db.$queryRaw<(RelatedRow & { ord: number })[]>`
-        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
+        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
         FROM word WHERE simplified = ANY (${chars}) OR traditional = ANY (${traditionalChars})
         ORDER BY hsk_level NULLS LAST, id`
     : [];
@@ -213,7 +243,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       traditional: w.traditional,
       pinyin: w.pinyinMarks,
       pinyinNumbered: w.pinyinNumbered,
-      hanViet: hanVietReading(w.traditional, w.pinyinNumbered),
+      hanViet: w.hanviet ?? (await charHanVietReading(w)) ?? hanVietReading(w.traditional, w.pinyinNumbered),
       radicals,
       characterRadicals,
       classifiers: explicitClassifiers,

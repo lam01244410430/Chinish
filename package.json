@@ -24,7 +24,8 @@
     "official:upload": "tsx scripts/upload-official-papers.ts",
     "postinstall": "prisma generate",
     "db:wiktionary": "tsx scripts/import-wiktionary-pos-antonyms.ts",
-    "db:chinish-dictionary": "tsx scripts/import-chinish-dictionary.ts"
+    "db:chinish-dictionary": "tsx scripts/import-chinish-dictionary.ts",
+    "db:seed-hanviet": "tsx scripts/seed-hanviet.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

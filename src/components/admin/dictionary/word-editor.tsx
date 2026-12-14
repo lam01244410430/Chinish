@@ -111,6 +111,35 @@ function RelationForm({ word, relation, t }: { word: Word; relation?: Relation; 
   );
 }
 
+function CharHanvietForm({ word, row, t }: {
+  word: Word;
+  row?: Word["charHanviet"][number];
+  t: Translate;
+}) {
+  return (
+    <EditorForm wordId={word.id} operation="saveCharHanviet" reset={!row}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("char")} name="char" required maxLength={8} defaultValue={row?.char ?? [...word.simplified][0] ?? ""} />
+        <Field label={t("charPinyin")} name="pinyin" maxLength={32} defaultValue={row?.pinyin ?? ""} />
+        <label className="grid gap-1 text-sm font-medium">{t("charKind")}
+          <NativeSelect aria-label={t("charKind")} name="kind" defaultValue={row?.kind ?? "pinyin"}>
+            <NativeSelectOption value="pinyin">{t("charKinds.pinyin")}</NativeSelectOption>
+            <NativeSelectOption value="general">{t("charKinds.general")}</NativeSelectOption>
+          </NativeSelect>
+        </label>
+        <Field label={t("hanviet")} name="hanviet" required maxLength={120} defaultValue={row?.hanviet ?? ""} />
+        <label className="grid gap-1 text-sm font-medium">{t("charStatus")}
+          <NativeSelect aria-label={t("charStatus")} name="status" defaultValue={row?.status ?? "certain"}>
+            <NativeSelectOption value="certain">{t("charStatuses.certain")}</NativeSelectOption>
+            <NativeSelectOption value="rule-inferred">{t("charStatuses.rule-inferred")}</NativeSelectOption>
+            <NativeSelectOption value="provisional">{t("charStatuses.provisional")}</NativeSelectOption>
+          </NativeSelect>
+        </label>
+      </div>
+    </EditorForm>
+  );
+}
+
 function senseTitle(sense: Sense, t: Translate) {
   return t("senseTitle", { ordinal: sense.ordinal, text: (sense.meaningVi ?? sense.meaningEn ?? sense.definitionZh ?? "").slice(0, 100) });
 }
@@ -141,6 +170,7 @@ export async function WordEditor({ word }: { word: Word | null }) {
             <Field label={t("traditional")} name="traditional" defaultValue={word?.traditional} required maxLength={120} />
             <Field label={t("pinyinNumbered")} name="pinyinNumbered" defaultValue={word?.pinyinNumbered} required maxLength={240} />
             <Field label={t("posList")} name="pos" defaultValue={word?.pos.join(", ")} maxLength={512} />
+            <Field label={t("hanviet")} name="hanviet" defaultValue={word?.hanviet ?? ""} maxLength={240} />
             <SummaryField label={t("meaningViLines")} name="meaningVi" value={word?.meaningVi.join("\n") ?? ""} />
             <SummaryField label={t("meaningEnLines")} name="meaningEn" value={word?.meaningEn.join("\n") ?? ""} />
           </div>
@@ -148,6 +178,15 @@ export async function WordEditor({ word }: { word: Word | null }) {
       </Section>
 
       {word && <>
+        <Section title={t("charHanviet")}>
+          {word.charHanviet.map((row) => (
+            <Expandable
+              key={`${row.char}|${row.pinyin}|${row.kind}`}
+              title={`${row.char}${row.pinyin ? ` · ${row.pinyin}` : ""} · ${row.hanviet}`}
+            ><CharHanvietForm word={word} row={row} t={t} /></Expandable>
+          ))}
+          <Expandable title={t("addCharHanviet")}><CharHanvietForm word={word} t={t} /></Expandable>
+        </Section>
         <Section title={t("senses")}>
           {word.senses.map((sense) => (
             <Expandable key={sense.id} title={senseTitle(sense, t)} source={sourceLabel(t, sense.source)}><SenseForm word={word} sense={sense} t={t} /></Expandable>

@@ -528,7 +528,8 @@
         "APPROVED": "已通过",
         "REJECTED": "已拒绝",
         "HIDDEN": "已隐藏"
-      }
+      },
+      "editHanviet": "修正汉越音"
     },
     "dictionary": {
       "description": "搜索并管理词条、义项、例句和 HSK 关联。",
@@ -610,6 +611,22 @@
         "notFound": "找不到引用的记录。请刷新页面或检查 ID。",
         "inUse": "此记录仍在使用中。不能删除关联 HSK 词条、未完成的课程练习、复习卡片或用户贡献的词条。",
         "denied": "您没有权限执行此更改。"
+      },
+      "hanviet": "汉越音",
+      "charHanviet": "单字汉越音",
+      "addCharHanviet": "添加单字汉越音",
+      "char": "汉字",
+      "charPinyin": "拼音（带声调数字；通用音留空）",
+      "charKind": "读音类型",
+      "charKinds": {
+        "pinyin": "按拼音",
+        "general": "通用"
+      },
+      "charStatus": "确定程度（内部）",
+      "charStatuses": {
+        "certain": "确定",
+        "rule-inferred": "按规则推导",
+        "provisional": "暂定音译"
       }
     },
     "imports": {
@@ -1075,7 +1092,9 @@
     "status_pending_reply": "回复待审核",
     "status_approved": "已通过",
     "status_rejected": "已拒绝",
-    "status_hidden": "已隐藏"
+    "status_hidden": "已隐藏",
+    "kind_hanviet": "报告汉越音错误",
+    "bodyHanviet": "正确的汉越音 / 错误说明"
   },
   "moderation": {
     "emptyQueue": "此队列没有投稿。",
@@ -1085,7 +1104,8 @@
     "kinds": {
       "COMMENT": "评论",
       "MEANING": "释义",
-      "EXAMPLE": "例句"
+      "EXAMPLE": "例句",
+      "HANVIET": "汉越音纠错"
     },
     "decisions": {
       "PENDING": "已退回待审核",

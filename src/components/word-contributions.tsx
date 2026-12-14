@@ -10,11 +10,11 @@ import type { OwnContributionStatus, PublicContribution } from "@/server/contrib
 import { SectionHeading, WordDetailSectionCollapseContext } from "./word-detail";
 import { TonePinyin } from "./tone-pinyin";
 
-type Kind = "COMMENT" | "MEANING" | "EXAMPLE";
+type Kind = "COMMENT" | "MEANING" | "EXAMPLE" | "HANVIET";
 type ThreadPage = { items: PublicContribution[]; cursor: string | null; open: boolean; loading: boolean };
 type ReplyDraft = { parentId: string; body: string; requestId: string; attemptedKey: string | null };
 
-const KIND_ORDER: Kind[] = ["COMMENT", "MEANING", "EXAMPLE"];
+const KIND_ORDER: Kind[] = ["COMMENT", "MEANING", "EXAMPLE", "HANVIET"];
 
 function ContributionItem({ item, wordId, wordHref, signedIn, isReply = false, replies, repliesOpen, repliesCursor, reactionBusyIds, reactionErrorId, replyComposer, onReact, onRetryReaction, onReply, onToggleReplies, onLoadMoreReplies }: {
   item: PublicContribution;
@@ -266,7 +266,7 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
         kind,
         body: body.trim(),
         language: kind === "MEANING" ? language : null,
-        sourceNote: kind === "COMMENT" ? null : sourceNote.trim(),
+        sourceNote: kind === "COMMENT" ? null : sourceNote.trim() || null,
         pinyin: kind === "EXAMPLE" ? pinyin.trim() || null : null,
         translationVi: kind === "EXAMPLE" ? translationVi.trim() || null : null,
         translationEn: kind === "EXAMPLE" ? translationEn.trim() || null : null,
@@ -277,6 +277,9 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
       const payload: Record<string, unknown> = { requestId: requestIdForSend, kind, body };
       if (kind === "MEANING") {
         payload.language = language;
+        payload.sourceNote = sourceNote;
+      }
+      if (kind === "HANVIET" && sourceNote.trim()) {
         payload.sourceNote = sourceNote;
       }
       if (kind === "EXAMPLE") {
@@ -405,7 +408,7 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
                 </div>
               </fieldset>
               <div>
-                <label htmlFor="contribution-body" className="mb-1 block text-sm font-bold">{t(kind === "EXAMPLE" ? "bodyExample" : kind === "MEANING" ? "bodyMeaning" : "bodyComment")}</label>
+                <label htmlFor="contribution-body" className="mb-1 block text-sm font-bold">{t(kind === "EXAMPLE" ? "bodyExample" : kind === "MEANING" ? "bodyMeaning" : kind === "HANVIET" ? "bodyHanviet" : "bodyComment")}</label>
                 <textarea id="contribution-body" value={body} onChange={(e) => setBody(e.target.value)} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={(e) => { composingRef.current = false; setBody(e.currentTarget.value); }} required maxLength={1000} rows={3} className="input w-full text-base!" />
               </div>
               {kind === "MEANING" && (
@@ -420,7 +423,7 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
               {kind !== "COMMENT" && (
                 <div>
                   <label htmlFor="contribution-source" className="mb-1 block text-sm font-bold">{t("sourceNote")}</label>
-                  <input id="contribution-source" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} required maxLength={300} className="input w-full min-h-11 text-base!" />
+                  <input id="contribution-source" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} required={kind !== "HANVIET"} maxLength={300} className="input w-full min-h-11 text-base!" />
                   <p className="mt-1 text-xs text-muted">{t("sourceNoteHelp")}</p>
                 </div>
               )}

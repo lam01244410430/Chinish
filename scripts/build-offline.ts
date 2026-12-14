@@ -81,7 +81,7 @@ async function buildDictionary() {
       });
       if (!batch.length) break;
       for (const word of batch) {
-        const hv = hanVietReading(word.traditional, word.pinyinNumbered);
+        const hv = word.hanviet ?? hanVietReading(word.traditional, word.pinyinNumbered);
         const { lastInsertRowid } = insert.run(
           word.id, word.simplified, word.traditional, word.pinyinMarks, word.pinyinNumbered.replace(/\s+/g, ""),
           word.pinyinPlain, JSON.stringify(word.meaningVi), JSON.stringify(word.meaningEn),
@@ -134,7 +134,8 @@ function writeManifest(file: string, curatedSenses: number) {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const sqlite = new DatabaseSync(file, { readOnly: true });
   const count = (table: string) => Number((sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n);
-  const rows = { word: count("word"), sense: count("sense"), curatedSense: curatedSenses, example: count("example"), hsk: count("hsk"), synonym: count("synonym"), antonym: count("antonym") };
+  const hanvietWords = Number((sqlite.prepare("SELECT count(*) AS n FROM word WHERE hanviet IS NOT NULL").get() as { n: number }).n);
+  const rows = { word: count("word"), hanvietWord: hanvietWords, sense: count("sense"), curatedSense: curatedSenses, example: count("example"), hsk: count("hsk"), synonym: count("synonym"), antonym: count("antonym") };
   sqlite.close();
   const manifest = {
     id: sha256.slice(0, 12),

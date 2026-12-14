@@ -38,6 +38,13 @@ export const contributionInputSchema = z.discriminatedUnion("kind", [
   }).strict(),
   z.object({
     ...baseShape,
+    kind: z.literal("HANVIET"),
+    // Body carries the reported problem and/or the suggested reading;
+    // a source note is welcome but optional for a correction report.
+    sourceNote: blankToNull(300),
+  }).strict(),
+  z.object({
+    ...baseShape,
     kind: z.literal("EXAMPLE"),
     sourceNote: trimmed(300),
     pinyin: blankToNull(250),
@@ -226,7 +233,9 @@ function normalizeInput(input: ContributionInput) {
     pinyin: input.kind === "EXAMPLE" ? (input.pinyin ?? null) : null,
     translationVi: input.kind === "EXAMPLE" ? (input.translationVi ?? null) : null,
     translationEn: input.kind === "EXAMPLE" ? (input.translationEn ?? null) : null,
-    sourceNote: input.kind === "COMMENT" ? null : input.sourceNote,
+    sourceNote: input.kind === "COMMENT" ? null
+      : input.kind === "HANVIET" ? (input.sourceNote ?? null)
+      : input.sourceNote,
     parentId: input.kind === "COMMENT" ? input.parentId ?? null : null,
   };
 }

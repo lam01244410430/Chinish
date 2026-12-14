@@ -15,3 +15,6 @@ mobile/www/generated/
 # Curated dictionary data is external input, never committed.
 *.ndjson.gz
 chinish-dictionary-entries*
+# Hán Việt seed input (words.json / chars.json) is external data.
+hanviet-seed/
+chinish-hanviet-seed/
