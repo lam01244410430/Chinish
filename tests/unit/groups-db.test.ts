@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { ApiError } from "@/server/errors";
-import { getGroup, listLobby } from "@/server/groups/access";
+import { getGroup, getMyGroup, listLobby } from "@/server/groups/access";
 import { digestClientIp, inviteCodeDigest } from "@/server/groups/invites";
 import {
   createGroup,
@@ -91,6 +91,44 @@ describe("study group transactions", () => {
     const storedInvite = await db.groupInvite.findFirst({ where: { groupId: created.group.id, revokedAt: null } });
     expect(storedInvite?.codeDigest).toBe(inviteCodeDigest(created.inviteCode));
     expect(storedInvite?.codeDigest).not.toContain(created.inviteCode);
+  });
+
+  it("uses the latest goal at or before the current week across my group, detail, and lobby", async () => {
+    const ownerId = await makeUser("weekly-goal-owner");
+    const room = await makeGroup(ownerId, { visibility: "PUBLIC" });
+    const currentWeek = utcWeekStart(new Date());
+    const weekW = new Date(currentWeek);
+    weekW.setUTCDate(weekW.getUTCDate() - 14);
+    const weekWPlusOne = new Date(weekW);
+    weekWPlusOne.setUTCDate(weekWPlusOne.getUTCDate() + 7);
+    const futureWeek = new Date(weekW);
+    futureWeek.setUTCDate(futureWeek.getUTCDate() + 21);
+    expect(new Date(weekW.getTime() + 14 * 24 * 60 * 60 * 1000).getTime()).toBe(currentWeek.getTime());
+
+    await db.groupGoal.deleteMany({ where: { groupId: room.group.id } });
+    await db.groupGoal.create({
+      data: { groupId: room.group.id, weekStart: weekW, unit: "MINUTES", target: 30 },
+    });
+
+    expect((await getMyGroup(ownerId))?.goal).toEqual({ unit: "MINUTES", target: 30 });
+    expect((await getGroup(ownerId, room.group.id)).goal).toEqual({ unit: "MINUTES", target: 30 });
+    expect((await listLobby()).items.find((item) => item.id === room.group.id)?.goal).toEqual({
+      unit: "MINUTES",
+      target: 30,
+    });
+
+    await db.groupGoal.create({
+      data: { groupId: room.group.id, weekStart: weekWPlusOne, unit: "LESSONS", target: 6 },
+    });
+    await db.groupGoal.create({
+      data: { groupId: room.group.id, weekStart: futureWeek, unit: "WORDS", target: 500 },
+    });
+    expect((await getMyGroup(ownerId))?.goal).toEqual({ unit: "LESSONS", target: 6 });
+    expect((await getGroup(ownerId, room.group.id)).goal).toEqual({ unit: "LESSONS", target: 6 });
+    expect((await listLobby()).items.find((item) => item.id === room.group.id)?.goal).toEqual({
+      unit: "LESSONS",
+      target: 6,
+    });
   });
 
   it("enforces one active room per account and makes same-room joins idempotent", async () => {
@@ -279,12 +317,15 @@ describe("study group transactions", () => {
 
   it("limits failed invite attempts by user and hashed IP window", async () => {
     const wrongCode = await unknownInviteCode();
+    const inviteOwner = await makeUser("rate-limit-room-owner");
+    const inviteRoom = await makeGroup(inviteOwner);
     const userId = await makeUser("rate-limited-user");
-    const userIp = digestClientIp("203.0.113.51");
     for (let attempt = 0; attempt < 10; attempt += 1) {
-      await expectError(joinByCode(userId, wrongCode, userIp), 404, "invalid_code");
+      await expectError(joinByCode(userId, wrongCode, null), 404, "invalid_code");
     }
-    await expectError(joinByCode(userId, wrongCode, userIp), 429, "too_many_requests");
+    await expectError(joinByCode(userId, wrongCode, null), 429, "too_many_requests");
+    await expectError(joinByCode(userId, inviteRoom.inviteCode, null), 429, "too_many_requests");
+    expect(await db.groupMember.count({ where: { userId, leftAt: null } })).toBe(0);
 
     const sharedIp = digestClientIp("198.51.100.73");
     expect(sharedIp).not.toBe("198.51.100.73");
@@ -295,7 +336,8 @@ describe("study group transactions", () => {
       }
     }
     const fourthUser = await makeUser("shared-ip-fourth");
-    await expectError(joinByCode(fourthUser, wrongCode, sharedIp), 429, "too_many_requests");
+    await expectError(joinByCode(fourthUser, inviteRoom.inviteCode, sharedIp), 429, "too_many_requests");
+    expect(await db.groupMember.count({ where: { userId: fourthUser, leftAt: null } })).toBe(0);
     const storedAttempt = await db.groupJoinAttempt.findFirst({ where: { ipDigest: sharedIp } });
     expect(storedAttempt?.ipDigest).toBe(sharedIp);
     expect(storedAttempt?.ipDigest).not.toBe("198.51.100.73");

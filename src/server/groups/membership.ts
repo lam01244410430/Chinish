@@ -2,7 +2,7 @@ import { Prisma, type GroupGoalUnit, type GroupVisibility } from "@prisma/client
 import { z } from "zod";
 import { db } from "@/server/db";
 import { ApiError, badRequest, forbidden, notFound } from "@/server/errors";
-import { inviteCodeDigest, issueInvite, normalizeInviteCode, recordFailedJoinAttempt, registerFailedJoinAttempt } from "./invites";
+import { assertJoinAttemptAllowed, inviteCodeDigest, issueInvite, normalizeInviteCode, recordFailedJoinAttempt, registerFailedJoinAttempt } from "./invites";
 import { utcWeekStart } from "./week";
 
 const goalSchema = z.object({
@@ -197,6 +197,7 @@ async function joinLockedGroup(tx: Tx, groupId: string, userId: string, now: Dat
 }
 
 export async function joinByCode(userId: string, rawCode: string, ipDigest: string | null): Promise<ReturnType<typeof memberResult>> {
+  await assertJoinAttemptAllowed(userId, ipDigest);
   const normalized = normalizeInviteCode(rawCode);
   if (!normalized) {
     await registerFailedJoinAttempt(userId, ipDigest);
