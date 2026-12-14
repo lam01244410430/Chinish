@@ -18,7 +18,7 @@ export function ExamStart({ standard, level, paperId }: { standard: string; leve
     }
   };
   return (
-    <button type="button" className="btn btn-primary px-3 py-1.5" disabled={state === "busy"} onClick={start} data-testid={paperId ? `exam-start-${paperId}` : `exam-start-${standard}-${level}`}>
+    <button type="button" className="btn btn-ghost min-h-11 px-3 py-1.5" disabled={state === "busy"} onClick={start} data-testid={paperId ? `exam-start-${paperId}` : `exam-start-${standard}-${level}`}>
       {state === "error" ? t("startFailed") : t("start")}
     </button>
   );

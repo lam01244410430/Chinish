@@ -930,6 +930,7 @@
   },
   "exam": {
     "title": "Thi thử HSK",
+    "standard": "Chuẩn HSK",
     "intro": "Đề luyện tập tự sinh từ danh sách từ vựng, theo đúng số câu và thời gian từng phần của đề HSK. Đây chưa phải đề chính thức: câu hỏi chỉ kiểm tra từ vựng, không có tranh, hội thoại hay đoạn văn. Đề HSK 2.0 dùng danh sách từ HSK 3.0 cùng cấp. Đồng hồ chạy ngay khi bấm Bắt đầu.",
     "start": "Bắt đầu",
     "startFailed": "Lỗi, thử lại",
