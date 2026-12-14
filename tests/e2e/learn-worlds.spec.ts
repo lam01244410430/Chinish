@@ -164,7 +164,7 @@ test("real progress reaches the HSK 1 finale and unlocks the plain HSK 2 path", 
   await expect(page.locator(".learn-world-note")).toHaveCount(0);
 });
 
-test("scrub reverses and motion off clears the animation while chapter dots still work", async ({ page }) => {
+test("scrub reverses and motion off clears the animation while chapter jumping still works", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const toggle = page.getByRole("switch", { name: "Chuyển động nền" });
   const first = page.locator(".learn-chapter-inner").first();
@@ -205,9 +205,13 @@ test("scrub reverses and motion off clears the animation while chapter dots stil
   const boss = await first.getByTestId("lesson-node").nth(4).boundingBox();
   const nextBanner = await boundary.getByTestId("chapter-banner").boundingBox();
   expect(boss!.y + boss!.height).toBeLessThan(nextBanner!.y);
-  const lastDot = page.getByRole("button", { name: "Tới Chương 10" });
-  await lastDot.click();
-  await expect(lastDot).toHaveAttribute("aria-current", "location");
+  const picker = page.getByRole("combobox", { name: "Tới chương" });
+  await picker.selectOption("10");
+  await page.getByRole("button", { name: "Đi", exact: true }).click();
+  await expect(picker).toHaveValue("");
+  const lastChapter = page.getByRole("region", { name: "Chương 10", exact: true });
+  await expect(lastChapter).toBeFocused();
+  await expect(lastChapter.getByTestId("chapter-banner")).toBeInViewport();
   const inners = page.locator(".learn-chapter-inner");
   expect(await inners.evaluateAll((chapters) => chapters.map((chapter) => {
     const style = getComputedStyle(chapter);

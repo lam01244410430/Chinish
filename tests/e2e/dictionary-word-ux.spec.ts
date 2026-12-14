@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
 
 const fateId = "b5e0b7b682ffb8da";
-const fatePath = `/dictionary/${fateId}`;
+const fatePath = `/dictionary/${encodeURIComponent("命运")}`;
 const qinqieId = "64a74d3b06bb6bd3";
 const ruanId = "1e0381460675e2c0";
 const instrumentId = "29758e1d2005d90f";
@@ -18,7 +18,12 @@ for (const width of [1920, 1440, 390]) {
     await expect(page.locator("input[name=q]")).toHaveValue("命运");
     await expect(page.getByRole("link", { name: "Quay lại", exact: true })).toHaveAttribute("href", "/dictionary");
     const categories = page.getByTestId("word-type-navigation-scroll");
-    await expect(categories.getByRole("link", { name: "Từ vựng" })).toHaveAttribute("aria-current", "true");
+    if (width === 390) {
+      await expect(categories).toBeHidden();
+    } else {
+      await expect(categories).toBeVisible();
+      await expect(categories.getByRole("link", { name: "Từ vựng" })).toHaveAttribute("aria-current", "true");
+    }
     await expect(page.getByTestId("traditional-word")).toHaveText("命運");
     const meaning = page.locator("#pos-noun").filter({ hasText: "số phận; định mệnh" });
     await expect(meaning).toBeVisible();
@@ -60,7 +65,8 @@ for (const width of [1920, 1440, 390]) {
     });
     const canvas = width === 390 ? layout.clientWidth - 32 : layout.clientWidth * 0.9;
     expect(layout.scrollWidth).toBe(layout.clientWidth);
-    for (const box of [layout.canvas, layout.grid, layout.tabs]) {
+    const measuredBoxes = width === 390 ? [layout.canvas, layout.grid] : [layout.canvas, layout.grid, layout.tabs];
+    for (const box of measuredBoxes) {
       expect(Math.abs(box.width - canvas)).toBeLessThanOrEqual(2);
       expect(Math.abs(box.x - (layout.clientWidth - canvas) / 2)).toBeLessThanOrEqual(2);
     }
@@ -81,7 +87,7 @@ for (const width of [1920, 1440, 390]) {
       }
       await expect(page.locator('.word-detail-nav-sidebar a[href="#pos-noun"]')).toHaveAttribute("aria-current", "true");
     }
-    await expect(page.locator("#classifiers a")).toHaveAttribute("href", "/dictionary/5ec98750aec66186");
+    await expect(page.locator("#classifiers a")).toHaveAttribute("href", `/dictionary/${encodeURIComponent("个")}?p=ge4&t=${encodeURIComponent("個")}`);
     await expect(page.getByTestId("hanzi-tree-radicals")).toContainText("KHẨU 口, SƯỚC 辶");
     const characters = page.locator("#characters");
     const selected = characters.getByTestId("selected-character");
@@ -96,7 +102,8 @@ for (const width of [1920, 1440, 390]) {
     expect(await reading.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
     // Meaning content is never gated behind a toggle or lock.
     await expect(meaning.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
-    await expect(meaning.getByText("Nội dung chung của từ")).toBeVisible();
+    await expect(page.getByText("Nội dung chung của từ")).toHaveCount(0);
+    await expect(page.getByText("Từ cận nghĩa")).toHaveCount(0);
     await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Danh mục từ", { exact: true })).toHaveCount(0);
     await expect(page.locator(".word-detail-nav")).toHaveCount(1);
@@ -140,7 +147,7 @@ test("VI 亲切 shows one gloss group with all three sourced word examples visib
   await page.goto(`/dictionary/${qinqieId}#examples`);
   await expect(page.locator("#vocabulary")).toContainText("HSK 3");
   const card = page.locator("#pos-adjective");
-  const group = card.getByRole("group", { name: "Ví dụ · Nội dung chung của từ" });
+  const group = card.getByRole("group", { name: "Ví dụ" });
   const examples = page.locator("[data-example-id]");
   const ids = ["432901", "810108", "832082"].map((id) => `${id}-${qinqieId}`);
   await expect(card.locator("ol > li")).toHaveCount(1);
@@ -251,7 +258,7 @@ test("headword icon actions have localized names and fixed geometry", async ({ p
     }
     const save = buttons.last();
     await save.click();
-    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === `/dictionary/${qinqieId}`);
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === `/dictionary/${encodeURIComponent("亲切")}`);
   }
 });
 

@@ -723,8 +723,6 @@
   },
   "word": {
     "vocabulary": "Từ vựng",
-    "viewAllType": "Xem tất cả {type}",
-    "browseCharacter": "Tìm từ có chữ {character}",
     "strokes": "Cách viết",
     "animate": "Xem nét",
     "practice": "Luyện viết",
@@ -779,12 +777,20 @@
     "motionOff": "Tắt",
     "motionError": "Chưa lưu được cài đặt. Hãy thử lại.",
     "scrollHint": "Cuộn xuống để đi tiếp",
+    "jumpToChapter": "Tới chương",
     "chapterProgress": "Tiến độ chương",
-    "jumpToChapter": "Tới Chương {n}",
+    "jumpToChapterNumber": "Tới Chương {n}",
     "chapterDot": "C{n}",
+    "mapOrientationLabel": "Kiểu bản đồ",
+    "orientationVertical": "Dọc",
+    "orientationHorizontal": "Ngang",
+    "chooseChapter": "Chọn chương",
+    "goToChapter": "Đi",
+    "nextLesson": "Bài tiếp theo",
+    "hskLevels": "Các cấp độ HSK",
+    "hskLevel": "HSK {level}",
     "legendDone": "Đã xong",
     "legendCurrent": "Đang học",
-    "legendNote": "Cuộn xuống để đi theo con đường",
     "panda": "Linh vật gấu trúc Chinish",
     "boss": {
       "chapter": "Ải cuối chương",
@@ -1071,6 +1077,7 @@
   },
   "exam": {
     "title": "Thi thử HSK",
+    "standard": "Chuẩn HSK",
     "intro": "Đề luyện tập tự sinh từ danh sách từ vựng, theo đúng số câu và thời gian từng phần của đề HSK. Đây chưa phải đề chính thức: câu hỏi chỉ kiểm tra từ vựng, không có tranh, hội thoại hay đoạn văn. Đề HSK 2.0 dùng danh sách từ HSK 3.0 cùng cấp. Đồng hồ chạy ngay khi bấm Bắt đầu.",
     "start": "Bắt đầu",
     "startFailed": "Lỗi, thử lại",
@@ -1352,7 +1359,6 @@
     "strokeCount": "Số nét",
     "playStrokes": "Xem nét",
     "practiceStrokes": "Luyện viết",
-    "wordLevelContent": "Nội dung chung của từ",
     "reportError": "Báo lỗi"
   }
 }

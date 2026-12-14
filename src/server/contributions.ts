@@ -335,7 +335,7 @@ export async function listModerationQueue(status: QueueStatus, cursor?: string, 
       pinyin: true, translationVi: true, translationEn: true, sourceNote: true, createdAt: true, reviewedAt: true,
       author: { select: { name: true, email: true } },
       reviewer: { select: { name: true, email: true } },
-      word: { select: { id: true, simplified: true, pinyinMarks: true } },
+      word: { select: { id: true, simplified: true, traditional: true, pinyinNumbered: true, pinyinMarks: true } },
     },
   });
   const page = rows.slice(0, MODERATION_PAGE_SIZE);
@@ -377,7 +377,7 @@ export type ModerationDecision = "APPROVED" | "REJECTED" | "HIDDEN";
  * so two reviewers racing on the same item cannot both win. The second
  * one gets a conflict error.
  */
-export async function moderateContribution(reviewerId: string, id: string, decision: ModerationDecision): Promise<{ id: string; status: ContributionStatus; wordId: string }> {
+export async function moderateContribution(reviewerId: string, id: string, decision: ModerationDecision): Promise<{ id: string; status: ContributionStatus; wordId: string; simplified: string }> {
   if (decision !== "APPROVED" && decision !== "REJECTED" && decision !== "HIDDEN") throw badRequest("Invalid moderation decision");
   const [result] = await moderateContributions(reviewerId, [id], decision === "HIDDEN" ? "APPROVED" : "PENDING", decision);
   return result!;
@@ -393,7 +393,7 @@ export async function moderateContributions(reviewerId: string, ids: string[], f
     return await db.$transaction(async (tx) => {
       const rows = await tx.wordContribution.findMany({
         where: { id: { in: ids } },
-        select: { id: true, parentId: true, wordId: true, reviewedAt: true, reviewerId: true },
+        select: { id: true, parentId: true, wordId: true, reviewedAt: true, reviewerId: true, word: { select: { simplified: true } } },
         orderBy: { id: "asc" },
       });
       if (rows.length !== ids.length) throw notFound("Contribution");
@@ -428,7 +428,7 @@ export async function moderateContributions(reviewerId: string, ids: string[], f
           createdAt: reviewedAt,
         }, tx);
       }
-      return rows.map(({ id, wordId }) => ({ id, wordId, status: decision }));
+      return rows.map(({ id, wordId, word }) => ({ id, wordId, simplified: word.simplified, status: decision }));
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") throw conflict("This contribution changed concurrently");

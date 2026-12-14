@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { wordHref } from "@/lib/word-url";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
@@ -94,7 +95,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
             {resume?.state === "resume" && <span className={styles.utilityDesc} data-testid="home-learn-progress">
               {t("continueLearningProgress", { answered: resume.answered, total: resume.total, percent: resume.percent })}
             </span>}
-            {learnAction && <span className={styles.utilityDesc}>{learnAction}</span>}
+            {learnAction && <span className={`${styles.utilityDesc} ${resume?.state === "guest" ? styles.signInAction : ""}`}>{learnAction}</span>}
           </Link>
           <div className={styles.utilityStack} data-testid="home-utility-stack">
             <Link href="/review" className={styles.utilityCard}>
@@ -128,7 +129,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
             {history.map((item) => (
               <li key={item.wordId} className={styles.historyRow}>
                 <div className={styles.historyText}>
-                  <Link href={`/dictionary/${item.wordId}`} className={styles.historyWord}>
+                  <Link href={wordHref(item.hanzi)} className={styles.historyWord}>
                     {item.hanzi}
                     {item.pinyin ? ` [${item.pinyin}]` : ""}
                   </Link>
@@ -143,6 +144,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
                   <SpeakButton text={item.hanzi} compact variant="pill" />
                   <SaveButton
                     wordId={item.wordId}
+                    wordHref={wordHref(item.hanzi)}
                     initialSaved={savedIds?.has(item.wordId) ?? false}
                     signedIn={signedIn}
                     compact

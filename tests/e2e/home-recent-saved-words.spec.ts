@@ -60,7 +60,7 @@ test("saved words on home show guest, empty, legacy and private ordered states",
     await expect(links).toHaveCount(4);
     for (const [index, word] of words.slice(1).reverse().entries()) {
       await expect(links.nth(index)).toHaveAttribute("data-word-id", word.id);
-      await expect(links.nth(index)).toHaveAttribute("href", `/dictionary/${word.id}`);
+      await expect(links.nth(index)).toHaveAttribute("href", `/dictionary/${encodeURIComponent(word.simplified)}?p=${encodeURIComponent(word.pinyinNumbered).replaceAll("%20", "+")}&t=${encodeURIComponent(word.traditional)}`);
     }
     await expect(section.getByTestId("home-recent-saved-action")).toHaveAttribute("href", "/review");
     const other = await browser.newPage();

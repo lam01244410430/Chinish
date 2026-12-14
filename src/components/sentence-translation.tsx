@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { wordHref } from "@/lib/word-url";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
@@ -80,7 +81,7 @@ export function SentenceTranslation({ view, google, targetLang, browseHref }: {
             {view.tokens.filter((token) => token.word).map((token, i) => {
               const gloss = dictionaryGloss(targetLang ?? "", token.word!.meaningEn, token.word!.meaningVi);
               return <li key={`${token.word!.id}-${i}`} className="py-3 first:pt-0 last:pb-0">
-                <Link href={`/dictionary/${token.word!.id}`} prefetch={false} className="grid grid-cols-[minmax(4rem,max-content)_minmax(0,1fr)_auto] items-center gap-4 hover:bg-paper">
+                <Link href={wordHref(token.word!.simplified, token.word!.pinyinNumbered, token.word!.traditional)} prefetch={false} className="grid grid-cols-[minmax(4rem,max-content)_minmax(0,1fr)_auto] items-center gap-4 hover:bg-paper">
                   <span className="hanzi min-w-0 text-2xl font-medium text-ink [overflow-wrap:anywhere]">{token.text}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-brand"><TonePinyin text={token.word!.pinyin} /></span>

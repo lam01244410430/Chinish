@@ -204,7 +204,7 @@ export function recordDictionaryLookup(word: DictionaryLookup, source: "selectio
     pendingSelection = undefined;
     if (fromNative || fromSelection) return;
   } else if (source === "selection") {
-    pendingSelection = location.pathname === `/dictionary/${word.id}` ? undefined : { id: word.id, at: now };
+    pendingSelection = decodeURIComponent(location.pathname) === `/dictionary/${word.simplified}` ? undefined : { id: word.id, at: now };
   } else {
     try {
       sessionStorage.setItem(NATIVE_SELECTION_KEY, `${word.id}:${now}`);

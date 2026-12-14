@@ -15,7 +15,7 @@ export default async function ProfilePage() {
       <div className="card space-y-4 p-5">
         <div>
           <p className="text-xs font-bold text-muted uppercase">{t("auth.email")}</p>
-          <p>{user.email}</p>
+          <p className="wrap-anywhere">{user.email}</p>
         </div>
         {user.name && <p className="font-semibold">{user.name}</p>}
         <div>

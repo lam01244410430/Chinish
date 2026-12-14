@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { wordHref } from "@/lib/word-url";
 import { useTranslations } from "next-intl";
 import { isHanLookupLabel, useDictionaryHistory } from "@/lib/dictionary-history";
 import styles from "@/app/dictionary-home.module.css";
@@ -24,7 +25,7 @@ export function HomeRecents() {
       <ul className={styles.recentChips}>
           {recents.map((item) => (
             <li key={item.wordId} className={styles.recentChip}>
-              <Link href={`/dictionary/${item.wordId}`} className={styles.recentLookup}>
+              <Link href={wordHref(item.hanzi)} className={styles.recentLookup}>
                 <ChinishIcon name="search" size={16} aria-hidden />
                 <span className="hanzi">{item.hanzi}</span>
               </Link>

@@ -61,7 +61,7 @@ test("speech keeps drafts through denial, uses Mandarin, and inserts final trans
   expect(await page.evaluate((key) => localStorage.getItem(key), historyKey)).toBeNull();
   await expect(page.getByRole("listbox", { name: "Gợi ý" }).getByRole("option")).toContainText("学习");
   await page.getByRole("listbox", { name: "Gợi ý" }).getByRole("option").click();
-  await expect(page).toHaveURL("/dictionary/3f81c8bb2ca3acd4");
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("学习")}`);
   await page.reload();
   const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), historyKey);
   expect(stored).toEqual([expect.objectContaining({ wordId: "3f81c8bb2ca3acd4", hanzi: "学习", pinyin: "xué xí" })]);
@@ -101,7 +101,7 @@ test("handwriting loads on demand and selection stays editable until submitted",
   await page.getByRole("button", { name: "Trở về nhập chữ" }).click();
   await expect(canvas).toHaveCount(0);
   await page.getByRole("button", { name: "Tra từ", exact: true }).click();
-  await expect(page).toHaveURL(/\/dictionary\/[0-9a-f]{16}$/);
+  await expect(page).toHaveURL(`/dictionary/${encodeURIComponent("一")}`);
 });
 
 test("handwriting two-stroke character ranks first among candidates", async ({ page }) => {

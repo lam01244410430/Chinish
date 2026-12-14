@@ -1,28 +1,36 @@
-import { Check, Lock, Star } from "lucide-react";
+import { Check, Play, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties } from "react";
 import { getLearnScenario, LEARN_SCENARIO_ACTS } from "@/lib/learn-scenarios";
+import { getLearnWorld } from "@/lib/learn-worlds";
 import type { getPath } from "@/server/path";
 
 type Level = Awaited<ReturnType<typeof getPath>>["levels"][number];
 
-const desktopOffsets = [0, 78, -8, -78, 6];
+const desktopOffsets = [0, 230, 28, -230, -14];
+const tabletOffsets = [0, 150, -8, -150, 4];
 const mobileOffsets = [0, 52, -6, -52, 4];
+const horizontalLanes = [50, 63, 39, 61, 41];
+const desktopRowHeight = 112;
+const mobileRowHeight = 88;
 
 const villages = ["house-blue", "field", "well", "gate", "barn"];
 const city = ["sign", "crates", "house-red", "gate", "house-blue"];
 const dungeon = ["skull", "torch", "cave", "portcullis", "monster"];
 
 function terrainFor(level: number, chapter: number) {
+  if (level === 1) {
+    const strip = chapter < 5 ? "sparse" : chapter < 9 ? "growing" : "golden";
+    const tint = chapter >= 8 ? "golden" : chapter >= 4 ? "warm" : "";
+    return { strip: `hsk1-${strip}`, tint };
+  }
+  if (level === 2) return { strip: "hsk1-golden", tint: "golden" };
+  if (level === 4) return { strip: "hsk5", tint: "violet" };
   if (level === 5) return { strip: "hsk5", tint: "dusk" };
   if (level === 7) return { strip: "hsk79", tint: "hell" };
-  if (level !== 1) return null;
-
-  const strip = chapter < 5 ? "sparse" : chapter < 9 ? "growing" : "golden";
-  const tint = chapter >= 8 ? "golden" : chapter >= 4 ? "warm" : "";
-  return { strip: `hsk1-${strip}`, tint };
+  return null;
 }
 
 function guideFor(level: number, chapter: number) {
@@ -36,8 +44,13 @@ function guideFor(level: number, chapter: number) {
   return null;
 }
 
-function roadPath(offsets: number[], rowHeight: number, count: number) {
-  const points = offsets.slice(0, count).map((x, i) => ({ x, y: (i + 0.5) * rowHeight }));
+type RoadPoint = { x: number; y: number };
+
+function smoothPath(points: RoadPoint[]) {
+  if (points.length === 1) {
+    const point = points[0]!;
+    return `M ${point.x} ${point.y} l 0.1 0`;
+  }
   return points.map((point, i) => {
     if (i === 0) return `M ${point.x} ${point.y}`;
     const start = points[i - 1]!;
@@ -50,6 +63,20 @@ function roadPath(offsets: number[], rowHeight: number, count: number) {
   }).join(" ");
 }
 
+function roadPath(offsets: number[], rowHeight: number, count: number) {
+  return smoothPath(Array.from({ length: count }, (_, i) => ({
+    x: offsets[i % offsets.length]!,
+    y: (i + 0.5) * rowHeight,
+  })));
+}
+
+function horizontalRoadPath(count: number) {
+  return smoothPath(Array.from({ length: count }, (_, i) => ({
+    x: ((i + 0.5) / count) * 100,
+    y: horizontalLanes[i % horizontalLanes.length]!,
+  })));
+}
+
 export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
   level: Level;
   firstUnlockedId?: string;
@@ -57,12 +84,15 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
 }) {
   const t = await getTranslations("learn");
   const chapters = level.units;
+  const allLessons = chapters.flatMap((chapter) => chapter.lessons);
+  const currentIndex = allLessons.findIndex((lesson) => lesson.id === firstUnlockedId);
+  const nextLessonId = currentIndex === -1 ? undefined : allLessons[currentIndex + 1]?.id;
   const currentChapter = chapters.find((chapter) => chapter.lessons.some((lesson) => lesson.id === firstUnlockedId));
   const world = level.level === 1 ? "village" : level.level === 5 ? "city" : level.level === 7 ? "dungeon" : null;
   const footer = await getTranslations("dictionaryHome");
   const scenario = getLearnScenario(level.level);
   const scenarioKey = `scenarios.levels.${level.level}`;
-  const allLessons = chapters.flatMap((chapter) => chapter.lessons);
+  const visualWorld = getLearnWorld(level.level);
   const doneCount = allLessons.filter((lesson) => lesson.status === "completed").length;
   const next = chapters.flatMap((chapter) => chapter.lessons.map((lesson) => ({ chapter, lesson })))
     .find(({ lesson }) => lesson.id === firstUnlockedId);
@@ -120,20 +150,19 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
           : world === "dungeon" && index === 1 ? dungeon : null;
         const guide = isCurrent ? guideFor(level.level, index) : null;
         const title = t("unit", { n: index });
+        const lessonCount = chapter.lessons.length;
 
         return (
-          <section key={chapter.id} className="learn-chapter" data-chapter={index} aria-label={title}>
-            {terrain && <span className="learn-side-cloud" aria-hidden />}
+          <section key={chapter.id} className="learn-chapter" data-chapter={index} aria-label={title} tabIndex={-1}>
             <div className="learn-chapter-inner">
               <div className="learn-chapter-banner" data-testid="chapter-banner" data-current={isCurrent || undefined}>
-                <div>
-                  <p>{`HSK ${level.label.replace("-", "–")}`}</p>
-                  <h2>{title}</h2>
-                </div>
+                <h2>{title}</h2>
                 <span>{t("done", { done, total: chapter.lessons.length })}</span>
               </div>
-              <div className="learn-chapter-path" data-paper={!terrain || undefined} data-tone={scenario.tone} style={{
-                "--lesson-count": chapter.lessons.length,
+              <div className="learn-chapter-path" data-paper={!terrain || undefined} data-tone={scenario.tone} data-world-particle={visualWorld.particle} style={{
+                "--lesson-count": lessonCount,
+                "--desktop-row-height": `${desktopRowHeight}px`,
+                "--mobile-row-height": `${mobileRowHeight}px`,
               } as CSSProperties}>
                 {terrain && (
                   <div aria-hidden className="learn-terrain" data-testid="chapter-terrain" data-tint={terrain.tint}
@@ -141,16 +170,21 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                   />
                 )}
                 <div aria-hidden className="learn-connector">
-                  <svg width="100%" height="100%">
+                  <svg className="learn-road-vertical-svg" width="100%" height="100%">
                     <g>
-                      <path className="learn-road-desktop" d={roadPath(desktopOffsets, 124, chapter.lessons.length)} />
-                      <path className="learn-road-mobile" d={roadPath(mobileOffsets, 96, chapter.lessons.length)} />
+                      <path className="learn-road-desktop" d={roadPath(desktopOffsets, desktopRowHeight, lessonCount)} />
+                      <path className="learn-road-tablet" d={roadPath(tabletOffsets, desktopRowHeight, lessonCount)} />
+                      <path className="learn-road-mobile" d={roadPath(mobileOffsets, mobileRowHeight, lessonCount)} />
                     </g>
+                  </svg>
+                  <svg className="learn-road-horizontal-svg" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+                    <path className="learn-road-horizontal" vectorEffect="non-scaling-stroke" d={horizontalRoadPath(lessonCount)} />
                   </svg>
                 </div>
                 <ol>
                   {chapter.lessons.map((lesson, row) => {
                     const current = lesson.id === firstUnlockedId;
+                    const next = lesson.id === nextLessonId;
                     const locked = lesson.status === "locked";
                     const completed = lesson.status === "completed";
                     const label = t("lesson", { n: lesson.index });
@@ -161,24 +195,24 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                       : null;
                     const place = !locked && marker && world ? t(`places.${world}_${row + 1}`) : null;
                     const stars = starsFor(lesson.bestScore);
-                    const Badge = completed ? Check : locked ? Lock : Star;
-                    const body = (
-                      <>
-                        {!locked && marker ? <Image unoptimized src={`/learn/markers/marker-${marker}.png`} alt="" width={44} height={44} />
-                          : <Badge size={24} aria-hidden />}
-                        <span className="learn-node-number" aria-hidden>{lesson.index}</span>
-                        <span className="learn-node-badge" aria-hidden>
-                          <Badge size={15} strokeWidth={locked ? 2.6 : 3} fill={lesson.status === "unlocked" ? "currentColor" : "none"} />
-                        </span>
-                      </>
-                    );
-                    const direction = desktopOffsets[row]! > 0 ? -1 : 1;
+                    const body = !locked && marker
+                      ? <Image unoptimized src={`/learn/markers/marker-${marker}.png`} alt="" width={44} height={44} />
+                      : current ? <Play size={20} aria-hidden />
+                      : completed ? <Check size={20} aria-hidden />
+                      : <span aria-hidden>{lesson.index}</span>;
+                    const direction = desktopOffsets[row % desktopOffsets.length]! > 0 ? -1 : 1;
+                    const horizontalX = ((row + 0.5) / lessonCount) * 100;
+                    const horizontalY = horizontalLanes[row % horizontalLanes.length]!;
                     return (
                       <li key={lesson.id} className="learn-node" data-testid="lesson-node" data-status={lesson.status}
-                        data-boss={isBoss || undefined} style={{
+                        data-focus={current ? "current" : next ? "next" : undefined} data-boss={isBoss || undefined}
+                        data-lane={horizontalY > 52 ? "low" : "high"} style={{
                           "--row": row + 0.5,
-                          "--offset-desktop": `${desktopOffsets[row]}px`,
-                          "--offset-mobile": `${mobileOffsets[row]}px`,
+                          "--offset-desktop": `${desktopOffsets[row % desktopOffsets.length]}px`,
+                          "--offset-tablet": `${tabletOffsets[row % tabletOffsets.length]}px`,
+                          "--offset-mobile": `${mobileOffsets[row % mobileOffsets.length]}px`,
+                          "--horizontal-x": `${horizontalX}%`,
+                          "--horizontal-y": `${horizontalY}%`,
                         } as CSSProperties}>
                         {locked ? (
                           <span className="learn-node-circle" role="img" aria-label={`${label}, ${t("locked")}`}>{body}</span>
@@ -186,8 +220,9 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                           <Link href={`/learn/lesson/${lesson.id}`} className="learn-node-circle"
                             aria-label={label} aria-current={current ? "step" : undefined} prefetch={false}>{body}</Link>
                         )}
-                        <span className="learn-node-label">{label}{place && <span className="learn-node-place"> · {place}</span>}</span>
-                        <span className="learn-node-status">
+                        <span className={locked ? "sr-only" : "learn-node-label"}>{label}{place && <span className="learn-node-place"> · {place}</span>}</span>
+                        {next && <span className="learn-node-label">{t("nextLesson")}</span>}
+                        <span className="sr-only">
                           {locked ? t("locked") : completed ? t("replay") : lesson.bestScore == null ? t("start") : t("resume")}
                         </span>
                         {completed && stars > 0 && (
@@ -204,9 +239,7 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                             <Image unoptimized src={`/learn/panda/${guide.pose}.svg`} alt={t("panda")}
                               className="learn-panda" data-testid="learn-panda" width={72} height={72}
                               style={{ "--panda-x": `${direction * 118}px` } as CSSProperties} />
-                            <span className="learn-panda-bubble" style={{ "--bubble-x": `${direction * 174}px` } as CSSProperties}>
-                              {t(`guide.${guide.bubble}`)}
-                            </span>
+                            <span className="sr-only">{t(`guide.${guide.bubble}`)}</span>
                           </>
                         )}
                       </li>
@@ -223,7 +256,6 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
           <span data-status="completed">{t("legendDone")}</span>
           <span data-status="unlocked">{t("legendCurrent")}</span>
           <span data-status="locked">{t("locked")}</span>
-          <span className="learn-legend-note">{t("legendNote")}</span>
         </div>
       )}
       <footer className="learn-footer">{footer("footerAttribution")}</footer>

@@ -79,7 +79,7 @@ test("dictionary filters and import history are real, accessible, and available 
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (name === "editor") {
         const preview = page.getByRole("link", { name: "Preview public page" });
-        await expect(preview).toHaveAttribute("href", `/dictionary/${editor.split("/").at(-1)}`);
+        await expect(preview).toHaveAttribute("href", "/dictionary/%E5%AD%A6%E4%B9%A0?p=xue2+xi2&t=%E5%AD%B8%E7%BF%92");
       }
       if (name === "imports") {
         await expect(page.getByTestId("import-total-hanViet")).toContainText(/[1-9]/);

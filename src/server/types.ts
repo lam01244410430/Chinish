@@ -5,6 +5,7 @@ export type WordSummary = {
   simplified: string;
   traditional: string;
   pinyin: string;
+  pinyinNumbered?: string;
   hanViet: string | null;
   meaningEn: string | null;
   meaningVi: string | null;

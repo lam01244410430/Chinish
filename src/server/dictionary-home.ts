@@ -50,6 +50,8 @@ export type HomeCommunityPost = {
   id: string;
   wordId: string;
   wordSimplified: string;
+  wordTraditional: string;
+  wordPinyinNumbered: string;
   body: string;
   createdAt: string;
   likeCount: number;
@@ -74,7 +76,7 @@ export async function getHomeCommunity(viewerId: string | null): Promise<HomeCom
       take: 3,
       include: {
         author: { select: { id: true, name: true, email: true, image: true } },
-        word: { select: { simplified: true } },
+        word: { select: { simplified: true, traditional: true, pinyinNumbered: true } },
       },
     });
     if (rows.length === 0) return { state: "ok", posts: [] };
@@ -106,6 +108,8 @@ export async function getHomeCommunity(viewerId: string | null): Promise<HomeCom
         id: row.id,
         wordId: row.wordId,
         wordSimplified: row.word.simplified,
+        wordTraditional: row.word.traditional,
+        wordPinyinNumbered: row.word.pinyinNumbered,
         body: row.body,
         createdAt: row.createdAt.toISOString(),
         likeCount: likeCounts.get(row.id) ?? 0,

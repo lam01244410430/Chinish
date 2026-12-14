@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { wordHref } from "@/lib/word-url";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
@@ -145,7 +146,7 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
     closeSuggestions();
     stopCapture.current?.();
     recordDictionaryLookup(word, "selection");
-    router.push(`/dictionary/${word.id}`);
+    router.push(wordHref(word.simplified, "pinyinNumbered" in word ? word.pinyinNumbered : undefined, "traditional" in word ? word.traditional : undefined));
   }
 
   const searchIcon = variant

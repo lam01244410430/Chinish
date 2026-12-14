@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { moderateContributionsAction } from "@/app/(management)/admin/community/actions";
 import { queueDecisions, type QueueStatus } from "@/lib/admin-community";
 import type { listModerationQueue } from "@/server/contributions";
+import { wordHref } from "@/lib/word-url";
 import { TonePinyin } from "@/components/tone-pinyin";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
@@ -78,7 +79,7 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
                 checked={selected.includes(item.id)} disabled={pending}
                 onCheckedChange={(checked) => setSelected((current) => checked === true ? [...current, item.id] : current.filter((id) => id !== item.id))} />
               <Badge variant="secondary">{t(`moderation.kinds.${item.kind}`)}</Badge>
-              <Link href={`/dictionary/${item.word.id}`} className="hanzi text-xl font-medium text-primary underline underline-offset-4">{item.word.simplified}</Link>
+              <Link href={wordHref(item.word.simplified, item.word.pinyinNumbered, item.word.traditional)} className="hanzi text-xl font-medium text-primary underline underline-offset-4">{item.word.simplified}</Link>
               <span className="text-sm text-muted-foreground"><TonePinyin text={item.word.pinyinMarks} /></span>
               <span className="text-xs text-muted-foreground sm:ml-auto">{date(item.createdAt)}</span>
             </div>

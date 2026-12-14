@@ -723,8 +723,6 @@
   },
   "word": {
     "vocabulary": "Vocabulary",
-    "viewAllType": "View all {type}",
-    "browseCharacter": "Find words containing {character}",
     "strokes": "How to write",
     "animate": "Animate",
     "practice": "Practice",
@@ -779,12 +777,20 @@
     "motionOff": "Off",
     "motionError": "Couldn't save the setting. Try again.",
     "scrollHint": "Scroll to continue",
+    "jumpToChapter": "Jump to unit",
     "chapterProgress": "Chapter progress",
-    "jumpToChapter": "Go to Chapter {n}",
+    "jumpToChapterNumber": "Go to Chapter {n}",
     "chapterDot": "C{n}",
+    "mapOrientationLabel": "Map layout",
+    "orientationVertical": "Vertical",
+    "orientationHorizontal": "Horizontal",
+    "chooseChapter": "Choose a unit",
+    "goToChapter": "Go",
+    "nextLesson": "Next lesson",
+    "hskLevels": "HSK levels",
+    "hskLevel": "HSK {level}",
     "legendDone": "Done",
     "legendCurrent": "In progress",
-    "legendNote": "Scroll down to follow the path",
     "panda": "Chinish panda mascot",
     "boss": {
       "chapter": "Chapter finale",
@@ -1071,6 +1077,7 @@
   },
   "exam": {
     "title": "HSK mock exam",
+    "standard": "HSK standard",
     "intro": "Practice papers generated from the word list, with the question count and time of each section of the HSK paper. These are not official papers: questions test vocabulary only, with no pictures, dialogues or passages. HSK 2.0 papers use the HSK 3.0 word list of the same level. The clock starts when you press Start.",
     "start": "Start",
     "startFailed": "Failed, retry",
@@ -1352,7 +1359,6 @@
     "strokeCount": "Stroke count",
     "playStrokes": "View strokes",
     "practiceStrokes": "Practice writing",
-    "wordLevelContent": "About this word",
     "reportError": "Report an error"
   }
 }
