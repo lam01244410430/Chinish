@@ -108,6 +108,23 @@ describe("exercises", () => {
     expect(hard(0)).toBe(2);
     expect(hard(1)).toBeGreaterThan(hard(0));
   });
+  it("does not offer translations differing only by punctuation", () => {
+    const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+    const colliding = lesson.map((w, i) => ({ ...w, examples: [{
+      ...w.examples![0]!,
+      translationVi: i === 0 ? "Câu trùng." : i === 1 ? "Câu trùng!" : `câu riêng ${i}`,
+    }] }));
+    let translated = 0;
+    for (let seed = 0; seed < 12; seed++) {
+      for (const exercise of generateExercises(colliding, pool, seededRng(seed)).exercises) {
+        if (exercise.type !== "translate_vi" && exercise.type !== "translate_zh") continue;
+        translated++;
+        const translations = exercise.options.map((option) => normalize(option.label.vi ?? option.label.zh ?? ""));
+        expect(new Set(translations).size).toBe(translations.length);
+      }
+    }
+    expect(translated).toBeGreaterThan(0);
+  });
   it("is deterministic for a seed", () => {
     expect(generateExercises(lesson, pool, seededRng(3))).toEqual(generateExercises(lesson, pool, seededRng(3)));
   });

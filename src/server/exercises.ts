@@ -120,11 +120,15 @@ function pickExample(w: LessonWordData, rng: Rng, difficulty: number): LessonExa
   return examples[Math.min(hardest, base + jitter)]!;
 }
 
+function normalizedTranslation(value: string | null) {
+  return value?.normalize("NFKC").toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "") ?? null;
+}
+
 function sentenceDistractors(target: LessonWordData, correct: LessonExampleData, bank: SentenceEntry[], rng: Rng, count: number) {
-  const correctKeys = new Set([correct.translationVi, correct.translationEn].filter(Boolean));
+  const correctKeys = new Set([correct.translationVi, correct.translationEn].map(normalizedTranslation).filter(Boolean));
   const candidates = shuffle(bank.filter((entry) => entry.wordId !== target.id && entry.textZh !== correct.textZh
-    && !correctKeys.has(entry.translationVi) && !correctKeys.has(entry.translationEn)), rng);
-  return distinctBy(candidates, (entry) => entry.translationVi ?? entry.translationEn ?? entry.textZh).slice(0, count);
+    && !correctKeys.has(normalizedTranslation(entry.translationVi)) && !correctKeys.has(normalizedTranslation(entry.translationEn))), rng);
+  return distinctBy(candidates, (entry) => normalizedTranslation(entry.translationVi) ?? normalizedTranslation(entry.translationEn) ?? entry.textZh).slice(0, count);
 }
 
 function translationExercise(type: "translate_vi" | "translate_zh", w: LessonWordData, bank: SentenceEntry[], rng: Rng, difficulty: number): BuiltExercise | null {
