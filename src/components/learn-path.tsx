@@ -166,19 +166,29 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
               } as CSSProperties}>
                 {terrain && (
                   <div aria-hidden className="learn-terrain" data-testid="chapter-terrain" data-tint={terrain.tint}
-                    style={{ backgroundImage: `url("/learn/strips/strip-v5-1-${terrain.strip}.png")` }}
+                    style={{ backgroundImage: `url("/learn/strips/strip-v5-1-${terrain.strip}-open.png")` }}
                   />
                 )}
                 <div aria-hidden className="learn-connector">
                   <svg className="learn-road-vertical-svg" width="100%" height="100%">
                     <g>
-                      <path className="learn-road-desktop" d={roadPath(desktopOffsets, desktopRowHeight, lessonCount)} />
-                      <path className="learn-road-tablet" d={roadPath(tabletOffsets, desktopRowHeight, lessonCount)} />
-                      <path className="learn-road-mobile" d={roadPath(mobileOffsets, mobileRowHeight, lessonCount)} />
+                      <g className="learn-road-desktop">
+                        <path className="learn-road-base" d={roadPath(desktopOffsets, desktopRowHeight, lessonCount)} />
+                        <path className="learn-road-line" d={roadPath(desktopOffsets, desktopRowHeight, lessonCount)} />
+                      </g>
+                      <g className="learn-road-tablet">
+                        <path className="learn-road-base" d={roadPath(tabletOffsets, desktopRowHeight, lessonCount)} />
+                        <path className="learn-road-line" d={roadPath(tabletOffsets, desktopRowHeight, lessonCount)} />
+                      </g>
+                      <g className="learn-road-mobile">
+                        <path className="learn-road-base" d={roadPath(mobileOffsets, mobileRowHeight, lessonCount)} />
+                        <path className="learn-road-line" d={roadPath(mobileOffsets, mobileRowHeight, lessonCount)} />
+                      </g>
                     </g>
                   </svg>
                   <svg className="learn-road-horizontal-svg" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
-                    <path className="learn-road-horizontal" vectorEffect="non-scaling-stroke" d={horizontalRoadPath(lessonCount)} />
+                    <path className="learn-road-base" vectorEffect="non-scaling-stroke" d={horizontalRoadPath(lessonCount)} />
+                    <path className="learn-road-line" vectorEffect="non-scaling-stroke" d={horizontalRoadPath(lessonCount)} />
                   </svg>
                 </div>
                 <ol>

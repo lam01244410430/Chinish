@@ -46,9 +46,9 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
 
   await expect(banners).toHaveCount(10);
   await expect(terrains).toHaveCount(10);
-  await expect(terrains.nth(0)).toHaveCSS("background-image", /hsk1-sparse\.png/);
-  await expect(terrains.nth(4)).toHaveCSS("background-image", /hsk1-growing\.png/);
-  await expect(terrains.nth(9)).toHaveCSS("background-image", /hsk1-golden\.png/);
+  await expect(terrains.nth(0)).toHaveCSS("background-image", /hsk1-sparse-open\.png/);
+  await expect(terrains.nth(4)).toHaveCSS("background-image", /hsk1-growing-open\.png/);
+  await expect(terrains.nth(9)).toHaveCSS("background-image", /hsk1-golden-open\.png/);
 
   const meanRGB = (index: number) => terrains.nth(index).evaluate(async (terrain) => {
     const source = getComputedStyle(terrain).backgroundImage.slice(5, -2);

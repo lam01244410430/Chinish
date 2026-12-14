@@ -398,7 +398,7 @@ body:has(main > .learn-map) main.site-main {
   --world-accent: #12a37f;
   --world-haze: rgba(255, 255, 255, .48);
   --world-particle: rgba(255, 255, 255, .72);
-  --world-strip-opacity: .34;
+  --world-strip-opacity: .52;
   position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
   background:
     linear-gradient(180deg, var(--world-sky-top) 0%, var(--world-sky-mid) 42%, var(--world-ground) 72%, var(--world-ground-deep) 100%);
@@ -426,7 +426,7 @@ body:has(main > .learn-map) main.site-main {
 .learn-world-backdrop[data-level="7"] {
   --world-sky-top: #2b1520; --world-sky-mid: #6f2d2f; --world-ground: #552323; --world-ground-deep: #14090d;
   --world-accent: #c6532d; --world-haze: rgba(255, 132, 72, .26); --world-particle: rgba(255, 139, 69, .78);
-  --world-strip-opacity: .42;
+  --world-strip-opacity: .60;
 }
 .learn-world-shapes {
   position: absolute; inset: 0;
@@ -633,12 +633,18 @@ body:has(main > .learn-map) main.site-main {
 }
 .learn-connector { position: absolute; inset: 0; pointer-events: none; }
 .learn-road-vertical-svg, .learn-road-horizontal-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.learn-road-vertical-svg g { transform: translateX(50%); transform-box: view-box; }
-.learn-connector path {
-  fill: none; stroke: rgba(255,255,255,.95); stroke-width: 3; stroke-dasharray: 7 7;
-  stroke-linecap: round; filter: drop-shadow(0 1px 2px #1d243359);
+.learn-road-vertical-svg > g { transform: translateX(50%); transform-box: view-box; }
+.learn-connector path { fill: none; stroke-linecap: round; }
+.learn-road-base {
+  stroke: var(--road-color, #d9a06c); stroke-width: 30px; opacity: .94;
+  filter: drop-shadow(0 2px 0 rgba(105, 68, 38, .28));
 }
-.learn-chapter-path[data-paper] .learn-connector path { stroke: #cbd5e1; filter: none; }
+.learn-road-line {
+  stroke: rgba(255,255,255,.95); stroke-width: 3; stroke-dasharray: 7 7;
+  filter: drop-shadow(0 1px 2px #1d243359);
+}
+.learn-chapter-path[data-paper] .learn-road-base { stroke: #e3d1b7; filter: none; }
+.learn-chapter-path[data-paper] .learn-road-line { stroke: #cbd5e1; filter: none; }
 .learn-road-tablet, .learn-road-mobile, .learn-road-horizontal-svg { display: none; }
 
 .learn-chapter-path > ol { margin: 0; padding: 0; list-style: none; }
@@ -702,7 +708,7 @@ body:has(main > .learn-map) main.site-main {
   height: clamp(320px, 29vw, 390px);
 }
 .learn-map[data-orientation="horizontal"] .learn-terrain {
-  opacity: .42; filter: blur(2px) saturate(.92); transform: scale(1.035);
+  opacity: .68; filter: saturate(1.02);
 }
 .learn-map[data-orientation="horizontal"] .learn-road-vertical-svg { display: none; }
 .learn-map[data-orientation="horizontal"] .learn-road-horizontal-svg { display: block; }

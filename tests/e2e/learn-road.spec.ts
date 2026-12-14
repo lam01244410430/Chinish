@@ -45,6 +45,24 @@ test("HSK 1 supports horizontal and vertical maps and puts the panda at the firs
   await page.reload();
   await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "horizontal");
   await expect.poll(positions).toEqual([-462, -231, 0, 231, 462]);
+  const roadDistances = await firstRoad.evaluate((road) => {
+    const svg = road.querySelector<SVGSVGElement>(".learn-road-horizontal-svg")!;
+    const path = svg.querySelector<SVGPathElement>(".learn-road-base")!;
+    const roadBox = svg.getBoundingClientRect();
+    const total = path.getTotalLength();
+    return Array.from(road.querySelectorAll(".learn-node-circle"), (circle) => {
+      const box = circle.getBoundingClientRect();
+      const x = ((box.left + box.width / 2 - roadBox.left) / roadBox.width) * 100;
+      const y = ((box.top + box.height / 2 - roadBox.top) / roadBox.height) * 100;
+      let best = Infinity;
+      for (let step = 0; step <= 500; step++) {
+        const point = path.getPointAtLength((total * step) / 500);
+        best = Math.min(best, Math.hypot(point.x - x, point.y - y));
+      }
+      return best;
+    });
+  });
+  expect(Math.max(...roadDistances)).toBeLessThan(1);
 
   await page.getByRole("button", { name: "Dọc", exact: true }).click();
   await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "vertical");

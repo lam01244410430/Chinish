@@ -7,13 +7,13 @@ export type LearnWorld = {
 
 /** Visual structure for each HSK world. Localized copy stays in messages/*.json. */
 export const LEARN_WORLDS: Record<number, LearnWorld> = {
-  1: { strip: "hsk1-growing", particle: "leaf" },
-  2: { strip: "hsk1-golden", particle: "lantern" },
+  1: { strip: "hsk1-growing-open", particle: "leaf" },
+  2: { strip: "hsk1-golden-open", particle: "lantern" },
   3: { particle: "paper" },
-  4: { strip: "hsk5", particle: "neon" },
-  5: { strip: "hsk5", particle: "lantern" },
+  4: { strip: "hsk5-open", particle: "neon" },
+  5: { strip: "hsk5-open", particle: "lantern" },
   6: { particle: "ink" },
-  7: { strip: "hsk79", particle: "ember" },
+  7: { strip: "hsk79-open", particle: "ember" },
 };
 
 export function getLearnWorld(level: number): LearnWorld {
