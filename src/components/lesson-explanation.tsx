@@ -23,10 +23,13 @@ export function LessonExplanation({ exercise, feedback, answer }: {
   const words = feedback.explanation?.words ?? [];
   const label = (l: Label) => l.zh ?? pickMeaning(locale, l.en, l.vi);
   const correctIds = typeof feedback.correctAnswer === "string" ? [feedback.correctAnswer] : Object.keys(feedback.correctAnswer);
-  const correctWords = correctIds.flatMap((id) => words.find((w) => w.id === id) ?? []);
+  const correctWords = exercise.type === "matching"
+    ? correctIds.flatMap((id) => words.find((w) => w.id === id) ?? [])
+    : words.slice(0, 1);
   const [playbackStates, setPlaybackStates] = useState<Record<string, PlaybackState>>({});
-  const chosen = typeof answer === "string" ? words.find((w) => w.id === answer) : null;
-  const chosenOption = exercise.type !== "matching" ? exercise.options.find((o) => o.id === answer) : null;
+  const chosen = typeof answer === "string" && ["mc_meaning", "hanzi_to_pinyin", "pinyin_to_hanzi", "listening"].includes(exercise.type)
+    ? words.find((w) => w.id === answer) : null;
+  const chosenOption = exercise.type !== "matching" && exercise.type !== "arrange_chars" ? exercise.options.find((o) => o.id === answer) : null;
   return (
     <div className="space-y-4 border-t border-current/15 pt-4" data-testid="lesson-explanation">
       <h2 className="font-bold">{t("correctWord")}</h2>
@@ -51,6 +54,7 @@ export function LessonExplanation({ exercise, feedback, answer }: {
       </>}
       <h3 className="font-bold">{t("yourAnswer")}</h3>
       {chosenOption && <p>{label(chosenOption.label)}</p>}
+      {exercise.type === "arrange_chars" && typeof answer === "string" && <p className="hanzi text-xl font-bold" lang="zh-Hans">{answer}</p>}
       {chosen && <div className="space-y-1"><p><span className="hanzi font-bold">{chosen.simplified}</span> · <TonePinyin text={chosen.pinyin} /></p><WordMeaning word={chosen} /></div>}
       {exercise.type === "matching" && typeof answer === "object" && <ul className="space-y-1 text-sm">{exercise.left.map((left) => {
         const right = exercise.right.find((r) => r.id === answer[left.id]);

@@ -15,6 +15,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:import": "tsx scripts/import-hsk.ts",
     "db:path": "tsx scripts/build-path.ts",
+    "db:path:extend": "tsx scripts/build-path.ts --extend-missing-levels",
     "db:setup": "prisma migrate deploy && tsx scripts/import-hsk.ts && tsx scripts/build-path.ts",
     "data:hanviet": "tsx scripts/build-hanviet.ts",
     "data:hanzi-tree": "tsx scripts/build-hanzi-tree.ts",

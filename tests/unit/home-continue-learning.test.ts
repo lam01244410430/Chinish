@@ -27,7 +27,7 @@ it("selects the newest usable unlocked attempt, counting only valid first answer
       attemptId: older.attemptId, answered: 2, total: 10, percent: 20,
     });
     const restored = await getHomeLessonAttempt(user.id, lessonId, older.attemptId);
-    expect(restored).toEqual({ attemptId: older.attemptId, exercises: older.exercises, answers: {
+    expect(restored).toEqual({ attemptId: older.attemptId, level: 1, exercises: older.exercises, answers: {
       "0": { answer: "choice", correct: true }, "1": { answer: { left: "right" }, correct: false },
     } });
     expect(await getHomeLessonAttempt("foreign", lessonId, older.attemptId)).toBeNull();

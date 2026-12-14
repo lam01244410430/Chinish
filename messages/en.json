@@ -804,6 +804,12 @@
     "motionError": "Couldn't save the setting. Try again.",
     "scrollHint": "Scroll to continue",
     "jumpToChapter": "Jump to unit",
+    "chapterProgress": "Chapter progress",
+    "jumpToChapterNumber": "Go to Chapter {n}",
+    "chapterDot": "C{n}",
+    "mapOrientationLabel": "Map layout",
+    "orientationVertical": "Vertical",
+    "orientationHorizontal": "Horizontal",
     "chooseChapter": "Choose a unit",
     "goToChapter": "Go",
     "nextLesson": "Next lesson",
@@ -841,7 +847,148 @@
       "dungeon_3": "Dark cave",
       "dungeon_4": "Lava gate",
       "dungeon_5": "Demon gate"
-    }
+    },
+    "scenarioLabel": "Learning scenario",
+    "scenarioPlanned": "Planned roadmap",
+    "scenarioProgress": "{done}/{total} lessons · {pct}%",
+    "scenarioStep": "Stage {n}",
+    "scenarioNext": "Continue",
+    "scenarioNextLesson": "Chapter {unit} · Lesson {lesson}",
+    "scenarios": {
+      "levels": {
+        "1": {
+          "title": "The starter village",
+          "mission": "Master survival Chinese: recognize characters, read pinyin, and use your first everyday sentences.",
+          "acts": {
+            "start": {
+              "title": "Enter the village",
+              "text": "Pinyin, greetings, family, numbers, time, and very short questions."
+            },
+            "apply": {
+              "title": "Live in the village",
+              "text": "Food, shopping, objects, locations, and common sentence patterns."
+            },
+            "master": {
+              "title": "Clear HSK 1",
+              "text": "Understand simple listening/reading, recall vocabulary, and finish the final review."
+            }
+          }
+        },
+        "2": {
+          "title": "The familiar neighborhood",
+          "mission": "Move beyond survival Chinese: understand and talk about familiar daily-life topics in short sentences.",
+          "acts": {
+            "start": {
+              "title": "Into the neighborhood",
+              "text": "Describe people, homes, weather, health, and daily routines."
+            },
+            "apply": {
+              "title": "Shops and transport",
+              "text": "Shopping, food, transport, appointments, and asking for information."
+            },
+            "master": {
+              "title": "Smooth small talk",
+              "text": "Connect sentences, discuss past and future events, and handle everyday situations."
+            }
+          }
+        },
+        "3": {
+          "title": "School and office",
+          "mission": "Move from short sentences to connected conversations with reasons, comparisons, plans, and personal opinions.",
+          "acts": {
+            "start": {
+              "title": "Start school",
+              "text": "School, work, tasks, habits, and ways to explain reasons."
+            },
+            "apply": {
+              "title": "Get things done",
+              "text": "Arrange schedules, compare options, ask permission, suggest, and coordinate."
+            },
+            "master": {
+              "title": "State your view",
+              "text": "Read short passages, summarize issues, and defend a simple opinion."
+            }
+          }
+        },
+        "4": {
+          "title": "The modern city",
+          "mission": "Understand familiar social topics and use Chinese flexibly across study, work, and daily life.",
+          "acts": {
+            "start": {
+              "title": "Urban life",
+              "text": "Technology, transport, social relationships, and contemporary life issues."
+            },
+            "apply": {
+              "title": "Read real information",
+              "text": "News, notices, email, and richer informational texts."
+            },
+            "master": {
+              "title": "Argue clearly",
+              "text": "Explain cause and effect, compare views, and write coherent paragraphs."
+            }
+          }
+        },
+        "5": {
+          "title": "The professional center",
+          "mission": "Read long-form texts, understand abstract nuance, and communicate confidently in professional settings.",
+          "acts": {
+            "start": {
+              "title": "Enter the center",
+              "text": "Economics, culture, society, professional work, and formal vocabulary."
+            },
+            "apply": {
+              "title": "Analyze problems",
+              "text": "Identify viewpoints, assumptions, nuance, and relationships between ideas."
+            },
+            "master": {
+              "title": "Present and debate",
+              "text": "Summarize documents, present, rebut, and write structured essays."
+            }
+          }
+        },
+        "6": {
+          "title": "Library and media",
+          "mission": "Read literature, culture, and media deeply; infer implicit meaning, author stance, and argumentative structure.",
+          "acts": {
+            "start": {
+              "title": "Open the library",
+              "text": "Literature, history, philosophy, art, and introductory academic language."
+            },
+            "apply": {
+              "title": "Read between lines",
+              "text": "Infer implication, tone, modality, and viewpoints not stated directly."
+            },
+            "master": {
+              "title": "Synthesize knowledge",
+              "text": "Evaluate sources, synthesize ideas, and write analytical long-form pieces."
+            }
+          }
+        },
+        "7": {
+          "title": "The mastery tower",
+          "mission": "Reach academic and professional ability: precise wording, specialist contexts, and complex documents.",
+          "acts": {
+            "start": {
+              "title": "Choose a field",
+              "text": "Science, business, law, medicine, technology, and field-specific terminology."
+            },
+            "apply": {
+              "title": "Refine the language",
+              "text": "Idioms, formal structures, register, and high precision."
+            },
+            "master": {
+              "title": "HSK 7–9 summit",
+              "text": "Research, negotiate, deliver specialist presentations, and write professional documents."
+            }
+          }
+        }
+      }
+    },
+    "scenarioLocked": "Finish the previous band to unlock the first lesson in this band.",
+    "previousChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
+    "jumpChapterLabel": "Choose chapter",
+    "chapterOption": "Chapter {n}/{total}"
   },
   "lesson": {
     "homeResumeStale": "This attempt is no longer open.",
@@ -860,6 +1007,12 @@
     "q_hanzi_to_pinyin": "Choose the pinyin",
     "q_pinyin_to_hanzi": "Choose the Hanzi",
     "q_listening": "Listen and choose the word",
+    "q_arrange_chars": "Arrange the characters from the meaning",
+    "q_translate_vi": "Choose the correct sentence meaning",
+    "q_translate_zh": "Choose the correct Chinese sentence",
+    "arrangeAnswer": "Arrange in order",
+    "arrangeBank": "Characters to use",
+    "arrangeEmpty": "Tap the characters below to build the word",
     "q_matching": "Match the words with their meanings",
     "play": "Play again",
     "retryRound": "Fix your mistakes",
@@ -888,6 +1041,9 @@
     "explain_hanzi_to_pinyin": "{hanzi} is pronounced {pinyin}.",
     "explain_pinyin_to_hanzi": "{pinyin} is the pronunciation of {hanzi}.",
     "explain_listening": "You heard {hanzi} ({pinyin}): {meaning}.",
+    "explain_arrange_chars": "{hanzi} ({pinyin}) is built from the meaning: {meaning}.",
+    "explain_translate_vi": "This sentence uses {hanzi} ({pinyin}): {meaning}.",
+    "explain_translate_zh": "The correct Chinese sentence uses {hanzi} ({pinyin}): {meaning}.",
     "explain_matching": "{hanzi} ({pinyin}) pairs with: {meaning}.",
     "explainRight": "Your answer matches the correct answer above.",
     "explainWrong": "Your answer does not match the correct answer above. Compare the characters, pinyin and meanings.",

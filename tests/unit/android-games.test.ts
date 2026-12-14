@@ -40,7 +40,7 @@ describe("offline Android vocabulary rounds", () => {
     for (let current = round.current(); current; current = round.current()) {
       const { exercise, key } = current;
       types.add(exercise.type);
-      const options = exercise.type === "matching" ? exercise.right : exercise.options;
+      const options = exercise.type === "matching" ? exercise.right : "options" in exercise ? exercise.options : [];
       const labels = options.map((option) => option.label.vi || option.label.zh);
       expect(new Set(labels).size).toBe(4);
       if (exercise.type === "matching" || exercise.type === "mc_meaning") {
@@ -51,6 +51,22 @@ describe("offline Android vocabulary rounds", () => {
     }
     expect([...types]).toEqual(["mc_meaning", "hanzi_to_pinyin", "pinyin_to_hanzi", "listening", "matching"]);
     expect(round.score()).toEqual({ correct: 10, total: 10, bestCombo: 10, stars: 3 });
+  });
+
+
+  it("grades character-arrangement questions in compound-word rounds", () => {
+    const compounds = entries.map((entry, index) => ({
+      ...entry,
+      simplified: String.fromCodePoint(0x4e00 + index) + String.fromCodePoint(0x4e80 + index),
+    }));
+    const round = createRound(compounds, seededRng(9))!;
+    let arrangeCount = 0;
+    for (let current = round.current(); current; current = round.current()) {
+      if (current.exercise.type === "arrange_chars") arrangeCount++;
+      expect(round.check(correctAnswer(current.key))).toBe(true);
+      round.next();
+    }
+    expect(arrangeCount).toBeGreaterThan(0);
   });
 
   it("retries wrong answers without changing the first-try score or accepting duplicate checks", () => {

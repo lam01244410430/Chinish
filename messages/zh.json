@@ -803,7 +803,13 @@
     "motionOff": "关",
     "motionError": "设置保存失败，请重试。",
     "scrollHint": "向下滚动继续",
+    "chapterProgress": "章节进度",
     "jumpToChapter": "跳转到单元",
+    "jumpToChapterNumber": "前往第 {n} 章",
+    "chapterDot": "{n}",
+    "mapOrientationLabel": "地图布局",
+    "orientationVertical": "纵向",
+    "orientationHorizontal": "横向",
     "chooseChapter": "选择单元",
     "goToChapter": "前往",
     "nextLesson": "下一课",
@@ -841,7 +847,148 @@
       "dungeon_3": "暗洞",
       "dungeon_4": "熔岩门",
       "dungeon_5": "恶魔之门"
-    }
+    },
+    "scenarioLabel": "学习情景",
+    "scenarioPlanned": "规划路线",
+    "scenarioProgress": "{done}/{total} 课 · {pct}%",
+    "scenarioStep": "第 {n} 阶段",
+    "scenarioNext": "继续学习",
+    "scenarioNextLesson": "第 {unit} 单元 · 第 {lesson} 课",
+    "scenarios": {
+      "levels": {
+        "1": {
+          "title": "起点村庄",
+          "mission": "掌握生存汉语：认字、读拼音，并说出第一批日常句子。",
+          "acts": {
+            "start": {
+              "title": "走进村庄",
+              "text": "拼音、问候、家人、数字、时间和简短问句。"
+            },
+            "apply": {
+              "title": "村庄生活",
+              "text": "饮食、购物、物品、位置和常用句型。"
+            },
+            "master": {
+              "title": "通过 HSK 1",
+              "text": "理解简单听力与阅读，快速回忆词汇并完成综合复习。"
+            }
+          }
+        },
+        "2": {
+          "title": "熟悉街区",
+          "mission": "从生存汉语扩展到日常生活：用短句理解并谈论熟悉的话题。",
+          "acts": {
+            "start": {
+              "title": "走进街区",
+              "text": "描述人物、住所、天气、健康和日常作息。"
+            },
+            "apply": {
+              "title": "购物与出行",
+              "text": "购物、饮食、交通、预约和询问信息。"
+            },
+            "master": {
+              "title": "顺畅交流",
+              "text": "连接句子，谈论过去与未来，并处理日常情境。"
+            }
+          }
+        },
+        "3": {
+          "title": "学校与办公室",
+          "mission": "从短句进入连贯对话，表达原因、比较、计划和个人观点。",
+          "acts": {
+            "start": {
+              "title": "开始学习",
+              "text": "学校、工作、任务、习惯和原因表达。"
+            },
+            "apply": {
+              "title": "处理事务",
+              "text": "安排日程、比较选择、请求许可、提出建议并协调合作。"
+            },
+            "master": {
+              "title": "表达观点",
+              "text": "阅读短文、总结问题并说明简单观点。"
+            }
+          }
+        },
+        "4": {
+          "title": "现代城市",
+          "mission": "理解常见社会话题，并能在学习、工作和生活中灵活运用汉语。",
+          "acts": {
+            "start": {
+              "title": "城市生活",
+              "text": "科技、交通、社会关系和现代生活问题。"
+            },
+            "apply": {
+              "title": "理解真实信息",
+              "text": "新闻、通知、邮件和信息量更高的文本。"
+            },
+            "master": {
+              "title": "清晰论证",
+              "text": "说明因果、比较观点并写出连贯段落。"
+            }
+          }
+        },
+        "5": {
+          "title": "专业中心",
+          "mission": "读懂长文，理解抽象细微差别，并在专业环境中自信交流。",
+          "acts": {
+            "start": {
+              "title": "进入中心",
+              "text": "经济、文化、社会、专业工作和正式词汇。"
+            },
+            "apply": {
+              "title": "分析问题",
+              "text": "识别观点、假设、语气以及观点之间的关系。"
+            },
+            "master": {
+              "title": "演讲与辩论",
+              "text": "总结材料、做演示、反驳观点并写出结构完整的文章。"
+            }
+          }
+        },
+        "6": {
+          "title": "图书馆与媒体",
+          "mission": "深入阅读文学、文化和媒体内容，理解隐含意义、作者立场和论证结构。",
+          "acts": {
+            "start": {
+              "title": "打开图书馆",
+              "text": "文学、历史、哲学、艺术和基础学术语言。"
+            },
+            "apply": {
+              "title": "读懂言外之意",
+              "text": "推断隐含意义、语气和未直接表达的观点。"
+            },
+            "master": {
+              "title": "综合知识",
+              "text": "评估资料、综合观点并写出长篇分析文章。"
+            }
+          }
+        },
+        "7": {
+          "title": "大师之塔",
+          "mission": "达到学术与专业能力：用词准确，理解专业语境并处理复杂文本。",
+          "acts": {
+            "start": {
+              "title": "选择专业",
+              "text": "科学、商业、法律、医学、科技及各领域术语。"
+            },
+            "apply": {
+              "title": "精炼语言",
+              "text": "成语、正式结构、语体差异和高精度表达。"
+            },
+            "master": {
+              "title": "HSK 7–9 顶峰",
+              "text": "研究、谈判、进行专业演讲并撰写专业文档。"
+            }
+          }
+        }
+      }
+    },
+    "scenarioLocked": "完成前一个等级后，即可解锁本等级的第一课。",
+    "previousChapter": "上一章",
+    "nextChapter": "下一章",
+    "jumpChapterLabel": "选择章节",
+    "chapterOption": "第 {n}/{total} 章"
   },
   "lesson": {
     "homeResumeStale": "本次作答已无法继续。",
@@ -860,6 +1007,12 @@
     "q_hanzi_to_pinyin": "选择正确的拼音",
     "q_pinyin_to_hanzi": "选择正确的汉字",
     "q_listening": "听音选词",
+    "q_arrange_chars": "根据意思排列汉字",
+    "q_translate_vi": "选择正确的句意",
+    "q_translate_zh": "选择正确的中文句子",
+    "arrangeAnswer": "按顺序排列",
+    "arrangeBank": "可用汉字",
+    "arrangeEmpty": "点击下面的汉字组成词语",
     "q_matching": "词语和释义配对",
     "play": "再听一次",
     "retryRound": "纠正错题",
@@ -886,6 +1039,9 @@
     "explain_hanzi_to_pinyin": "{hanzi}的读音是{pinyin}。",
     "explain_pinyin_to_hanzi": "{pinyin}是{hanzi}的读音。",
     "explain_listening": "刚才听到的是{hanzi}（{pinyin}）：{meaning}。",
+    "explain_arrange_chars": "{hanzi}（{pinyin}）根据意思排列：{meaning}。",
+    "explain_translate_vi": "这个句子使用了{hanzi}（{pinyin}）：{meaning}。",
+    "explain_translate_zh": "正确的中文句子使用了{hanzi}（{pinyin}）：{meaning}。",
     "explain_matching": "{hanzi}（{pinyin}）对应：{meaning}。",
     "explainRight": "你的答案与上方正确答案一致。",
     "explainWrong": "你的答案与上方正确答案不一致。请对照汉字、拼音和释义。",

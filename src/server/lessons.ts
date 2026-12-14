@@ -11,7 +11,7 @@ import type { Answer, Exercise, ExerciseKey, LessonAnswerFeedback } from "./type
 const REVIEW_PER_LESSON = 2;
 
 type Stored = { exercises: Exercise[]; keys: ExerciseKey[] };
-export type HomeLessonRestore = { attemptId: string; exercises: Exercise[]; answers: StoredAnswers };
+export type HomeLessonRestore = { attemptId: string; level: number; exercises: Exercise[]; answers: StoredAnswers };
 
 const shortMeaning = (senses: string[]) => senses[0]?.split(";")[0]?.trim() || null;
 
@@ -41,13 +41,41 @@ async function lessonExercises(lesson: NonNullable<Awaited<ReturnType<typeof loa
   const rng = seededRng(seed);
   const words = lesson.words.map((w) => toData(w.hskTerm.word));
   // Interleave a few words from lessons already passed, so old words keep being recalled.
-  const earlier = await db.lessonWord.findMany({
-    where: { lesson: { published: true, pathOrder: { lt: lesson.pathOrder } } },
-    select: { hskTerm: { select: { word: { select: wordSelect } } } },
-  });
+  const [earlier, totalPath, beforePath] = await Promise.all([
+    db.lessonWord.findMany({
+      where: { lesson: { published: true, pathOrder: { lt: lesson.pathOrder } } },
+      select: { hskTerm: { select: { word: { select: wordSelect } } } },
+    }),
+    db.lesson.count({ where: { published: true } }),
+    db.lesson.count({ where: { published: true, pathOrder: { lt: lesson.pathOrder } } }),
+  ]);
   const lessonIds = new Set(words.map((w) => w.id));
   const reviewWords = shuffle(earlier.map((e) => toData(e.hskTerm.word)).filter((w) => !lessonIds.has(w.id)), rng).slice(0, REVIEW_PER_LESSON);
-  const { exercises, keys } = generateExercises(words, pool.map(toData), rng, reviewWords);
+
+  const bankRotation = pool.length ? lesson.pathOrder % pool.length : 0;
+  const contextualBankIds = [...pool.slice(bankRotation), ...pool.slice(0, bankRotation)].slice(0, 48).map((w) => w.id);
+  const exampleWordIds = [...new Set([...words, ...reviewWords].map((w) => w.id).concat(contextualBankIds))];
+  const exampleRows = exampleWordIds.length ? await db.$queryRaw<{
+    id: string; wordId: string; textZh: string; translationEn: string | null; translationVi: string | null;
+  }[]>`
+    SELECT id, word_id AS "wordId", text_zh AS "textZh", translation_en AS "translationEn", translation_vi AS "translationVi"
+    FROM (
+      SELECT id, word_id, text_zh, translation_en, translation_vi,
+        row_number() OVER (PARTITION BY word_id ORDER BY length(text_zh), id) AS row_number
+      FROM example
+      WHERE word_id = ANY(${exampleWordIds}::text[]) AND translation_vi IS NOT NULL
+    ) examples
+    WHERE row_number <= 6
+  ` : [];
+  const examplesByWord = new Map<string, { id: string; textZh: string; translationEn: string | null; translationVi: string | null }[]>();
+  for (const example of exampleRows) {
+    const entries = examplesByWord.get(example.wordId) ?? [];
+    entries.push({ id: example.id, textZh: example.textZh, translationEn: example.translationEn, translationVi: example.translationVi });
+    examplesByWord.set(example.wordId, entries);
+  }
+  const withExamples = (word: LessonWordData): LessonWordData => ({ ...word, examples: examplesByWord.get(word.id) ?? [] });
+  const difficulty = totalPath > 1 ? beforePath / (totalPath - 1) : 0;
+  const { exercises, keys } = generateExercises(words.map(withExamples), pool.map((word) => withExamples(toData(word))), rng, reviewWords.map(withExamples), difficulty);
   return { words, exercises, keys };
 }
 
@@ -85,8 +113,11 @@ export async function getLessonAttemptStatus(userId: string, lessonId: string, a
 
 export async function getHomeLessonAttempt(userId: string, lessonId: string, attemptId: string): Promise<HomeLessonRestore | null> {
   try {
-    const attempt = await loadAttempt(userId, lessonId, attemptId);
-    if (attempt.completedAt) return null;
+    const [attempt, lesson] = await Promise.all([
+      loadAttempt(userId, lessonId, attemptId),
+      db.lesson.findUnique({ where: { id: lessonId }, include: { unit: true } }),
+    ]);
+    if (attempt.completedAt || !lesson) return null;
     const status = (await getLessonStatuses(userId)).get(lessonId)?.status;
     if (status && status !== "unlocked") return null;
     const stored = attempt.exercises as unknown as Stored | null;
@@ -95,7 +126,7 @@ export async function getHomeLessonAttempt(userId: string, lessonId: string, att
     if (!answers || !Array.isArray(exercises) || !Array.isArray(stored?.keys)
       || exercises.length !== attempt.total || stored.keys.length !== attempt.total
       || exercises.some((exercise, index) => exercise?.index !== index)) return null;
-    return { attemptId, exercises, answers };
+    return { attemptId, level: lesson.unit.level, exercises, answers };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
@@ -117,8 +148,12 @@ export async function prepareLessonAnswer(userId: string, lessonId: string, atte
     ? attempt.answers[answerIndex] : undefined;
   const correct = existing ? existing.correct : isCorrect(key, answer);
   const exercise = exercises[exerciseIndex]!;
-  const ids = exercise.type === "matching" ? [...exercise.left, ...exercise.right].map((o) => o.id) : exercise.options.map((o) => o.id);
-  const words = await db.word.findMany({ where: { id: { in: [...new Set([...key.wordIds, ...ids])] } }, select: wordSelect });
+  const ids = exercise.type === "matching" ? [...exercise.left, ...exercise.right].map((o) => o.id)
+    : "options" in exercise ? exercise.options.map((o) => o.id) : [];
+  const orderedIds = [...new Set([...key.wordIds, ...ids])];
+  const rows = await db.word.findMany({ where: { id: { in: orderedIds } }, select: wordSelect });
+  const byId = new Map(rows.map((w) => [w.id, w]));
+  const words = orderedIds.flatMap((id) => byId.get(id) ?? []);
   const feedback: LessonAnswerFeedback = {
     correct, correctAnswer: key.type === "matching" ? key.pairs : key.correct,
     explanation: { words: words.map((w) => ({ id: w.id, simplified: w.simplified, pinyin: w.pinyinMarks, meaningEn: w.meaningEn, meaningVi: w.meaningVi })) },

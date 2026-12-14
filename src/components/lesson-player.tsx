@@ -15,10 +15,11 @@ import { Confetti } from "./confetti";
 import { HanziStroke } from "./hanzi-stroke";
 import { LessonFeedback } from "./lesson-feedback";
 import { LessonExplanation } from "./lesson-explanation";
+import { LearnWorldBackdrop } from "./learn-world-backdrop";
 import { SpeakButton } from "./speak-button";
 
 type LessonWord = { id: string; simplified: string; pinyin: string; meaningEn: string | null; meaningVi: string | null };
-type Started = { attemptId: string; words: LessonWord[]; exercises: Exercise[] };
+type Started = { attemptId: string; level: number; words: LessonWord[]; exercises: Exercise[] };
 type Feedback = LessonAnswerFeedback;
 type Result = { score: number; correct: number; total: number; passed: boolean; xpEarned: number; nextLessonId: string | null };
 
@@ -33,7 +34,7 @@ function matchesAnswer(left: Answer, right: Answer): boolean {
 type Snapshot = {
   data: Started; phase: "intro" | "quiz"; queue: number[]; introAt: number; retrying: boolean;
   answers: Record<string, Answer>; keys: [number, Feedback][]; wrongOnce: number[];
-  feedback: Feedback | null; bestCombo: number | null; choice: string | null; pairs: Record<string, string>;
+  feedback: Feedback | null; bestCombo: number | null; choice: string | null; pairs: Record<string, string>; arrange: string[];
 };
 
 function matchingSnapshot(storageKey: string, restore: HomeLessonRestore, unanswered: number[], wrong: number[]): Snapshot | null {
@@ -64,7 +65,7 @@ function matchingSnapshot(storageKey: string, restore: HomeLessonRestore, unansw
   }
 }
 
-export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; userId: string; restore?: HomeLessonRestore }) {
+export function LessonPlayer({ lessonId, userId, motionOff = false, restore }: { lessonId: string; userId: string; motionOff?: boolean; restore?: HomeLessonRestore }) {
   const t = useTranslations("lesson");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -78,6 +79,7 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
   const [retrying, setRetrying] = useState(false);
   const [choice, setChoice] = useState<string | null>(null);
   const [pairs, setPairs] = useState<Record<string, string>>({});
+  const [arrange, setArrange] = useState<string[]>([]);
   const [activeLeft, setActiveLeft] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState(false);
@@ -128,7 +130,7 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
       ledger.current = Object.fromEntries(Object.entries(restore.answers).map(([index, saved]) => [index, saved.answer]));
       keys.current = new Map(draft?.keys);
       wrongOnce.current = draft?.retrying ? draft.wrongOnce : unanswered.length ? wrong : draft?.feedback ? wrong : [];
-      setData({ attemptId: restore.attemptId, exercises: restore.exercises, words: draft?.data.words ?? [] });
+      setData({ attemptId: restore.attemptId, level: restore.level, exercises: restore.exercises, words: draft?.data.words ?? [] });
       setQueue(draft?.queue ?? (unanswered.length ? unanswered : wrong));
       setPhase(draft?.phase ?? "quiz");
       setIntroAt(draft?.introAt ?? 0);
@@ -140,6 +142,7 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
       setBestCombo(draft?.bestCombo ?? null);
       setChoice(draft?.choice ?? null);
       setPairs(draft?.pairs ?? {});
+      setArrange(draft?.arrange ?? []);
       return;
     }
     if (resume) {
@@ -176,6 +179,7 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
             setBestCombo(snapshot.bestCombo ?? 0);
             setChoice(snapshot.choice ?? null);
             setPairs(snapshot.pairs ?? {});
+            setArrange(snapshot.arrange ?? []);
             setSaveError(snapshot.phase === "result");
             return;
           }
@@ -201,6 +205,7 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
         setFeedback(null);
         setChoice(null);
         setPairs({});
+        setArrange([]);
       })
       .catch(() => { if (generation.current === epoch) setError(true); });
   }, [lessonId, restore, storageKey]);
@@ -215,9 +220,9 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
     try {
       if (resultSaved) { localStorage.removeItem(storageKey); return; }
       localStorage.setItem(storageKey, JSON.stringify({ data, phase, queue, introAt, retrying, feedback,
-        result, missed, bestCombo, choice, pairs, answers: ledger.current, keys: [...keys.current], wrongOnce: wrongOnce.current }));
+        result, missed, bestCombo, choice, pairs, arrange, answers: ledger.current, keys: [...keys.current], wrongOnce: wrongOnce.current }));
     } catch { /* In-memory retries still work when storage is disabled. */ }
-  }, [data, phase, queue, introAt, retrying, feedback, result, missed, bestCombo, choice, pairs, resultSaved, storageKey]);
+  }, [data, phase, queue, introAt, retrying, feedback, result, missed, bestCombo, choice, pairs, arrange, resultSaved, storageKey]);
   useEffect(() => void voicesReady().then(setHasVoice), []);
 
   const current = data && queue.length ? data.exercises[queue[0]!] : null;
@@ -329,10 +334,12 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
 
   function check() {
     if (!data || !current || actionLock.current || feedbackRef.current) return;
-    if (current.type === "matching" ? Object.keys(pairs).length !== current.left.length : choice == null) return;
+    if (current.type === "matching" ? Object.keys(pairs).length !== current.left.length
+      : current.type === "arrange_chars" ? arrange.length !== current.tokens.length : choice == null) return;
     actionLock.current = true;
     setBusy(true);
-    const answer: Answer = current.type === "matching" ? { ...pairs } : choice!;
+    const answer: Answer = current.type === "matching" ? { ...pairs }
+      : current.type === "arrange_chars" ? arrange.map((id) => current.tokens.find((token) => token.id === id)?.text ?? "").join("") : choice!;
     const known = keys.current.get(current.index);
     if (known) {
       // Retry round: graded locally; the server keeps the first answer for the score.
@@ -385,6 +392,7 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
     setFeedback(null);
     setChoice(null);
     setPairs({});
+    setArrange([]);
     setActiveLeft(null);
     if (rest.length) setQueue(rest);
     else if (wrongOnce.current.length) {
@@ -440,13 +448,16 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
     );
   }
 
-  if (phase === "result" && !result) return <div className="mx-auto max-w-md py-12 text-center" data-testid="lesson-finishing">{saveStatus}<p>{t("finishing")}</p></div>;
+  const worldBackdrop = <LearnWorldBackdrop level={data.level} animated={!motionOff} />;
+
+  if (phase === "result" && !result) return <div className="lesson-game mx-auto max-w-md py-12 text-center" data-testid="lesson-finishing">{worldBackdrop}{saveStatus}<p>{t("finishing")}</p></div>;
 
   if (phase === "result" && result) {
     const pct = Math.round(result.score * 100);
     const starCount = result.score >= 1 ? 3 : result.score >= 0.9 ? 2 : result.score >= 0.8 ? 1 : 0;
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-5 py-8 text-center" data-testid="lesson-result" data-passed={result.passed}>
+      <div className="lesson-game mx-auto flex max-w-md flex-col items-center gap-5 py-8 text-center" data-testid="lesson-result" data-passed={result.passed}>
+        {worldBackdrop}
         {saveStatus}
         {result.passed && <Confetti />}
         <div className={`animate-pop flex h-28 w-28 items-center justify-center rounded-full text-4xl font-extrabold text-white ${result.passed ? "bg-jade" : "bg-slate-400"}`}>{pct}%</div>
@@ -498,7 +509,8 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
     const last = introAt === data.words.length - 1;
     const chars = [...introWord.simplified].slice(0, 3);
     return (
-      <div className="mx-auto max-w-xl" data-testid="lesson-intro">
+      <div className="lesson-game mx-auto max-w-xl" data-testid="lesson-intro">
+        {worldBackdrop}
         {top}
         {saveStatus}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -539,12 +551,14 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
     return <div className="py-24 text-center text-muted" role="status">{tc("loading")}</div>;
   }
 
-  const canCheck = current.type === "matching" ? Object.keys(pairs).length === current.left.length : choice != null;
+  const canCheck = current.type === "matching" ? Object.keys(pairs).length === current.left.length
+    : current.type === "arrange_chars" ? arrange.length === current.tokens.length : choice != null;
   const correctId = feedback && typeof feedback.correctAnswer === "string" ? feedback.correctAnswer : null;
-  const correctLabel = correctId && current.type !== "matching" ? current.options.find((o) => o.id === correctId) : null;
+  const correctLabel = correctId && current.type !== "matching" && current.type !== "arrange_chars" ? current.options.find((o) => o.id === correctId) : null;
 
   return (
-    <div className="lesson-check-reserved mx-auto max-w-xl" data-testid="lesson-quiz" data-type={current.type} data-index={current.index}>
+    <div className="lesson-game lesson-check-reserved mx-auto max-w-xl" data-testid="lesson-quiz" data-type={current.type} data-index={current.index}>
+      {worldBackdrop}
       {top}
       {saveStatus}
       <div className="mb-1 flex items-center gap-2">
@@ -553,7 +567,12 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
       </div>
       <h1 className="mb-5 text-xl font-extrabold">{t(`q_${current.type}`)}</h1>
 
-      {current.type === "matching" ? (
+      {current.type === "arrange_chars" ? (
+        <ArrangeChars ex={current} arrange={arrange} locked={Boolean(feedback) || busy || requestError} labelText={labelText}
+          onAdd={(id) => { sfx("tap"); setArrange((items) => items.includes(id) ? items : [...items, id]); }}
+          onRemove={(index) => { sfx("tap"); setArrange((items) => items.filter((_, i) => i !== index)); }}
+        />
+      ) : current.type === "matching" ? (
         <Matching ex={current} pairs={pairs} activeLeft={activeLeft} locked={Boolean(feedback) || busy || requestError} labelText={labelText}
           onLeft={(id) => { sfx("tap"); setActiveLeft(id); }}
           onRight={(id) => {
@@ -577,12 +596,13 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
               </>
             ) : (
               <>
-                {current.prompt.hanzi && <p className="hanzi wrap-anywhere text-6xl font-medium" lang="zh-Hans">{current.prompt.hanzi}</p>}
+                {current.prompt.hanzi && <p className={`hanzi wrap-anywhere font-medium ${current.type === "translate_vi" ? "text-3xl" : "text-6xl"}`} lang="zh-Hans">{current.prompt.hanzi}</p>}
+                {current.prompt.translation && <p className="wrap-anywhere text-2xl font-semibold">{labelText(current.prompt.translation)}</p>}
                 {current.prompt.pinyin && <p className={`wrap-anywhere ${current.prompt.hanzi ? "text-lg text-brand" : "text-4xl font-semibold text-brand"}`}>{current.prompt.pinyin}</p>}
               </>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
+          <div className={`grid gap-3 ${current.type === "translate_vi" || current.type === "translate_zh" ? "" : "sm:grid-cols-2"}`} role="radiogroup">
             {current.options.map((o, i) => {
               const isChoice = choice === o.id;
               const state = !feedback ? (isChoice ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-brand")
@@ -610,7 +630,8 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
                 {retrying && <p className="text-xs text-muted">{t("retryNote")}</p>}
               </div>
             </div>
-          <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs : (choice ?? "")} />
+          <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs
+            : current.type === "arrange_chars" ? arrange.map((id) => current.tokens.find((token) => token.id === id)?.text ?? "").join("") : (choice ?? "")} />
         </LessonFeedback>
       ) : (
         <div className="lesson-check-bar fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">
@@ -619,6 +640,47 @@ export function LessonPlayer({ lessonId, userId, restore }: { lessonId: string; 
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ArrangeChars({ ex, arrange, locked, labelText, onAdd, onRemove }: {
+  ex: Extract<Exercise, { type: "arrange_chars" }>; arrange: string[]; locked: boolean;
+  labelText: (l: Label) => string; onAdd: (id: string) => void; onRemove: (index: number) => void;
+}) {
+  const t = useTranslations("lesson");
+  const selected = arrange.map((id) => ex.tokens.find((token) => token.id === id)).filter(Boolean);
+  const selectedIds = new Set(arrange);
+  const unused = ex.tokens.filter((token) => !selectedIds.has(token.id));
+  return (
+    <div key={ex.index} className="animate-rise">
+      <div className="card mb-5 flex min-h-36 flex-col items-center justify-center gap-2 p-6 text-center">
+        <p className="wrap-anywhere text-3xl font-semibold">{labelText(ex.prompt.meaning)}</p>
+        <p className="wrap-anywhere text-lg text-brand">{ex.prompt.pinyin}</p>
+      </div>
+      <div className="mb-4">
+        <p className="mb-2 text-sm font-semibold text-muted">{t("arrangeAnswer")}</p>
+        <div className="flex min-h-16 flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-line bg-white/70 p-3" data-testid="arrange-answer">
+          {!selected.length && <span className="text-sm text-muted">{t("arrangeEmpty")}</span>}
+          {selected.map((token, index) => (
+            <button key={`${token!.id}-${index}`} type="button" disabled={locked} onClick={() => onRemove(index)}
+              className="hanzi min-h-12 min-w-12 rounded-xl border-2 border-brand bg-brand-soft px-3 text-2xl font-semibold transition hover:bg-brand-soft/70">
+              {token!.text}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-semibold text-muted">{t("arrangeBank")}</p>
+        <div className="flex flex-wrap gap-2" data-testid="arrange-bank">
+          {unused.map((token) => (
+            <button key={token.id} type="button" disabled={locked} onClick={() => onAdd(token.id)}
+              className="hanzi min-h-12 min-w-12 rounded-xl border-2 border-line bg-white px-3 text-2xl font-semibold transition hover:border-brand">
+              {token.text}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

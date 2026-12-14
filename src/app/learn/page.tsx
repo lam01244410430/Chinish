@@ -24,8 +24,8 @@ export default async function LearnPage({ searchParams }: { searchParams: Promis
   const practiceWord = firstUnlockedId ? await getPracticeWord(firstUnlockedId) : null;
 
   return (
-    <LearnMap key={`${userId}:${level.level}`} userId={userId} motionPreference={user.motionPreferenceSet ? user.motionOff : null}
-      chapterNumbers={level.units.length ? level.units.map((unit) => unit.index) : [1, 2, 3]}
+    <LearnMap key={`${userId}:${level.level}`} userId={userId} level={level.level} motionPreference={user.motionPreferenceSet ? user.motionOff : null}
+      chapterNumbers={level.units.map((unit) => unit.index)}
       tabs={
         <nav className="learn-world-tabs" aria-label={t("hskLevels")}>
           {path.levels.map((world) => (

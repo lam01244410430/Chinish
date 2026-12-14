@@ -3,42 +3,86 @@
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowDown, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowLeftRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { saveLearnMotion } from "@/app/learn/actions";
+import { LearnWorldBackdrop } from "./learn-world-backdrop";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, children }: {
+type Orientation = "vertical" | "horizontal";
+
+export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs, children }: {
   userId: string;
+  level: number;
   motionPreference: boolean | null;
   chapterNumbers: number[];
   tabs: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations("learn");
-  const storageKey = `chinish:learn:motion:${userId}`;
+  const motionStorageKey = `chinish:learn:motion:${userId}`;
+  const orientationStorageKey = `chinish:learn:orientation:${userId}`;
   const [motionOff, setMotionOff] = useState(motionPreference);
+  const [orientation, setOrientation] = useState<Orientation>("horizontal");
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [selectedChapter, setSelectedChapter] = useState("");
+  const [activeChapter, setActiveChapter] = useState(chapterNumbers[0] ?? 1);
+  const [pendingChapter, setPendingChapter] = useState("");
   const root = useRef<HTMLDivElement>(null);
+  const usesChapterPicker = chapterNumbers.length > 12 || orientation === "horizontal";
+  const firstChapter = chapterNumbers[0] ?? 1;
+  const previousLevel = useRef(level);
+  const activeChapterIndex = Math.max(0, chapterNumbers.indexOf(activeChapter));
 
   useLayoutEffect(() => {
     let local = null;
     try {
-      local = localStorage.getItem(storageKey);
+      local = localStorage.getItem(motionStorageKey);
     } catch {
       // The account preference still works with browser storage blocked.
     }
     setMotionOff(motionPreference ?? (local == null ? matchMedia("(prefers-reduced-motion: reduce)").matches : local === "off"));
-  }, [motionPreference, storageKey]);
+  }, [motionPreference, motionStorageKey]);
+
+  useLayoutEffect(() => {
+    let local = null;
+    try {
+      local = localStorage.getItem(orientationStorageKey);
+    } catch {
+      // The default responsive orientation still works with browser storage blocked.
+    }
+    if (local === "vertical" || local === "horizontal") setOrientation(local);
+    else setOrientation(matchMedia("(max-width: 720px)").matches ? "vertical" : "horizontal");
+  }, [orientationStorageKey]);
+
+  useLayoutEffect(() => {
+    if (previousLevel.current === level) return;
+    previousLevel.current = level;
+    setActiveChapter(firstChapter);
+    root.current?.querySelector<HTMLElement>(".learn-chapter-track")?.scrollTo({ left: 0, behavior: "instant" });
+  }, [level, firstChapter]);
 
   useGSAP(() => {
     if (motionOff !== false || !root.current) return;
     const chapters = Array.from(root.current.querySelectorAll<HTMLElement>(".learn-chapter"));
     const inners = chapters.map((chapter) => chapter.querySelector(".learn-chapter-inner")!);
+    const hint = root.current.querySelector(".learn-scroll-hint");
+    const strip = root.current.querySelector(".learn-world-strip");
+
+    if (strip) {
+      gsap.to(strip, {
+        yPercent: 7,
+        ease: "none",
+        scrollTrigger: { trigger: root.current, start: "top top", end: "bottom top", scrub: true },
+      });
+    }
+
+    if (orientation === "horizontal") {
+      ScrollTrigger.refresh();
+      return;
+    }
 
     for (let i = 1; i < chapters.length; i++) {
       const transition = gsap.timeline({
@@ -50,9 +94,90 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
       transition
         .fromTo(inners[i]!, { "--enter-y": "60px", "--enter-opacity": 0.3 }, { "--enter-y": "0px", "--enter-opacity": 1 }, 0)
         .fromTo(inners[i - 1]!, { "--exit-y": "0px", "--exit-opacity": 1 }, { "--exit-y": "-40px", "--exit-opacity": 0.4 }, 0);
+
+      if (i === 1 && hint) transition.to(hint, { opacity: 0 }, 0);
     }
     ScrollTrigger.refresh();
-  }, { scope: root, dependencies: [motionOff], revertOnUpdate: true });
+    // Orientation changes animate chapter heights; refresh again when that layout settles.
+    gsap.delayedCall(0.55, () => ScrollTrigger.refresh());
+  }, { scope: root, dependencies: [motionOff, orientation, level], revertOnUpdate: true });
+
+  useLayoutEffect(() => {
+    const nav = root.current?.querySelector<HTMLElement>(".learn-chapter-dots");
+    const active = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!nav || !active) return;
+    nav.scrollLeft += active.getBoundingClientRect().left - nav.getBoundingClientRect().left
+      - (nav.clientWidth - active.clientWidth) / 2;
+  }, [activeChapter]);
+
+  useLayoutEffect(() => {
+    if (!root.current) return;
+    const chapters = Array.from(root.current.querySelectorAll<HTMLElement>(".learn-chapter"));
+    const track = root.current.querySelector<HTMLElement>(".learn-chapter-track");
+    const tabsElement = root.current.querySelector<HTMLElement>(".learn-world-tabs");
+    const selectedTab = tabsElement?.querySelector('[aria-current="page"]');
+    if (tabsElement && selectedTab) {
+      tabsElement.scrollLeft += selectedTab.getBoundingClientRect().left - tabsElement.getBoundingClientRect().left
+        - (tabsElement.clientWidth - selectedTab.getBoundingClientRect().width) / 2;
+    }
+
+    let frame = 0;
+    const updateChapter = () => {
+      frame = 0;
+      if (!chapters.length) return;
+      let active = chapters[0];
+      if (orientation === "horizontal" && track) {
+        const middle = track.getBoundingClientRect().left + track.clientWidth / 2;
+        for (const chapter of chapters) {
+          if (chapter.getBoundingClientRect().left > middle) break;
+          active = chapter;
+        }
+        if (track.scrollLeft + track.clientWidth >= track.scrollWidth - 2) active = chapters[chapters.length - 1];
+      } else {
+        const middle = window.innerHeight / 2;
+        for (const chapter of chapters) {
+          if (chapter.getBoundingClientRect().top > middle) break;
+          active = chapter;
+        }
+        const atPageEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+        if (atPageEnd) active = chapters[chapters.length - 1];
+      }
+      if (active) setActiveChapter(Number(active.dataset.chapter));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(updateChapter);
+    };
+
+    updateChapter();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    track?.addEventListener("scroll", schedule, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      track?.removeEventListener("scroll", schedule);
+    };
+  }, [orientation, level]);
+
+  useLayoutEffect(() => {
+    if (orientation !== "horizontal" || !root.current) return;
+    const track = root.current.querySelector<HTMLElement>(".learn-chapter-track");
+    if (!track) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const trackRect = track.getBoundingClientRect();
+      if (trackRect.top < 0 || trackRect.bottom > window.innerHeight) return;
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      const atStart = track.scrollLeft <= 0;
+      const atEnd = track.scrollLeft >= maxScroll - 1;
+      if ((event.deltaY < 0 && atStart) || (event.deltaY > 0 && atEnd)) return;
+      event.preventDefault();
+      track.scrollLeft += event.deltaY;
+    };
+    track.addEventListener("wheel", onWheel, { passive: false });
+    return () => track.removeEventListener("wheel", onWheel);
+  }, [orientation, level]);
 
   async function toggleMotion() {
     if (motionOff == null || saving) return;
@@ -60,8 +185,8 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
     const next = !motionOff;
     let previousLocal = null;
     try {
-      previousLocal = localStorage.getItem(storageKey);
-      localStorage.setItem(storageKey, next ? "off" : "on");
+      previousLocal = localStorage.getItem(motionStorageKey);
+      localStorage.setItem(motionStorageKey, next ? "off" : "on");
     } catch {
       // Saving to the account does not require browser storage.
     }
@@ -78,64 +203,122 @@ export function LearnMap({ userId, motionPreference, chapterNumbers, tabs, child
     setMotionOff(motionOff);
     setSaveFailed(true);
     try {
-      if (previousLocal == null) localStorage.removeItem(storageKey);
-      else localStorage.setItem(storageKey, previousLocal);
+      if (previousLocal == null) localStorage.removeItem(motionStorageKey);
+      else localStorage.setItem(motionStorageKey, previousLocal);
     } catch {
       // The previous setting is already restored in the interface.
+    }
+  }
+
+  function chooseOrientation(next: Orientation) {
+    setOrientation(next);
+    try {
+      localStorage.setItem(orientationStorageKey, next);
+    } catch {
+      // Orientation is still applied for this session.
     }
   }
 
   function goToChapter(chapter: number) {
     const target = root.current?.querySelector<HTMLElement>(`[data-chapter="${chapter}"]`);
     if (!target) return;
+    setActiveChapter(chapter);
     target.focus({ preventScroll: true });
-    target.scrollIntoView({
-      block: "start",
-      behavior: motionOff === false ? "smooth" : "instant",
-    });
+    const behavior = motionOff === false ? "smooth" : "instant";
+    if (orientation === "horizontal") {
+      const track = root.current?.querySelector<HTMLElement>(".learn-chapter-track");
+      if (!track) return;
+      const targetRect = target.getBoundingClientRect();
+      const trackRect = track.getBoundingClientRect();
+      const centered = track.scrollLeft + targetRect.left - trackRect.left - (track.clientWidth - targetRect.width) / 2;
+      track.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+      track.scrollTo({ left: centered, behavior });
+      return;
+    }
+    target.scrollIntoView({ block: "start", behavior });
+  }
+
+  function submitPendingChapter() {
+    if (!pendingChapter) return;
+    goToChapter(Number(pendingChapter));
+    setPendingChapter("");
   }
 
   return (
-    <div className="learn-map" ref={root} data-motion={motionOff === false ? "on" : "off"}>
-      <div className="learn-map-header">
-        <h1>{t("title")}</h1>
-        <div className="learn-motion">
-          <span>{t("motionLabel")}</span>
-          <button type="button" role="switch" aria-label={t("motionLabel")} aria-checked={motionOff === false}
-            disabled={saving || motionOff == null} onClick={toggleMotion}>
-            <span />
-          </button>
-          <strong>{t(motionOff === false ? "motionOn" : "motionOff")}</strong>
+    <div className="learn-map" ref={root} data-motion={motionOff === false ? "on" : "off"} data-orientation={orientation}
+      data-chapter-nav={usesChapterPicker ? "picker" : "dots"} data-level={level}>
+      <LearnWorldBackdrop level={level} />
+
+      <div className="learn-map-shell">
+        <div className="learn-map-header">
+          <h1>{t("title")}</h1>
+          <div className="learn-map-settings">
+            <div className="learn-orientation" role="group" aria-label={t("mapOrientationLabel")}>
+              <button type="button" aria-label={t("orientationVertical")} aria-pressed={orientation === "vertical"} onClick={() => chooseOrientation("vertical")}>
+                <ArrowDownUp size={17} aria-hidden /><span>{t("orientationVertical")}</span>
+              </button>
+              <button type="button" aria-label={t("orientationHorizontal")} aria-pressed={orientation === "horizontal"} onClick={() => chooseOrientation("horizontal")}>
+                <ArrowLeftRight size={17} aria-hidden /><span>{t("orientationHorizontal")}</span>
+              </button>
+            </div>
+            <div className="learn-motion">
+              <span>{t("motionLabel")}</span>
+              <button type="button" role="switch" aria-label={t("motionLabel")} aria-checked={motionOff === false}
+                disabled={saving || motionOff == null} onClick={toggleMotion}>
+                <span />
+              </button>
+              <strong>{t(motionOff === false ? "motionOn" : "motionOff")}</strong>
+            </div>
+          </div>
         </div>
+        {saveFailed && <p className="learn-world-note" role="alert">{t("motionError")}</p>}
+        {tabs}
       </div>
-      {saveFailed && <p className="learn-world-note" role="alert">{t("motionError")}</p>}
-      {tabs}
-      {chapterNumbers.length > 1 && (
-        <div className="learn-map-controls">
-          <form className="learn-chapter-form" onSubmit={(event) => {
+
+      {usesChapterPicker && (
+        <nav className="learn-chapter-picker" aria-label={t("chapterProgress")}>
+          <button type="button" aria-label={t("previousChapter")} disabled={activeChapterIndex <= 0}
+            onClick={() => goToChapter(chapterNumbers[activeChapterIndex - 1]!)}>
+            <ChevronLeft size={20} aria-hidden />
+          </button>
+          <form onSubmit={(event) => {
             event.preventDefault();
-            if (!selectedChapter) return;
-            goToChapter(Number(selectedChapter));
-            setSelectedChapter("");
+            submitPendingChapter();
           }}>
-            <label className="learn-chapter-picker">
-              <span>{t("jumpToChapter")}</span>
-              <span className="learn-chapter-select">
-                <select value={selectedChapter} onChange={(event) => setSelectedChapter(event.target.value)}>
-                  <option value="" disabled>{t("chooseChapter")}</option>
-                  {chapterNumbers.map((chapter) => <option key={chapter} value={chapter}>{t("unit", { n: chapter })}</option>)}
-                </select>
-                <ChevronDown size={16} aria-hidden />
-              </span>
-            </label>
-            <button type="submit" disabled={!selectedChapter}>{t("goToChapter")}</button>
+            <select aria-label={t("jumpChapterLabel")} value={pendingChapter} onChange={(event) => setPendingChapter(event.target.value)}>
+              <option value="" disabled>{t("chapterOption", { n: activeChapter, total: chapterNumbers.length })}</option>
+              {chapterNumbers.map((chapter) => (
+                <option key={chapter} value={chapter}>{t("chapterOption", { n: chapter, total: chapterNumbers.length })}</option>
+              ))}
+            </select>
+            <button type="submit" className="learn-chapter-go" disabled={!pendingChapter}>{t("goToChapter")}</button>
           </form>
-          <span className="learn-scroll-hint" data-testid="learn-scroll-hint" aria-hidden>
-            {t("scrollHint")} <ArrowDown size={15} />
-          </span>
+          <button type="button" aria-label={t("nextChapter")} disabled={activeChapterIndex >= chapterNumbers.length - 1}
+            onClick={() => goToChapter(chapterNumbers[activeChapterIndex + 1]!)}>
+            <ChevronRight size={20} aria-hidden />
+          </button>
+        </nav>
+      )}
+
+      <div className="learn-map-content">
+        {children}
+      </div>
+
+      {chapterNumbers.length > 1 && !usesChapterPicker && (
+        <div className="learn-scroll-hint" data-testid="learn-scroll-hint" aria-hidden>
+          {t("scrollHint")} <ArrowDown size={15} />
         </div>
       )}
-      {children}
+      {!usesChapterPicker && (
+        <nav className="learn-chapter-dots" aria-label={t("chapterProgress")}>
+          {chapterNumbers.map((chapter) => (
+            <button key={chapter} type="button" aria-current={chapter === activeChapter ? "location" : undefined}
+              aria-label={t("jumpToChapterNumber", { n: chapter })} onClick={() => goToChapter(chapter)}>
+              <span aria-hidden>{t("chapterDot", { n: chapter })}</span>
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

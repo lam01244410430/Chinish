@@ -804,6 +804,12 @@
     "motionError": "Chưa lưu được cài đặt. Hãy thử lại.",
     "scrollHint": "Cuộn xuống để đi tiếp",
     "jumpToChapter": "Tới chương",
+    "chapterProgress": "Tiến độ chương",
+    "jumpToChapterNumber": "Tới Chương {n}",
+    "chapterDot": "C{n}",
+    "mapOrientationLabel": "Kiểu bản đồ",
+    "orientationVertical": "Dọc",
+    "orientationHorizontal": "Ngang",
     "chooseChapter": "Chọn chương",
     "goToChapter": "Đi",
     "nextLesson": "Bài tiếp theo",
@@ -841,7 +847,148 @@
       "dungeon_3": "Hang tối",
       "dungeon_4": "Cổng dung nham",
       "dungeon_5": "Cổng quỷ"
-    }
+    },
+    "scenarioLabel": "Kịch bản học",
+    "scenarioPlanned": "Lộ trình dự kiến",
+    "scenarioProgress": "{done}/{total} bài · {pct}%",
+    "scenarioStep": "Chặng {n}",
+    "scenarioNext": "Học tiếp",
+    "scenarioNextLesson": "Chương {unit} · Bài {lesson}",
+    "scenarios": {
+      "levels": {
+        "1": {
+          "title": "Làng khởi đầu",
+          "mission": "Làm chủ tiếng Trung sinh tồn: nhìn là nhận mặt chữ, đọc được pinyin và nói được những câu giao tiếp đầu tiên.",
+          "acts": {
+            "start": {
+              "title": "Mở cổng làng",
+              "text": "Pinyin, chào hỏi, người thân, số đếm, thời gian và câu hỏi rất ngắn."
+            },
+            "apply": {
+              "title": "Sống trong làng",
+              "text": "Ăn uống, mua bán, đồ vật, vị trí và các mẫu câu thường ngày."
+            },
+            "master": {
+              "title": "Vượt ải HSK 1",
+              "text": "Nghe–đọc câu đơn, phản xạ từ vựng và hoàn thành bài kiểm tra tổng hợp."
+            }
+          }
+        },
+        "2": {
+          "title": "Phố quen thuộc",
+          "mission": "Mở rộng từ sinh tồn sang cuộc sống hằng ngày: hiểu và kể được việc quen thuộc bằng câu ngắn.",
+          "acts": {
+            "start": {
+              "title": "Ra phố",
+              "text": "Mô tả người, nhà cửa, thời tiết, sức khỏe và sinh hoạt hằng ngày."
+            },
+            "apply": {
+              "title": "Đi chợ & di chuyển",
+              "text": "Mua sắm, ăn uống, phương tiện, lịch hẹn và hỏi thông tin."
+            },
+            "master": {
+              "title": "Trò chuyện trôi chảy",
+              "text": "Nối câu, nói về việc đã/sẽ làm và xử lý tình huống đời thường."
+            }
+          }
+        },
+        "3": {
+          "title": "Trường học và công sở",
+          "mission": "Bước từ câu ngắn sang đoạn hội thoại có lý do, so sánh, kế hoạch và ý kiến cá nhân.",
+          "acts": {
+            "start": {
+              "title": "Nhập học",
+              "text": "Trường lớp, công việc, nhiệm vụ, thói quen và cách diễn đạt nguyên nhân."
+            },
+            "apply": {
+              "title": "Giải quyết công việc",
+              "text": "Sắp xếp lịch, so sánh lựa chọn, xin phép, đề nghị và phối hợp."
+            },
+            "master": {
+              "title": "Trình bày ý kiến",
+              "text": "Đọc đoạn ngắn, tóm tắt vấn đề và bảo vệ quan điểm đơn giản."
+            }
+          }
+        },
+        "4": {
+          "title": "Thành phố hiện đại",
+          "mission": "Hiểu các chủ đề xã hội quen thuộc và dùng tiếng Trung linh hoạt trong học tập, công việc lẫn đời sống.",
+          "acts": {
+            "start": {
+              "title": "Nhịp sống đô thị",
+              "text": "Công nghệ, giao thông, quan hệ xã hội và các vấn đề đời sống."
+            },
+            "apply": {
+              "title": "Đọc hiểu thông tin",
+              "text": "Tin tức, thông báo, email và tài liệu có nhiều chi tiết hơn."
+            },
+            "master": {
+              "title": "Lập luận rõ ràng",
+              "text": "Trình bày nguyên nhân–kết quả, so sánh quan điểm và viết đoạn mạch lạc."
+            }
+          }
+        },
+        "5": {
+          "title": "Trung tâm chuyên nghiệp",
+          "mission": "Đọc hiểu văn bản dài, nắm sắc thái trừu tượng và giao tiếp tự tin trong môi trường chuyên nghiệp.",
+          "acts": {
+            "start": {
+              "title": "Vào khu trung tâm",
+              "text": "Kinh tế, văn hóa, xã hội, công việc chuyên môn và từ vựng trang trọng."
+            },
+            "apply": {
+              "title": "Phân tích vấn đề",
+              "text": "Nhận diện quan điểm, giả định, sắc thái và quan hệ giữa các ý."
+            },
+            "master": {
+              "title": "Thuyết trình & tranh luận",
+              "text": "Tóm tắt tài liệu, thuyết trình, phản biện và viết bài có cấu trúc."
+            }
+          }
+        },
+        "6": {
+          "title": "Thư viện và truyền thông",
+          "mission": "Đọc sâu văn học, văn hóa và truyền thông; hiểu ý ẩn, thái độ tác giả và cách triển khai lập luận.",
+          "acts": {
+            "start": {
+              "title": "Mở thư viện",
+              "text": "Văn học, lịch sử, triết học, nghệ thuật và ngôn ngữ học thuật nhập môn."
+            },
+            "apply": {
+              "title": "Đọc giữa dòng",
+              "text": "Suy luận ẩn ý, giọng văn, phóng từ và quan điểm không nói trực tiếp."
+            },
+            "master": {
+              "title": "Tổng hợp tri thức",
+              "text": "Đánh giá nguồn, tổng hợp ý và viết bài phân tích dài."
+            }
+          }
+        },
+        "7": {
+          "title": "Tháp bậc thầy",
+          "mission": "Tiến tới năng lực học thuật–chuyên nghiệp: dùng từ chính xác, hiểu ngữ cảnh chuyên ngành và xử lý văn bản phức tạp.",
+          "acts": {
+            "start": {
+              "title": "Chọn chuyên ngành",
+              "text": "Khoa học, kinh doanh, luật, y học, công nghệ và thuật ngữ theo lĩnh vực."
+            },
+            "apply": {
+              "title": "Tinh chỉnh ngôn ngữ",
+              "text": "Thành ngữ, cấu trúc trang trọng, sắc thái thanh–tục và độ chính xác cao."
+            },
+            "master": {
+              "title": "Đỉnh tháp HSK 7–9",
+              "text": "Nghiên cứu, đàm phán, thuyết trình chuyên sâu và viết tài liệu chuyên ngành."
+            }
+          }
+        }
+      }
+    },
+    "scenarioLocked": "Hoàn thành cấp trước để mở bài đầu tiên của cấp này.",
+    "previousChapter": "Chương trước",
+    "nextChapter": "Chương sau",
+    "jumpChapterLabel": "Chọn chương",
+    "chapterOption": "Chương {n}/{total}"
   },
   "lesson": {
     "homeResumeStale": "Bài làm này không còn mở.",
@@ -860,6 +1007,12 @@
     "q_hanzi_to_pinyin": "Chọn pinyin đúng",
     "q_pinyin_to_hanzi": "Chọn chữ Hán đúng",
     "q_listening": "Nghe và chọn từ",
+    "q_arrange_chars": "Sắp xếp chữ theo nghĩa",
+    "q_translate_vi": "Chọn nghĩa đúng của câu",
+    "q_translate_zh": "Chọn câu tiếng Trung đúng",
+    "arrangeAnswer": "Ghép theo thứ tự",
+    "arrangeBank": "Chữ cần dùng",
+    "arrangeEmpty": "Chạm vào chữ bên dưới để ghép",
     "q_matching": "Nối từ với nghĩa",
     "play": "Nghe lại",
     "retryRound": "Làm lại câu sai",
@@ -888,6 +1041,9 @@
     "explain_hanzi_to_pinyin": "{hanzi} được đọc là {pinyin}.",
     "explain_pinyin_to_hanzi": "{pinyin} là cách đọc của {hanzi}.",
     "explain_listening": "Từ vừa nghe là {hanzi} ({pinyin}): {meaning}.",
+    "explain_arrange_chars": "{hanzi} ({pinyin}) được ghép theo nghĩa: {meaning}.",
+    "explain_translate_vi": "Câu này dùng {hanzi} ({pinyin}): {meaning}.",
+    "explain_translate_zh": "Câu tiếng Trung đúng dùng {hanzi} ({pinyin}): {meaning}.",
     "explain_matching": "{hanzi} ({pinyin}) ghép với nghĩa: {meaning}.",
     "explainRight": "Đáp án bạn chọn khớp với đáp án đúng ở trên.",
     "explainWrong": "Đáp án bạn chọn không khớp với đáp án đúng ở trên. Hãy đối chiếu chữ, pinyin và nghĩa.",

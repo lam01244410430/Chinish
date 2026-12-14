@@ -42,9 +42,16 @@ export default async function AdminLessonPage({ params }: { params: Promise<{ le
                       <ul key={index} className="space-y-1 break-words">{options.map((option) => <li key={option.id}>{label(option.label)}</li>)}</ul>
                     ))}
                   </div>
+                ) : exercise.type === "arrange_chars" ? (
+                  <>
+                    <p className="text-sm">{label(exercise.prompt.meaning)} · {exercise.prompt.pinyin}</p>
+                    <ul className="flex flex-wrap gap-2">
+                      {exercise.tokens.map((token) => <li key={token.id} className="rounded-md bg-admin-muted px-2 py-1 text-sm">{token.text}</li>)}
+                    </ul>
+                  </>
                 ) : (
                   <>
-                    <p className="text-sm">{exercise.prompt.hanzi} {exercise.prompt.pinyin}{exercise.prompt.audioText && <> · {t("audio", { text: exercise.prompt.audioText })}</>}</p>
+                    <p className="text-sm">{exercise.prompt.hanzi} {exercise.prompt.pinyin}{exercise.prompt.translation && <> {label(exercise.prompt.translation)}</>}{exercise.prompt.audioText && <> · {t("audio", { text: exercise.prompt.audioText })}</>}</p>
                     <ul className="flex flex-wrap gap-2">
                       {exercise.options.map((option) => <li key={option.id} className="rounded-md bg-admin-muted px-2 py-1 text-sm">{label(option.label)}</li>)}
                     </ul>
