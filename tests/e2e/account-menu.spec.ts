@@ -45,6 +45,10 @@ test("administrator sees the blue ribbon and reaches the account menu by hover a
   await trigger.hover();
   const admin = page.getByRole("menuitem", { name: "Admin workspace" });
   await expect(admin).toHaveAttribute("href", "/admin");
+  const menu = page.getByRole("menu");
+  const lightSurface = await menu.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(menu).toHaveCSS("background-color", lightSurface);
   await admin.hover();
   await expect(admin).toBeVisible();
   await page.getByRole("link", { name: "Chinish", exact: true }).hover();

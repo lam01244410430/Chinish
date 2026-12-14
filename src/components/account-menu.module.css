@@ -49,17 +49,19 @@
 
 .ribbon {
   position: absolute;
-  top: 0;
-  inset-inline-end: -8px;
-  transform: rotate(35deg);
-  padding: 1px 4px;
+  top: -1px;
+  inset-inline-end: -10px;
+  width: max-content;
+  transform: rotate(30deg);
+  padding: 2px 4px;
   border-radius: 3px;
   background: var(--account-tier-admin);
   color: var(--account-tier-admin-text);
   box-shadow: 0 0 0 1px var(--account-surface);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 900;
-  line-height: 1.15;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .menu {

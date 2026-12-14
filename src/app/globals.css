@@ -42,22 +42,6 @@
   --account-tier-admin-text: var(--color-white);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --account-surface: #182233;
-    --account-text: #f1f5f9;
-    --account-muted: #b6c2d3;
-    --account-border: #3c4b62;
-    --account-highlight: #29374d;
-    --account-shadow: color-mix(in srgb, var(--color-black) 40%, transparent);
-    --account-focus: #1d4ed8;
-    --account-tier-normal: #9ca3af;
-    --account-tier-vip: #fbbf24;
-    --account-tier-admin: #93c5fd;
-    --account-tier-admin-text: #172554;
-  }
-}
-
 @keyframes pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
