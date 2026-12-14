@@ -69,7 +69,11 @@ describe("exercises", () => {
         expect(isCorrect(key, {})).toBe(false);
       } else if (e.type === "arrange_chars") {
         expect(e.tokens.length).toBeGreaterThanOrEqual(2);
-        expect(key.type === "arrange_chars" && e.tokens.toSorted((a, b) => a.id.localeCompare(b.id)).map((token) => token.text).join("") === key.correct).toBe(true);
+        if (key.type === "arrange_chars") {
+          expect(e.tokens.map((token) => token.text).toSorted().join("")).toBe([...key.correct].toSorted().join(""));
+          expect(e.tokens.map((token) => token.text).join("")).not.toBe(key.correct);
+          expect(e.tokens.every((token) => !/^c\d+$/.test(token.id))).toBe(true);
+        }
         expect(isCorrect(key, key.type === "arrange_chars" ? key.correct : "")).toBe(true);
         expect(isCorrect(key, "nope")).toBe(false);
       } else {

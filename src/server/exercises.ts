@@ -85,8 +85,17 @@ function arrangeExercise(w: LessonWordData, rng: Rng): BuiltExercise | null {
   if (!hasMeaning(w)) return null;
   const chars = [...w.simplified];
   if (chars.length < 2 || new Set(chars).size < 2) return null;
-  let tokens = shuffle(chars.map((text, index) => ({ id: `c${index}`, text })), rng);
-  if (tokens.map((token) => token.text).join("") === w.simplified) tokens = tokens.reverse();
+  const ids = new Set<string>();
+  while (ids.size < chars.length) ids.add(`t${Math.floor(rng() * 0xffffffff).toString(36)}`);
+  const base = chars.map((text, index) => ({ id: [...ids][index]!, text }));
+  let tokens = shuffle(base, rng);
+  for (let attempt = 0; attempt < 8 && tokens.map((token) => token.text).join("") === w.simplified; attempt++) {
+    tokens = shuffle(base, rng);
+  }
+  if (tokens.map((token) => token.text).join("") === w.simplified) {
+    const different = tokens.findIndex((token) => token.text !== tokens[0]!.text);
+    [tokens[0], tokens[different]] = [tokens[different]!, tokens[0]!];
+  }
   return {
     kind: "arrange",
     prompt: { meaning: meaningLabel(w), pinyin: w.pinyin },
