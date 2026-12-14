@@ -66,6 +66,21 @@ test("administrator sees the blue ribbon and reaches the account menu by hover a
   await expect(trigger).toBeFocused();
 });
 
+test("avatar hover opens the account menu without interrupting dictionary typing", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!, accounts[1]);
+  const search = page.getByRole("combobox");
+  await search.pressSequentially("ni");
+  const suggestions = page.getByRole("listbox");
+  await expect(suggestions).toBeVisible();
+
+  await page.getByRole("button", { name: "Account menu for Alex Chen" }).hover();
+  await expect(page.getByRole("menuitem", { name: "Dashboard" })).toBeVisible();
+  await expect(suggestions).toBeVisible();
+  await expect(search).toBeFocused();
+  await page.keyboard.type("hao");
+  await expect(search).toHaveValue("nihao");
+});
+
 test("learner sees the stored avatar and can use preferences and sign out, but does not see admin", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, baseURL!, accounts[1]);

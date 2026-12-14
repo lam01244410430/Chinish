@@ -5,10 +5,15 @@ import { Avatar } from "radix-ui";
 import { LayoutDashboard, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type PointerEvent } from "react";
 import styles from "./account-menu.module.css";
 
 type AvatarTier = "normal" | "vip" | "admin";
+
+// DropdownMenu.Content forwards this Menu callback, but its public type omits it.
+const AccountMenuContent: ComponentType<ComponentProps<typeof DropdownMenu.Content> & {
+  onOpenAutoFocus: (event: Event) => void;
+}> = DropdownMenu.Content;
 
 export function AccountAvatar({ name, image, tier, ribbon }: {
   name: string;
@@ -40,7 +45,6 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
   const profile = useTranslations("profile");
   const [open, setOpen] = useState(false);
   const hoverOnly = useRef(false);
-  const focusBeforeHover = useRef<HTMLElement | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const signOutForm = useRef<HTMLFormElement>(null);
   const links = [
@@ -62,7 +66,6 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
     clearTimeout(timer.current);
     if (!open) {
       timer.current = setTimeout(() => {
-        focusBeforeHover.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         hoverOnly.current = true;
         setOpen(true);
       }, 150);
@@ -95,7 +98,7 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
+        <AccountMenuContent
           className={styles.menu}
           align="end"
           sideOffset={8}
@@ -103,11 +106,8 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
           onPointerEnter={() => clearTimeout(timer.current)}
           onPointerLeave={leaveHover}
           onKeyDown={useExplicitInteraction}
-          onCloseAutoFocus={(event) => {
-            if (!hoverOnly.current) return;
-            event.preventDefault();
-            if (document.activeElement === document.body) focusBeforeHover.current?.focus({ preventScroll: true });
-          }}
+          onOpenAutoFocus={(event) => { if (hoverOnly.current) event.preventDefault(); }}
+          onCloseAutoFocus={(event) => { if (hoverOnly.current) event.preventDefault(); }}
         >
           <DropdownMenu.Label className={styles.label}>{name}</DropdownMenu.Label>
           <DropdownMenu.Separator className={styles.separator} />
@@ -120,7 +120,7 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
           <DropdownMenu.Item className={styles.item} onSelect={() => signOutForm.current?.requestSubmit()}>
             <LogOut size={17} aria-hidden />{profile("signOut")}
           </DropdownMenu.Item>
-        </DropdownMenu.Content>
+        </AccountMenuContent>
       </DropdownMenu.Portal>
       <form ref={signOutForm} action={signOutAction} />
     </DropdownMenu.Root>
