@@ -26,22 +26,15 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
   const orientationStorageKey = `chinish:learn:orientation:${userId}`;
   const [motionOff, setMotionOff] = useState(motionPreference);
   const [orientation, setOrientation] = useState<Orientation>("horizontal");
-  const [compact, setCompact] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [activeChapter, setActiveChapter] = useState(chapterNumbers[0] ?? 1);
   const [pendingChapter, setPendingChapter] = useState("");
   const root = useRef<HTMLDivElement>(null);
-  const usesChapterPicker = chapterNumbers.length > 12 || (compact && orientation === "horizontal");
+  const usesChapterPicker = chapterNumbers.length > 12 || orientation === "horizontal";
+  const firstChapter = chapterNumbers[0] ?? 1;
+  const previousLevel = useRef(level);
   const activeChapterIndex = Math.max(0, chapterNumbers.indexOf(activeChapter));
-
-  useLayoutEffect(() => {
-    const media = matchMedia("(max-width: 720px)");
-    const update = () => setCompact(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   useLayoutEffect(() => {
     let local = null;
@@ -64,6 +57,13 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
     else setOrientation(matchMedia("(max-width: 720px)").matches ? "vertical" : "horizontal");
   }, [orientationStorageKey]);
 
+  useLayoutEffect(() => {
+    if (previousLevel.current === level) return;
+    previousLevel.current = level;
+    setActiveChapter(firstChapter);
+    root.current?.querySelector<HTMLElement>(".learn-chapter-track")?.scrollTo({ left: 0, behavior: "instant" });
+  }, [level, firstChapter]);
+
   useGSAP(() => {
     if (motionOff !== false || !root.current) return;
     const chapters = Array.from(root.current.querySelectorAll<HTMLElement>(".learn-chapter"));
@@ -77,6 +77,11 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
         ease: "none",
         scrollTrigger: { trigger: root.current, start: "top top", end: "bottom top", scrub: true },
       });
+    }
+
+    if (orientation === "horizontal") {
+      ScrollTrigger.refresh();
+      return;
     }
 
     for (let i = 1; i < chapters.length; i++) {
@@ -93,7 +98,9 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
       if (i === 1 && hint) transition.to(hint, { opacity: 0 }, 0);
     }
     ScrollTrigger.refresh();
-  }, { scope: root, dependencies: [motionOff, orientation], revertOnUpdate: true });
+    // Orientation changes animate chapter heights; refresh again when that layout settles.
+    gsap.delayedCall(0.55, () => ScrollTrigger.refresh());
+  }, { scope: root, dependencies: [motionOff, orientation, level], revertOnUpdate: true });
 
   useLayoutEffect(() => {
     const nav = root.current?.querySelector<HTMLElement>(".learn-chapter-dots");
@@ -106,6 +113,7 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
   useLayoutEffect(() => {
     if (!root.current) return;
     const chapters = Array.from(root.current.querySelectorAll<HTMLElement>(".learn-chapter"));
+    const track = root.current.querySelector<HTMLElement>(".learn-chapter-track");
     const tabsElement = root.current.querySelector<HTMLElement>(".learn-world-tabs");
     const selectedTab = tabsElement?.querySelector('[aria-current="page"]');
     if (tabsElement && selectedTab) {
@@ -116,15 +124,24 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
     let frame = 0;
     const updateChapter = () => {
       frame = 0;
-      const middle = window.innerHeight / 2;
       if (!chapters.length) return;
       let active = chapters[0];
-      for (const chapter of chapters) {
-        if (chapter.getBoundingClientRect().top > middle) break;
-        active = chapter;
+      if (orientation === "horizontal" && track) {
+        const middle = track.getBoundingClientRect().left + track.clientWidth / 2;
+        for (const chapter of chapters) {
+          if (chapter.getBoundingClientRect().left > middle) break;
+          active = chapter;
+        }
+        if (track.scrollLeft + track.clientWidth >= track.scrollWidth - 2) active = chapters[chapters.length - 1];
+      } else {
+        const middle = window.innerHeight / 2;
+        for (const chapter of chapters) {
+          if (chapter.getBoundingClientRect().top > middle) break;
+          active = chapter;
+        }
+        const atPageEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+        if (atPageEnd) active = chapters[chapters.length - 1];
       }
-      const atPageEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      if (atPageEnd) active = chapters[chapters.length - 1];
       if (active) setActiveChapter(Number(active.dataset.chapter));
     };
     const schedule = () => {
@@ -134,12 +151,33 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
     updateChapter();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
+    track?.addEventListener("scroll", schedule, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      track?.removeEventListener("scroll", schedule);
     };
-  }, []);
+  }, [orientation, level]);
+
+  useLayoutEffect(() => {
+    if (orientation !== "horizontal" || !root.current) return;
+    const track = root.current.querySelector<HTMLElement>(".learn-chapter-track");
+    if (!track) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const trackRect = track.getBoundingClientRect();
+      if (trackRect.top < 0 || trackRect.bottom > window.innerHeight) return;
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      const atStart = track.scrollLeft <= 0;
+      const atEnd = track.scrollLeft >= maxScroll - 1;
+      if ((event.deltaY < 0 && atStart) || (event.deltaY > 0 && atEnd)) return;
+      event.preventDefault();
+      track.scrollLeft += event.deltaY;
+    };
+    track.addEventListener("wheel", onWheel, { passive: false });
+    return () => track.removeEventListener("wheel", onWheel);
+  }, [orientation, level]);
 
   async function toggleMotion() {
     if (motionOff == null || saving) return;
@@ -186,10 +224,17 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
     if (!target) return;
     setActiveChapter(chapter);
     target.focus({ preventScroll: true });
-    target.scrollIntoView({
-      block: "start",
-      behavior: motionOff === false ? "smooth" : "instant",
-    });
+    const behavior = motionOff === false ? "smooth" : "instant";
+    if (orientation === "horizontal") {
+      const track = root.current?.querySelector<HTMLElement>(".learn-chapter-track");
+      if (!track) return;
+      const targetRect = target.getBoundingClientRect();
+      const trackRect = track.getBoundingClientRect();
+      const centered = track.scrollLeft + targetRect.left - trackRect.left - (track.clientWidth - targetRect.width) / 2;
+      track.scrollTo({ left: centered, behavior });
+      return;
+    }
+    target.scrollIntoView({ block: "start", behavior });
   }
 
   function submitPendingChapter() {

@@ -44,7 +44,7 @@ test("HSK 1 supports horizontal and vertical maps and puts the panda at the firs
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.reload();
   await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "horizontal");
-  await expect.poll(positions).toEqual([-462, -231, 0, 231, 462]);
+  await expect.poll(positions).toEqual([-471, -236, 0, 236, 471]);
   const roadDistances = await firstRoad.evaluate((road) => {
     const svg = road.querySelector<SVGSVGElement>(".learn-road-horizontal-svg")!;
     const path = svg.querySelector<SVGPathElement>(".learn-road-base")!;
@@ -63,6 +63,26 @@ test("HSK 1 supports horizontal and vertical maps and puts the panda at the firs
     });
   });
   expect(Math.max(...roadDistances)).toBeLessThan(1);
+  const horizontalLayout = await page.locator(".learn-chapter-track").evaluate((track) => {
+    const chapters = Array.from(track.querySelectorAll(".learn-chapter"), (chapter) => chapter.getBoundingClientRect());
+    return {
+      topDelta: Math.abs(chapters[1]!.top - chapters[0]!.top),
+      gap: chapters[1]!.left - chapters[0]!.right,
+      overflow: track.scrollWidth - track.clientWidth,
+    };
+  });
+  expect(horizontalLayout.topDelta).toBeLessThan(2);
+  expect(horizontalLayout.gap).toBeLessThanOrEqual(2);
+  expect(horizontalLayout.overflow).toBeGreaterThan(1000);
+  const track = page.locator(".learn-chapter-track");
+  await page.evaluate(() => scrollTo(0, 130));
+  const trackBox = (await track.boundingBox())!;
+  await page.mouse.move(trackBox.x + trackBox.width / 2, trackBox.y + trackBox.height / 2);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(250);
+  const initialScroll = await track.evaluate((element) => element.scrollLeft);
+  await page.getByRole("button", { name: "Chương sau", exact: true }).click();
+  await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(initialScroll + 500);
 
   await page.getByRole("button", { name: "Dọc", exact: true }).click();
   await expect(page.locator(".learn-map")).toHaveAttribute("data-orientation", "vertical");
@@ -78,6 +98,7 @@ test("HSK 1 supports horizontal and vertical maps and puts the panda at the firs
 test("zh chapter dot labels stay on one line", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "locale", value: "zh", url: baseURL! }]);
   await page.goto("/learn");
+  await page.getByRole("button", { name: "纵向", exact: true }).click();
   const label = page.getByRole("button", { name: "前往第 10 章" }).locator("span");
   await expect(label).toHaveText("10");
   const box = await label.boundingBox();
@@ -91,6 +112,7 @@ test("reduced motion defaults off and an explicit choice survives a new browser 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(toggle).toBeEnabled();
+  await page.getByRole("button", { name: "Dọc", exact: true }).click();
   await expect(page.getByTestId("learn-scroll-hint")).toBeVisible();
 
   const { cookies } = await page.context().storageState();

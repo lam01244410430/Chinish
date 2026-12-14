@@ -12,7 +12,7 @@ type Level = Awaited<ReturnType<typeof getPath>>["levels"][number];
 const desktopOffsets = [0, 230, 28, -230, -14];
 const tabletOffsets = [0, 150, -8, -150, 4];
 const mobileOffsets = [0, 52, -6, -52, 4];
-const horizontalLanes = [50, 63, 39, 61, 41];
+const horizontalLanes = [50, 64, 50, 38, 50];
 const desktopRowHeight = 112;
 const mobileRowHeight = 88;
 
@@ -71,10 +71,11 @@ function roadPath(offsets: number[], rowHeight: number, count: number) {
 }
 
 function horizontalRoadPath(count: number) {
-  return smoothPath(Array.from({ length: count }, (_, i) => ({
+  const nodes = Array.from({ length: count }, (_, i) => ({
     x: ((i + 0.5) / count) * 100,
     y: horizontalLanes[i % horizontalLanes.length]!,
-  })));
+  }));
+  return smoothPath([{ x: 0, y: 50 }, ...nodes, { x: 100, y: 50 }]);
 }
 
 export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
@@ -140,6 +141,7 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
           </div>
         )}
       </section>
+      <div className="learn-chapter-track" data-testid="learn-chapter-track">
       {chapters.map((chapter) => {
         const index = chapter.index;
         const isCurrent = chapter === currentChapter;
@@ -261,6 +263,7 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
           </section>
         );
       })}
+      </div>
       {hasPath && (
         <div className="learn-legend">
           <span data-status="completed">{t("legendDone")}</span>

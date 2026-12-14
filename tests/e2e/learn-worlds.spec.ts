@@ -151,6 +151,10 @@ test("real progress reaches the HSK 1 finale and unlocks the plain HSK 2 path", 
   await page.setViewportSize({ width: 1366, height: 1000 });
   await chapterPicker.selectOption({ label: "Chương 16/16" });
   await expect(chapterPicker).toHaveValue("16");
+  await page.getByRole("button", { name: "Đi", exact: true }).click();
+  const finalChapter = page.getByRole("region", { name: "Chương 16", exact: true });
+  await expect(finalChapter).toBeFocused();
+  await expect(finalChapter.getByTestId("chapter-banner")).toBeInViewport();
   await expect(page.locator(".learn-node-place")).toHaveCount(0);
   await expect(page.getByText("Sắp ra mắt", { exact: true })).toHaveCount(0);
 
@@ -170,6 +174,8 @@ test("scrub reverses and motion off clears the animation while chapter jumping s
   const first = page.locator(".learn-chapter-inner").first();
   const boundary = page.locator("[data-chapter='2']");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Dọc", exact: true }).click();
+  await page.waitForTimeout(600);
   await page.evaluate(() => scrollTo(0, 0));
   // The toggle can be on before ScrollTrigger applies the boundary opacity at the top.
   await expect.poll(() => first.evaluate((chapter) =>
