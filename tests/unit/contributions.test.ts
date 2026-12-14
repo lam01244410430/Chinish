@@ -86,6 +86,22 @@ describe("submitContribution", () => {
     await expect(submitContribution("no-such-word", authorId, comment())).rejects.toThrowError(/not found/);
   });
 
+  it("accepts a Hán Việt error report with an optional source note", async () => {
+    expect(contributionInputSchema.safeParse({
+      requestId: randomUUID(), kind: "HANVIET", body: "Âm đúng là học tập.",
+    }).success).toBe(true);
+    expect(contributionInputSchema.safeParse({
+      requestId: randomUUID(), kind: "HANVIET", body: "x", parentId: "parent",
+    }).success).toBe(false);
+    const author = await freshAuthor();
+    const { status } = await submitContribution(wordId, author, {
+      requestId: randomUUID(), kind: "HANVIET", body: "Hán Việt đang hiển thị chưa đúng.",
+    });
+    expect(status).toBe("PENDING");
+    const queue = await listModerationQueue("PENDING", undefined, { kind: "HANVIET" });
+    expect(queue.items.some((item) => item.kind === "HANVIET")).toBe(true);
+  });
+
   it("accepts parentId only on strict COMMENT payloads", () => {
     expect(contributionInputSchema.safeParse({ ...comment(), parentId: "contribution-parent" }).success).toBe(true);
     expect(contributionInputSchema.safeParse({

@@ -103,6 +103,9 @@ export function ModerationQueue({ items, status }: { items: Item[]; status: Queu
               {decisions.map((decision, index) => <Button key={decision} className="min-h-11" type="button" variant={index === 0 && status === "PENDING" ? "default" : "outline"}
                 disabled={pending || (decision === "APPROVED" && item.approvalBlocked)}
                 onClick={() => decide([item.id], decision)}>{label(decision)}</Button>)}
+              {item.kind === "HANVIET" && (
+                <Button asChild variant="outline" className="min-h-11"><Link href={`/admin/dictionary/${item.word.id}`}>{t("admin.community.editHanviet")}</Link></Button>
+              )}
               <Button asChild variant="ghost" className="min-h-11 sm:ml-auto"><Link href={`/admin/community/${item.id}`}>{t("admin.community.history")}</Link></Button>
             </div>
           </Card></article>

@@ -541,8 +541,10 @@
     const top = el("div", null, "hero");
     top.append(han("h2", w.simplified, "big"));
     if (w.level) top.append(el("span", "HSK " + (w.level === "7" ? "7-9" : w.level), "badge"));
-    hero.append(top, el("p", w.pinyin, "pinyin lead"));
-    if (w.hanviet) hero.append(el("p", "[" + w.hanviet.toLocaleUpperCase("vi") + "]", "hanviet"));
+    const reading = el("p", null, "pinyin lead");
+    reading.append(el("span", "[" + w.pinyin + "]"));
+    if (w.hanviet) reading.append(el("span", " [" + w.hanviet.toLocaleUpperCase("vi") + "]", "hanviet"));
+    hero.append(top, reading);
     if (w.traditional !== w.simplified) {
       const variant = el("p", m.traditional + ": ", "muted");
       variant.append(han("span", w.traditional));

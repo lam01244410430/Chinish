@@ -528,7 +528,8 @@
         "APPROVED": "Approved",
         "REJECTED": "Rejected",
         "HIDDEN": "Hidden"
-      }
+      },
+      "editHanviet": "Fix Hán Việt"
     },
     "dictionary": {
       "description": "Search and manage dictionary entries, senses, examples, and HSK assignments.",
@@ -610,6 +611,22 @@
         "notFound": "The referenced entry was not found. Refresh or verify the ID.",
         "inUse": "This entry is still in use. A word linked to HSK terms, unfinished lessons, review cards, or contributions cannot be deleted.",
         "denied": "You do not have permission to make this change."
+      },
+      "hanviet": "Hán Việt reading",
+      "charHanviet": "Per-character Hán Việt",
+      "addCharHanviet": "Add a character reading",
+      "char": "Character",
+      "charPinyin": "Pinyin (numbered; empty for a general reading)",
+      "charKind": "Reading kind",
+      "charKinds": {
+        "pinyin": "By pinyin",
+        "general": "General"
+      },
+      "charStatus": "Certainty (internal)",
+      "charStatuses": {
+        "certain": "Certain",
+        "rule-inferred": "Rule-inferred",
+        "provisional": "Provisional"
       }
     },
     "imports": {
@@ -1077,7 +1094,9 @@
     "status_pending_reply": "Reply pending review",
     "status_approved": "Approved",
     "status_rejected": "Rejected",
-    "status_hidden": "Hidden"
+    "status_hidden": "Hidden",
+    "kind_hanviet": "Report Hán Việt error",
+    "bodyHanviet": "Correct Hán Việt reading / describe the error"
   },
   "moderation": {
     "emptyQueue": "No contributions in this queue.",
@@ -1087,7 +1106,8 @@
     "kinds": {
       "COMMENT": "Comment",
       "MEANING": "Meaning",
-      "EXAMPLE": "Example"
+      "EXAMPLE": "Example",
+      "HANVIET": "Hán Việt error report"
     },
     "decisions": {
       "PENDING": "Returned to pending",

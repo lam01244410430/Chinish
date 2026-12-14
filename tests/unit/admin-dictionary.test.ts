@@ -30,6 +30,26 @@ describe("admin dictionary input", () => {
     expect(adminWordSearchFields(input)).toMatchObject({ pinyinMarks: "xué xí", pinyinPlain: "xuexi" });
   });
 
+  it("parses word and per-character Hán Việt editorial input", () => {
+    const input = adminWordInput.parse({
+      simplified: "学习", traditional: "學習", pinyinNumbered: "xue2 xi2",
+      pos: "", hanviet: " học tập ", meaningVi: "", meaningEn: "",
+    });
+    expect(input.hanviet).toBe("học tập");
+    expect(adminWordInput.parse({
+      simplified: "学习", traditional: "學習", pinyinNumbered: "xue2 xi2",
+      pos: "", meaningVi: "", meaningEn: "",
+    }).hanviet).toBeNull();
+    expect(dictionaryMutation.safeParse({
+      operation: "saveCharHanviet", char: "学", pinyin: "XUE2", kind: "pinyin",
+      hanviet: "học", status: "certain",
+    }).success).toBe(true);
+    expect(dictionaryMutation.safeParse({
+      operation: "saveCharHanviet", char: "学", pinyin: "xue2", kind: "general",
+      hanviet: "học", status: "certain",
+    }).success).toBe(false);
+  });
+
   it("allows an imported non-Han spelling only when that field is unchanged", () => {
     const existing = { simplified: "110", traditional: "110" };
     const input = dictionaryMutation.parse({

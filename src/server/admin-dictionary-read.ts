@@ -55,7 +55,7 @@ export async function readAdminWord(id: string) {
       where: { id },
       select: {
         id: true, simplified: true, traditional: true, pinyinNumbered: true, pos: true,
-        meaningVi: true, meaningEn: true, source: true,
+        meaningVi: true, meaningEn: true, source: true, hanviet: true,
         senses: { orderBy: { ordinal: "asc" }, select: {
           id: true, ordinal: true, pos: true, meaningVi: true, meaningEn: true, definitionZh: true, grammarPattern: true, source: true,
         } },
@@ -72,11 +72,17 @@ export async function readAdminWord(id: string) {
     }),
     db.dictionaryOverride.findUnique({ where: { entity_key: { entity: "word", key: id } }, select: { deleted: true } }),
   ]);
-  return word && { ...word, protected: override?.deleted === false };
+  if (!word) return null;
+  const charHanviet = await db.charHanviet.findMany({
+    where: { char: { in: [...new Set([...word.simplified, ...word.traditional])] } },
+    orderBy: [{ char: "asc" }, { kind: "asc" }, { pinyin: "asc" }],
+    select: { char: true, pinyin: true, hanviet: true, kind: true, status: true, source: true },
+  });
+  return { ...word, charHanviet, protected: override?.deleted === false };
 }
 
 export async function listAdminImports({ page }: z.output<typeof importHistoryFilters>) {
-  const [rows, words, senses, examples, wordsWithSenses, wordsWithExamples, wordsWithVi, hskTerms, runs] = await Promise.all([
+  const [rows, words, senses, examples, wordsWithSenses, wordsWithExamples, wordsWithVi, hskTerms, charHanvietChars, runs] = await Promise.all([
     db.importRun.findMany({
       orderBy: [{ finishedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
@@ -89,6 +95,7 @@ export async function listAdminImports({ page }: z.output<typeof importHistoryFi
     db.word.count({ where: { examples: { some: {} } } }),
     db.word.count({ where: { OR: [{ NOT: { meaningVi: { isEmpty: true } } }, { senses: { some: { meaningVi: { not: null } } } }] } }),
     db.hskTerm.count(),
+    db.charHanviet.groupBy({ by: ["char"] }).then((groups) => groups.length),
     db.importRun.count(),
   ]);
   return {
@@ -98,6 +105,6 @@ export async function listAdminImports({ page }: z.output<typeof importHistoryFi
     })),
     hasNext: rows.length > PAGE_SIZE && page < 10_000,
     totals: { words, senses, examples, wordsWithSenses, wordsWithExamples, wordsWithVi, hskTerms, runs,
-      hanViet: Object.keys(readingData.char).length, hanziTree: Object.keys(treeData).length },
+      hanViet: charHanvietChars || Object.keys(readingData.char).length, hanziTree: Object.keys(treeData).length },
   };
 }

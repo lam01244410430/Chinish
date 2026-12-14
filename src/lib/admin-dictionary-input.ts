@@ -15,6 +15,7 @@ export const adminWordInput = z.object({
   traditional: required(120),
   pinyinNumbered: required(240).refine((value) => /[A-Za-züÜ]/.test(value) && !/[^\p{Script=Latin}\d ':·.,_-]/u.test(value)),
   pos: list(512, /,/, 48),
+  hanviet: optional(240),
   meaningVi: list(20_000, /\r?\n/, 2_000),
   meaningEn: list(20_000, /\r?\n/, 2_000),
 });
@@ -66,6 +67,14 @@ const example = z.object({
 const relation = z.object({ kind, relatedWordId: id, oldKind: kind.optional(), oldRelatedWordId: id.optional() })
   .refine(({ oldKind, oldRelatedWordId }) => Boolean(oldKind) === Boolean(oldRelatedWordId));
 
+const charHanviet = z.object({
+  char: required(8),
+  pinyin: text(32).optional().transform((value) => (value ?? "").toLowerCase()),
+  kind: z.enum(["pinyin", "general"]),
+  hanviet: required(120),
+  status: z.enum(["certain", "rule-inferred", "provisional"]),
+}).refine((row) => row.kind === "general" ? row.pinyin === "" : row.pinyin !== "");
+
 export const dictionaryMutation = z.discriminatedUnion("operation", [
   adminWordInput.extend({ operation: z.literal("saveWord") }),
   z.object({ operation: z.literal("deleteWord") }),
@@ -76,6 +85,7 @@ export const dictionaryMutation = z.discriminatedUnion("operation", [
   relation.safeExtend({ operation: z.literal("saveRelation") }),
   z.object({ operation: z.literal("deleteRelation"), oldKind: kind, oldRelatedWordId: id }),
   z.object({ operation: z.literal("assignTerm"), termId: id }),
+  charHanviet.safeExtend({ operation: z.literal("saveCharHanviet") }),
 ]);
 
 export const dictionaryFilters = z.object({

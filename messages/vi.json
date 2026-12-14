@@ -528,7 +528,8 @@
         "APPROVED": "Đã duyệt",
         "REJECTED": "Đã từ chối",
         "HIDDEN": "Đã ẩn"
-      }
+      },
+      "editHanviet": "Sửa Hán Việt"
     },
     "dictionary": {
       "description": "Tra cứu và quản lý mục từ, nghĩa, ví dụ và liên kết HSK.",
@@ -610,6 +611,22 @@
         "notFound": "Không tìm thấy mục tham chiếu. Tải lại trang hoặc kiểm tra mã.",
         "inUse": "Mục này vẫn đang được sử dụng. Không thể xóa từ có mục HSK, lượt làm bài học chưa hoàn thành, thẻ ôn tập hoặc đóng góp.",
         "denied": "Bạn không có quyền thực hiện thay đổi này."
+      },
+      "hanviet": "Âm Hán Việt",
+      "charHanviet": "Hán Việt theo chữ",
+      "addCharHanviet": "Thêm âm Hán Việt của chữ",
+      "char": "Chữ",
+      "charPinyin": "Pinyin (có số thanh, để trống nếu là âm chung)",
+      "charKind": "Loại âm",
+      "charKinds": {
+        "pinyin": "Theo pinyin",
+        "general": "Âm chung"
+      },
+      "charStatus": "Độ chắc chắn (nội bộ)",
+      "charStatuses": {
+        "certain": "Chắc chắn",
+        "rule-inferred": "Suy theo quy tắc",
+        "provisional": "Phiên âm tạm"
       }
     },
     "imports": {
@@ -1077,7 +1094,9 @@
     "status_pending_reply": "Trả lời đang chờ duyệt",
     "status_approved": "Đã duyệt",
     "status_rejected": "Đã từ chối",
-    "status_hidden": "Đã ẩn"
+    "status_hidden": "Đã ẩn",
+    "kind_hanviet": "Báo lỗi Hán Việt",
+    "bodyHanviet": "Âm Hán Việt đúng / mô tả lỗi"
   },
   "moderation": {
     "emptyQueue": "Không có đóng góp trong hàng đợi này.",
@@ -1087,7 +1106,8 @@
     "kinds": {
       "COMMENT": "Bình luận",
       "MEANING": "Nghĩa",
-      "EXAMPLE": "Ví dụ"
+      "EXAMPLE": "Ví dụ",
+      "HANVIET": "Báo lỗi Hán Việt"
     },
     "decisions": {
       "PENDING": "Đã đưa về chờ duyệt",

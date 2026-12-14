@@ -35,6 +35,7 @@ type Row = {
   meaning_en: string[];
   meaning_vi: string[];
   hsk_level: number | null;
+  hanviet?: string | null;
   total?: bigint;
 };
 
@@ -49,6 +50,7 @@ export function toSummary(w: {
   meaning_en: string[];
   meaning_vi: string[];
   hsk_level: number | null;
+  hanviet?: string | null;
 }): WordSummary {
   return {
     id: w.id,
@@ -56,7 +58,7 @@ export function toSummary(w: {
     traditional: w.traditional,
     pinyin: w.pinyin_marks,
     pinyinNumbered: w.pinyin_numbered,
-    hanViet: hanVietReading(w.traditional, w.pinyin_numbered ?? w.pinyin_marks),
+    hanViet: w.hanviet ?? hanVietReading(w.traditional, w.pinyin_numbered ?? w.pinyin_marks),
     meaningEn: w.meaning_en[0] ?? null,
     meaningVi: w.meaning_vi[0] ?? null,
     hskLevel: w.hsk_level,
@@ -210,7 +212,7 @@ export async function findExactWord(raw: string): Promise<WordSummary | null> {
 async function resolveExactWord(q: string): Promise<WordSummary | null> {
   if (hasHanScript(q)) {
     const rows = await db.$queryRaw<Row[]>`
-      SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
+      SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
       FROM word WHERE simplified = ${q} OR traditional = ${q}
       ORDER BY hsk_level NULLS LAST, char_length(simplified), id LIMIT 1`;
     return rows[0] ? toSummary(rows[0]) : null;
@@ -221,7 +223,7 @@ async function resolveExactWord(q: string): Promise<WordSummary | null> {
   const numbered = numberedForm(q);
   const toneMarked = hasToneMarks(q);
   const rows = await db.$queryRaw<Row[]>`
-    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, gloss_en, gloss_vi, meaning_en, meaning_vi, hsk_level
+    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, gloss_en, gloss_vi, meaning_en, meaning_vi, hsk_level, hanviet
     FROM word
     WHERE (${plain ? Prisma.sql`pinyin_plain = ${plain}` : Prisma.sql`FALSE`}
       OR gloss_en @> ARRAY[${folded}] OR gloss_vi @> ARRAY[${folded}])`;
@@ -293,14 +295,14 @@ export async function browseHskTerms(level: HskBrowseLevel, page: number) {
     select: {
       id: true, word: { select: {
         id: true, simplified: true, traditional: true, pinyinMarks: true,
-        pinyinNumbered: true, meaningEn: true, meaningVi: true, hskLevel: true,
+        pinyinNumbered: true, meaningEn: true, meaningVi: true, hskLevel: true, hanviet: true,
       } },
     },
   }) : [];
   const items = terms.map(({ id: termId, word }) => ({ termId, word: toSummary({
     id: word.id, simplified: word.simplified, traditional: word.traditional,
     pinyin_marks: word.pinyinMarks, pinyin_numbered: word.pinyinNumbered,
-    meaning_en: word.meaningEn, meaning_vi: word.meaningVi, hsk_level: word.hskLevel,
+    meaning_en: word.meaningEn, meaning_vi: word.meaningVi, hsk_level: word.hskLevel, hanviet: word.hanviet,
   }) }));
   return { items, page, pageSize: PAGE_SIZE, total };
 }
@@ -333,7 +335,7 @@ export async function searchWords(rawQuery: string, page = 1, requestedType?: st
         ORDER BY pinyin_plain, len, id
         LIMIT ${PAGE_SIZE} OFFSET ${offset}
       )
-      SELECT w.id, w.simplified, w.traditional, w.pinyin_marks, w.pinyin_numbered, w.meaning_en, w.meaning_vi, w.hsk_level, t.total
+      SELECT w.id, w.simplified, w.traditional, w.pinyin_marks, w.pinyin_numbered, w.meaning_en, w.meaning_vi, w.hsk_level, w.hanviet, t.total
       FROM total t
       LEFT JOIN page_ids p ON TRUE
       LEFT JOIN word w ON w.id = p.id
@@ -407,7 +409,7 @@ export async function searchWords(rawQuery: string, page = 1, requestedType?: st
     // page from a genuine miss. Only then, run one extra count query to
     // recover the real total.
     const rows = await db.$queryRaw<Row[]>`
-      SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, count(*) OVER () AS total
+      SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet, count(*) OVER () AS total
       FROM (SELECT *, ${rank} AS rank, ${sense} AS sense FROM word WHERE ${typePredicate}) ranked
       WHERE rank IS NOT NULL
       ORDER BY rank, sense NULLS LAST, hsk_level NULLS LAST, char_length(simplified), id
@@ -437,7 +439,7 @@ export async function searchWords(rawQuery: string, page = 1, requestedType?: st
       FROM candidates ORDER BY rank, sense NULLS LAST, hsk_level NULLS LAST, len, id
       LIMIT ${PAGE_SIZE} OFFSET ${offset}
     )
-    SELECT w.id, w.simplified, w.traditional, w.pinyin_marks, w.pinyin_numbered, w.meaning_en, w.meaning_vi, w.hsk_level, t.total
+    SELECT w.id, w.simplified, w.traditional, w.pinyin_marks, w.pinyin_numbered, w.meaning_en, w.meaning_vi, w.hsk_level, w.hanviet, t.total
     FROM total t
     LEFT JOIN page_ids p ON TRUE
     LEFT JOIN word w ON w.id = p.id
@@ -466,7 +468,7 @@ export async function segmentSentence(rawQuery: string) {
     }
   }
   const rows = await db.$queryRaw<Row[]>`
-    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level
+    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
     FROM word WHERE simplified = ANY (${[...candidates]}) OR traditional = ANY (${[...candidates]})
     ORDER BY hsk_level NULLS LAST, id`;
   return segmentKnownWords(text, rows.map(toSummary));

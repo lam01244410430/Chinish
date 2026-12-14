@@ -79,6 +79,10 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
         if (wordId) await tx.word.update({ where: { id }, data });
         else await tx.word.create({ data: { id, ...data, source: "admin" } });
         await setDictionaryOverride(tx, "word", id);
+        // A non-empty admin reading is protected from re-seeding; clearing
+        // it removes the protection so a later seed can fill it again.
+        if (word.hanviet) await setDictionaryOverride(tx, "hanviet", id);
+        else await tx.dictionaryOverride.deleteMany({ where: { entity: "hanviet", key: id } });
         if (keepImportedSummary) await setDictionaryOverride(tx, "sense-summary", id);
         else await tx.dictionaryOverride.deleteMany({ where: { entity: "sense-summary", key: id } });
         await audit(wordId ? "word.update" : "word.create", "word", id);
@@ -181,6 +185,16 @@ export async function mutateAdminDictionary(wordId: string | null, fields: FormD
           const key = relationKey(wordId, kind, relatedWordId);
           await setDictionaryOverride(tx, "relation", key, true);
           await audit("relation.delete", "wordRelation", key, wordId);
+          break;
+        }
+        case "saveCharHanviet": {
+          const { operation: _, ...row } = input;
+          await tx.charHanviet.upsert({
+            where: { char_pinyin_kind: { char: row.char, pinyin: row.pinyin, kind: row.kind } },
+            create: { ...row, source: "admin" },
+            update: { hanviet: row.hanviet, status: row.status, source: "admin" },
+          });
+          await audit("charHanviet.update", "charHanviet", `${row.char}|${row.pinyin}|${row.kind}`, wordId);
           break;
         }
         case "assignTerm": {
