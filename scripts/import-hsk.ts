@@ -781,7 +781,7 @@ async function main() {
       },
     });
     return importedWordSenses;
-  }, { timeout: 120_000, maxWait: 10_000 });
+  }, { timeout: 300_000, maxWait: 10_000 });
 
   const dbLevels = await prisma.hskTerm.groupBy({ by: ["levelLabel"], _count: true });
   const dbCount = Object.fromEntries(dbLevels.map((l) => [l.levelLabel, l._count]));
