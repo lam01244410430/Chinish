@@ -734,11 +734,11 @@ body:has(main > .learn-map) main.site-main {
 .learn-map[data-orientation="horizontal"] .learn-chapter-track {
   position: relative; display: flex; align-items: stretch; overflow-x: auto; overflow-y: hidden;
   margin-top: 16px; padding: 0 max(16px, calc((100vw - 1180px) / 2)) 18px;
-  scroll-snap-type: x proximity; scrollbar-width: none;
+  scrollbar-width: none;
 }
 .learn-map[data-orientation="horizontal"] .learn-chapter-track::-webkit-scrollbar { display: none; }
 .learn-map[data-orientation="horizontal"] .learn-chapter {
-  flex: 0 0 min(1180px, calc(100vw - 32px)); scroll-snap-align: center; scroll-margin-top: 0;
+  flex: 0 0 min(1180px, calc(100vw - 32px)); scroll-margin-top: 0;
 }
 .learn-map[data-orientation="horizontal"] .learn-chapter-inner { height: 100%; }
 .learn-map[data-orientation="horizontal"] .learn-chapter-path {

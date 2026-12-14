@@ -78,8 +78,8 @@ test("HSK 1 supports horizontal and vertical maps and puts the panda at the firs
   await page.evaluate(() => scrollTo(0, 130));
   const trackBox = (await track.boundingBox())!;
   await page.mouse.move(trackBox.x + trackBox.width / 2, trackBox.y + trackBox.height / 2);
-  await page.mouse.wheel(0, 500);
-  await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(250);
+  for (let step = 0; step < 6; step++) await page.mouse.wheel(0, 80);
+  await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(350);
   const initialScroll = await track.evaluate((element) => element.scrollLeft);
   await page.getByRole("button", { name: "Chương sau", exact: true }).click();
   await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(initialScroll + 500);
