@@ -1,5 +1,6 @@
 import { db } from "@/server/db";
 import { badRequest, notFound } from "@/server/errors";
+import { getEffectiveGroupGoal } from "@/server/group-goals";
 import { utcWeekStart } from "./week";
 
 const LOBBY_PAGE_SIZE = 20;
@@ -24,10 +25,7 @@ async function groupCard(group: {
 }, weekStart: Date) {
   const [memberCount, goal] = await Promise.all([
     db.groupMember.count({ where: { groupId: group.id, leftAt: null } }),
-    db.groupGoal.findUnique({
-      where: { groupId_weekStart: { groupId: group.id, weekStart } },
-      select: { unit: true, target: true },
-    }),
+    getEffectiveGroupGoal(group.id, weekStart),
   ]);
   return {
     id: group.id,

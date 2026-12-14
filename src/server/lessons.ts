@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { ApiError, badRequest, forbidden, notFound } from "./errors";
 import { generateExercises, isCorrect, seededRng, shuffle, type LessonWordData } from "./exercises";
+import { lockCreditGroup, recordGroupCredits } from "./group-goals";
 import { getLessonStatuses } from "./path";
 import { readLessonLedger, type StoredAnswers } from "./lesson-ledger";
 import { PASS_SCORE, XP_PER_CORRECT } from "./path-plan";
@@ -240,6 +241,7 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
   const best = Math.max(score, before ? Number(before.bestScore) : 0);
 
   await db.$transaction(async (tx) => {
+    const groupId = await lockCreditGroup(tx, userId, now);
     const claimed = await tx.lessonAttempt.updateMany({
       where: { id: attempt.id, completedAt: null },
       data: { correct, score, passed, xpEarned, completedAt: now },
@@ -256,6 +258,19 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
       },
     });
     await recordActivity(tx, userId, xpEarned, now);
+    await recordGroupCredits(tx, groupId, userId, now, [
+      {
+        kind: "MINUTES",
+        sourceKey: attempt.id,
+        seconds: Math.min(900, Math.max(30, Math.floor((now.getTime() - attempt.startedAt.getTime()) / 1000))),
+      },
+      ...(passed ? [
+        { kind: "LESSONS" as const, sourceKey: lessonId },
+        ...keys.flatMap((key, index) => answers[index]?.correct
+          ? key.wordIds.map((sourceKey) => ({ kind: "WORDS" as const, sourceKey }))
+          : []),
+      ] : []),
+    ]);
     if (failedWordIds.length) {
       const words = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM word WHERE id = ANY(${failedWordIds}::text[]) ORDER BY id FOR KEY SHARE
