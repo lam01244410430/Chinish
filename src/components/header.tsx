@@ -1,15 +1,26 @@
-import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, UserRound, Zap } from "lucide-react";
+import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { currentUserId } from "@/server/auth";
+import { hasPermission } from "@/lib/admin-permissions";
+import { resolveAdminRole } from "@/server/admin-access";
+import { currentUserId, signOut } from "@/server/auth";
+import { db } from "@/server/db";
 import { getProgress } from "@/server/progress";
+import { AccountMenu } from "./account-menu";
 import { LocaleSwitch } from "./locale-switch";
 
 export async function Header() {
   const t = await getTranslations();
   const userId = await currentUserId();
-  const progress = userId ? await getProgress(userId) : null;
+  const [account, progress] = userId ? await Promise.all([
+    db.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, image: true, role: true, status: true },
+    }),
+    getProgress(userId),
+  ]) : [null, null];
+  const role = account ? resolveAdminRole(account, process.env.CHINISH_ADMIN_USER_IDS, process.env.CHINISH_MODERATOR_USER_IDS) : "USER";
   const links = [
     { href: "/dictionary", label: t("nav.dictionary"), icon: BookOpen },
     { href: "/learn", label: t("nav.learn"), icon: GraduationCap },
@@ -42,12 +53,17 @@ export async function Header() {
         ) : null}
         <div className="ml-auto flex shrink-0 items-center sm:ml-0 sm:gap-3">
           <LocaleSwitch label={t("profile.language")} />
-          {userId ? (
-            <Link href="/profile" aria-label={t("nav.profile")} className="btn btn-ghost min-h-11 min-w-11 px-0 shadow-none! active:translate-y-0! sm:h-9 sm:min-h-9! sm:px-3 sm:py-0!">
-              <UserRound size={18} className="sm:hidden" aria-hidden />
-              <span className="hidden sm:inline">{t("nav.profile")}</span>
-              <span className="sr-only sm:hidden">{t("nav.profile")}</span>
-            </Link>
+          {account?.status === "ACTIVE" ? (
+            <AccountMenu
+              name={account.name?.trim() || account.email}
+              image={account.image}
+              isAdmin={role === "ADMIN"}
+              canOpenAdmin={hasPermission(role, "workspace")}
+              signOutAction={async () => {
+                "use server";
+                await signOut({ redirectTo: "/" });
+              }}
+            />
           ) : (
             <Link href="/login" className="btn btn-primary min-h-11 min-w-11 shrink-0 px-2 shadow-none! active:translate-y-0! sm:h-9 sm:min-h-9! sm:px-3 sm:py-0!">{t("nav.login")}</Link>
           )}
