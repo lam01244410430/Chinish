@@ -18,11 +18,14 @@ export default async function ProfilePage() {
           <p className="wrap-anywhere">{user.email}</p>
         </div>
         {user.name && <p className="font-semibold">{user.name}</p>}
-        <div>
-          <p className="mb-1 text-xs font-bold text-muted uppercase">{t("profile.language")}</p>
-          <LocaleSwitch label={t("profile.language")} />
-        </div>
-        <LeaderboardVisibility initialVisible={user.showOnLeaderboard} />
+        <section id="preferences" className="scroll-mt-32 space-y-4">
+          <h2 className="font-semibold">{t("accountMenu.settings")}</h2>
+          <div>
+            <p className="mb-1 text-xs font-bold text-muted uppercase">{t("profile.language")}</p>
+            <LocaleSwitch label={t("profile.language")} />
+          </div>
+          <LeaderboardVisibility initialVisible={user.showOnLeaderboard} />
+        </section>
         <form
           action={async () => {
             "use server";

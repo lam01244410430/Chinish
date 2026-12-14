@@ -667,6 +667,15 @@
     "exam": "Mock exam",
     "leaderboard": "Leaderboard"
   },
+  "accountMenu": {
+    "open": "Account menu for {name}",
+    "openAdmin": "Account menu for {name} (admin)",
+    "adminBadge": "ADMIN",
+    "dashboard": "Dashboard",
+    "admin": "Admin workspace",
+    "profile": "Profile",
+    "settings": "Settings"
+  },
   "home": {
     "title": "Learn Chinese step by step, look up any word in a second",
     "subtitle": "A 125,000-entry Chinese–Vietnamese–English dictionary, an HSK path and spaced review.",

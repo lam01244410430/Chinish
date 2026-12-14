@@ -667,6 +667,15 @@
     "exam": "Thi thử",
     "leaderboard": "Xếp hạng"
   },
+  "accountMenu": {
+    "open": "Menu tài khoản của {name}",
+    "openAdmin": "Menu tài khoản của {name} (quản trị viên)",
+    "adminBadge": "ADMIN",
+    "dashboard": "Bảng điều khiển",
+    "admin": "Quản trị",
+    "profile": "Hồ sơ",
+    "settings": "Cài đặt"
+  },
   "home": {
     "title": "Học tiếng Trung từng bước, tra từ trong một giây",
     "subtitle": "Từ điển Trung–Việt–Anh 125.000 mục, lộ trình HSK và ôn tập ngắt quãng.",

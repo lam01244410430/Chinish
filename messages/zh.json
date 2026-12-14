@@ -667,6 +667,15 @@
     "exam": "模拟考试",
     "leaderboard": "排行榜"
   },
+  "accountMenu": {
+    "open": "{name}的账户菜单",
+    "openAdmin": "{name}的账户菜单（管理员）",
+    "adminBadge": "ADMIN",
+    "dashboard": "学习面板",
+    "admin": "管理后台",
+    "profile": "个人资料",
+    "settings": "设置"
+  },
   "home": {
     "title": "一步一步学中文，一秒查词",
     "subtitle": "12.5万词条的汉越英词典、HSK学习路径和间隔复习。",

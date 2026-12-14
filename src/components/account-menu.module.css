@@ -1,0 +1,107 @@
+.trigger {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-start: 4px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--account-focus);
+  outline-offset: 2px;
+}
+
+.avatarFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.avatarFrame[data-tier="normal"] { border-color: var(--account-tier-normal); }
+.avatarFrame[data-tier="vip"] { border-color: var(--account-tier-vip); }
+.avatarFrame[data-tier="admin"] { border-color: var(--account-tier-admin); }
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--account-highlight);
+  color: var(--account-text);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ribbon {
+  position: absolute;
+  top: 0;
+  inset-inline-end: -8px;
+  transform: rotate(35deg);
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--account-tier-admin);
+  color: var(--account-tier-admin-text);
+  box-shadow: 0 0 0 1px var(--account-surface);
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.menu {
+  z-index: 50;
+  min-width: 9rem;
+  max-width: min(15rem, calc(100vw - 16px));
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--account-border);
+  border-radius: 12px;
+  background: var(--account-surface);
+  color: var(--account-text);
+  box-shadow: 0 8px 24px var(--account-shadow);
+}
+
+.label {
+  padding: 8px 10px 5px;
+  overflow: hidden;
+  color: var(--account-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+  color: var(--account-text);
+  font-size: 0.875rem;
+  font-weight: 650;
+  user-select: none;
+}
+
+.item svg { flex: none; }
+.item[data-highlighted], .item[data-state="open"] { background: var(--account-highlight); }
+.chevron { margin-inline-start: auto; }
+.separator { margin: 4px; border-top: 1px solid var(--account-border); }
