@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const db = new PrismaClient();
 const stamp = randomUUID();
@@ -37,11 +37,20 @@ async function signIn(page: Page, baseURL: string, account: typeof accounts[numb
   await expect(page).toHaveURL("/dictionary");
 }
 
-test("administrator sees the blue ribbon and reaches the account menu by hover and keyboard", async ({ page, baseURL }) => {
+async function expectAdminBadgeAboveAvatar(trigger: Locator) {
+  const badge = trigger.getByText("ADMIN", { exact: true });
+  await expect(badge).toBeVisible();
+  const frame = trigger.locator('[data-tier="admin"]');
+  const [badgeBox, frameBox] = await Promise.all([badge.boundingBox(), frame.boundingBox()]);
+  expect(Math.abs(badgeBox!.x + badgeBox!.width / 2 - (frameBox!.x + frameBox!.width / 2))).toBeLessThan(1);
+  expect(badgeBox!.y + badgeBox!.height).toBeLessThanOrEqual(frameBox!.y + 2);
+}
+
+test("administrator sees the badge above the avatar and reaches the account menu by hover and keyboard", async ({ page, baseURL }) => {
   await signIn(page, baseURL!, accounts[0]);
   const trigger = page.getByRole("button", { name: "Account menu for Mei Lin (admin)" });
   await expect(trigger.getByText("ML", { exact: true })).toBeVisible();
-  await expect(trigger.getByText("ADMIN", { exact: true })).toBeVisible();
+  await expectAdminBadgeAboveAvatar(trigger);
   await trigger.hover();
   const admin = page.getByRole("menuitem", { name: "Admin workspace" });
   await expect(admin).toHaveAttribute("href", "/admin");
@@ -64,6 +73,8 @@ test("administrator sees the blue ribbon and reaches the account menu by hover a
   await page.keyboard.press("Escape");
   await expect(admin).toBeHidden();
   await expect(trigger).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectAdminBadgeAboveAvatar(trigger);
 });
 
 test("avatar hover opens the account menu without interrupting dictionary typing", async ({ page, baseURL }) => {
@@ -109,7 +120,7 @@ test("learner sees the stored avatar and can use preferences and sign out, but d
   await expect(page.locator("[data-site-header]").getByRole("link", { name: "Đăng nhập" })).toBeVisible();
 });
 
-test("moderator enters the admin community from the public header without an admin ribbon", async ({ page, baseURL }) => {
+test("moderator enters the admin community from the public header without an admin badge", async ({ page, baseURL }) => {
   await signIn(page, baseURL!, accounts[2]);
   const trigger = page.getByRole("button", { name: "Account menu for Lan Tran" });
   await expect(trigger.getByText("ADMIN", { exact: true })).toHaveCount(0);
@@ -132,6 +143,9 @@ for (const device of ["desktop", "mobile"] as const) {
         const page = await context.newPage();
         await signIn(page, baseURL!, accounts[0]);
         const trigger = page.getByRole("button", { name: "Account menu for Mei Lin (admin)" });
+        await expectAdminBadgeAboveAvatar(trigger);
+        await expect(trigger).toHaveAttribute("aria-expanded", "false");
+        await page.screenshot({ path: path.join(screenshotDir!, `account-menu-${device}-${colorScheme}-closed.png`), animations: "disabled" });
         if (mobile) await trigger.tap();
         else await trigger.hover();
         const menu = page.getByRole("menu");

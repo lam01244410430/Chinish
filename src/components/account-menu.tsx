@@ -15,11 +15,11 @@ const AccountMenuContent: ComponentType<ComponentProps<typeof DropdownMenu.Conte
   onOpenAutoFocus: (event: Event) => void;
 }> = DropdownMenu.Content;
 
-export function AccountAvatar({ name, image, tier, ribbon }: {
+export function AccountAvatar({ name, image, tier, badge }: {
   name: string;
   image: string | null;
   tier?: AvatarTier;
-  ribbon?: string;
+  badge?: string;
 }) {
   const initials = (name.split("@")[0] ?? "").trim().split(/\s+/u).slice(0, 2)
     .map((part) => Array.from(part)[0]).join("").toLocaleUpperCase();
@@ -29,7 +29,7 @@ export function AccountAvatar({ name, image, tier, ribbon }: {
         {image && <Avatar.Image className={styles.image} src={image} alt="" referrerPolicy="no-referrer" />}
         <Avatar.Fallback>{initials || <UserRound size={18} />}</Avatar.Fallback>
       </Avatar.Root>
-      {tier === "admin" && ribbon && <span className={styles.ribbon}>{ribbon}</span>}
+      {tier === "admin" && badge && <span className={styles.badge}>{badge}</span>}
     </span>
   );
 }
@@ -98,7 +98,7 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
           onPointerDown={useExplicitInteraction}
           onKeyDown={useExplicitInteraction}
         >
-          <AccountAvatar name={name} image={image} tier={isAdmin ? "admin" : undefined} ribbon={t("adminBadge")} />
+          <AccountAvatar name={name} image={image} tier={isAdmin ? "admin" : undefined} badge={t("adminBadge")} />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
