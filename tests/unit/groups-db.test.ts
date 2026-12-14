@@ -287,6 +287,22 @@ describe("study group transactions", () => {
     expect((await joinPublic(memberId, nextRoom.group.id)).userId).toBe(memberId);
   });
 
+  it("hides private group existence from former members on owner-only actions", async () => {
+    const ownerId = await makeUser("former-member-owner");
+    const formerMemberId = await makeUser("former-member");
+    const currentMemberId = await makeUser("current-member");
+    const room = await makeGroup(ownerId);
+    await joinByCode(formerMemberId, room.inviteCode, null);
+    await leaveGroup(formerMemberId, room.group.id);
+
+    await expectError(revokeInvites(formerMemberId, room.group.id), 404, "not_found");
+    await expectError(deleteGroup(formerMemberId, room.group.id), 404, "not_found");
+
+    await joinByCode(currentMemberId, room.inviteCode, null);
+    await expectError(revokeInvites(currentMemberId, room.group.id), 403, "forbidden");
+    await expectError(deleteGroup(currentMemberId, room.group.id), 403, "forbidden");
+  });
+
   it("blocks a removed member from rejoining until the owner unblocks them", async () => {
     const ownerId = await makeUser("block-owner");
     const memberId = await makeUser("blocked-member");

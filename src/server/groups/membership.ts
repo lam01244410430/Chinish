@@ -67,6 +67,11 @@ async function requireGroup(tx: Tx, groupId: string) {
 
 async function requireOwner(tx: Tx, groupId: string, actorId: string) {
   const group = await requireGroup(tx, groupId);
+  const membership = await tx.groupMember.findFirst({
+    where: { groupId, userId: actorId, leftAt: null },
+    select: { id: true },
+  });
+  if (!membership) throw notFound("Group");
   if (group.ownerId !== actorId) throw forbidden("Only the group owner can do that");
   return group;
 }
