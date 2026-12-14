@@ -175,3 +175,19 @@ test("HSK browse counts distinct source terms and preserves the band across page
   await expect(page.getByTestId("hsk-band")).toHaveCount(0);
   await expect(page.getByTestId("search-results").getByText("学习", { exact: true }).first()).toBeVisible();
 });
+
+test("word-type tabs stay on dictionary lists but hide on mobile detail pages", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary?q=${encodeURIComponent("爱")}&mode=results`);
+  await expect(page.getByTestId("word-type-navigation-scroll")).toBeVisible();
+
+  const wordHref = await page.locator('main a[href^="/dictionary/"]').first().getAttribute("href");
+  if (!wordHref) throw new Error("No dictionary result found for 爱");
+  await page.goto(wordHref);
+  await expect(page.locator("main h1").first()).toBeVisible();
+  const tabs = page.getByTestId("word-type-navigation-scroll");
+  await expect(tabs).toBeHidden();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(tabs).toBeVisible();
+});

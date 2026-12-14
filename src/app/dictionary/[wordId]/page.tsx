@@ -64,7 +64,9 @@ export default async function WordPage({ params, searchParams }: { params: Promi
         }}>
           <SearchBox key={data.word.id} variant="detail" backHref="/dictionary" defaultValue={data.word.simplified} />
         </NextIntlClientProvider>
-        <DictionaryWordTypeTabs availableTypes={TIER_ONE_WORD_TYPES.filter((type) => allowedBrowseTypes.includes(type))} />
+        <div className="hidden sm:block">
+          <DictionaryWordTypeTabs availableTypes={TIER_ONE_WORD_TYPES.filter((type) => allowedBrowseTypes.includes(type))} />
+        </div>
       </div>
       <RecordDictionaryLookup word={data.word} />
       <WordDetail
