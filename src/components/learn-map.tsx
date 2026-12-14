@@ -217,10 +217,10 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
           <h1>{t("title")}</h1>
           <div className="learn-map-settings">
             <div className="learn-orientation" role="group" aria-label={t("mapOrientationLabel")}>
-              <button type="button" aria-pressed={orientation === "vertical"} onClick={() => chooseOrientation("vertical")}>
+              <button type="button" aria-label={t("orientationVertical")} aria-pressed={orientation === "vertical"} onClick={() => chooseOrientation("vertical")}>
                 <ArrowDownUp size={17} aria-hidden /><span>{t("orientationVertical")}</span>
               </button>
-              <button type="button" aria-pressed={orientation === "horizontal"} onClick={() => chooseOrientation("horizontal")}>
+              <button type="button" aria-label={t("orientationHorizontal")} aria-pressed={orientation === "horizontal"} onClick={() => chooseOrientation("horizontal")}>
                 <ArrowLeftRight size={17} aria-hidden /><span>{t("orientationHorizontal")}</span>
               </button>
             </div>
