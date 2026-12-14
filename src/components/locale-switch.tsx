@@ -12,7 +12,7 @@ import { LOCALE_COOKIE, LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/locale
 // `Languages` icon opens a menu with the full locale names. Same semantics
 // as the old three-segment pill: a `locale` cookie plus router.refresh(),
 // so switching never loses client state (e.g. an open contribution draft).
-export function LocaleOptions({ itemClass }: { itemClass?: string }) {
+export function LocaleSwitch({ label }: { label: string }) {
   const locale = useLocale();
   const router = useRouter();
   function switchTo(next: Locale) {
@@ -20,23 +20,6 @@ export function LocaleOptions({ itemClass }: { itemClass?: string }) {
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
     router.refresh();
   }
-  return (
-    <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => switchTo(value as Locale)}>
-      {LOCALES.map((l) => (
-        <DropdownMenu.RadioItem key={l} value={l} className={itemClass}>
-          <span className="grid w-4 shrink-0 place-items-center">
-            <DropdownMenu.ItemIndicator>
-              <Check size={16} aria-hidden />
-            </DropdownMenu.ItemIndicator>
-          </span>
-          {LOCALE_NAMES[l]}
-        </DropdownMenu.RadioItem>
-      ))}
-    </DropdownMenu.RadioGroup>
-  );
-}
-
-export function LocaleSwitch({ label }: { label: string }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -55,7 +38,22 @@ export function LocaleSwitch({ label }: { label: string }) {
           align="end"
           className="z-50 min-w-44 overflow-hidden rounded-xl border border-line bg-white p-1 shadow-lg"
         >
-          <LocaleOptions itemClass="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink outline-none select-none data-[highlighted]:bg-paper [&_[data-state=checked]]:text-brand" />
+          <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => switchTo(value as Locale)}>
+            {LOCALES.map((l) => (
+              <DropdownMenu.RadioItem
+                key={l}
+                value={l}
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink outline-none select-none data-[highlighted]:bg-paper"
+              >
+                <span className="grid w-4 shrink-0 place-items-center">
+                  <DropdownMenu.ItemIndicator>
+                    <Check size={16} className="text-brand" aria-hidden />
+                  </DropdownMenu.ItemIndicator>
+                </span>
+                {LOCALE_NAMES[l]}
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

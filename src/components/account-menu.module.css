@@ -104,6 +104,5 @@
 }
 
 .item svg { flex: none; }
-.item[data-highlighted], .item[data-state="open"] { background: var(--account-highlight); }
-.chevron { margin-inline-start: auto; }
+.item[data-highlighted] { background: var(--account-highlight); }
 .separator { margin: 4px; border-top: 1px solid var(--account-border); }

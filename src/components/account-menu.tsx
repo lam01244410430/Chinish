@@ -2,11 +2,10 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Avatar } from "radix-ui";
-import { ChevronRight, Languages, LayoutDashboard, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { LayoutDashboard, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { LocaleOptions } from "./locale-switch";
 import styles from "./account-menu.module.css";
 
 type AvatarTier = "normal" | "vip" | "admin";
@@ -117,23 +116,6 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
               <Link href={href}><Icon size={17} aria-hidden />{label}</Link>
             </DropdownMenu.Item>
           ))}
-          <DropdownMenu.Sub>
-            <DropdownMenu.SubTrigger className={styles.item}>
-              <Languages size={17} aria-hidden />{profile("language")}
-              <ChevronRight size={15} aria-hidden className={styles.chevron} />
-            </DropdownMenu.SubTrigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.SubContent
-                className={styles.menu}
-                sideOffset={4}
-                collisionPadding={8}
-                onPointerEnter={() => clearTimeout(timer.current)}
-                onPointerLeave={leaveHover}
-              >
-                <LocaleOptions itemClass={styles.item} />
-              </DropdownMenu.SubContent>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Sub>
           <DropdownMenu.Separator className={styles.separator} />
           <DropdownMenu.Item className={styles.item} onSelect={() => signOutForm.current?.requestSubmit()}>
             <LogOut size={17} aria-hidden />{profile("signOut")}

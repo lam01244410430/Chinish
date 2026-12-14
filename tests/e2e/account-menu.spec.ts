@@ -74,12 +74,12 @@ test("learner sees the stored avatar and can use preferences and sign out, but d
   await expect(trigger.getByText("ADMIN", { exact: true })).toHaveCount(0);
   await trigger.click();
   await expect(page.getByRole("menuitem", { name: "Admin workspace" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Interface language" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page).toHaveURL("/profile#preferences");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await trigger.click();
-  await page.getByRole("menuitem", { name: "Interface language" }).press("ArrowRight");
+  await page.locator("[data-site-header]").getByRole("button", { name: "Interface language" }).click();
   await page.getByRole("menuitemradio", { name: "Tiếng Việt" }).click();
   const localizedTrigger = page.getByRole("button", { name: "Menu tài khoản của Alex Chen" });
   await localizedTrigger.click();
