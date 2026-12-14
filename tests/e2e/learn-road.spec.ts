@@ -113,6 +113,14 @@ test("mobile fits the HSK chips and gives the chapter picker a full-size touch t
 
   await page.getByRole("button", { name: "Ngang", exact: true }).click();
   await expect(map.getByRole("combobox", { name: "Chọn chương" })).toBeVisible();
+  expect(await map.evaluate((root) => {
+    const picker = root.querySelector(".learn-chapter-picker")!.getBoundingClientRect();
+    return Array.from(root.querySelectorAll(".learn-chapter").item(0)?.querySelectorAll("[data-testid='lesson-node']") ?? [])
+      .map((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.bottom > picker.top && rect.top < picker.bottom && rect.right > picker.left && rect.left < picker.right;
+      });
+  })).toEqual([false, false, false, false, false]);
 
   await page.goto("/learn?level=2");
   const picker = map.getByRole("combobox", { name: "Chọn chương" });

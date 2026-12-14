@@ -229,16 +229,7 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
         {tabs}
       </div>
 
-      <div className="learn-map-content">
-        {children}
-      </div>
-
-      {chapterNumbers.length > 1 && !usesChapterPicker && (
-        <div className="learn-scroll-hint" data-testid="learn-scroll-hint" aria-hidden>
-          {t("scrollHint")} <ArrowDown size={15} />
-        </div>
-      )}
-      {usesChapterPicker ? (
+      {usesChapterPicker && (
         <nav className="learn-chapter-picker" aria-label={t("chapterProgress")}>
           <button type="button" aria-label={t("previousChapter")} disabled={activeChapterIndex <= 0}
             onClick={() => goToChapter(chapterNumbers[activeChapterIndex - 1]!)}>
@@ -261,7 +252,18 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
             <ChevronRight size={20} aria-hidden />
           </button>
         </nav>
-      ) : (
+      )}
+
+      <div className="learn-map-content">
+        {children}
+      </div>
+
+      {chapterNumbers.length > 1 && !usesChapterPicker && (
+        <div className="learn-scroll-hint" data-testid="learn-scroll-hint" aria-hidden>
+          {t("scrollHint")} <ArrowDown size={15} />
+        </div>
+      )}
+      {!usesChapterPicker && (
         <nav className="learn-chapter-dots" aria-label={t("chapterProgress")}>
           {chapterNumbers.map((chapter) => (
             <button key={chapter} type="button" aria-current={chapter === activeChapter ? "location" : undefined}
