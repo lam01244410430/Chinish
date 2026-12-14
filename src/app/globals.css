@@ -850,7 +850,7 @@ body:has(main > .learn-map) main.site-main {
   .learn-chapter-dots button span { display: none; }
   .learn-map[data-orientation="horizontal"] .learn-chapter-dots { display: none; }
   .learn-chapter-picker {
-    position: sticky; top: 8px; bottom: auto; left: auto; translate: none;
+    position: sticky; top: 128px; bottom: auto; left: auto; translate: none;
     width: max-content; margin: 8px auto;
   }
   .learn-chapter-picker > button, .learn-chapter-go { min-width: 44px; height: 44px; }

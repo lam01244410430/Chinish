@@ -121,6 +121,13 @@ test("mobile fits the HSK chips and gives the chapter picker a full-size touch t
         return rect.bottom > picker.top && rect.top < picker.bottom && rect.right > picker.left && rect.left < picker.right;
       });
   })).toEqual([false, false, false, false, false]);
+  await page.evaluate(() => scrollTo(0, 700));
+  await expect.poll(() => map.evaluate((root) => {
+    const header = document.querySelector("[data-site-header]")!.getBoundingClientRect();
+    const picker = root.querySelector(".learn-chapter-picker")!.getBoundingClientRect();
+    return picker.top - header.bottom;
+  })).toBeGreaterThanOrEqual(0);
+  await page.evaluate(() => scrollTo(0, 0));
 
   await page.goto("/learn?level=2");
   const picker = map.getByRole("combobox", { name: "Chọn chương" });
