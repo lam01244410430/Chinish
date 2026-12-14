@@ -39,8 +39,9 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
     await expect(lesson).toHaveAttribute("data-status", "locked");
     await expect(lesson).toContainText("Đã khóa");
     await expect(lesson).not.toContainText(place);
-    await expect(lesson.locator(".learn-node-circle img")).toHaveCount(0);
+    await expect(lesson.locator(".learn-node-circle img")).toHaveCount(1);
   }
+  await expect(nodes.locator(".learn-node-circle img")).toHaveCount(50);
   await expect(firstChapter.nth(4)).toHaveAttribute("data-boss", "true");
   await expect(firstChapter.nth(4)).not.toContainText("Ải cuối chương");
 
@@ -95,7 +96,7 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
     await expect(nodes.nth(5).locator(".learn-node-place")).toHaveCount(0);
     await expect(page.locator(".learn-node-place")).toHaveCount(0);
     await expect(page.locator(".learn-boss-tag")).toHaveCount(0);
-    await expect(nodes.locator(".learn-node-circle img")).toHaveCount(0);
+    await expect(nodes.locator(".learn-node-circle img")).toHaveCount(lessonCount);
     await expect(firstChapter.nth(4)).toHaveAttribute("data-boss", "true");
     await expect(firstChapter.nth(4)).not.toContainText(bossTag);
 

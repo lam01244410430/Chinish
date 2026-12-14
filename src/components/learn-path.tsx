@@ -1,4 +1,4 @@
-import { Check, Play, Star } from "lucide-react";
+import { Check, Lock, Play, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -147,9 +147,7 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
         const isCurrent = chapter === currentChapter;
         const done = chapter.lessons.filter((lesson) => lesson.status === "completed").length;
         const terrain = terrainFor(level.level, index);
-        const places = world === "village" && (isCurrent || done === chapter.lessons.length) ? villages
-          : world === "city" && index === 1 ? city
-          : world === "dungeon" && index === 1 ? dungeon : null;
+        const places = level.level <= 2 ? villages : level.level <= 6 ? city : dungeon;
         const guide = isCurrent ? guideFor(level.level, index) : null;
         const title = t("unit", { n: index });
         const lessonCount = chapter.lessons.length;
@@ -201,17 +199,24 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                     const completed = lesson.status === "completed";
                     const label = t("lesson", { n: lesson.index });
                     const marker = places?.[row];
-                    const isBoss = Boolean(marker) && row === 4;
+                    const isBoss = Boolean(marker && world) && row === 4;
                     const boss = !locked && isBoss
                       ? t(`boss.${world === "village" ? (index === 10 ? "hsk1" : "chapter") : world}`)
                       : null;
                     const place = !locked && marker && world ? t(`places.${world}_${row + 1}`) : null;
                     const stars = starsFor(lesson.bestScore);
-                    const body = !locked && marker
-                      ? <Image unoptimized src={`/learn/markers/marker-${marker}.png`} alt="" width={44} height={44} />
-                      : current ? <Play size={20} aria-hidden />
-                      : completed ? <Check size={20} aria-hidden />
-                      : <span aria-hidden>{lesson.index}</span>;
+                    const Badge = completed ? Check : locked ? Lock : current ? Play : Star;
+                    const body = (
+                      <>
+                        {marker
+                          ? <Image unoptimized src={`/learn/markers/marker-${marker}.png`} alt="" width={44} height={44} />
+                          : <Badge size={22} aria-hidden />}
+                        <span className="learn-node-number" aria-hidden>{lesson.index}</span>
+                        <span className="learn-node-badge" aria-hidden>
+                          <Badge size={15} strokeWidth={locked ? 2.6 : 3} fill={!locked && !completed ? "currentColor" : "none"} />
+                        </span>
+                      </>
+                    );
                     const direction = desktopOffsets[row % desktopOffsets.length]! > 0 ? -1 : 1;
                     const horizontalX = ((row + 0.5) / lessonCount) * 100;
                     const horizontalY = horizontalLanes[row % horizontalLanes.length]!;
