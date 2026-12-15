@@ -131,4 +131,4 @@ Xóa phòng sẽ xóa các hàng thuộc phòng theo cascade, không ảnh hư�
 
 ## Thư viện tài liệu cá nhân (3A)
 
-`material` lưu PDF do người dùng sở hữu, trạng thái tải lên và xác thực, khóa lưu trữ riêng tư cùng dấu xác nhận quyền sử dụng. `material_progress` lưu trang đọc gần nhất theo từng người dùng và tài liệu. Hàng chờ quá hạn được dọn theo TTL; khi xóa tài liệu hoặc tài khoản, các hàng tiến độ liên quan bị xóa theo cascade.
+`material` lưu metadata của PDF, mã băm nội dung và trang đọc gần nhất. Tệp PDF chỉ nằm trên thiết bị của người dùng; máy chủ không nhận hoặc lưu nội dung tệp.

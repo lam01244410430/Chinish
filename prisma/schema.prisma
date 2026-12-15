@@ -290,13 +290,6 @@ enum GroupActivity {
   @@map("group_activity")
 }
 
-enum MaterialStatus {
-  PENDING
-  READY
-
-  @@map("material_status")
-}
-
 model User {
   id                    String                     @id @default(cuid())
   email                 String                     @unique
@@ -329,8 +322,7 @@ model User {
   groupBlocks           GroupBlock[]
   groupConnections      GroupConnection[]
   groupCredits          GroupCredit[]
-  materialsOwned        Material[]                 @relation("MaterialOwner")
-  materialProgress      MaterialProgress[]
+  materials             Material[]
 
   @@map("user")
 }
@@ -690,33 +682,19 @@ model GroupJoinAttempt {
 }
 
 model Material {
-  id                String             @id @default(cuid())
-  ownerId           String             @map("owner_id")
-  owner             User               @relation("MaterialOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  title             String
-  fileName          String             @map("file_name")
-  sizeBytes         Int                @map("size_bytes")
-  pageCount         Int?               @map("page_count")
-  sha256            String?
-  storageKey        String             @unique @map("storage_key")
-  status            MaterialStatus     @default(PENDING)
-  rightsConfirmedAt DateTime           @map("rights_confirmed_at")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  readyAt           DateTime?          @map("ready_at")
-  progress          MaterialProgress[]
+  id        String   @id @default(cuid())
+  ownerId   String   @map("owner_id")
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sha256    String
+  title     String
+  fileName  String   @map("file_name")
+  sizeBytes Int      @map("size_bytes")
+  pageCount Int      @map("page_count")
+  lastPage  Int      @default(1) @map("last_page")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@index([ownerId, status])
+  @@unique([ownerId, sha256])
+  @@index([ownerId, updatedAt])
   @@map("material")
-}
-
-model MaterialProgress {
-  userId     String   @map("user_id")
-  materialId String   @map("material_id")
-  page       Int
-  updatedAt  DateTime @updatedAt @map("updated_at")
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
-
-  @@id([userId, materialId])
-  @@map("material_progress")
 }
