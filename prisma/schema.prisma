@@ -250,6 +250,35 @@ enum AccountStatus {
   SUSPENDED
 }
 
+enum GroupVisibility {
+  PRIVATE
+  PUBLIC
+
+  @@map("group_visibility")
+}
+
+enum GroupStatus {
+  ACTIVE
+  EMPTY_PENDING
+
+  @@map("group_status")
+}
+
+enum GroupGoalUnit {
+  MINUTES
+  LESSONS
+  WORDS
+
+  @@map("group_goal_unit")
+}
+
+enum GroupLeaveReason {
+  LEFT
+  REMOVED
+
+  @@map("group_leave_reason")
+}
+
 model User {
   id                    String                     @id @default(cuid())
   email                 String                     @unique
@@ -278,6 +307,9 @@ model User {
   reviewedContributions WordContribution[]         @relation("ContributionReviewer")
   contributionReactions WordContributionReaction[]
   adminAuditLogs        AdminAuditLog[]
+  groupMemberships      GroupMember[]
+  groupBlocks           GroupBlock[]
+  groupConnections      GroupConnection[]
 
   @@map("user")
 }
@@ -492,4 +524,118 @@ model OfficialPaperOverride {
   blobReady Boolean @default(false) @map("blob_ready")
 
   @@map("official_paper_override")
+}
+
+model StudyGroup {
+  id               String            @id @default(cuid())
+  name             String
+  visibility       GroupVisibility   @default(PRIVATE)
+  capacity         Int               @default(100) @db.SmallInt
+  locked           Boolean           @default(false)
+  ownerId          String            @map("owner_id")
+  status           GroupStatus       @default(ACTIVE)
+  emptySince       DateTime?         @map("empty_since")
+  deleteAfter      DateTime?         @map("delete_after")
+  lifecycleVersion Int               @default(0) @map("lifecycle_version")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  members          GroupMember[]
+  blocks           GroupBlock[]
+  invites          GroupInvite[]
+  goals            GroupGoal[]
+  events           GroupEvent[]
+  connections      GroupConnection[]
+
+  @@index([visibility, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([deleteAfter])
+  @@map("study_group")
+}
+
+model GroupMember {
+  id         String            @id @default(cuid())
+  groupId    String            @map("group_id")
+  group      StudyGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId     String            @map("user_id")
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alias      String?
+  allowNudge Boolean           @default(true) @map("allow_nudge")
+  joinedAt   DateTime          @default(now()) @map("joined_at")
+  leftAt     DateTime?         @map("left_at")
+  leftReason GroupLeaveReason? @map("left_reason")
+
+  @@index([groupId, leftAt])
+  @@index([userId, joinedAt])
+  @@map("group_member")
+}
+
+model GroupBlock {
+  groupId   String     @map("group_id")
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String     @map("user_id")
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now()) @map("created_at")
+  createdBy String     @map("created_by")
+
+  @@id([groupId, userId])
+  @@map("group_block")
+}
+
+model GroupInvite {
+  id         String     @id @default(cuid())
+  groupId    String     @map("group_id")
+  group      StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  codeDigest String     @map("code_digest")
+  createdBy  String     @map("created_by")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  revokedAt  DateTime?  @map("revoked_at")
+
+  @@index([groupId])
+  @@map("group_invite")
+}
+
+model GroupGoal {
+  groupId   String        @map("group_id")
+  group     StudyGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  weekStart DateTime      @map("week_start") @db.Date
+  unit      GroupGoalUnit
+  target    Int
+
+  @@id([groupId, weekStart])
+  @@map("group_goal")
+}
+
+model GroupEvent {
+  id        String     @id @default(cuid())
+  groupId   String     @map("group_id")
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  actorId   String?    @map("actor_id")
+  type      String
+  data      Json       @default("{}")
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  @@index([groupId, createdAt(sort: Desc)])
+  @@map("group_event")
+}
+
+model GroupConnection {
+  groupId      String     @map("group_id")
+  group        StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId       String     @map("user_id")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId String     @map("connection_id")
+  validUntil   DateTime   @map("valid_until")
+
+  @@id([groupId, userId, connectionId])
+  @@index([groupId, validUntil])
+  @@map("group_connection")
+}
+
+model GroupJoinAttempt {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  ipDigest  String?  @map("ip_digest")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([ipDigest, createdAt])
+  @@map("group_join_attempt")
 }

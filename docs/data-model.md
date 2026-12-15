@@ -118,3 +118,9 @@ Index: (`user_id`, `reviewed_at`).
 `user` 1—1 `user_progress`; `user` 1—n `lesson_attempt`, `lesson_progress`, `review_card`, `review_log`;
 `word` 1—n `hsk_term`, `example`, `review_card`; `unit` 1—n `lesson` 1—n `lesson_word` n—1 `hsk_term`.
 User-owned rows cascade on user delete.
+
+## Học nhóm (giai đoạn 2A)
+
+`study_group` lưu phòng, chủ phòng, quyền riêng tư, sức chứa và trạng thái; `owner_id` là chuỗi không có FK để việc xóa tài khoản không xóa phòng. `group_member` lưu thành viên và lịch sử rời phòng; partial unique index `group_member_one_active_room` bảo đảm mỗi tài khoản chỉ ở một phòng hoạt động. `group_block`, `group_invite`, `group_goal`, `group_event`, `group_connection` và `group_join_attempt` lưu chặn thành viên, mã mời dạng HMAC, mục tiêu theo tuần, sự kiện, kết nối và lượt thử mã.
+
+Xóa phòng sẽ xóa các hàng thuộc phòng theo cascade, không ảnh hưởng dữ liệu học tập cá nhân. Khi chủ phòng rời đi, quyền chủ phòng chuyển cho thành viên đang hoạt động và trực tuyến sớm nhất; nếu không có ai trực tuyến thì chọn thành viên tham gia sớm nhất, hoặc xóa phòng nếu không còn thành viên nào.
