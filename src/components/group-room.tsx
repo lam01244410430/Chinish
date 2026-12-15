@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
+import { announceGroupChange, currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
 
 type Member = {
   userId: string;
@@ -109,6 +109,7 @@ export function GroupRoom({ room, viewerId, progress }: {
         cache: "no-store",
       });
       if (response.status === 404) {
+        announceGroupChange();
         router.push("/groups");
         router.refresh();
         return false;
@@ -137,6 +138,7 @@ export function GroupRoom({ room, viewerId, progress }: {
   async function joinRoom() {
     const joined = await perform(`/api/groups/${encodeURIComponent(room.id)}/join`, "POST");
     if (joined) {
+      announceGroupChange();
       router.push(`/groups/${encodeURIComponent(room.id)}`);
       router.refresh();
     }
@@ -161,6 +163,7 @@ export function GroupRoom({ room, viewerId, progress }: {
 
   async function leaveRoom() {
     if (await perform(`/api/groups/${encodeURIComponent(room.id)}/leave`, "POST", undefined, undefined, false)) {
+      announceGroupChange();
       router.push("/groups");
       router.refresh();
     }
@@ -168,6 +171,7 @@ export function GroupRoom({ room, viewerId, progress }: {
 
   async function deleteRoom() {
     if (await perform(`/api/groups/${encodeURIComponent(room.id)}`, "DELETE", undefined, undefined, false)) {
+      announceGroupChange();
       sessionStorage.removeItem(`chinish:invite:${room.id}`);
       router.push("/groups");
       router.refresh();
@@ -288,7 +292,9 @@ export function GroupRoom({ room, viewerId, progress }: {
                         confirmLabel={t("confirmRemoveMember")}
                         className="btn btn-ghost text-brand px-3 text-sm"
                         disabled={busy}
-                        onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/members/${encodeURIComponent(member.userId)}/remove`, "POST", {})}
+                        onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/members/${encodeURIComponent(member.userId)}/remove`, "POST", {}).then((removed) => {
+                          if (removed) announceGroupChange();
+                        })}
                       />
                     </div>
                   )}

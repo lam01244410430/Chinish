@@ -5,6 +5,13 @@ import { useTranslations } from "next-intl";
 
 export type GoalUnit = "MINUTES" | "LESSONS" | "WORDS";
 export type InlineError = { code: string; currentGroupId?: string } | null;
+export const GROUP_CHANGED_KEY = "chinish:group-changed";
+
+export function announceGroupChange() {
+  try {
+    localStorage.setItem(GROUP_CHANGED_KEY, String(Date.now()));
+  } catch {}
+}
 
 export function clearGroupSessionData() {
   try {

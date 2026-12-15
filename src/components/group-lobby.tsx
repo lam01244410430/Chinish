@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
+import { announceGroupChange, currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
 
 type GroupCard = {
   id: string;
@@ -42,6 +42,7 @@ function InviteForm() {
         return;
       }
       const member = await response.json() as { groupId: string };
+      announceGroupChange();
       router.push(`/groups/${encodeURIComponent(member.groupId)}`);
       router.refresh();
     } catch {
@@ -105,6 +106,7 @@ function CreateForm() {
         return;
       }
       const result = await response.json() as { group: { id: string }; inviteCode: string };
+      announceGroupChange();
       sessionStorage.setItem(`chinish:invite:${result.group.id}`, result.inviteCode);
       router.push(`/groups/${encodeURIComponent(result.group.id)}`);
       router.refresh();
@@ -223,6 +225,7 @@ export function GroupLobby({ initialLobby }: { initialLobby: LobbyPage }) {
         });
         return;
       }
+      announceGroupChange();
       router.push(`/groups/${encodeURIComponent(groupId)}`);
       router.refresh();
     } catch {

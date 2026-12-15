@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-screen flex-col antialiased">
         <NextIntlClientProvider>
           <Header />
-          {membership && <GroupPresence groupId={membership.groupId} />}
+          {userId && <GroupPresence groupId={membership?.groupId ?? null} />}
           <main className="site-main mx-auto w-full flex-1 px-4 py-6">{children}</main>
           <SiteFooter />
         </NextIntlClientProvider>

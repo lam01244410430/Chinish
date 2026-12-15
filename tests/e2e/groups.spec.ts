@@ -141,3 +141,36 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await memberContext.close();
   }
 });
+
+test("a tab opened before joining starts presence after another tab creates a room", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL,
+    locale: "vi-VN",
+    viewport: { width: 1280, height: 800 },
+  });
+  try {
+    const page1 = await context.newPage();
+    await login(page1, owner.email, baseURL!);
+    await page1.goto("/dictionary");
+    await expect(page1).toHaveURL(/\/dictionary$/);
+
+    const page2 = await context.newPage();
+    await page2.goto("/groups");
+    await expect(page2.getByLabel("Tên phòng", { exact: true })).toBeVisible();
+
+    const heartbeatRequest = page1.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return request.method() === "POST" && url.pathname.endsWith("/presence");
+    }, { timeout: 5_000 });
+    await page2.getByLabel("Tên phòng", { exact: true }).fill(`Cross-tab study ${prefix.slice(-8)}`);
+    await page2.getByText("Công khai", { exact: true }).click();
+    await page2.getByRole("button", { name: "Tạo phòng", exact: true }).click();
+    await expect(page2).toHaveURL(/\/groups\/[^/]+$/);
+
+    const groupId = new URL(page2.url()).pathname.split("/").at(-1)!;
+    const request = await heartbeatRequest;
+    expect(new URL(request.url()).pathname).toBe(`/api/groups/${groupId}/presence`);
+  } finally {
+    await context.close();
+  }
+});

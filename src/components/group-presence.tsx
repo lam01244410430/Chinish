@@ -4,10 +4,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { activityForPath } from "@/lib/group-activity";
 import { HEARTBEAT_MS } from "@/server/groups/presence-config";
+import { GROUP_CHANGED_KEY } from "./group-shared";
 
 const CONNECTION_KEY = "chinish:presence:conn";
 
-export function GroupPresence({ groupId }: { groupId: string }) {
+export function GroupPresence({ groupId }: { groupId: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const activity = activityForPath(pathname);
@@ -19,6 +20,15 @@ export function GroupPresence({ groupId }: { groupId: string }) {
   }, [pathname]);
 
   useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === GROUP_CHANGED_KEY) router.refresh();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [router]);
+
+  useEffect(() => {
+    if (!groupId) return;
     let running = true;
     let interval: ReturnType<typeof setInterval> | null = null;
     let connectionId = sessionStorage.getItem(CONNECTION_KEY);
