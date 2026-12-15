@@ -61,6 +61,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
   const [pageInput, setPageInput] = useState(String(lastPage));
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const lastFindQuery = useRef<string | null>(null);
   const [searchFailed, setSearchFailed] = useState(false);
   const [outline, setOutline] = useState<OutlineEntry[]>([]);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -330,13 +331,16 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
   }
 
   function search(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter" || !searchQuery.trim()) return;
+    const query = searchQuery.trim();
+    if (event.key !== "Enter" || !query) return;
     setSearchFailed(false);
     event.preventDefault();
+    const type = lastFindQuery.current === query ? "again" : "";
+    lastFindQuery.current = query;
     eventBusRef.current?.dispatch("find", {
       source: event.currentTarget,
-      type: "find",
-      query: searchQuery,
+      type,
+      query,
       phraseSearch: true,
       caseSensitive: false,
       entireWord: false,
@@ -468,7 +472,10 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
             placeholder={t("search")}
             className="input min-h-11 w-40 text-sm sm:w-48"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.currentTarget.value)}
+            onChange={(event) => {
+              setSearchQuery(event.currentTarget.value);
+              lastFindQuery.current = null;
+            }}
             onKeyDown={search}
           />
           {searchFailed ? <span className="text-xs font-semibold text-muted">{t("notFound")}</span> : null}

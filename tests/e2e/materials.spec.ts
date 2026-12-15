@@ -119,16 +119,21 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Số trang" })).toHaveValue("3");
+  const pageInputAfterReload = page.getByRole("textbox", { name: "Số trang" });
+  await expect(pageInputAfterReload).toHaveValue("3");
   const search = page.getByRole("searchbox", { name: "Tìm trong tài liệu" });
-  await search.fill("Page 2");
+  await waitForProgress(page, "1");
+  await search.fill("Page");
+  await search.press("Enter");
+  await expect(page.locator(".pdfViewer .highlight.selected").first()).toBeVisible();
+  await expect(pageInputAfterReload).toHaveValue("1");
   const searchProgress = page.waitForResponse((candidate) =>
     candidate.url().endsWith("/progress") &&
     candidate.request().method() === "PUT" &&
     (candidate.request().postDataJSON() as { page?: number }).page === 2,
   );
   await search.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Số trang" })).toHaveValue("2");
+  await expect(pageInputAfterReload).toHaveValue("2");
   await searchProgress;
   const libraryState = await page.evaluate(async () => (await fetch("/api/materials", { cache: "no-store" })).json());
   expect(libraryState.items.find((item: { id: string }) => item.id === materialId)?.lastPage).toBe(2);
