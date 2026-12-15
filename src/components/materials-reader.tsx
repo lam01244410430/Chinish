@@ -28,6 +28,10 @@ type OutlineEntry = {
 type ErrorKey = "tooLarge" | "notPdf" | "encrypted" | "damaged" | "storageFull" | "mismatch" | "tooManyPages" | "badRequest" | "error";
 type PdfLoadingTask = Awaited<ReturnType<typeof loadMaterialPdf>>["loadingTask"];
 type PdfDocument = Awaited<PdfLoadingTask["promise"]>;
+type PdfViewerModule = typeof import("pdfjs-dist/legacy/web/pdf_viewer.mjs");
+type PdfViewerInstance = InstanceType<PdfViewerModule["PDFViewer"]>;
+type PdfLinkServiceInstance = InstanceType<PdfViewerModule["PDFLinkService"]>;
+type PdfFindControllerInstance = InstanceType<PdfViewerModule["PDFFindController"]>;
 type PdfEventBus = {
   on: (name: string, listener: Function) => void;
   off: (name: string, listener: Function) => void;
@@ -83,6 +87,9 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
     let cancelled = false;
     let loadingTask: PdfLoadingTask | null = null;
     let pdfDocument: PdfDocument | null = null;
+    let pdfViewer: PdfViewerInstance | null = null;
+    let linkService: PdfLinkServiceInstance | null = null;
+    let findController: PdfFindControllerInstance | null = null;
     let eventBus: PdfEventBus | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let pageChangingListener: ((event: Record<string, unknown>) => void) | null = null;
@@ -95,6 +102,21 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
     setOpening(true);
     setMissing(false);
     setError(null);
+
+    function resetPdfViewer() {
+      try {
+        pdfViewer?.cleanup();
+      } catch {}
+      try {
+        pdfViewer?.setDocument(null as unknown as PdfDocument);
+      } catch {}
+      try {
+        linkService?.setDocument(null);
+      } catch {}
+      try {
+        findController?.setDocument(null as unknown as PdfDocument);
+      } catch {}
+    }
 
     async function openDocument() {
       const blob = await getFile(userId, sha256);
@@ -112,33 +134,36 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
       const bus = new viewerModule.EventBus();
       eventBus = bus;
-      const linkService = new viewerModule.PDFLinkService({
+      const documentLinkService = new viewerModule.PDFLinkService({
         eventBus: bus,
         externalLinkTarget: viewerModule.LinkTarget.BLANK,
         externalLinkRel: "noopener noreferrer nofollow",
       });
-      const findController = new viewerModule.PDFFindController({ eventBus: bus, linkService });
+      linkService = documentLinkService;
+      const documentFindController = new viewerModule.PDFFindController({ eventBus: bus, linkService: documentLinkService });
+      findController = documentFindController;
       const initialPage = Math.max(1, Math.min(pageCount, lastPage || 1));
       const initialRestore = new Promise<void>((resolve) => {
         finishInitialRestore = resolve;
       });
-      const pdfViewer = new viewerModule.PDFViewer({
+      const documentViewer = new viewerModule.PDFViewer({
         container: containerRef.current,
         viewer: viewerElementRef.current,
         eventBus: bus,
-        linkService,
-        findController,
+        linkService: documentLinkService,
+        findController: documentFindController,
         textLayerMode: 1,
         annotationMode: pdfjs.AnnotationMode.ENABLE,
         annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
       });
-      linkService.setViewer(pdfViewer);
-      viewerRef.current = pdfViewer;
-      linkServiceRef.current = linkService;
+      pdfViewer = documentViewer;
+      documentLinkService.setViewer(documentViewer);
+      viewerRef.current = documentViewer;
+      linkServiceRef.current = documentLinkService;
       eventBusRef.current = bus;
       resizeObserver = new ResizeObserver(() => {
-        if (pdfViewer.currentScaleValue === "auto" || pdfViewer.currentScaleValue === "page-width") {
-          pdfViewer.currentScaleValue = pdfViewer.currentScaleValue;
+        if (documentViewer.currentScaleValue === "auto" || documentViewer.currentScaleValue === "page-width") {
+          documentViewer.currentScaleValue = documentViewer.currentScaleValue;
         }
       });
       resizeObserver.observe(containerRef.current);
@@ -153,8 +178,8 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         progressTimer.current = setTimeout(() => flushProgress(nextPage), 800);
       };
       pagesInitListener = () => {
-        pdfViewer.currentScaleValue = "auto";
-        pdfViewer.currentPageNumber = initialPage;
+        documentViewer.currentScaleValue = "auto";
+        documentViewer.currentPageNumber = initialPage;
       };
       pageRenderedListener = (event) => {
         if (Number(event.pageNumber) !== initialPage) return;
@@ -167,7 +192,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
             pageElement.getBoundingClientRect().top -
             viewerContainer.getBoundingClientRect().top;
         }
-        pdfViewer.currentPageNumber = initialPage;
+        documentViewer.currentPageNumber = initialPage;
         latestPage.current = initialPage;
         setPage(initialPage);
         setPageInput(String(initialPage));
@@ -191,9 +216,9 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         return;
       }
       hasLoadedDocument.current = true;
-      pdfViewer.setDocument(pdfDocument);
-      linkService.setDocument(pdfDocument);
-      findController.setDocument(pdfDocument);
+      documentViewer.setDocument(pdfDocument);
+      documentLinkService.setDocument(pdfDocument);
+      documentFindController.setDocument(pdfDocument);
       const [outlineEntries] = await Promise.all([
         pdfDocument.getOutline() as Promise<OutlineEntry[] | null>,
         initialRestore,
@@ -205,6 +230,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
 
     void openDocument().catch(async (openError: unknown) => {
       if (cancelled) return;
+      resetPdfViewer();
       if (pdfDocument) await pdfDocument.destroy().catch(() => undefined);
       if (loadingTask) await loadingTask.destroy().catch(() => undefined);
       if (eventBus && pageChangingListener) eventBus.off("pagechanging", pageChangingListener);
@@ -216,6 +242,9 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       viewerRef.current = null;
       linkServiceRef.current = null;
       eventBusRef.current = null;
+      pdfViewer = null;
+      linkService = null;
+      findController = null;
       setError(openError && typeof openError === "object" && "name" in openError && openError.name === "PasswordException" ? "encrypted" : "damaged");
       setOpening(false);
     });
@@ -238,11 +267,15 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       if (eventBus && findStateListener) eventBus.off("updatefindcontrolstate", findStateListener);
       finishInitialRestore?.();
       resizeObserver?.disconnect();
+      resetPdfViewer();
       viewerRef.current = null;
       linkServiceRef.current = null;
       eventBusRef.current = null;
       if (pdfDocument) void pdfDocument.destroy();
       if (loadingTask) void loadingTask.destroy();
+      pdfViewer = null;
+      linkService = null;
+      findController = null;
     };
   }, [flushProgress, id, lastPage, pageCount, reloadKey, sha256, userId]);
 
