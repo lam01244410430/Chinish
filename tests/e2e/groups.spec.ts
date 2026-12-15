@@ -1,0 +1,132 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import path from "node:path";
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { expect, test, type Page } from "@playwright/test";
+
+const db = new PrismaClient();
+const prefix = `e2e-groups-${randomUUID()}-`;
+const password = randomBytes(18).toString("base64url");
+const owner = { id: `${prefix}owner`, email: `${prefix}owner@example.test`, name: "Group Owner" };
+const member = { id: `${prefix}member`, email: `${prefix}member@example.test`, name: "Group Member" };
+const screenshotDir = "/home/ubuntu/screens/groups";
+
+test.beforeAll(async () => {
+  const url = new URL(process.env.DATABASE_URL!);
+  if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+    throw new Error("Group browser fixtures require a local test database");
+  }
+  const passwordHash = await bcrypt.hash(password, 10);
+  await db.user.createMany({
+    data: [owner, member].map((account) => ({ ...account, passwordHash })),
+  });
+});
+
+test.afterAll(async () => {
+  await db.studyGroup.deleteMany({ where: { ownerId: { in: [owner.id, member.id] } } });
+  await db.user.deleteMany({ where: { id: { in: [owner.id, member.id] } } });
+  await db.$disconnect();
+});
+
+async function login(page: Page, email: string, baseURL: string) {
+  await page.context().addCookies([{ name: "locale", value: "vi", url: baseURL }]);
+  await page.goto("/login?next=%2Fgroups");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/groups");
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+}
+
+async function expectMobileTargets(page: Page) {
+  const shortTargets = await page.locator("main button:visible, main input:visible:not([type=radio]), main select:visible, main a:visible")
+    .evaluateAll((elements) => elements
+      .filter((element) => element.getBoundingClientRect().height < 44)
+      .map((element) => `${element.tagName.toLowerCase()}.${element.className}`));
+  expect(shortTargets).toEqual([]);
+}
+
+async function screenshot(page: Page, name: string) {
+  await page.screenshot({
+    path: path.join(screenshotDir, name),
+    fullPage: true,
+    animations: "disabled",
+  });
+}
+
+test("members create, join, leave and delete a group at desktop and mobile sizes", async ({ page, browser, baseURL }) => {
+  const roomName = `HSK study ${prefix.slice(-8)}`;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page, owner.email, baseURL!);
+
+  await page.getByLabel("Tên phòng", { exact: true }).fill(roomName);
+  await page.getByText("Công khai", { exact: true }).click();
+  await page.getByRole("button", { name: "Tạo phòng", exact: true }).click();
+  await expect(page).toHaveURL(/\/groups\/[^/]+$/);
+  const groupId = new URL(page.url()).pathname.split("/").at(-1)!;
+  await expect(page.getByRole("heading", { name: roomName, exact: true })).toBeVisible();
+  const inviteInput = page.getByRole("textbox", { name: "Mã mời" });
+  await expect(inviteInput).toHaveValue(/^[A-Z0-9]{6}$/);
+  const ownerRow = page.locator("ol > li").filter({ hasText: owner.name });
+  await expect(ownerRow.locator('[aria-label="Đang trực tuyến"]')).toBeVisible();
+
+  const memberContext = await browser.newContext({
+    baseURL,
+    locale: "vi-VN",
+    viewport: { width: 1920, height: 1080 },
+  });
+  const memberPage = await memberContext.newPage();
+  try {
+    await login(memberPage, member.email, baseURL!);
+    await expect(memberPage.getByRole("heading", { name: "Phòng công khai" })).toBeVisible();
+    const lobbyRow = memberPage.getByRole("listitem").filter({ hasText: roomName });
+    await expect(lobbyRow).toBeVisible();
+    const onlineText = await lobbyRow.getByText(/\d+ đang trực tuyến/).textContent();
+    expect(Number(onlineText?.match(/\d+/)?.[0])).toBeGreaterThanOrEqual(1);
+    await lobbyRow.getByRole("button", { name: "Tham gia", exact: true }).click();
+    await expect(memberPage).toHaveURL(new RegExp(`/groups/${groupId}$`));
+    await expect(memberPage.getByText("2/100 thành viên", { exact: true })).toBeVisible();
+    await expect(memberPage.getByText(owner.name, { exact: true })).toBeVisible();
+    await expect(memberPage.getByText(member.name, { exact: true })).toBeVisible();
+    await expect(memberPage.locator("ol > li").filter({ hasText: owner.name }).locator('[aria-label="Đang trực tuyến"]')).toBeVisible();
+    await expect(memberPage.locator("ol > li").filter({ hasText: member.name }).locator('[aria-label="Đang trực tuyến"]')).toBeVisible();
+
+    const leave = memberPage.getByRole("button", { name: "Rời phòng", exact: true });
+    await leave.click();
+    const confirmLeave = memberPage.getByRole("button", { name: "Xác nhận rời phòng", exact: true });
+    await expect(confirmLeave).toBeVisible();
+    await confirmLeave.click();
+    await expect(memberPage).toHaveURL((url) => url.pathname === "/groups");
+
+    await memberPage.setViewportSize({ width: 1920, height: 1080 });
+    await expectNoHorizontalOverflow(memberPage);
+    await screenshot(memberPage, "lobby-1920x1080.png");
+    await memberPage.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(memberPage);
+    await expectMobileTargets(memberPage);
+    await screenshot(memberPage, "lobby-390x844.png");
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: roomName, exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Mã mời" })).toHaveValue(/^[A-Z0-9]{6}$/);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expectNoHorizontalOverflow(page);
+    await screenshot(page, "owner-1920x1080.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(page);
+    await expectMobileTargets(page);
+    await screenshot(page, "owner-390x844.png");
+
+    const deleteRoom = page.getByRole("button", { name: "Xóa phòng", exact: true });
+    await deleteRoom.click();
+    const confirmDelete = page.getByRole("button", { name: "Xác nhận xóa phòng", exact: true });
+    await expect(confirmDelete).toBeVisible();
+    await confirmDelete.click();
+    await expect(page).toHaveURL((url) => url.pathname === "/groups");
+  } finally {
+    await memberContext.close();
+  }
+});

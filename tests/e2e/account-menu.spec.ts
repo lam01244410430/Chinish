@@ -68,11 +68,18 @@ test("administrator sees the badge above the avatar and reaches the account menu
   const dashboard = page.getByRole("menuitem", { name: "Dashboard" });
   await expect(dashboard).toBeFocused();
   await expect(dashboard).toHaveAttribute("href", "/dashboard");
+  const groups = page.getByRole("menuitem", { name: "Study groups" });
+  await expect(groups).toHaveAttribute("href", "/groups");
+  await page.keyboard.press("ArrowDown");
+  await expect(groups).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(admin).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(admin).toBeHidden();
   await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Study groups" }).click();
+  await expect(page).toHaveURL("/groups");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectAdminBadgeAboveAvatar(trigger);
 });
