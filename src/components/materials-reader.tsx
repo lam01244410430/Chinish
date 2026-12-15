@@ -182,6 +182,12 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         if (scaleValue !== "auto" && scaleValue !== "page-width") return;
 
         const pageNumber = latestPage.current;
+        const viewerContainer = containerRef.current;
+        const pageSelector = `.page[data-page-number="${pageNumber}"]`;
+        const initialPageElement = viewerElementRef.current?.querySelector<HTMLElement>(pageSelector);
+        const scrollFraction = viewerContainer && initialPageElement && initialPageElement.offsetHeight > 0
+          ? Math.min(1, Math.max(0, (viewerContainer.scrollTop - initialPageElement.offsetTop) / initialPageElement.offsetHeight))
+          : null;
         const version = ++resizeRestoreVersion;
         resizeRestoreInProgress = true;
         if (resizeRestoreFrame !== null) cancelAnimationFrame(resizeRestoreFrame);
@@ -191,15 +197,25 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         }
         if (pageNumber !== lastProgressPage.current) flushProgress(pageNumber);
 
+        const restorePagePosition = () => {
+          const container = containerRef.current;
+          const pageElement = viewerElementRef.current?.querySelector<HTMLElement>(pageSelector);
+          if (scrollFraction !== null && container && pageElement && pageElement.offsetHeight > 0) {
+            container.scrollTop = pageElement.offsetTop + scrollFraction * pageElement.offsetHeight;
+          } else {
+            documentViewer.currentPageNumber = pageNumber;
+          }
+        };
+
         documentViewer.currentScaleValue = scaleValue;
-        documentViewer.currentPageNumber = pageNumber;
+        restorePagePosition();
         latestPage.current = pageNumber;
         setPage(pageNumber);
         setPageInput(String(pageNumber));
 
         const restorePage = (framesRemaining: number) => {
           if (cancelled || version !== resizeRestoreVersion) return;
-          documentViewer.currentPageNumber = pageNumber;
+          restorePagePosition();
           latestPage.current = pageNumber;
           setPage(pageNumber);
           setPageInput(String(pageNumber));

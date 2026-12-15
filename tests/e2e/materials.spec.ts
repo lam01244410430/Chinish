@@ -56,6 +56,39 @@ async function expectPageFitsWidth(page: Page) {
   })).toBe(true);
 }
 
+async function getPageScrollFraction(page: Page, pageNumber: number): Promise<number | null> {
+  return page.locator(".pdfViewerContainer").evaluate((container, targetPage) => {
+    const pageElement = container.querySelector<HTMLElement>(`.page[data-page-number="${targetPage}"]`);
+    if (!pageElement || pageElement.offsetHeight <= 0) return null;
+    return (container.scrollTop - pageElement.offsetTop) / pageElement.offsetHeight;
+  }, pageNumber);
+}
+
+async function waitForViewerScrollToSettle(page: Page) {
+  await page.locator(".pdfViewerContainer").evaluate((container) => new Promise<void>((resolve) => {
+    let previousScrollTop = container.scrollTop;
+    let stableFrames = 0;
+    const check = () => {
+      const currentScrollTop = container.scrollTop;
+      stableFrames = Math.abs(currentScrollTop - previousScrollTop) < 0.5 ? stableFrames + 1 : 0;
+      previousScrollTop = currentScrollTop;
+      if (stableFrames >= 6) {
+        resolve();
+      } else {
+        requestAnimationFrame(check);
+      }
+    };
+    requestAnimationFrame(check);
+  }));
+}
+
+async function expectPageScrollFraction(page: Page, pageNumber: number, expectedFraction: number) {
+  await expect.poll(async () => {
+    const fraction = await getPageScrollFraction(page, pageNumber);
+    return fraction === null ? Number.POSITIVE_INFINITY : Math.abs(fraction - expectedFraction);
+  }).toBeLessThanOrEqual(0.1);
+}
+
 async function expectTargetsAtLeast44(page: Page, selector: string) {
   const shortTargets = await page.locator(selector).evaluateAll((elements) => elements
     .filter((element) => element.getBoundingClientRect().height < 44)
@@ -124,10 +157,25 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   await expectTargetsAtLeast44(page, '[data-material-reader] button:visible, [data-material-reader] a:visible, [data-material-reader] input:visible:not([type="file"])');
   await page.screenshot({ path: testInfo.outputPath("reader-390x844.png"), animations: "disabled" });
 
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.setViewportSize({ width: 390, height: 300 });
   await expect(pageInput).toHaveValue("3");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await waitForViewerScrollToSettle(page);
+  const initialFraction = await page.locator(".pdfViewerContainer").evaluate((container) => {
+    const pageElement = container.querySelector<HTMLElement>('.page[data-page-number="3"]');
+    if (!pageElement || pageElement.offsetHeight <= 0) throw new Error("Page 3 is not available for scroll-position testing");
+    container.scrollTop = pageElement.offsetTop + 0.5 * pageElement.offsetHeight;
+    return (container.scrollTop - pageElement.offsetTop) / pageElement.offsetHeight;
+  });
+  expect(Math.abs(initialFraction - 0.5)).toBeLessThanOrEqual(0.1);
+
+  await page.setViewportSize({ width: 1920, height: 300 });
   await expect(pageInput).toHaveValue("3");
+  await waitForViewerScrollToSettle(page);
+  await expectPageScrollFraction(page, 3, initialFraction);
+  await page.setViewportSize({ width: 390, height: 300 });
+  await expect(pageInput).toHaveValue("3");
+  await waitForViewerScrollToSettle(page);
+  await expectPageScrollFraction(page, 3, initialFraction);
 
   await page.reload();
   const pageInputAfterReload = page.getByRole("textbox", { name: "Số trang" });
