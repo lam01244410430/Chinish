@@ -1,0 +1,468 @@
+"use client";
+
+import "pdfjs-dist/web/pdf_viewer.css";
+import { ArrowLeft, ChevronLeft, ChevronRight, ListTree, Minus, Plus, Search, X } from "lucide-react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { MAX_FILE_BYTES } from "@/lib/materials";
+import { getFile, saveFile, sha256Hex } from "@/lib/material-store";
+import { loadMaterialPdf } from "@/lib/material-pdf";
+
+type Props = {
+  id: string;
+  sha256: string;
+  title: string;
+  fileName: string;
+  pageCount: number;
+  lastPage: number;
+  userId: string;
+};
+
+type OutlineEntry = {
+  title: string;
+  dest: string | unknown[] | null;
+  items?: OutlineEntry[];
+};
+
+type ErrorKey = "tooLarge" | "notPdf" | "encrypted" | "damaged" | "storageFull" | "mismatch" | "tooManyPages" | "badRequest" | "error";
+type PdfLoadingTask = Awaited<ReturnType<typeof loadMaterialPdf>>["loadingTask"];
+type PdfDocument = Awaited<PdfLoadingTask["promise"]>;
+type PdfEventBus = {
+  on: (name: string, listener: Function) => void;
+  off: (name: string, listener: Function) => void;
+};
+
+function isQuotaError(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "name" in error && error.name === "QuotaExceededError");
+}
+
+export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPage, userId }: Props) {
+  const t = useTranslations("materials");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const viewerElementRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const viewerRef = useRef<{ currentPageNumber: number; currentScale: number; currentScaleValue: string } | null>(null);
+  const linkServiceRef = useRef<{ goToDestination: (dest: string | unknown[]) => void } | null>(null);
+  const eventBusRef = useRef<{ dispatch: (name: string, data: object) => void } | null>(null);
+  const latestPage = useRef(lastPage);
+  const lastProgressPage = useRef(lastPage);
+  const hasLoadedDocument = useRef(false);
+  const progressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [opening, setOpening] = useState(true);
+  const [pickerBusy, setPickerBusy] = useState(false);
+  const [error, setError] = useState<ErrorKey | null>(null);
+  const [page, setPage] = useState(lastPage);
+  const [pageInput, setPageInput] = useState(String(lastPage));
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [outline, setOutline] = useState<OutlineEntry[]>([]);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const flushProgress = useCallback((value = latestPage.current) => {
+    if (!Number.isInteger(value) || value < 1 || value > pageCount || lastProgressPage.current === value) return;
+    const previousPage = lastProgressPage.current;
+    lastProgressPage.current = value;
+    void fetch(`/api/materials/${id}/progress`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ page: value }),
+      keepalive: true,
+      cache: "no-store",
+    }).then((response) => {
+      if (!response.ok && lastProgressPage.current === value) lastProgressPage.current = previousPage;
+    }).catch(() => {
+      if (lastProgressPage.current === value) lastProgressPage.current = previousPage;
+    });
+  }, [id, pageCount]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let loadingTask: PdfLoadingTask | null = null;
+    let pdfDocument: PdfDocument | null = null;
+    let eventBus: PdfEventBus | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let pageChangingListener: ((event: Record<string, unknown>) => void) | null = null;
+    let pagesInitListener: (() => void) | null = null;
+    let pageRenderedListener: ((event: Record<string, unknown>) => void) | null = null;
+    let findStateListener: ((event: Record<string, unknown>) => void) | null = null;
+    let restoringInitialPage = true;
+    let finishInitialRestore: (() => void) | null = null;
+    hasLoadedDocument.current = false;
+    setOpening(true);
+    setMissing(false);
+    setError(null);
+
+    async function openDocument() {
+      const blob = await getFile(userId, sha256);
+      if (cancelled) return;
+      if (!blob) {
+        setMissing(true);
+        setOpening(false);
+        return;
+      }
+      if (!containerRef.current || !viewerElementRef.current) return;
+
+      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      const viewerModule = await import("pdfjs-dist/legacy/web/pdf_viewer.mjs");
+      if (cancelled) return;
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+      const bus = new viewerModule.EventBus();
+      eventBus = bus;
+      const linkService = new viewerModule.PDFLinkService({
+        eventBus: bus,
+        externalLinkTarget: viewerModule.LinkTarget.BLANK,
+        externalLinkRel: "noopener noreferrer nofollow",
+      });
+      const findController = new viewerModule.PDFFindController({ eventBus: bus, linkService });
+      const initialPage = Math.max(1, Math.min(pageCount, lastPage || 1));
+      const initialRestore = new Promise<void>((resolve) => {
+        finishInitialRestore = resolve;
+      });
+      const pdfViewer = new viewerModule.PDFViewer({
+        container: containerRef.current,
+        viewer: viewerElementRef.current,
+        eventBus: bus,
+        linkService,
+        findController,
+        textLayerMode: 1,
+        annotationMode: pdfjs.AnnotationMode.ENABLE,
+        annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
+      });
+      linkService.setViewer(pdfViewer);
+      viewerRef.current = pdfViewer;
+      linkServiceRef.current = linkService;
+      eventBusRef.current = bus;
+      resizeObserver = new ResizeObserver(() => {
+        if (pdfViewer.currentScaleValue === "page-width") {
+          pdfViewer.currentScaleValue = "page-width";
+        }
+      });
+      resizeObserver.observe(containerRef.current);
+      pageChangingListener = (event) => {
+        const nextPage = Number(event.pageNumber);
+        if (!Number.isInteger(nextPage)) return;
+        latestPage.current = nextPage;
+        setPage(nextPage);
+        setPageInput(String(nextPage));
+        if (restoringInitialPage) return;
+        if (progressTimer.current) clearTimeout(progressTimer.current);
+        progressTimer.current = setTimeout(() => flushProgress(nextPage), 800);
+      };
+      pagesInitListener = () => {
+        pdfViewer.currentScaleValue = "page-width";
+        pdfViewer.currentPageNumber = initialPage;
+      };
+      pageRenderedListener = (event) => {
+        if (Number(event.pageNumber) !== initialPage) return;
+        const pageElement = viewerElementRef.current?.querySelector<HTMLElement>(
+          `.page[data-page-number="${initialPage}"]`,
+        );
+        const viewerContainer = containerRef.current;
+        if (pageElement && viewerContainer) {
+          viewerContainer.scrollTop +=
+            pageElement.getBoundingClientRect().top -
+            viewerContainer.getBoundingClientRect().top;
+        }
+        pdfViewer.currentPageNumber = initialPage;
+        latestPage.current = initialPage;
+        setPage(initialPage);
+        setPageInput(String(initialPage));
+        restoringInitialPage = false;
+        eventBus?.off("pagerendered", pageRenderedListener!);
+        finishInitialRestore?.();
+        finishInitialRestore = null;
+      };
+      findStateListener = (event) => setSearchFailed(Number(event.state) === viewerModule.FindState.NOT_FOUND);
+      eventBus.on("pagechanging", pageChangingListener);
+      eventBus.on("pagesinit", pagesInitListener as (event: Record<string, unknown>) => void);
+      eventBus.on("pagerendered", pageRenderedListener);
+      eventBus.on("updatefindcontrolstate", findStateListener);
+
+      const loaded = await loadMaterialPdf(new Uint8Array(await blob.arrayBuffer()));
+      loadingTask = loaded.loadingTask;
+      pdfDocument = await loadingTask.promise;
+      if (cancelled) {
+        await pdfDocument.destroy();
+        await loadingTask.destroy();
+        return;
+      }
+      hasLoadedDocument.current = true;
+      pdfViewer.setDocument(pdfDocument);
+      linkService.setDocument(pdfDocument);
+      findController.setDocument(pdfDocument);
+      const [outlineEntries] = await Promise.all([
+        pdfDocument.getOutline() as Promise<OutlineEntry[] | null>,
+        initialRestore,
+      ]);
+      if (cancelled) return;
+      setOutline(outlineEntries ?? []);
+      setOpening(false);
+    }
+
+    void openDocument().catch(async (openError: unknown) => {
+      if (cancelled) return;
+      if (pdfDocument) await pdfDocument.destroy().catch(() => undefined);
+      if (loadingTask) await loadingTask.destroy().catch(() => undefined);
+      if (eventBus && pageChangingListener) eventBus.off("pagechanging", pageChangingListener);
+      if (eventBus && pagesInitListener) eventBus.off("pagesinit", pagesInitListener);
+      if (eventBus && pageRenderedListener) eventBus.off("pagerendered", pageRenderedListener);
+      if (eventBus && findStateListener) eventBus.off("updatefindcontrolstate", findStateListener);
+      finishInitialRestore?.();
+      resizeObserver?.disconnect();
+      viewerRef.current = null;
+      linkServiceRef.current = null;
+      eventBusRef.current = null;
+      setError(openError && typeof openError === "object" && "name" in openError && openError.name === "PasswordException" ? "encrypted" : "damaged");
+      setOpening(false);
+    });
+
+    const onPageHide = () => {
+      if (hasLoadedDocument.current) flushProgress();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pagehide", onPageHide);
+      if (progressTimer.current) {
+        clearTimeout(progressTimer.current);
+        progressTimer.current = null;
+      }
+      if (hasLoadedDocument.current) flushProgress();
+      if (eventBus && pageChangingListener) eventBus.off("pagechanging", pageChangingListener);
+      if (eventBus && pagesInitListener) eventBus.off("pagesinit", pagesInitListener as (event: Record<string, unknown>) => void);
+      if (eventBus && pageRenderedListener) eventBus.off("pagerendered", pageRenderedListener);
+      if (eventBus && findStateListener) eventBus.off("updatefindcontrolstate", findStateListener);
+      finishInitialRestore?.();
+      resizeObserver?.disconnect();
+      viewerRef.current = null;
+      linkServiceRef.current = null;
+      eventBusRef.current = null;
+      if (pdfDocument) void pdfDocument.destroy();
+      if (loadingTask) void loadingTask.destroy();
+    };
+  }, [flushProgress, id, lastPage, pageCount, reloadKey, sha256, userId]);
+
+  async function chooseFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setPickerBusy(true);
+    try {
+      if (file.size > MAX_FILE_BYTES) {
+        setError("tooLarge");
+        return;
+      }
+      if (!file.name.toLowerCase().endsWith(".pdf") || file.type.toLowerCase() !== "application/pdf") {
+        setError("notPdf");
+        return;
+      }
+      if (await sha256Hex(file) !== sha256) {
+        setError("mismatch");
+        return;
+      }
+      try {
+        await saveFile(userId, sha256, file);
+      } catch (storageError) {
+        setError(isQuotaError(storageError) ? "storageFull" : "error");
+        return;
+      }
+      setMissing(false);
+      setReloadKey((key) => key + 1);
+    } catch {
+      setError("error");
+    } finally {
+      setPickerBusy(false);
+    }
+  }
+
+  function openPicker() {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+      fileInputRef.current.click();
+    }
+  }
+
+  function changePage(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    const next = Number(pageInput);
+    if (Number.isInteger(next) && next >= 1 && next <= pageCount && viewerRef.current) {
+      viewerRef.current.currentPageNumber = next;
+    } else {
+      setPageInput(String(page));
+    }
+  }
+
+  function search(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter" || !searchQuery.trim()) return;
+    setSearchFailed(false);
+    event.preventDefault();
+    eventBusRef.current?.dispatch("find", {
+      source: event.currentTarget,
+      type: "find",
+      query: searchQuery,
+      phraseSearch: true,
+      caseSensitive: false,
+      entireWord: false,
+      highlightAll: true,
+      findPrevious: event.shiftKey,
+    });
+  }
+
+  function renderOutline(entries: OutlineEntry[], depth = 0) {
+    return entries.map((entry, index) => (
+      <li key={`${depth}:${index}:${entry.title}`}>
+        {entry.dest ? (
+          <button
+            type="button"
+            className="min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-paper"
+            style={{ paddingInlineStart: `${12 + depth * 12}px` }}
+            onClick={() => {
+              if (entry.dest) linkServiceRef.current?.goToDestination(entry.dest);
+              setOutlineOpen(false);
+            }}
+          >
+            {entry.title}
+          </button>
+        ) : <span className="block px-3 py-2 text-sm font-semibold" style={{ paddingInlineStart: `${12 + depth * 12}px` }}>{entry.title}</span>}
+        {entry.items?.length ? <ul>{renderOutline(entry.items, depth + 1)}</ul> : null}
+      </li>
+    ));
+  }
+
+  if (missing || error) {
+    return (
+      <div className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-[#e9ebee] p-4 pt-10" data-material-reader>
+        <section className="card w-full max-w-md p-4 sm:p-5">
+          <h1 className="truncate font-bold" title={fileName}>{fileName}</h1>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label={t("fileInput")}
+            className="sr-only"
+            disabled={pickerBusy}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              void chooseFile(file);
+            }}
+          />
+          <button type="button" className="btn btn-primary mt-3 min-h-11" disabled={pickerBusy} onClick={openPicker}>
+            {t("chooseAgain")}
+          </button>
+          {error ? <p className="mt-3 text-sm font-semibold text-brand" role="alert">{t(error)}</p> : null}
+          {pickerBusy ? <p className="mt-3 text-sm text-muted" role="status">{t("opening")}</p> : null}
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <>
+    <div className="fixed inset-0 z-40 flex min-w-0 flex-col overflow-hidden bg-[#e9ebee]" data-material-reader style={{ visibility: opening ? "hidden" : "visible" }}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-label={t("fileInput")}
+        className="sr-only"
+        disabled={pickerBusy}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          void chooseFile(file);
+        }}
+      />
+      <div className="flex min-h-14 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-white px-2 sm:gap-2 sm:px-3">
+        <Link href="/materials" aria-label={t("back")} className="btn btn-ghost min-h-11 min-w-11 shrink-0 px-2">
+          <ArrowLeft size={18} aria-hidden />
+          <span className="sr-only">{t("back")}</span>
+        </Link>
+        <span className="hidden max-w-56 truncate text-sm font-semibold sm:block" title={title}>{title}</span>
+        <div className="flex shrink-0 items-center gap-1">
+          <button type="button" aria-label={t("previous")} className="btn btn-ghost min-h-11 min-w-11 px-2" disabled={page <= 1} onClick={() => { if (viewerRef.current) viewerRef.current.currentPageNumber = Math.max(1, page - 1); }}>
+            <ChevronLeft size={18} aria-hidden />
+          </button>
+          <button type="button" aria-label={t("next")} className="btn btn-ghost min-h-11 min-w-11 px-2" disabled={page >= pageCount} onClick={() => { if (viewerRef.current) viewerRef.current.currentPageNumber = Math.min(pageCount, page + 1); }}>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 text-sm">
+          <input
+            type="number"
+            min={1}
+            max={pageCount}
+            aria-label={t("pageInput")}
+            className="input min-h-11 w-16 px-2 text-center"
+            value={pageInput}
+            onChange={(event) => setPageInput(event.currentTarget.value)}
+            onKeyDown={changePage}
+          />
+          <span className="text-muted">/ {pageCount}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button type="button" aria-label={t("zoomOut")} className="btn btn-ghost min-h-11 min-w-11 px-2" onClick={() => { if (viewerRef.current) viewerRef.current.currentScale = Math.max(0.25, viewerRef.current.currentScale - 0.1); }}>
+            <Minus size={18} aria-hidden />
+          </button>
+          <button type="button" aria-label={t("zoomIn")} className="btn btn-ghost min-h-11 min-w-11 px-2" onClick={() => { if (viewerRef.current) viewerRef.current.currentScale += 0.1; }}>
+            <Plus size={18} aria-hidden />
+          </button>
+          <button type="button" aria-label={t("fitWidth")} className="btn btn-ghost min-h-11 whitespace-nowrap px-3 text-xs" onClick={() => { if (viewerRef.current) viewerRef.current.currentScaleValue = "page-width"; }}>
+            {t("fitWidth")}
+          </button>
+        </div>
+        <button
+          type="button"
+          aria-label={t("toggleSearch")}
+          aria-expanded={searchOpen}
+          className="btn btn-ghost min-h-11 min-w-11 shrink-0 px-2 sm:hidden"
+          onClick={() => setSearchOpen((open) => !open)}
+        >
+          {searchOpen ? <X size={18} aria-hidden /> : <Search size={18} aria-hidden />}
+        </button>
+        <div className={`${searchOpen ? "flex" : "hidden"} shrink-0 items-center gap-2 sm:flex`}>
+          <input
+            type="search"
+            aria-label={t("search")}
+            placeholder={t("search")}
+            className="input min-h-11 w-40 text-sm sm:w-48"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.currentTarget.value)}
+            onKeyDown={search}
+          />
+          {searchFailed ? <span className="text-xs font-semibold text-muted">{t("notFound")}</span> : null}
+        </div>
+        {outline.length ? (
+          <button type="button" aria-label={t("outline")} aria-expanded={outlineOpen} className="btn btn-ghost min-h-11 min-w-11 shrink-0 px-2" onClick={() => setOutlineOpen((open) => !open)}>
+            <ListTree size={18} aria-hidden />
+          </button>
+        ) : null}
+      </div>
+      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div ref={containerRef} className="pdfViewerContainer absolute inset-0 min-w-0 overflow-auto">
+          <div ref={viewerElementRef} className="pdfViewer" />
+        </div>
+        {outlineOpen && outline.length ? (
+          <>
+            <button type="button" className="absolute inset-0 z-10 bg-black/20 sm:hidden" aria-label={t("outline")} onClick={() => setOutlineOpen(false)} />
+            <aside className="absolute inset-x-0 bottom-0 z-20 max-h-[70%] overflow-auto rounded-t-2xl border border-line bg-white p-3 shadow-xl sm:relative sm:inset-auto sm:max-h-none sm:w-80 sm:shrink-0 sm:rounded-none sm:border-y-0 sm:border-r-0 sm:p-4 sm:shadow-none">
+              <ul className="space-y-1">{renderOutline(outline)}</ul>
+            </aside>
+          </>
+        ) : null}
+      </div>
+    </div>
+    {opening ? (
+      <div className="fixed inset-0 z-50 flex items-start justify-center bg-[#e9ebee] p-4 pt-10">
+        <section className="card w-full max-w-md p-4 sm:p-5">
+          <h1 className="truncate font-bold" title={fileName}>{fileName}</h1>
+          <p className="mt-3 text-sm text-muted" role="status">{t("opening")}</p>
+        </section>
+      </div>
+    ) : null}
+    </>
+  );
+}

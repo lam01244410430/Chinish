@@ -23,7 +23,7 @@
     "data:offline": "tsx scripts/build-offline.ts",
     "data:offline:full": "bash scripts/build-android-full-data.sh",
     "official:upload": "tsx scripts/upload-official-papers.ts",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node scripts/copy-pdfjs.mjs",
     "db:wiktionary": "tsx scripts/import-wiktionary-pos-antonyms.ts",
     "db:chinish-dictionary": "tsx scripts/import-chinish-dictionary.ts",
     "db:seed-hanviet": "tsx scripts/seed-hanviet.ts"

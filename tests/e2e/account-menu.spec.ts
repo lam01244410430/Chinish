@@ -70,8 +70,12 @@ test("administrator sees the badge above the avatar and reaches the account menu
   await expect(dashboard).toHaveAttribute("href", "/dashboard");
   const groups = page.getByRole("menuitem", { name: "Study groups" });
   await expect(groups).toHaveAttribute("href", "/groups");
+  const materials = page.getByRole("menuitem", { name: "Materials" });
+  await expect(materials).toHaveAttribute("href", "/materials");
   await page.keyboard.press("ArrowDown");
   await expect(groups).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(materials).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(admin).toBeFocused();
   await page.keyboard.press("Escape");

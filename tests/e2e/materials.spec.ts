@@ -1,0 +1,207 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { expect, test, type Page } from "@playwright/test";
+
+const db = new PrismaClient();
+const prefix = `e2e-materials-${randomUUID()}-`;
+const password = randomUUID();
+const owner = { id: `${prefix}owner`, email: `${prefix}owner@example.test`, name: "Materials Owner" };
+const other = { id: `${prefix}other`, email: `${prefix}other@example.test`, name: "Other Reader" };
+
+test.beforeAll(async () => {
+  const url = new URL(process.env.DATABASE_URL!);
+  if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+    throw new Error("Materials browser fixtures require a local test database");
+  }
+  const passwordHash = await bcrypt.hash(password, 10);
+  await db.user.createMany({ data: [owner, other].map((account) => ({ ...account, passwordHash })) });
+});
+
+test.afterAll(async () => {
+  await db.user.deleteMany({ where: { id: { in: [owner.id, other.id] } } });
+  await db.$disconnect();
+});
+
+async function login(page: Page, email: string, baseURL: string) {
+  await page.context().addCookies([{ name: "locale", value: "vi", url: baseURL }]);
+  await page.goto("/login?next=%2Fmaterials");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/materials");
+}
+
+async function createPdf(lines: string[]) {
+  const document = await PDFDocument.create();
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  for (const line of lines) {
+    const page = document.addPage([612, 792]);
+    page.drawText(line, { x: 72, y: 700, size: 24, font });
+  }
+  return Buffer.from(await document.save());
+}
+
+async function expectNoOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+}
+
+async function expectPageFitsWidth(page: Page) {
+  await expect.poll(() => page.locator(".pdfViewerContainer").evaluate((container) => {
+    const pageElement = container.querySelector<HTMLElement>(".page");
+    return pageElement !== null &&
+      pageElement.getBoundingClientRect().width <= container.getBoundingClientRect().width + 1;
+  })).toBe(true);
+}
+
+async function expectTargetsAtLeast44(page: Page, selector: string) {
+  const shortTargets = await page.locator(selector).evaluateAll((elements) => elements
+    .filter((element) => element.getBoundingClientRect().height < 44)
+    .map((element) => `${element.tagName.toLowerCase()}.${element.className}`));
+  expect(shortTargets).toEqual([]);
+}
+
+async function waitForProgress(page: Page, value: string) {
+  const response = page.waitForResponse((candidate) =>
+    candidate.url().includes("/api/materials/") &&
+    candidate.url().endsWith("/progress") &&
+    candidate.request().method() === "PUT" &&
+    (candidate.request().postDataJSON() as { page?: number }).page === Number(value),
+  );
+  const input = page.getByRole("spinbutton", { name: "Số trang" });
+  await input.fill(value);
+  await input.press("Enter");
+  await expect(input).toHaveValue(value);
+  await response;
+}
+
+test("stores PDFs locally, restores reading position, re-picks on a new device, and scopes ownership", async ({ page, browser, baseURL }, testInfo) => {
+  const pdf = await createPdf(["Page 1", "Page 2", "Page 3"]);
+  const differentPdf = await createPdf(["Different page"]);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page, owner.email, baseURL!);
+
+  const metadataRequest = page.waitForRequest((request) =>
+    request.url().endsWith("/api/materials") && request.method() === "POST",
+  );
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "three-page.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
+  const request = await metadataRequest;
+  expect(request.headers()["content-type"]).toContain("application/json");
+  expect(request.postDataJSON()).toMatchObject({
+    sha256: /^[0-9a-f]{64}$/,
+    fileName: "three-page.pdf",
+    sizeBytes: pdf.length,
+    pageCount: 3,
+  });
+  expect(Object.keys(request.postDataJSON())).toEqual(["sha256", "fileName", "sizeBytes", "pageCount"]);
+  await expect(page).toHaveURL(/\/materials\/[^/]+$/);
+  const materialId = new URL(page.url()).pathname.split("/").at(-1)!;
+  const pageInput = page.getByRole("spinbutton", { name: "Số trang" });
+  await expect(pageInput).toBeVisible();
+  await expect(page.getByText("/ 3", { exact: true })).toBeVisible();
+  await waitForProgress(page, "3");
+  await expectNoOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath("reader-1920x1080.png"), animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectPageFitsWidth(page);
+  await expectNoOverflow(page);
+  await expectTargetsAtLeast44(page, '[data-material-reader] button:visible, [data-material-reader] a:visible, [data-material-reader] input:visible:not([type="file"])');
+  await page.screenshot({ path: testInfo.outputPath("reader-390x844.png"), animations: "disabled" });
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.reload();
+  await expect(page.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("3");
+  const search = page.getByRole("searchbox", { name: "Tìm trong tài liệu" });
+  await search.fill("Page 2");
+  const searchProgress = page.waitForResponse((candidate) =>
+    candidate.url().endsWith("/progress") &&
+    candidate.request().method() === "PUT" &&
+    (candidate.request().postDataJSON() as { page?: number }).page === 2,
+  );
+  await search.press("Enter");
+  await expect(page.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("2");
+  await searchProgress;
+  const libraryState = await page.evaluate(async () => (await fetch("/api/materials", { cache: "no-store" })).json());
+  expect(libraryState.items.find((item: { id: string }) => item.id === materialId)?.lastPage).toBe(2);
+  await page.getByRole("link", { name: "Tài liệu" }).click();
+  await expect(page).toHaveURL(/\/materials$/);
+  const item = page.locator("article").filter({ hasText: "three-page" });
+  await expect(item).toBeVisible();
+  await expect(item).toContainText("Trang 2/3");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expectNoOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath("shelf-1920x1080.png"), animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoOverflow(page);
+  await expectTargetsAtLeast44(page, "main button:visible, main input:visible:not([type=file]), main a:visible");
+  await page.screenshot({ path: testInfo.outputPath("shelf-390x844.png"), animations: "disabled" });
+
+  const newDevice = await browser.newContext({
+    baseURL,
+    locale: "vi-VN",
+    viewport: { width: 390, height: 844 },
+  });
+  const newDevicePage = await newDevice.newPage();
+  try {
+    await login(newDevicePage, owner.email, baseURL!);
+    const row = newDevicePage.locator("article").filter({ hasText: "three-page" });
+    await expect(row.getByRole("button", { name: "Chọn lại tệp" })).toBeVisible();
+    await expectNoOverflow(newDevicePage);
+    await expectTargetsAtLeast44(newDevicePage, "main button:visible, main input:visible:not([type=file]), main a:visible");
+    await newDevicePage.screenshot({ path: testInfo.outputPath("repick-390x844.png"), animations: "disabled" });
+
+    await row.getByRole("button", { name: "Chọn lại tệp" }).click();
+    await newDevicePage.locator('input[type="file"]').setInputFiles({
+      name: "different.pdf",
+      mimeType: "application/pdf",
+      buffer: differentPdf,
+    });
+    await expect(row.getByRole("alert")).toHaveText("Tệp không khớp với bản đã lưu");
+    await row.getByRole("button", { name: "Chọn lại tệp" }).click();
+    await newDevicePage.locator('input[type="file"]').setInputFiles({
+      name: "three-page.pdf",
+      mimeType: "application/pdf",
+      buffer: pdf,
+    });
+    await expect(newDevicePage).toHaveURL(new RegExp(`/materials/${materialId}$`));
+    await expect(newDevicePage.locator(".pdfViewer .page")).toHaveCount(3);
+    await expectPageFitsWidth(newDevicePage);
+    await expect(newDevicePage.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("2");
+  } finally {
+    await newDevice.close();
+  }
+
+  const otherContext = await browser.newContext({ baseURL });
+  try {
+    const otherPage = await otherContext.newPage();
+    await login(otherPage, other.email, baseURL!);
+    const response = await otherPage.goto(`/materials/${materialId}`);
+    expect(response?.status()).toBe(404);
+  } finally {
+    await otherContext.close();
+  }
+
+  await page.goto("/materials");
+  const deleteRow = page.locator("article").filter({ hasText: "three-page" });
+  await deleteRow.getByRole("button", { name: "Xóa", exact: true }).click();
+  await deleteRow.getByRole("button", { name: "Xác nhận xóa", exact: true }).click();
+  await expect(deleteRow).toHaveCount(0);
+});
+
+test("reports encrypted PDFs without uploading their contents", async ({ page, baseURL }) => {
+  await login(page, owner.email, baseURL!);
+  const encrypted = await readFile("tests/fixtures/encrypted.pdf");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "encrypted.pdf",
+    mimeType: "application/pdf",
+    buffer: encrypted,
+  });
+  await expect(page.getByText("PDF được bảo vệ bằng mật khẩu.", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/materials$/);
+});

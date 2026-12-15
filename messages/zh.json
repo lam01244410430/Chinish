@@ -690,6 +690,7 @@
     "adminBadge": "ADMIN",
     "dashboard": "学习面板",
     "groups": "学习小组",
+    "materials": "资料",
     "admin": "管理后台",
     "profile": "个人资料",
     "settings": "设置"
@@ -1077,7 +1078,8 @@
     "startReview": "立即复习",
     "continueLearn": "继续学习",
     "leaderboard": "排行榜",
-    "groups": "学习小组"
+    "groups": "学习小组",
+    "materials": "资料"
   },
   "groups": {
     "pageTitle": "学习小组",
@@ -1142,6 +1144,40 @@
       "bad_request": "提交的信息无效。"
     },
     "goToCurrentGroup": "前往当前房间"
+  },
+  "materials": {
+    "title": "资料",
+    "add": "添加 PDF",
+    "opening": "正在打开文件…",
+    "fileInput": "选择 PDF 文件",
+    "tooLarge": "文件超过 200 MB 限制。",
+    "notPdf": "请选择 PDF 文件。",
+    "encrypted": "无法打开受密码保护的 PDF。",
+    "damaged": "无法打开此 PDF。",
+    "storageFull": "设备没有足够空间保存此文件。",
+    "mismatch": "此文件与已保存的版本不匹配",
+    "tooMany": "最多可保存 500 份资料。",
+    "tooManyPages": "PDF 超过 5,000 页限制。",
+    "badRequest": "PDF 信息无效。",
+    "error": "发生错误。",
+    "pageCount": "{count} 页",
+    "lastPage": "第 {page}/{count} 页",
+    "read": "阅读",
+    "chooseAgain": "重新选择文件",
+    "delete": "删除",
+    "confirmDelete": "确认删除",
+    "deleteFailed": "无法删除此资料。",
+    "back": "资料",
+    "previous": "上一页",
+    "next": "下一页",
+    "pageInput": "页码",
+    "zoomOut": "缩小",
+    "zoomIn": "放大",
+    "fitWidth": "适合宽度",
+    "search": "在文档中搜索",
+    "toggleSearch": "搜索",
+    "notFound": "未找到",
+    "outline": "目录"
   },
   "auth": {
     "email": "邮箱",

@@ -690,6 +690,7 @@
     "adminBadge": "ADMIN",
     "dashboard": "Dashboard",
     "groups": "Study groups",
+    "materials": "Materials",
     "admin": "Admin workspace",
     "profile": "Profile",
     "settings": "Settings"
@@ -1079,7 +1080,8 @@
     "startReview": "Review now",
     "continueLearn": "Continue learning",
     "leaderboard": "Leaderboard",
-    "groups": "Study groups"
+    "groups": "Study groups",
+    "materials": "Materials"
   },
   "groups": {
     "pageTitle": "Study groups",
@@ -1144,6 +1146,40 @@
       "bad_request": "The submitted information is invalid."
     },
     "goToCurrentGroup": "Go to your current room"
+  },
+  "materials": {
+    "title": "Materials",
+    "add": "Add PDF",
+    "opening": "Opening file…",
+    "fileInput": "Choose a PDF file",
+    "tooLarge": "The file exceeds the 200 MB limit.",
+    "notPdf": "Choose a PDF file.",
+    "encrypted": "Password-protected PDFs cannot be opened.",
+    "damaged": "This PDF could not be opened.",
+    "storageFull": "This device does not have enough storage for the file.",
+    "mismatch": "This file does not match the saved copy",
+    "tooMany": "You can save up to 500 materials.",
+    "tooManyPages": "The PDF exceeds the 5,000-page limit.",
+    "badRequest": "The PDF details are invalid.",
+    "error": "Something went wrong.",
+    "pageCount": "{count} pages",
+    "lastPage": "Page {page}/{count}",
+    "read": "Read",
+    "chooseAgain": "Choose file again",
+    "delete": "Delete",
+    "confirmDelete": "Confirm delete",
+    "deleteFailed": "Could not delete this material.",
+    "back": "Materials",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageInput": "Page number",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "fitWidth": "Fit width",
+    "search": "Search in document",
+    "toggleSearch": "Search",
+    "notFound": "No results",
+    "outline": "Outline"
   },
   "auth": {
     "email": "Email",

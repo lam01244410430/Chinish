@@ -690,6 +690,7 @@
     "adminBadge": "ADMIN",
     "dashboard": "Bảng điều khiển",
     "groups": "Học nhóm",
+    "materials": "Tài liệu",
     "admin": "Quản trị",
     "profile": "Hồ sơ",
     "settings": "Cài đặt"
@@ -1079,7 +1080,8 @@
     "startReview": "Ôn ngay",
     "continueLearn": "Học tiếp",
     "leaderboard": "Xếp hạng",
-    "groups": "Học nhóm"
+    "groups": "Học nhóm",
+    "materials": "Tài liệu"
   },
   "groups": {
     "pageTitle": "Học nhóm",
@@ -1144,6 +1146,40 @@
       "bad_request": "Thông tin gửi lên không hợp lệ."
     },
     "goToCurrentGroup": "Đến phòng hiện tại"
+  },
+  "materials": {
+    "title": "Tài liệu",
+    "add": "Thêm PDF",
+    "opening": "Đang mở tệp…",
+    "fileInput": "Chọn tệp PDF",
+    "tooLarge": "Tệp vượt quá giới hạn 200 MB.",
+    "notPdf": "Tệp phải là PDF.",
+    "encrypted": "PDF được bảo vệ bằng mật khẩu.",
+    "damaged": "Không thể mở tệp PDF.",
+    "storageFull": "Thiết bị không còn đủ dung lượng lưu tệp.",
+    "mismatch": "Tệp không khớp với bản đã lưu",
+    "tooMany": "Bạn đã lưu tối đa 500 tài liệu.",
+    "tooManyPages": "PDF vượt quá giới hạn 5.000 trang.",
+    "badRequest": "Thông tin PDF không hợp lệ.",
+    "error": "Đã xảy ra lỗi.",
+    "pageCount": "{count} trang",
+    "lastPage": "Trang {page}/{count}",
+    "read": "Đọc",
+    "chooseAgain": "Chọn lại tệp",
+    "delete": "Xóa",
+    "confirmDelete": "Xác nhận xóa",
+    "deleteFailed": "Không xóa được tài liệu.",
+    "back": "Tài liệu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "pageInput": "Số trang",
+    "zoomOut": "Thu nhỏ",
+    "zoomIn": "Phóng to",
+    "fitWidth": "Vừa chiều rộng",
+    "search": "Tìm trong tài liệu",
+    "toggleSearch": "Tìm kiếm",
+    "notFound": "Không tìm thấy",
+    "outline": "Mục lục"
   },
   "auth": {
     "email": "Email",
