@@ -111,6 +111,12 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   await waitForProgress(page, "3");
   await expectNoOverflow(page);
   await page.screenshot({ path: testInfo.outputPath("reader-1920x1080.png"), animations: "disabled" });
+  await page.reload();
+  const pageInputAfterReload = page.getByRole("textbox", { name: "Số trang" });
+  await expect(pageInputAfterReload).toHaveValue("3");
+  const search = page.getByRole("searchbox", { name: "Tìm trong tài liệu" });
+  await waitForProgress(page, "1");
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expectPageFitsWidth(page);
   await expectNoOverflow(page);
@@ -118,11 +124,7 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   await page.screenshot({ path: testInfo.outputPath("reader-390x844.png"), animations: "disabled" });
 
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.reload();
-  const pageInputAfterReload = page.getByRole("textbox", { name: "Số trang" });
-  await expect(pageInputAfterReload).toHaveValue("3");
-  const search = page.getByRole("searchbox", { name: "Tìm trong tài liệu" });
-  await waitForProgress(page, "1");
+  await expect(pageInputAfterReload).toHaveValue("1");
   await search.fill("Page");
   await search.press("Enter");
   await expect(page.locator(".pdfViewer .highlight.selected").first()).toBeVisible();
