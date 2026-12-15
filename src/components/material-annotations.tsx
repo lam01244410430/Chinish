@@ -132,6 +132,7 @@ export function useMaterialAnnotations(materialId: string) {
   const projectedRef = useRef(new Map<number, Stroke[]>());
   const pendingRef = useRef(new Map<number, PageQueue>());
   const retryBatchesRef = useRef(new Map<number, OpsBatch>());
+  const inFlightBatchRef = useRef(new Map<number, OpsBatch>());
   const inFlightRef = useRef(new Set<number>());
   const inFlightTasksRef = useRef(new Map<number, Promise<void>>());
   const debounceTimersRef = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -463,6 +464,7 @@ export function useMaterialAnnotations(materialId: string) {
     if (retryBatchesRef.current.get(page) === batch) retryBatchesRef.current.delete(page);
     else mergeBatch(page, batch);
 
+    inFlightBatchRef.current.set(page, batch);
     inFlightRef.current.add(page);
     refresh();
     const task = (async () => {
@@ -505,6 +507,7 @@ export function useMaterialAnnotations(materialId: string) {
         scheduleRetry(page);
         return false;
       } finally {
+        inFlightBatchRef.current.delete(page);
         inFlightRef.current.delete(page);
         inFlightTasksRef.current.delete(page);
         refresh();
@@ -519,6 +522,12 @@ export function useMaterialAnnotations(materialId: string) {
 
   function flushPending(keepalive: boolean) {
     const pages = new Set([...pendingRef.current.keys(), ...retryBatchesRef.current.keys()]);
+    if (keepalive) {
+      for (const [page, batch] of inFlightBatchRef.current) {
+        pages.add(page);
+        void sendBatch(page, batch, true).catch(() => undefined);
+      }
+    }
     for (const page of pages) void flushPage(page, keepalive);
   }
   commitActionRef.current = commitAction;
