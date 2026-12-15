@@ -1,10 +1,27 @@
 "use client";
 
 import "pdfjs-dist/web/pdf_viewer.css";
-import { ArrowLeft, ChevronLeft, ChevronRight, ListTree, Minus, Plus, Search, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  CloudOff,
+  Eraser,
+  Highlighter,
+  ListTree,
+  Minus,
+  Pen,
+  PenLine,
+  Plus,
+  Redo2,
+  Search,
+  Undo2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useMaterialAnnotations, type AnnotationTool } from "@/components/material-annotations";
 import { MAX_FILE_BYTES } from "@/lib/materials";
 import { getFile, saveFile, sha256Hex } from "@/lib/material-store";
 import { loadMaterialPdf } from "@/lib/material-pdf";
@@ -37,12 +54,24 @@ type PdfEventBus = {
   off: (name: string, listener: Function) => void;
 };
 
+const ANNOTATION_COLOR_LABELS = {
+  "#111827": "colorBlack",
+  "#dc2626": "colorRed",
+  "#2563eb": "colorBlue",
+  "#16a34a": "colorGreen",
+  "#facc15": "colorYellow",
+  "#4ade80": "colorLime",
+  "#60a5fa": "colorLightBlue",
+} as const;
+
 function isQuotaError(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "name" in error && error.name === "QuotaExceededError");
 }
 
 export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPage, userId }: Props) {
   const t = useTranslations("materials");
+  const annotations = useMaterialAnnotations(id);
+  const connectAnnotations = annotations.connect;
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerElementRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -92,6 +121,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
     let linkService: PdfLinkServiceInstance | null = null;
     let findController: PdfFindControllerInstance | null = null;
     let eventBus: PdfEventBus | null = null;
+    let annotationLayerCleanup: (() => void) | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let resizeRestoreFrame: number | null = null;
     let resizeRestoreVersion = 0;
@@ -287,6 +317,13 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         return;
       }
       await pdfDocument.getPage(initialPage);
+      const annotationViewerRoot = viewerElementRef.current;
+      if (!annotationViewerRoot) throw new Error("PDF viewer is unavailable");
+      annotationLayerCleanup = connectAnnotations(
+        annotationViewerRoot,
+        bus as unknown as Parameters<typeof connectAnnotations>[1],
+        (index) => documentViewer.getPageView(index),
+      );
       hasLoadedDocument.current = true;
       documentViewer.setDocument(pdfDocument);
       documentLinkService.setDocument(pdfDocument);
@@ -303,6 +340,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
 
     void openDocument().catch(async (openError: unknown) => {
       if (cancelled) return;
+      annotationLayerCleanup?.();
       resetPdfViewer();
       if (pdfDocument) await pdfDocument.destroy().catch(() => undefined);
       if (loadingTask) await loadingTask.destroy().catch(() => undefined);
@@ -352,7 +390,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       linkService = null;
       findController = null;
     };
-  }, [flushProgress, id, lastPage, pageCount, reloadKey, sha256, userId]);
+  }, [connectAnnotations, flushProgress, id, lastPage, pageCount, reloadKey, sha256, userId]);
 
   async function chooseFile(file: File | undefined) {
     if (!file) return;
@@ -554,6 +592,82 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
           />
           {searchFailed ? <span className="text-xs font-semibold text-muted">{t("notFound")}</span> : null}
         </div>
+        <button
+          type="button"
+          aria-label={t("penToggle")}
+          aria-pressed={annotations.active}
+          data-annotation-control
+          className={`btn ${annotations.active ? "btn-primary" : "btn-ghost"} min-h-11 shrink-0 gap-2 px-3`}
+          disabled={!annotations.available}
+          onClick={() => annotations.setActive(!annotations.active)}
+        >
+          <PenLine size={18} aria-hidden />
+          {t("penToggle")}
+        </button>
+        {annotations.active ? (
+          <div className="flex shrink-0 items-center gap-1">
+            {([
+              ["pen", Pen, "penTool"],
+              ["highlighter", Highlighter, "highlighterTool"],
+              ["eraser", Eraser, "eraserTool"],
+            ] as const).map(([annotationTool, Icon, label]) => (
+              <button
+                key={annotationTool}
+                type="button"
+                aria-label={t(label)}
+                aria-pressed={annotations.tool === annotationTool}
+                data-annotation-control
+                data-annotation-tool={annotationTool}
+                className={`btn ${annotations.tool === annotationTool ? "btn-primary" : "btn-ghost"} min-h-11 min-w-11 shrink-0 px-2`}
+                onClick={() => annotations.setTool(annotationTool as AnnotationTool)}
+              >
+                <Icon size={18} aria-hidden />
+              </button>
+            ))}
+            {annotations.colors.map((swatch) => (
+              <button
+                key={swatch}
+                type="button"
+                aria-label={t(ANNOTATION_COLOR_LABELS[swatch as keyof typeof ANNOTATION_COLOR_LABELS])}
+                aria-pressed={annotations.color === swatch}
+                data-annotation-control
+                data-annotation-color={swatch}
+                className={`btn btn-ghost min-h-11 min-w-11 shrink-0 p-2 ${annotations.color === swatch ? "ring-2 ring-brand ring-offset-1" : ""}`}
+                onClick={() => annotations.setColor(swatch)}
+              >
+                <span className="size-5 rounded-full border border-black/20" style={{ backgroundColor: swatch }} />
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label={t("undo")}
+              data-annotation-control
+              className="btn btn-ghost min-h-11 min-w-11 shrink-0 px-2"
+              disabled={!annotations.canUndo}
+              onClick={annotations.undo}
+            >
+              <Undo2 size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label={t("redo")}
+              data-annotation-control
+              className="btn btn-ghost min-h-11 min-w-11 shrink-0 px-2"
+              disabled={!annotations.canRedo}
+              onClick={annotations.redo}
+            >
+              <Redo2 size={18} aria-hidden />
+            </button>
+          </div>
+        ) : null}
+        {annotations.hasPending ? (
+          <span className="flex min-h-11 shrink-0 items-center px-2" role="img" aria-label={t("annotationSyncing")}>
+            <CloudOff size={18} aria-hidden />
+          </span>
+        ) : null}
+        {annotations.error ? (
+          <span className="max-w-48 shrink-0 text-xs font-semibold text-muted" role="alert">{t(annotations.error)}</span>
+        ) : null}
         {outline.length ? (
           <button type="button" aria-label={t("outline")} aria-expanded={outlineOpen} className="btn btn-ghost min-h-11 min-w-11 shrink-0 px-2" onClick={() => setOutlineOpen((open) => !open)}>
             <ListTree size={18} aria-hidden />
