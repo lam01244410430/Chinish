@@ -1,17 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
 import { unauthorized } from "@/server/errors";
 import { respond } from "@/server/api";
+import { hasValidCronSecret } from "@/server/cron-auth";
 import { sweepDueGroups } from "@/server/groups/lifecycle";
-
-function hasValidCronSecret(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  const authorization = request.headers.get("authorization");
-  if (!secret || !authorization) return false;
-
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const actual = Buffer.from(authorization);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
 
 export const GET = (request: Request) =>
   respond(async () => {
