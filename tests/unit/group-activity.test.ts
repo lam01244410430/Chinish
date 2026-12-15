@@ -13,6 +13,8 @@ describe("activityForPath", () => {
     ["/exam/hsk3", "EXAM"],
     ["/dictionary", "DICTIONARY"],
     ["/dictionary/abc", "DICTIONARY"],
+    ["/materials", "DOCUMENT"],
+    ["/materials/example", "DOCUMENT"],
   ] as const)("%s maps to %s", (pathname, activity) => {
     expect(activityForPath(pathname)).toBe(activity);
   });

@@ -128,3 +128,7 @@ Xóa phòng sẽ xóa các hàng thuộc phòng theo cascade, không ảnh hư�
 ## Online và vòng đời phòng (2C)
 
 `group_connection` lưu trạng thái hoạt động, thời điểm cập nhật và hạn kết nối; heartbeat gửi mỗi 3 phút, kết nối hết hạn sau 3 phút 30 giây. Khi không còn thành viên trực tuyến trong 5 phút, phòng bị xóa; kết nối lại trước hạn sẽ hủy việc xóa. Nếu chủ phòng ngoại tuyến liên tục 10 phút và có thành viên khác trực tuyến, quyền chủ phòng được chuyển cho người trực tuyến đủ điều kiện. Luồng yêu cầu kiểm tra vòng đời và cron hằng ngày (`CRON_SECRET`) xử lý các phòng đến hạn.
+
+## Thư viện tài liệu cá nhân (3A)
+
+`material` lưu metadata của PDF, mã băm nội dung và trang đọc gần nhất. Tệp PDF chỉ nằm trên thiết bị của người dùng; máy chủ không nhận hoặc lưu nội dung tệp.

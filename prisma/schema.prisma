@@ -322,6 +322,7 @@ model User {
   groupBlocks           GroupBlock[]
   groupConnections      GroupConnection[]
   groupCredits          GroupCredit[]
+  materials             Material[]
 
   @@map("user")
 }
@@ -678,4 +679,22 @@ model GroupJoinAttempt {
   @@index([userId, createdAt])
   @@index([ipDigest, createdAt])
   @@map("group_join_attempt")
+}
+
+model Material {
+  id        String   @id @default(cuid())
+  ownerId   String   @map("owner_id")
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sha256    String
+  title     String
+  fileName  String   @map("file_name")
+  sizeBytes Int      @map("size_bytes")
+  pageCount Int      @map("page_count")
+  lastPage  Int      @default(1) @map("last_page")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([ownerId, sha256])
+  @@index([ownerId, updatedAt])
+  @@map("material")
 }

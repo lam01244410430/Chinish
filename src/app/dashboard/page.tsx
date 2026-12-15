@@ -58,6 +58,7 @@ export default async function DashboardPage() {
         <Link href="/learn" className="btn btn-primary">{t("continueLearn")}</Link>
         <Link href="/leaderboard" className="btn btn-ghost">{t("leaderboard")}</Link>
         <Link href="/groups" className="btn btn-ghost">{t("groups")}</Link>
+        <Link href="/materials" className="btn btn-ghost">{t("materials")}</Link>
         {p.reviewsDue > 0 && <Link href="/review" className="btn btn-jade">{t("startReview")} ({p.reviewsDue})</Link>}
       </div>
     </div>
