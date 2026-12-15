@@ -287,7 +287,10 @@ export async function leaveGroup(userId: string, groupId: string): Promise<{ lef
     if (!member) throw notFound("Group membership");
     const now = new Date();
     await tx.groupMember.update({ where: { id: member.id }, data: { leftAt: now, leftReason: "LEFT" } });
-    await tx.groupConnection.deleteMany({ where: { groupId, userId } });
+    await tx.groupConnection.updateMany({
+      where: { groupId, userId, validUntil: { gt: now } },
+      data: { validUntil: now, updatedAt: now },
+    });
 
     if (group.ownerId !== userId) {
       await writeEvent(tx, groupId, userId, "member_left", { userId });
@@ -369,7 +372,10 @@ export async function removeMember(
 
     const now = new Date();
     await tx.groupMember.update({ where: { id: member.id }, data: { leftAt: now, leftReason: "REMOVED" } });
-    await tx.groupConnection.deleteMany({ where: { groupId, userId: targetUserId } });
+    await tx.groupConnection.updateMany({
+      where: { groupId, userId: targetUserId, validUntil: { gt: now } },
+      data: { validUntil: now, updatedAt: now },
+    });
     if (options.block) {
       await tx.groupBlock.upsert({
         where: { groupId_userId: { groupId, userId: targetUserId } },

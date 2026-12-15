@@ -214,6 +214,46 @@ describe("group presence and lifecycle", () => {
     expect((await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).ownerId).toBe(targetId);
   });
 
+  it("waits ten minutes after an owner's last connection is disconnected", async () => {
+    const ownerId = await makeUser("disconnect-owner-succession");
+    const room = await makeGroup(ownerId);
+    const memberId = await makeUser("disconnect-online-successor");
+    await joinByCode(memberId, room.inviteCode, null);
+
+    const disconnectedAt = new Date(Date.now() + 60_000);
+    await db.studyGroup.update({
+      where: { id: room.group.id },
+      data: { ownerSince: new Date(disconnectedAt.getTime() - OWNER_OFFLINE_MS - 60_000) },
+    });
+    const ownerConnectionId = await addConnection(
+      room.group.id,
+      ownerId,
+      new Date(disconnectedAt.getTime() + PRESENCE_TTL_MS),
+    );
+    const memberConnectionId = await addConnection(
+      room.group.id,
+      memberId,
+      new Date(disconnectedAt.getTime() + PRESENCE_TTL_MS),
+    );
+
+    await disconnect(ownerId, room.group.id, ownerConnectionId, disconnectedAt);
+    await sweepGroup(room.group.id, new Date(disconnectedAt.getTime() + 1_000));
+    expect((await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).ownerId).toBe(ownerId);
+
+    for (const minutes of [2, 5, 8]) {
+      await heartbeat(
+        memberId,
+        room.group.id,
+        memberConnectionId,
+        "LOBBY",
+        new Date(disconnectedAt.getTime() + minutes * 60_000),
+      );
+    }
+
+    await sweepGroup(room.group.id, new Date(disconnectedAt.getTime() + OWNER_OFFLINE_MS));
+    expect((await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).ownerId).toBe(memberId);
+  });
+
   it("releases an expired membership before creating a new room without deleting personal data", async () => {
     const userId = await makeUser("expired-owner");
     const oldRoom = await makeGroup(userId);
@@ -276,13 +316,26 @@ describe("group presence and lifecycle", () => {
     const removedConnectionId = await addConnection(room.group.id, removedId, validUntil);
     await addConnection(room.group.id, ownerId, validUntil);
     await leaveGroup(leaverId, room.group.id);
+    const leaverConnection = await db.groupConnection.findUnique({
+      where: { groupId_userId_connectionId: { groupId: room.group.id, userId: leaverId, connectionId: leaverConnectionId } },
+    });
+    expect(leaverConnection).not.toBeNull();
+    expect(leaverConnection!.validUntil.getTime()).toBeLessThanOrEqual(Date.now());
+    await joinByCode(leaverId, room.inviteCode, null);
+    const reconnectedAt = new Date();
+    await heartbeat(leaverId, room.group.id, leaverConnectionId, "LESSON", reconnectedAt);
     expect(await db.groupConnection.findUnique({
       where: { groupId_userId_connectionId: { groupId: room.group.id, userId: leaverId, connectionId: leaverConnectionId } },
-    })).toBeNull();
+    })).toMatchObject({
+      validUntil: new Date(reconnectedAt.getTime() + PRESENCE_TTL_MS),
+      activity: "LESSON",
+    });
     await removeMember(ownerId, room.group.id, removedId, {});
-    expect(await db.groupConnection.findUnique({
+    const removedConnection = await db.groupConnection.findUnique({
       where: { groupId_userId_connectionId: { groupId: room.group.id, userId: removedId, connectionId: removedConnectionId } },
-    })).toBeNull();
+    });
+    expect(removedConnection).not.toBeNull();
+    expect(removedConnection!.validUntil.getTime()).toBeLessThanOrEqual(Date.now());
 
     const lastOwnerId = await makeUser("last-leaver-owner");
     const lastRoom = await makeGroup(lastOwnerId);
@@ -308,6 +361,74 @@ describe("group presence and lifecycle", () => {
       status: "EMPTY_PENDING",
       emptySince: disconnectAt,
     });
+  });
+
+  it("preserves the full empty-room grace after a final leave or removal", async () => {
+    const leaveOwnerId = await makeUser("final-leave-owner");
+    const leaveRoom = await makeGroup(leaveOwnerId);
+    const offlineMemberId = await makeUser("final-leave-offline-member");
+    await joinByCode(offlineMemberId, leaveRoom.inviteCode, null);
+    const leaveConnectionId = await addConnection(
+      leaveRoom.group.id,
+      leaveOwnerId,
+      new Date(Date.now() + 60_000),
+    );
+
+    await leaveGroup(leaveOwnerId, leaveRoom.group.id);
+    const expiredLeaveConnection = await db.groupConnection.findUniqueOrThrow({
+      where: {
+        groupId_userId_connectionId: {
+          groupId: leaveRoom.group.id,
+          userId: leaveOwnerId,
+          connectionId: leaveConnectionId,
+        },
+      },
+    });
+    const leaveAt = expiredLeaveConnection.updatedAt;
+    const leaveDeleteAfter = new Date(leaveAt.getTime() + EMPTY_DELETE_MS);
+    expect(expiredLeaveConnection.validUntil).toEqual(leaveAt);
+    expect(await db.studyGroup.findUniqueOrThrow({ where: { id: leaveRoom.group.id } })).toMatchObject({
+      status: "EMPTY_PENDING",
+      emptySince: leaveAt,
+      deleteAfter: leaveDeleteAfter,
+    });
+    await sweepGroup(leaveRoom.group.id, new Date(leaveDeleteAfter.getTime() - 1));
+    expect(await db.studyGroup.findUnique({ where: { id: leaveRoom.group.id } })).not.toBeNull();
+    await sweepGroup(leaveRoom.group.id, leaveDeleteAfter);
+    expect(await db.studyGroup.findUnique({ where: { id: leaveRoom.group.id } })).toBeNull();
+
+    const removeOwnerId = await makeUser("final-remove-owner");
+    const removeRoom = await makeGroup(removeOwnerId);
+    const onlineMemberId = await makeUser("final-remove-online-member");
+    await joinByCode(onlineMemberId, removeRoom.inviteCode, null);
+    const removeConnectionId = await addConnection(
+      removeRoom.group.id,
+      onlineMemberId,
+      new Date(Date.now() + 60_000),
+    );
+
+    await removeMember(removeOwnerId, removeRoom.group.id, onlineMemberId, {});
+    const expiredRemovedConnection = await db.groupConnection.findUniqueOrThrow({
+      where: {
+        groupId_userId_connectionId: {
+          groupId: removeRoom.group.id,
+          userId: onlineMemberId,
+          connectionId: removeConnectionId,
+        },
+      },
+    });
+    const removeAt = expiredRemovedConnection.updatedAt;
+    const removeDeleteAfter = new Date(removeAt.getTime() + EMPTY_DELETE_MS);
+    expect(expiredRemovedConnection.validUntil).toEqual(removeAt);
+    expect(await db.studyGroup.findUniqueOrThrow({ where: { id: removeRoom.group.id } })).toMatchObject({
+      status: "EMPTY_PENDING",
+      emptySince: removeAt,
+      deleteAfter: removeDeleteAfter,
+    });
+    await sweepGroup(removeRoom.group.id, new Date(removeDeleteAfter.getTime() - 1));
+    expect(await db.studyGroup.findUnique({ where: { id: removeRoom.group.id } })).not.toBeNull();
+    await sweepGroup(removeRoom.group.id, removeDeleteAfter);
+    expect(await db.studyGroup.findUnique({ where: { id: removeRoom.group.id } })).toBeNull();
   });
 
   it("authenticates cron requests and returns lifecycle sweep counts", async () => {

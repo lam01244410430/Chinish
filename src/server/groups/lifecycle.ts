@@ -19,7 +19,7 @@ async function lockGroup(tx: Tx, groupId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function stepGroup(tx: Tx, groupId: string, now = new Date(), emptySinceAt?: Date): Promise<SweepResult> {
+export async function stepGroup(tx: Tx, groupId: string, now = new Date()): Promise<SweepResult> {
   const group = await tx.studyGroup.findUnique({ where: { id: groupId } });
   if (!group) return { state: "deleted", transferred: false };
 
@@ -47,7 +47,7 @@ export async function stepGroup(tx: Tx, groupId: string, now = new Date(), empty
       });
       const latestValidUntil = connections._max.validUntil?.getTime() ?? group.createdAt.getTime();
       const emptySince = new Date(Math.min(
-        Math.max(latestValidUntil, group.createdAt.getTime(), emptySinceAt?.getTime() ?? Number.NEGATIVE_INFINITY),
+        Math.max(latestValidUntil, group.createdAt.getTime()),
         now.getTime(),
       ));
       const deleteAfter = new Date(emptySince.getTime() + EMPTY_DELETE_MS);
@@ -189,15 +189,11 @@ export async function disconnect(
 ): Promise<{ ok: true }> {
   await db.$transaction(async (tx) => {
     if (!(await lockGroup(tx, groupId))) return;
-    const connection = await tx.groupConnection.findUnique({
-      where: { groupId_userId_connectionId: { groupId, userId, connectionId } },
-      select: { validUntil: true },
+    await tx.groupConnection.updateMany({
+      where: { groupId, userId, connectionId, validUntil: { gt: now } },
+      data: { validUntil: now, updatedAt: now },
     });
-    const member = connection && connection.validUntil > now
-      ? await tx.groupMember.findFirst({ where: { groupId, userId, leftAt: null }, select: { id: true } })
-      : null;
-    await tx.groupConnection.deleteMany({ where: { groupId, userId, connectionId } });
-    await stepGroup(tx, groupId, now, member ? now : undefined);
+    await stepGroup(tx, groupId, now);
   });
   return { ok: true };
 }
