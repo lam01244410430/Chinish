@@ -49,10 +49,10 @@ async function expectMobileTargets(page: Page) {
   expect(shortTargets).toEqual([]);
 }
 
-async function screenshot(page: Page, name: string) {
+async function screenshot(page: Page, name: string, fullPage: boolean) {
   await page.screenshot({
     path: path.join(screenshotDir, name),
-    fullPage: true,
+    fullPage,
     animations: "disabled",
   });
 }
@@ -86,6 +86,15 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await expect(lobbyRow).toBeVisible();
     const onlineText = await lobbyRow.getByText(/\d+ đang trực tuyến/).textContent();
     expect(Number(onlineText?.match(/\d+/)?.[0])).toBeGreaterThanOrEqual(1);
+
+    await expectNoHorizontalOverflow(memberPage);
+    await screenshot(memberPage, "lobby-1920x1080.png", false);
+    await memberPage.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(memberPage);
+    await expectMobileTargets(memberPage);
+    await screenshot(memberPage, "lobby-390x844.png", true);
+
+    await memberPage.setViewportSize({ width: 1920, height: 1080 });
     await lobbyRow.getByRole("button", { name: "Tham gia", exact: true }).click();
     await expect(memberPage).toHaveURL(new RegExp(`/groups/${groupId}$`));
     await expect(memberPage.getByText("2/100 thành viên", { exact: true })).toBeVisible();
@@ -94,31 +103,33 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await expect(memberPage.locator("ol > li").filter({ hasText: owner.name }).locator('[aria-label="Đang trực tuyến"]')).toBeVisible();
     await expect(memberPage.locator("ol > li").filter({ hasText: member.name }).locator('[aria-label="Đang trực tuyến"]')).toBeVisible();
 
+    await expect(memberPage.getByRole("button", { name: "Rời phòng", exact: true })).toBeVisible();
+    await expect(memberPage.getByRole("button", { name: "Xóa phòng", exact: true })).toHaveCount(0);
+    await memberPage.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(memberPage);
+    await expectMobileTargets(memberPage);
+    await screenshot(memberPage, "member-390x844.png", true);
+
+    await page.reload();
+    await expect(page.getByText("2/100 thành viên", { exact: true })).toBeVisible();
+    await expect(page.getByText(member.name, { exact: true })).toBeVisible();
+    const ownerMemberRow = page.locator("ol > li").filter({ hasText: member.name });
+    await expect(ownerMemberRow.getByRole("button", { name: "Chuyển chủ", exact: true })).toBeVisible();
+    await expect(ownerMemberRow.getByRole("button", { name: "Mời ra", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Mã mời" })).toHaveValue(/^[A-Z0-9]{6}$/);
+    await expectNoHorizontalOverflow(page);
+    await screenshot(page, "owner-1920x1080.png", false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(page);
+    await expectMobileTargets(page);
+    await screenshot(page, "owner-390x844.png", true);
+
     const leave = memberPage.getByRole("button", { name: "Rời phòng", exact: true });
     await leave.click();
     const confirmLeave = memberPage.getByRole("button", { name: "Xác nhận rời phòng", exact: true });
     await expect(confirmLeave).toBeVisible();
     await confirmLeave.click();
     await expect(memberPage).toHaveURL((url) => url.pathname === "/groups");
-
-    await memberPage.setViewportSize({ width: 1920, height: 1080 });
-    await expectNoHorizontalOverflow(memberPage);
-    await screenshot(memberPage, "lobby-1920x1080.png");
-    await memberPage.setViewportSize({ width: 390, height: 844 });
-    await expectNoHorizontalOverflow(memberPage);
-    await expectMobileTargets(memberPage);
-    await screenshot(memberPage, "lobby-390x844.png");
-
-    await page.reload();
-    await expect(page.getByRole("heading", { name: roomName, exact: true })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Mã mời" })).toHaveValue(/^[A-Z0-9]{6}$/);
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await expectNoHorizontalOverflow(page);
-    await screenshot(page, "owner-1920x1080.png");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expectNoHorizontalOverflow(page);
-    await expectMobileTargets(page);
-    await screenshot(page, "owner-390x844.png");
 
     const deleteRoom = page.getByRole("button", { name: "Xóa phòng", exact: true });
     await deleteRoom.click();

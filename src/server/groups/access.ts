@@ -139,7 +139,7 @@ export async function getGroup(viewerId: string | null, groupId: string) {
     return groupCard(group, weekStart);
   }
 
-  const [card, members] = await Promise.all([
+  const [card, members, onlineUsers] = await Promise.all([
     groupCard(group, weekStart),
     db.groupMember.findMany({
       where: { groupId, leftAt: null },
@@ -151,17 +151,17 @@ export async function getGroup(viewerId: string | null, groupId: string) {
         user: { select: { name: true } },
       },
     }),
+    db.$queryRaw<Array<{ user_id: string }>>`
+      SELECT DISTINCT connection.user_id
+      FROM "group_connection" AS connection
+      JOIN "group_member" AS member
+        ON member.group_id = connection.group_id
+        AND member.user_id = connection.user_id
+        AND member.left_at IS NULL
+      WHERE connection.group_id = ${groupId}
+        AND connection.valid_until > ${now}
+    `,
   ]);
-  const onlineUsers = await db.$queryRaw<Array<{ user_id: string }>>`
-    SELECT DISTINCT connection.user_id
-    FROM "group_connection" AS connection
-    JOIN "group_member" AS member
-      ON member.group_id = connection.group_id
-      AND member.user_id = connection.user_id
-      AND member.left_at IS NULL
-    WHERE connection.group_id = ${groupId}
-      AND connection.valid_until > ${now}
-  `;
   const onlineUserIds = new Set(onlineUsers.map(({ user_id }) => user_id));
   return {
     ...card,

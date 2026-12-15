@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
+import { currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
 
-type GoalUnit = "MINUTES" | "LESSONS" | "WORDS";
 type GroupCard = {
   id: string;
   name: string;
@@ -16,49 +15,8 @@ type GroupCard = {
   onlineCount: number;
 };
 type LobbyPage = { items: GroupCard[]; nextCursor: string | null };
-type ApiFailure = { code?: string; details?: unknown };
-type InlineError = { code: string; currentGroupId?: string } | null;
 
 const defaultTargets: Record<GoalUnit, number> = { MINUTES: 300, LESSONS: 20, WORDS: 100 };
-
-async function readFailure(response: Response): Promise<ApiFailure> {
-  const body = await response.json().catch(() => null);
-  return body?.error && typeof body.error === "object" ? body.error as ApiFailure : {};
-}
-
-function getCurrentGroupId(details: unknown): string | undefined {
-  if (!details || typeof details !== "object") return undefined;
-  const groupId = (details as { currentGroupId?: unknown }).currentGroupId;
-  return typeof groupId === "string" ? groupId : undefined;
-}
-
-function ErrorAlert({ error }: { error: InlineError }) {
-  const t = useTranslations("groups");
-  const common = useTranslations("common");
-  if (!error) return null;
-  const message = (() => {
-    switch (error.code) {
-      case "already_in_room": return t("errors.already_in_room");
-      case "invalid_code": return t("errors.invalid_code");
-      case "room_full": return t("errors.room_full");
-      case "locked": return t("errors.locked");
-      case "blocked": return t("errors.blocked");
-      case "too_many_requests": return t("errors.too_many_requests");
-      case "bad_request": return t("errors.bad_request");
-      default: return common("error");
-    }
-  })();
-  return (
-    <div className="mt-3 rounded-xl border border-line bg-paper px-3 py-2 text-sm text-muted" role="alert">
-      <p>{message}</p>
-      {error.code === "already_in_room" && error.currentGroupId && (
-        <Link className="mt-1 inline-flex min-h-11 items-center font-semibold underline" href={`/groups/${encodeURIComponent(error.currentGroupId)}`}>
-          {t("goToCurrentGroup")}
-        </Link>
-      )}
-    </div>
-  );
-}
 
 function InviteForm() {
   const t = useTranslations("groups");
@@ -80,7 +38,7 @@ function InviteForm() {
       });
       if (!response.ok) {
         const failure = await readFailure(response);
-        setError({ code: failure.code ?? "internal", currentGroupId: getCurrentGroupId(failure.details) });
+        setError({ code: failure.code ?? "internal", currentGroupId: currentGroupId(failure.details) });
         return;
       }
       const member = await response.json() as { groupId: string };
@@ -143,7 +101,7 @@ function CreateForm() {
       });
       if (!response.ok) {
         const failure = await readFailure(response);
-        setError({ code: failure.code ?? "internal", currentGroupId: getCurrentGroupId(failure.details) });
+        setError({ code: failure.code ?? "internal", currentGroupId: currentGroupId(failure.details) });
         return;
       }
       const result = await response.json() as { group: { id: string }; inviteCode: string };
@@ -241,13 +199,7 @@ function CreateForm() {
 export function GroupLobby({ initialLobby }: { initialLobby: LobbyPage }) {
   const t = useTranslations("groups");
   const router = useRouter();
-  const unitLabel = (unit: GoalUnit) => {
-    switch (unit) {
-      case "MINUTES": return t("goalUnits.MINUTES");
-      case "LESSONS": return t("goalUnits.LESSONS");
-      case "WORDS": return t("goalUnits.WORDS");
-    }
-  };
+  const goalUnitLabel = useGoalUnitLabel();
   const [items, setItems] = useState(initialLobby.items);
   const [nextCursor, setNextCursor] = useState(initialLobby.nextCursor);
   const [joining, setJoining] = useState<string | null>(null);
@@ -267,7 +219,7 @@ export function GroupLobby({ initialLobby }: { initialLobby: LobbyPage }) {
         const failure = await readFailure(response);
         setJoinError({
           groupId,
-          error: { code: failure.code ?? "internal", currentGroupId: getCurrentGroupId(failure.details) },
+          error: { code: failure.code ?? "internal", currentGroupId: currentGroupId(failure.details) },
         });
         return;
       }
@@ -331,7 +283,7 @@ export function GroupLobby({ initialLobby }: { initialLobby: LobbyPage }) {
                       </span>
                       <span>{t("roomMembers", { members: group.memberCount, capacity: group.capacity })}</span>
                       {group.goal && (
-                        <span>{group.goal.target} {unitLabel(group.goal.unit)}</span>
+                        <span>{group.goal.target} {goalUnitLabel(group.goal.unit)}</span>
                       )}
                     </div>
                   </div>

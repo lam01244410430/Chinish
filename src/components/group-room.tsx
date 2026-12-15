@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
 
-type GoalUnit = "MINUTES" | "LESSONS" | "WORDS";
 type Member = {
   userId: string;
   alias: string | null;
@@ -31,47 +30,6 @@ type WeeklyProgress = {
   members: Array<{ userId: string; alias: string | null; name: string | null; value: number }>;
   ranks: Record<string, number>;
 };
-type ApiFailure = { code?: string; details?: unknown };
-type InlineError = { code: string; currentGroupId?: string } | null;
-
-async function readFailure(response: Response): Promise<ApiFailure> {
-  const body = await response.json().catch(() => null);
-  return body?.error && typeof body.error === "object" ? body.error as ApiFailure : {};
-}
-
-function currentGroupId(details: unknown): string | undefined {
-  if (!details || typeof details !== "object") return undefined;
-  const groupId = (details as { currentGroupId?: unknown }).currentGroupId;
-  return typeof groupId === "string" ? groupId : undefined;
-}
-
-function ErrorAlert({ error }: { error: InlineError }) {
-  const t = useTranslations("groups");
-  const common = useTranslations("common");
-  if (!error) return null;
-  const message = (() => {
-    switch (error.code) {
-      case "already_in_room": return t("errors.already_in_room");
-      case "invalid_code": return t("errors.invalid_code");
-      case "room_full": return t("errors.room_full");
-      case "locked": return t("errors.locked");
-      case "blocked": return t("errors.blocked");
-      case "too_many_requests": return t("errors.too_many_requests");
-      case "bad_request": return t("errors.bad_request");
-      default: return common("error");
-    }
-  })();
-  return (
-    <div className="mt-3 rounded-xl border border-line bg-paper px-3 py-2 text-sm text-muted" role="alert">
-      <p>{message}</p>
-      {error.code === "already_in_room" && error.currentGroupId && (
-        <Link className="mt-1 inline-flex min-h-11 items-center font-semibold underline" href={`/groups/${encodeURIComponent(error.currentGroupId)}`}>
-          {t("goToCurrentGroup")}
-        </Link>
-      )}
-    </div>
-  );
-}
 
 function ConfirmAction({
   label,
@@ -118,13 +76,7 @@ export function GroupRoom({ room, viewerId, progress }: {
 }) {
   const t = useTranslations("groups");
   const router = useRouter();
-  const goalUnitLabel = (unit: GoalUnit) => {
-    switch (unit) {
-      case "MINUTES": return t("goalUnits.MINUTES");
-      case "LESSONS": return t("goalUnits.LESSONS");
-      case "WORDS": return t("goalUnits.WORDS");
-    }
-  };
+  const goalUnitLabel = useGoalUnitLabel();
   const [error, setError] = useState<InlineError>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -156,9 +108,12 @@ export function GroupRoom({ room, viewerId, progress }: {
         body: body ? JSON.stringify(body) : undefined,
         cache: "no-store",
       });
-      if (response.status === 404 || (response.status === 403 && isMember)) {
-        router.refresh();
+      if (response.status === 404) {
         router.push("/groups");
+        router.refresh();
+        return false;
+      }
+      if (response.status === 403 && isMember) {
         router.refresh();
         return false;
       }
@@ -266,7 +221,7 @@ export function GroupRoom({ room, viewerId, progress }: {
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <main className="order-2 min-w-0 space-y-5 lg:order-1">
+      <div className="min-w-0 space-y-5">
         <section className="card min-w-0 p-4 sm:p-5">
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <h1 className="break-words text-2xl font-extrabold">{room.name}</h1>
@@ -310,17 +265,17 @@ export function GroupRoom({ room, viewerId, progress }: {
               const displayName = member.alias?.trim() || member.name?.trim() || t("memberFallback");
               const rank = goal ? progress.ranks[member.userId] ?? index + 1 : index + 1;
               return (
-                <li key={member.userId} className="flex min-w-0 flex-col gap-2 rounded-xl bg-paper p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="w-7 shrink-0 text-center text-sm font-bold text-muted">{rank}</span>
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${groupMember?.online ? "bg-jade" : "bg-muted/40"}`} aria-label={groupMember?.online ? t("onlineStatus") : t("offlineStatus")} />
+                <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-paper p-3">
+                  <span className="w-7 shrink-0 text-center text-sm font-bold text-muted">{rank}</span>
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${groupMember?.online ? "bg-jade" : "bg-muted/40"}`} aria-label={groupMember?.online ? t("onlineStatus") : t("offlineStatus")} />
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <span className="min-w-0 break-words font-semibold">{displayName}</span>
                     {groupMember?.role === "OWNER" && <span className="shrink-0 rounded-full bg-paper px-2 py-1 text-xs font-bold text-muted">{t("ownerBadge")}</span>}
                     {member.userId === viewerId && <span className="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold text-muted">{t("you")}</span>}
                   </div>
-                  {goal && <span className="pl-10 text-sm font-bold sm:pl-0">{member.value} {goalUnitLabel(goal.unit)}</span>}
+                  {goal && <span className="ml-auto shrink-0 text-sm font-bold">{member.value} {goalUnitLabel(goal.unit)}</span>}
                   {isOwner && member.userId !== viewerId && (
-                    <div className="flex flex-wrap gap-2 pl-10 sm:pl-0">
+                    <div className="flex basis-full flex-wrap gap-2 pl-16 sm:basis-auto sm:pl-0">
                       <ConfirmAction
                         label={t("transferOwner")}
                         confirmLabel={t("confirmTransferOwner")}
@@ -331,7 +286,7 @@ export function GroupRoom({ room, viewerId, progress }: {
                       <ConfirmAction
                         label={t("removeMember")}
                         confirmLabel={t("confirmRemoveMember")}
-                        className="btn btn-primary px-3 text-sm"
+                        className="btn btn-ghost text-brand px-3 text-sm"
                         disabled={busy}
                         onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/members/${encodeURIComponent(member.userId)}/remove`, "POST", {})}
                       />
@@ -343,31 +298,38 @@ export function GroupRoom({ room, viewerId, progress }: {
           </ol>
         </section>
         <ErrorAlert error={error} />
-      </main>
+      </div>
 
-      <aside className="order-1 min-w-0 lg:order-2">
+      <aside className="min-w-0">
         <section className="card min-w-0 space-y-3 p-4 sm:p-5">
           {isOwner && (
             <>
               <h2 className="text-lg font-bold">{t("inviteCode")}</h2>
               {inviteCode && (
-                <div className="space-y-2">
-                  <input
-                    ref={inviteInput}
-                    aria-label={t("inviteCode")}
-                    className="input min-h-14 text-center font-mono text-xl font-bold tracking-[0.25em] sm:text-2xl"
-                    value={inviteCode}
-                    readOnly
-                    onFocus={(event) => event.currentTarget.select()}
-                  />
+                <input
+                  ref={inviteInput}
+                  aria-label={t("inviteCode")}
+                  className="input min-h-14 border-transparent bg-paper text-center font-mono text-xl font-bold tracking-[0.25em] sm:text-2xl"
+                  value={inviteCode}
+                  readOnly
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              )}
+              <div className={inviteCode ? "grid grid-cols-2 gap-2" : "grid"}>
+                {inviteCode && (
                   <button type="button" className="btn btn-ghost min-h-11 w-full" onClick={() => void copyInvite()}>
                     {copied ? t("copied") : t("copy")}
                   </button>
-                </div>
-              )}
-              <button type="button" className="btn btn-primary min-h-11 w-full" disabled={busy} onClick={() => void createInvite()}>
-                {t("newInvite")}
-              </button>
+                )}
+                <button
+                  type="button"
+                  className={`btn ${inviteCode ? "btn-ghost" : "btn-primary"} min-h-11 w-full`}
+                  disabled={busy}
+                  onClick={() => void createInvite()}
+                >
+                  {t("newInvite")}
+                </button>
+              </div>
               <ConfirmAction
                 label={t("revokeInvite")}
                 confirmLabel={t("confirmRevokeInvite")}
@@ -405,7 +367,7 @@ export function GroupRoom({ room, viewerId, progress }: {
           <ConfirmAction
             label={t("leave")}
             confirmLabel={t("confirmLeave")}
-            className="btn btn-primary w-full"
+            className={`btn w-full ${isOwner ? "btn-ghost text-brand" : "btn-primary"}`}
             disabled={busy}
             onConfirm={() => void leaveRoom()}
           />

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { activityForPath } from "@/lib/group-activity";
 import { HEARTBEAT_MS } from "@/server/groups/presence-config";
 
@@ -11,10 +11,15 @@ export function GroupPresence({ groupId }: { groupId: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const activity = activityForPath(pathname);
+  const refreshed = useRef(false);
+  const pathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     let running = true;
-    let refreshed = false;
     let interval: ReturnType<typeof setInterval> | null = null;
     let connectionId = sessionStorage.getItem(CONNECTION_KEY);
     if (!connectionId) {
@@ -44,8 +49,8 @@ export function GroupPresence({ groupId }: { groupId: string }) {
           router.refresh();
           return;
         }
-        if (response.ok && !refreshed) {
-          refreshed = true;
+        if (response.ok && !refreshed.current && pathnameRef.current.startsWith("/groups/")) {
+          refreshed.current = true;
           router.refresh();
         }
       } catch {
