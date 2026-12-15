@@ -279,6 +279,17 @@ enum GroupLeaveReason {
   @@map("group_leave_reason")
 }
 
+enum GroupActivity {
+  LOBBY
+  LESSON
+  REVIEW
+  EXAM
+  DICTIONARY
+  DOCUMENT
+
+  @@map("group_activity")
+}
+
 model User {
   id                    String                     @id @default(cuid())
   email                 String                     @unique
@@ -545,6 +556,7 @@ model StudyGroup {
   deleteAfter      DateTime?         @map("delete_after")
   lifecycleVersion Int               @default(0) @map("lifecycle_version")
   createdAt        DateTime          @default(now()) @map("created_at")
+  ownerSince       DateTime          @default(now()) @map("owner_since")
   members          GroupMember[]
   blocks           GroupBlock[]
   invites          GroupInvite[]
@@ -643,12 +655,14 @@ model GroupEvent {
 }
 
 model GroupConnection {
-  groupId      String     @map("group_id")
-  group        StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  userId       String     @map("user_id")
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connectionId String     @map("connection_id")
-  validUntil   DateTime   @map("valid_until")
+  groupId      String        @map("group_id")
+  group        StudyGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId       String        @map("user_id")
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId String        @map("connection_id")
+  validUntil   DateTime      @map("valid_until")
+  activity     GroupActivity @default(LOBBY)
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at")
 
   @@id([groupId, userId, connectionId])
   @@index([groupId, validUntil])

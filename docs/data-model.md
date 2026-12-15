@@ -124,3 +124,7 @@ User-owned rows cascade on user delete.
 `study_group` lưu phòng, chủ phòng, quyền riêng tư, sức chứa và trạng thái; `owner_id` là chuỗi không có FK để việc xóa tài khoản không xóa phòng. `group_member` lưu thành viên và lịch sử rời phòng; partial unique index `group_member_one_active_room` bảo đảm mỗi tài khoản chỉ ở một phòng hoạt động. `group_block`, `group_invite`, `group_goal`, `group_event`, `group_connection` và `group_join_attempt` lưu chặn thành viên, mã mời dạng HMAC, mục tiêu theo tuần, sự kiện, kết nối và lượt thử mã.
 
 Xóa phòng sẽ xóa các hàng thuộc phòng theo cascade, không ảnh hưởng dữ liệu học tập cá nhân. Khi chủ phòng rời đi, quyền chủ phòng chuyển cho thành viên đang hoạt động và trực tuyến sớm nhất; nếu không có ai trực tuyến thì chọn thành viên tham gia sớm nhất, hoặc xóa phòng nếu không còn thành viên nào.
+
+## Online và vòng đời phòng (2C)
+
+`group_connection` lưu trạng thái hoạt động, thời điểm cập nhật và hạn kết nối; heartbeat gửi mỗi 3 phút, kết nối hết hạn sau 3 phút 30 giây. Khi không còn thành viên trực tuyến trong 5 phút, phòng bị xóa; kết nối lại trước hạn sẽ hủy việc xóa. Nếu chủ phòng ngoại tuyến liên tục 10 phút và có thành viên khác trực tuyến, quyền chủ phòng được chuyển cho người trực tuyến đủ điều kiện. Luồng yêu cầu kiểm tra vòng đời và cron hằng ngày (`CRON_SECRET`) xử lý các phòng đến hạn.
