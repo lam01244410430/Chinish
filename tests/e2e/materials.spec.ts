@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const db = new PrismaClient();
 const prefix = `e2e-materials-${randomUUID()}-`;
@@ -42,6 +42,19 @@ async function createPdf(lines: string[]) {
     page.drawText(line, { x: 72, y: 700, size: 24, font });
   }
   return Buffer.from(await document.save());
+}
+
+async function drawStroke(page: Page, layer: Locator, points: Array<[number, number]>) {
+  const box = await layer.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error("Annotation layer is not visible");
+  const coordinates = points.map(([x, y]) => [box.x + x * box.width, box.y + y * box.height] as const);
+  const [first, ...remaining] = coordinates;
+  if (!first) throw new Error("At least one stroke point is required");
+  await page.mouse.move(first[0], first[1]);
+  await page.mouse.down();
+  for (const point of remaining) await page.mouse.move(point[0], point[1], { steps: 3 });
+  await page.mouse.up();
 }
 
 async function expectNoOverflow(page: Page) {
@@ -147,6 +160,84 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
       progressPages.push((request.postDataJSON() as { page?: number }).page ?? 0);
     }
   });
+
+  const penToggle = page.getByRole("button", { name: "Bút", exact: true }).first();
+  await expect(penToggle).toBeEnabled();
+  const annotationLayer = page.locator('.pdfViewer svg[data-annotation-layer][data-page-number="1"]');
+  await expect(annotationLayer).toBeAttached();
+  await penToggle.click();
+  const penSave = page.waitForResponse((response) =>
+    response.url().endsWith("/annotations/1") && response.request().method() === "PATCH",
+  );
+  await drawStroke(page, annotationLayer, [[0.12, 0.24], [0.22, 0.28], [0.34, 0.32]]);
+  expect((await penSave).status()).toBe(200);
+  await expect(annotationLayer.locator("path")).toHaveCount(1);
+
+  const undoSave = page.waitForResponse((response) =>
+    response.url().endsWith("/annotations/1") && response.request().method() === "PATCH",
+  );
+  await page.getByRole("button", { name: "Hoàn tác", exact: true }).click();
+  await expect(annotationLayer.locator("path")).toHaveCount(0);
+  expect((await undoSave).status()).toBe(200);
+  const redoSave = page.waitForResponse((response) =>
+    response.url().endsWith("/annotations/1") && response.request().method() === "PATCH",
+  );
+  await page.getByRole("button", { name: "Làm lại", exact: true }).click();
+  await expect(annotationLayer.locator("path")).toHaveCount(1);
+  expect((await redoSave).status()).toBe(200);
+  await page.reload();
+  await expect(penToggle).toBeEnabled();
+  await expect(annotationLayer.locator("path")).toHaveCount(1);
+  await penToggle.click();
+  await page.getByRole("button", { name: "Bút dạ quang" }).click();
+  const highlighterSave = page.waitForResponse((response) =>
+    response.url().endsWith("/annotations/1") && response.request().method() === "PATCH",
+  );
+  await drawStroke(page, annotationLayer, [[0.15, 0.55], [0.25, 0.57], [0.37, 0.59]]);
+  expect((await highlighterSave).status()).toBe(200);
+  await expect(annotationLayer.locator("path")).toHaveCount(2);
+  await expect(annotationLayer.locator('path[opacity="0.35"]')).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Tẩy nét" }).click();
+  const eraseSave = page.waitForResponse((response) =>
+    response.url().endsWith("/annotations/1") && response.request().method() === "PATCH",
+  );
+  await drawStroke(page, annotationLayer, [[0.12, 0.24], [0.22, 0.28], [0.34, 0.32]]);
+  expect((await eraseSave).status()).toBe(200);
+  await expect(annotationLayer.locator("path")).toHaveCount(1);
+  await expect(annotationLayer.locator('path[opacity="0.35"]')).toHaveCount(1);
+  await page.reload();
+  await expect(penToggle).toBeEnabled();
+  await expect(annotationLayer.locator("path")).toHaveCount(1);
+  await penToggle.click();
+  await expect.poll(() => annotationLayer.evaluate((layer) => getComputedStyle(layer).pointerEvents)).toBe("auto");
+  await page.screenshot({
+    path: testInfo.outputPath("reader-annotations-1920x1080.png"),
+    animations: "disabled",
+  });
+  await penToggle.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await penToggle.click();
+  await expect(penToggle).toHaveAttribute("aria-pressed", "true");
+  await expectNoOverflow(page);
+  await expectTargetsAtLeast44(page, '[data-material-reader] [data-annotation-control]:visible');
+  const annotationToolbar = page.locator("[data-material-reader] > div").first();
+  await expect.poll(() => annotationToolbar.evaluate((toolbar) => toolbar.scrollWidth > toolbar.clientWidth)).toBe(true);
+  await annotationToolbar.evaluate((toolbar) => {
+    const toggle = toolbar.querySelector<HTMLElement>("[data-annotation-control]");
+    if (!toggle) return;
+    const toggleLeft = toggle.getBoundingClientRect().left - toolbar.getBoundingClientRect().left + toolbar.scrollLeft;
+    toolbar.scrollLeft = Math.max(0, toggleLeft - 40);
+  });
+  await page.screenshot({
+    path: testInfo.outputPath("reader-annotations-390x844.png"),
+    animations: "disabled",
+  });
+  await penToggle.click();
+  await expect.poll(() => annotationLayer.evaluate((layer) => getComputedStyle(layer).pointerEvents)).toBe("none");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await waitForViewerScrollToSettle(page);
+
   await waitForProgress(page, "3");
   await expectNoOverflow(page);
   await page.screenshot({ path: testInfo.outputPath("reader-1920x1080.png"), animations: "disabled" });
@@ -255,7 +346,12 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
     await expect(newDevicePage).toHaveURL(new RegExp(`/materials/${materialId}$`));
     await expect(newDevicePage.locator(".pdfViewer .page")).toHaveCount(3);
     await expectPageFitsWidth(newDevicePage);
-    await expect(newDevicePage.getByRole("textbox", { name: "Số trang" })).toHaveValue("2");
+    const newDevicePageInput = newDevicePage.getByRole("textbox", { name: "Số trang" });
+    await expect(newDevicePageInput).toHaveValue("2");
+    await newDevicePageInput.fill("1");
+    await newDevicePageInput.press("Enter");
+    await expect(newDevicePageInput).toHaveValue("1");
+    await expect(newDevicePage.locator('.pdfViewer svg[data-annotation-layer][data-page-number="1"] path')).toHaveCount(1);
   } finally {
     await newDevice.close();
   }
