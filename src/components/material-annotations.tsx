@@ -6,6 +6,7 @@ import {
   MAX_OPS_PER_REQUEST,
   PEN_COLORS,
   STROKE_ID_PATTERN,
+  eraserSegmentFromPoint,
   strokeHitBySegment,
   type Stroke,
   type StrokeTool,
@@ -210,6 +211,11 @@ export function useMaterialAnnotations(materialId: string) {
         const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
         return [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000];
       };
+      const normalizeUnclamped = (event: PointerEvent): [number, number] | null => {
+        const rect = layer.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];
+      };
       const appendPoint = (session: PointerSession, event: PointerEvent) => {
         const point = normalize(event);
         if (!point || !session.points || session.points.length >= 4000) return;
@@ -225,13 +231,17 @@ export function useMaterialAnnotations(materialId: string) {
         if (session.stroke) session.stroke.points = [...session.points];
       };
       const processEraserPoint = (session: PointerSession, event: PointerEvent) => {
-        const point = normalize(event);
-        if (!point) return;
-        const start = session.lastPoint ?? point;
-        session.lastPoint = point;
+        const point = normalizeUnclamped(event);
+        if (!point) {
+          session.lastPoint = undefined;
+          return;
+        }
+        const motion = eraserSegmentFromPoint(session.lastPoint, point);
+        session.lastPoint = motion.lastPoint;
+        if (!motion.segment) return;
         const current = strokesRef.current.get(session.page) ?? [];
         const hits = current.filter((stroke) => !session.removed.has(stroke.id)
-          && strokeHitBySegment(stroke, start[0], start[1], point[0], point[1]));
+          && strokeHitBySegment(stroke, ...motion.segment!));
         if (!hits.length) return;
         for (const stroke of hits) session.removed.set(stroke.id, stroke);
         strokesRef.current.set(session.page, current.filter((stroke) => !session.removed.has(stroke.id)));

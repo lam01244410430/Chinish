@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { strokeHitBySegment, type Stroke } from "@/lib/material-annotations";
+import { eraserSegmentFromPoint, strokeHitBySegment, type Stroke } from "@/lib/material-annotations";
 
 function stroke(points: number[]): Stroke {
   return {
@@ -22,5 +22,14 @@ describe("stroke eraser geometry", () => {
 
   it("hits a stroke near a single eraser point", () => {
     expect(strokeHitBySegment(stroke([0.2, 0.5, 0.8, 0.5]), 0.4, 0.51, 0.4, 0.51)).toBe(true);
+  });
+
+  it("resets the eraser segment outside the page and starts with a point after re-entry", () => {
+    const outside = eraserSegmentFromPoint([0.2, 0.2], [-0.1, 0.5]);
+    expect(outside).toEqual({ lastPoint: undefined, segment: undefined });
+    expect(eraserSegmentFromPoint(outside.lastPoint, [0.8, 0.8])).toEqual({
+      lastPoint: [0.8, 0.8],
+      segment: [0.8, 0.8, 0.8, 0.8],
+    });
   });
 });

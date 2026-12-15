@@ -16,6 +16,25 @@ export const MAX_PAGE_ANNOTATION_BYTES = 512 * 1024;
 export const MAX_ANNOTATION_RESPONSE_BYTES = 3_000_000;
 export const MAX_OPS_PER_REQUEST = 200;
 
+export function eraserSegmentFromPoint(
+  lastPoint: [number, number] | undefined,
+  point: [number, number],
+): { lastPoint: [number, number] | undefined; segment: [number, number, number, number] | undefined } {
+  if (point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1) {
+    return { lastPoint: undefined, segment: undefined };
+  }
+
+  const nextPoint: [number, number] = [
+    Math.round(point[0] * 10000) / 10000,
+    Math.round(point[1] * 10000) / 10000,
+  ];
+  const start = lastPoint ?? nextPoint;
+  return {
+    lastPoint: nextPoint,
+    segment: [start[0], start[1], nextPoint[0], nextPoint[1]],
+  };
+}
+
 export function pointToSegmentDistance(
   pointX: number,
   pointY: number,
