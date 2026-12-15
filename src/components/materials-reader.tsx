@@ -98,6 +98,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
     let pageRenderedListener: ((event: Record<string, unknown>) => void) | null = null;
     let findStateListener: ((event: Record<string, unknown>) => void) | null = null;
     let restoringInitialPage = true;
+    let initialPageRenderFailed = false;
     let finishInitialRestore: (() => void) | null = null;
     hasLoadedDocument.current = false;
     setOpening(true);
@@ -184,6 +185,14 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       };
       pageRenderedListener = (event) => {
         if (Number(event.pageNumber) !== initialPage) return;
+        if (event.error) {
+          initialPageRenderFailed = true;
+          setError("damaged");
+          eventBus?.off("pagerendered", pageRenderedListener!);
+          finishInitialRestore?.();
+          finishInitialRestore = null;
+          return;
+        }
         const pageElement = viewerElementRef.current?.querySelector<HTMLElement>(
           `.page[data-page-number="${initialPage}"]`,
         );
@@ -216,6 +225,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         await loadingTask.destroy();
         return;
       }
+      await pdfDocument.getPage(initialPage);
       hasLoadedDocument.current = true;
       documentViewer.setDocument(pdfDocument);
       documentLinkService.setDocument(pdfDocument);
@@ -224,6 +234,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         pdfDocument.getOutline() as Promise<OutlineEntry[] | null>,
         initialRestore,
       ]);
+      if (initialPageRenderFailed) throw new Error("Initial PDF page failed to render");
       if (cancelled) return;
       setOutline(outlineEntries ?? []);
       setOpening(false);
