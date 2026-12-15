@@ -2,6 +2,7 @@ import { Prisma, type GroupGoalUnit } from "@prisma/client";
 import { db } from "@/server/db";
 import { badRequest, notFound } from "@/server/errors";
 import { getEffectiveGroupGoal } from "@/server/group-goals";
+import { sweepDueGroups, sweepGroup } from "./lifecycle";
 import { utcWeekStart } from "./week";
 
 const LOBBY_PAGE_SIZE = 20;
@@ -46,7 +47,7 @@ async function groupCard(group: GroupCardData, weekStart: Date) {
   return toGroupCard(group, memberCount, goal);
 }
 
-async function groupCards(groups: GroupCardData[], weekStart: Date) {
+async function groupCards(groups: GroupCardData[], weekStart: Date, includeOnlineCount = false, now = new Date()) {
   if (!groups.length) return [];
 
   const groupIds = groups.map((group) => group.id);
@@ -67,14 +68,29 @@ async function groupCards(groups: GroupCardData[], weekStart: Date) {
       ORDER BY "group_id", "week_start" DESC
     `,
   ]);
+  const onlineCounts = includeOnlineCount
+    ? await db.$queryRaw<Array<{ group_id: string; count: number }>>`
+      SELECT connection.group_id, COUNT(DISTINCT connection.user_id)::int AS count
+      FROM "group_connection" AS connection
+      JOIN "group_member" AS member
+        ON member.group_id = connection.group_id
+        AND member.user_id = connection.user_id
+        AND member.left_at IS NULL
+      WHERE connection.group_id IN (${Prisma.join(groupIds)})
+        AND connection.valid_until > ${now}
+      GROUP BY connection.group_id
+    `
+    : [];
   const memberCountByGroup = new Map(memberCounts.map((row) => [row.groupId, row._count._all]));
   const goalByGroup = new Map(
     goals.map((goal) => [goal.group_id, { unit: goal.unit, target: goal.target }]),
   );
+  const onlineCountByGroup = new Map(onlineCounts.map((row) => [row.group_id, row.count]));
 
-  return groups.map((group) =>
-    toGroupCard(group, memberCountByGroup.get(group.id) ?? 0, goalByGroup.get(group.id) ?? null),
-  );
+  return groups.map((group) => {
+    const card = toGroupCard(group, memberCountByGroup.get(group.id) ?? 0, goalByGroup.get(group.id) ?? null);
+    return includeOnlineCount ? { ...card, onlineCount: onlineCountByGroup.get(group.id) ?? 0 } : card;
+  });
 }
 
 function isExpired(group: { status: string; deleteAfter: Date | null }, now: Date): boolean {
@@ -84,6 +100,13 @@ function isExpired(group: { status: string; deleteAfter: Date | null }, now: Dat
 export async function getMyGroup(userId: string) {
   const now = new Date();
   const weekStart = utcWeekStart(now);
+  const activeMembership = await db.groupMember.findFirst({
+    where: { userId, leftAt: null },
+    select: { groupId: true },
+  });
+  if (!activeMembership) return null;
+  const lifecycle = await sweepGroup(activeMembership.groupId, now);
+  if (lifecycle.state === "deleted") return null;
   const membership = await db.groupMember.findFirst({
     where: { userId, leftAt: null },
     include: { group: true },
@@ -105,6 +128,8 @@ export async function getMyGroup(userId: string) {
 export async function getGroup(viewerId: string | null, groupId: string) {
   const now = new Date();
   const weekStart = utcWeekStart(now);
+  const lifecycle = await sweepGroup(groupId, now);
+  if (lifecycle.state === "deleted") throw notFound("Group");
   const group = await db.studyGroup.findUnique({ where: { id: groupId } });
   if (!group || isExpired(group, now)) throw notFound("Group");
 
@@ -145,6 +170,7 @@ export async function getGroup(viewerId: string | null, groupId: string) {
 
 export async function listLobby(cursor?: string) {
   const now = new Date();
+  await sweepDueGroups(20, now);
   const weekStart = utcWeekStart(now);
   const decoded = cursor ? decodeCursor(cursor) : null;
   const groups = await db.studyGroup.findMany({
@@ -170,7 +196,7 @@ export async function listLobby(cursor?: string) {
     select: { id: true, name: true, capacity: true, locked: true, createdAt: true },
   });
   const page = groups.slice(0, LOBBY_PAGE_SIZE);
-  const items = await groupCards(page, weekStart);
+  const items = await groupCards(page, weekStart, true, now);
   const last = page[page.length - 1];
   return {
     items,

@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/groups-sweep",
+      "schedule": "0 20 * * *"
+    }
+  ]
+}
