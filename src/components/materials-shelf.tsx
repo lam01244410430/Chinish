@@ -85,9 +85,20 @@ export function MaterialsShelf({ items, userId }: { items: MaterialItem[]; userI
 
   async function processFile(file: File) {
     const target = repickTarget.current;
+    let pendingMetadataHash: string | null = null;
     const fail = (key: ErrorKey) => {
       if (target) setRepickError({ id: target.id, key });
       else setError(key);
+    };
+    const discardRejectedFile = async (sha256: string) => {
+      try {
+        await removeFile(userId, sha256);
+      } catch {}
+      setLocalFiles((current) => {
+        const next = new Set(current);
+        next.delete(sha256);
+        return next;
+      });
     };
     setError(null);
     setRepickError(null);
@@ -127,6 +138,7 @@ export function MaterialsShelf({ items, userId }: { items: MaterialItem[]; userI
         return;
       }
 
+      const wasLocal = localFiles.has(sha256);
       try {
         await saveFile(userId, sha256, file);
       } catch (storageError) {
@@ -139,6 +151,7 @@ export function MaterialsShelf({ items, userId }: { items: MaterialItem[]; userI
         router.push(`/materials/${target.id}`);
         return;
       }
+      if (!wasLocal) pendingMetadataHash = sha256;
 
       const response = await fetch("/api/materials", {
         method: "POST",
@@ -148,11 +161,18 @@ export function MaterialsShelf({ items, userId }: { items: MaterialItem[]; userI
       });
       const result = await response.json().catch(() => null) as { id?: string; error?: { code?: string } } | null;
       if (!response.ok || !result?.id) {
+        const rejectedHash = pendingMetadataHash;
+        pendingMetadataHash = null;
+        if (rejectedHash) await discardRejectedFile(rejectedHash);
         fail(getErrorKey(result?.error?.code));
         return;
       }
+      pendingMetadataHash = null;
       router.push(`/materials/${result.id}`);
     } catch {
+      const rejectedHash = pendingMetadataHash;
+      pendingMetadataHash = null;
+      if (rejectedHash) await discardRejectedFile(rejectedHash);
       fail("error");
     } finally {
       setBusy(false);

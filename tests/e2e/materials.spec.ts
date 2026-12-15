@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { PrismaClient } from "@prisma/client";
@@ -212,4 +212,45 @@ test("reports encrypted PDFs without uploading their contents", async ({ page, b
   });
   await expect(page.getByText("PDF được bảo vệ bằng mật khẩu.", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/materials$/);
+});
+
+test("removes a new local PDF when metadata registration is rejected", async ({ page, baseURL }) => {
+  const pdf = await createPdf(["Rejected import"]);
+  const sha256 = createHash("sha256").update(pdf).digest("hex");
+  await login(page, owner.email, baseURL!);
+  await page.route("**/api/materials", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { code: "too_many" } }),
+    });
+  });
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "rejected.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
+  await expect(page.getByRole("alert")).toHaveText("Bạn đã lưu tối đa 500 tài liệu.");
+  const hasLocalCopy = await page.evaluate((fileKey) => new Promise<boolean>((resolve, reject) => {
+    const request = indexedDB.open("chinish-materials", 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const fileRequest = database.transaction("files", "readonly").objectStore("files").get(fileKey);
+      fileRequest.onsuccess = () => {
+        database.close();
+        resolve(fileRequest.result !== undefined);
+      };
+      fileRequest.onerror = () => {
+        database.close();
+        reject(fileRequest.error);
+      };
+    };
+  }), `${owner.id}:${sha256}`);
+  expect(hasLocalCopy).toBe(false);
 });
