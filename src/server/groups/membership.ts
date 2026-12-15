@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { ApiError, badRequest, forbidden, notFound } from "@/server/errors";
 import { assertJoinAttemptAllowed, inviteCodeDigest, issueInvite, normalizeInviteCode, recordFailedJoinAttempt, registerFailedJoinAttempt } from "./invites";
-import { sweepGroup, sweepUserGroup } from "./lifecycle";
+import { stepGroup, sweepGroup, sweepUserGroup } from "./lifecycle";
 import { purgeGroup } from "./purge";
 import { utcWeekStart } from "./week";
 
@@ -68,14 +68,32 @@ async function requireGroup(tx: Tx, groupId: string) {
 }
 
 async function requireOwner(tx: Tx, groupId: string, actorId: string) {
+  const lifecycle = await stepGroup(tx, groupId, new Date());
+  if (lifecycle.state === "deleted") return { error: notFound("Group") } as const;
+
   const group = await requireGroup(tx, groupId);
   const membership = await tx.groupMember.findFirst({
     where: { groupId, userId: actorId, leftAt: null },
     select: { id: true },
   });
-  if (!membership) throw notFound("Group");
-  if (group.ownerId !== actorId) throw forbidden("Only the group owner can do that");
-  return group;
+  if (!membership) return { error: notFound("Group") } as const;
+  if (group.ownerId !== actorId) return { error: forbidden("Only the group owner can do that") } as const;
+  return { group } as const;
+}
+
+async function withOwner<T>(
+  actorId: string,
+  groupId: string,
+  operation: (tx: Tx, group: Awaited<ReturnType<typeof requireGroup>>) => Promise<T>,
+): Promise<T> {
+  const result = await db.$transaction(async (tx) => {
+    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
+    const access = await requireOwner(tx, groupId, actorId);
+    if ("error" in access) return { error: access.error } as const;
+    return { value: await operation(tx, access.group) } as const;
+  });
+  if ("error" in result) throw result.error;
+  return result.value;
 }
 
 async function currentMembership(userId: string) {
@@ -335,9 +353,7 @@ export async function leaveGroup(userId: string, groupId: string): Promise<{ lef
 }
 
 export async function transferOwner(actorId: string, groupId: string, targetUserId: string): Promise<{ ownerId: string }> {
-  return db.$transaction(async (tx) => {
-    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
-    const group = await requireOwner(tx, groupId, actorId);
+  return withOwner(actorId, groupId, async (tx, group) => {
     const target = await tx.groupMember.findFirst({
       where: { groupId, userId: targetUserId, leftAt: null },
       include: { user: { select: { status: true } } },
@@ -363,9 +379,7 @@ export async function removeMember(
   targetUserId: string,
   options: { block?: boolean },
 ): Promise<{ removed: true; blocked: boolean }> {
-  const result = await db.$transaction(async (tx) => {
-    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
-    await requireOwner(tx, groupId, actorId);
+  const result = await withOwner(actorId, groupId, async (tx) => {
     if (actorId === targetUserId) throw badRequest("The owner cannot remove themself");
     const member = await tx.groupMember.findFirst({ where: { groupId, userId: targetUserId, leftAt: null } });
     if (!member) throw notFound("Group member");
@@ -393,9 +407,7 @@ export async function removeMember(
 }
 
 export async function unblock(actorId: string, groupId: string, userId: string): Promise<{ unblocked: true }> {
-  return db.$transaction(async (tx) => {
-    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
-    await requireOwner(tx, groupId, actorId);
+  return withOwner(actorId, groupId, async (tx) => {
     await tx.groupBlock.deleteMany({ where: { groupId, userId } });
     await writeEvent(tx, groupId, actorId, "member_unblocked", { userId });
     return { unblocked: true };
@@ -408,9 +420,7 @@ export async function updateGroup(
   rawInput: UpdateGroupInput,
 ): Promise<{ group: ReturnType<typeof groupResult> }> {
   const input = updateGroupInputSchema.parse(rawInput);
-  return db.$transaction(async (tx) => {
-    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
-    const group = await requireOwner(tx, groupId, actorId);
+  return withOwner(actorId, groupId, async (tx, group) => {
     if (input.capacity !== undefined) {
       const activeCount = await tx.groupMember.count({ where: { groupId, leftAt: null } });
       if (input.capacity < activeCount) throw groupConflict("capacity_below_members", "Capacity cannot be below the active member count");
@@ -442,9 +452,7 @@ export async function updateGroup(
 }
 
 export async function rotateInvite(actorId: string, groupId: string): Promise<{ inviteCode: string }> {
-  return db.$transaction(async (tx) => {
-    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
-    await requireOwner(tx, groupId, actorId);
+  return withOwner(actorId, groupId, async (tx) => {
     const inviteCode = await issueInvite(tx, groupId, actorId);
     await writeEvent(tx, groupId, actorId, "invite_rotated", {});
     return { inviteCode };
@@ -452,9 +460,7 @@ export async function rotateInvite(actorId: string, groupId: string): Promise<{ 
 }
 
 export async function revokeInvites(actorId: string, groupId: string): Promise<{ revoked: true }> {
-  return db.$transaction(async (tx) => {
-    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
-    await requireOwner(tx, groupId, actorId);
+  return withOwner(actorId, groupId, async (tx) => {
     await tx.groupInvite.updateMany({ where: { groupId, revokedAt: null }, data: { revokedAt: new Date() } });
     await writeEvent(tx, groupId, actorId, "invites_revoked", {});
     return { revoked: true };
@@ -462,9 +468,7 @@ export async function revokeInvites(actorId: string, groupId: string): Promise<{
 }
 
 export async function deleteGroup(actorId: string, groupId: string): Promise<{ deleted: true }> {
-  return db.$transaction(async (tx) => {
-    if (!(await lockGroup(tx, groupId))) throw notFound("Group");
-    await requireOwner(tx, groupId, actorId);
+  return withOwner(actorId, groupId, async (tx) => {
     await purgeGroup(tx, groupId);
     return { deleted: true };
   });

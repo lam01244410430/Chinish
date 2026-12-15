@@ -3,7 +3,7 @@ import type { GroupActivity } from "@prisma/client";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { GET as cronGet } from "@/app/api/cron/groups-sweep/route";
 import { db } from "@/server/db";
-import { createGroup, joinByCode, leaveGroup, removeMember, transferOwner } from "@/server/groups/membership";
+import { createGroup, deleteGroup, joinByCode, leaveGroup, removeMember, transferOwner } from "@/server/groups/membership";
 import { disconnect, heartbeat, sweepGroup } from "@/server/groups/lifecycle";
 import { EMPTY_DELETE_MS, OWNER_OFFLINE_MS, PRESENCE_TTL_MS } from "@/server/groups/presence-config";
 import { utcWeekStart } from "@/server/groups/week";
@@ -206,12 +206,35 @@ describe("group presence and lifecycle", () => {
     const onlineId = await makeUser("manual-transfer-online");
     await joinByCode(targetId, room.inviteCode, null);
     await joinByCode(onlineId, room.inviteCode, null);
+    await addConnection(
+      room.group.id,
+      onlineId,
+      new Date(Date.now() + OWNER_OFFLINE_MS + EMPTY_DELETE_MS),
+    );
 
     await transferOwner(firstOwnerId, room.group.id, targetId);
     const transferred = await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } });
-    await addConnection(room.group.id, onlineId, new Date(transferred.ownerSince.getTime() + OWNER_OFFLINE_MS + 60_000));
     await sweepGroup(room.group.id, new Date(transferred.ownerSince.getTime() + OWNER_OFFLINE_MS - 1));
     expect((await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).ownerId).toBe(targetId);
+  });
+
+  it("commits overdue owner succession before denying the former owner's mutation", async () => {
+    const ownerId = await makeUser("stale-owner");
+    const room = await makeGroup(ownerId);
+    const memberId = await makeUser("stale-owner-successor");
+    await joinByCode(memberId, room.inviteCode, null);
+
+    const now = new Date();
+    await db.studyGroup.update({
+      where: { id: room.group.id },
+      data: { ownerSince: new Date(now.getTime() - OWNER_OFFLINE_MS - 1) },
+    });
+    await addConnection(room.group.id, memberId, new Date(now.getTime() + PRESENCE_TTL_MS));
+
+    await expectError(deleteGroup(ownerId, room.group.id), 403, "forbidden");
+    expect(await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).toMatchObject({
+      ownerId: memberId,
+    });
   });
 
   it("waits ten minutes after an owner's last connection is disconnected", async () => {
