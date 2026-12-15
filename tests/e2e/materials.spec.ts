@@ -108,23 +108,48 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   await expect(pageInput).toHaveAttribute("inputmode", "numeric");
   await expect(pageInput).toHaveAttribute("pattern", "[0-9]*");
   await expect(page.getByText("/ 3", { exact: true })).toBeVisible();
+  const progressPages: number[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/progress")) {
+      progressPages.push((request.postDataJSON() as { page?: number }).page ?? 0);
+    }
+  });
   await waitForProgress(page, "3");
   await expectNoOverflow(page);
   await page.screenshot({ path: testInfo.outputPath("reader-1920x1080.png"), animations: "disabled" });
-  await page.reload();
-  const pageInputAfterReload = page.getByRole("textbox", { name: "Số trang" });
-  await expect(pageInputAfterReload).toHaveValue("3");
-  const search = page.getByRole("searchbox", { name: "Tìm trong tài liệu" });
-  await waitForProgress(page, "1");
-
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(pageInput).toHaveValue("3");
   await expectPageFitsWidth(page);
   await expectNoOverflow(page);
   await expectTargetsAtLeast44(page, '[data-material-reader] button:visible, [data-material-reader] a:visible, [data-material-reader] input:visible:not([type="file"])');
   await page.screenshot({ path: testInfo.outputPath("reader-390x844.png"), animations: "disabled" });
 
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expect(pageInputAfterReload).toHaveValue("1");
+  await expect(pageInput).toHaveValue("3");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(pageInput).toHaveValue("3");
+
+  await page.reload();
+  const pageInputAfterReload = page.getByRole("textbox", { name: "Số trang" });
+  await expect(pageInputAfterReload).toHaveValue("3");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(pageInputAfterReload).toHaveValue("3");
+  const pageOneRequest = page.waitForRequest((request) =>
+    request.url().endsWith("/progress") &&
+    request.method() === "PUT" &&
+    (request.postDataJSON() as { page?: number }).page === 1,
+  { timeout: 1200 }).then(
+    () => true,
+    (error: Error) => {
+      if (error.name === "TimeoutError") return false;
+      throw error;
+    },
+  );
+  await expect(pageOneRequest).resolves.toBe(false);
+  expect(progressPages).not.toContain(1);
+
+  const search = page.getByRole("searchbox", { name: "Tìm trong tài liệu" });
+  await waitForProgress(page, "1");
   await search.fill("Page");
   await search.press("Enter");
   await expect(page.locator(".pdfViewer .highlight.selected").first()).toBeVisible();

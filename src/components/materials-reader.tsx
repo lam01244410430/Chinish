@@ -93,6 +93,9 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
     let findController: PdfFindControllerInstance | null = null;
     let eventBus: PdfEventBus | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let resizeRestoreFrame: number | null = null;
+    let resizeRestoreVersion = 0;
+    let resizeRestoreInProgress = false;
     let pageChangingListener: ((event: Record<string, unknown>) => void) | null = null;
     let pagesInitListener: (() => void) | null = null;
     let pageRenderedListener: ((event: Record<string, unknown>) => void) | null = null;
@@ -118,6 +121,15 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       try {
         findController?.setDocument(null as unknown as PdfDocument);
       } catch {}
+    }
+
+    function cancelResizeRestore() {
+      resizeRestoreVersion += 1;
+      resizeRestoreInProgress = false;
+      if (resizeRestoreFrame !== null) {
+        cancelAnimationFrame(resizeRestoreFrame);
+        resizeRestoreFrame = null;
+      }
     }
 
     async function openDocument() {
@@ -163,15 +175,48 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       viewerRef.current = documentViewer;
       linkServiceRef.current = documentLinkService;
       eventBusRef.current = bus;
-      resizeObserver = new ResizeObserver(() => {
-        if (documentViewer.currentScaleValue === "auto" || documentViewer.currentScaleValue === "page-width") {
-          documentViewer.currentScaleValue = documentViewer.currentScaleValue;
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry || entry.contentRect.width <= 0 || entry.contentRect.height <= 0 || restoringInitialPage) return;
+        const scaleValue = documentViewer.currentScaleValue;
+        if (scaleValue !== "auto" && scaleValue !== "page-width") return;
+
+        const pageNumber = latestPage.current;
+        const version = ++resizeRestoreVersion;
+        resizeRestoreInProgress = true;
+        if (resizeRestoreFrame !== null) cancelAnimationFrame(resizeRestoreFrame);
+        if (progressTimer.current) {
+          clearTimeout(progressTimer.current);
+          progressTimer.current = null;
         }
+        if (pageNumber !== lastProgressPage.current) flushProgress(pageNumber);
+
+        documentViewer.currentScaleValue = scaleValue;
+        documentViewer.currentPageNumber = pageNumber;
+        latestPage.current = pageNumber;
+        setPage(pageNumber);
+        setPageInput(String(pageNumber));
+
+        const restorePage = (framesRemaining: number) => {
+          if (cancelled || version !== resizeRestoreVersion) return;
+          documentViewer.currentPageNumber = pageNumber;
+          latestPage.current = pageNumber;
+          setPage(pageNumber);
+          setPageInput(String(pageNumber));
+          if (framesRemaining > 0) {
+            resizeRestoreFrame = requestAnimationFrame(() => restorePage(framesRemaining - 1));
+          } else {
+            resizeRestoreFrame = null;
+            resizeRestoreInProgress = false;
+          }
+        };
+        resizeRestoreFrame = requestAnimationFrame(() => restorePage(2));
       });
       resizeObserver.observe(containerRef.current);
       pageChangingListener = (event) => {
         const nextPage = Number(event.pageNumber);
         if (!Number.isInteger(nextPage)) return;
+        if (resizeRestoreInProgress) return;
         latestPage.current = nextPage;
         setPage(nextPage);
         setPageInput(String(nextPage));
@@ -250,6 +295,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       if (eventBus && pageRenderedListener) eventBus.off("pagerendered", pageRenderedListener);
       if (eventBus && findStateListener) eventBus.off("updatefindcontrolstate", findStateListener);
       finishInitialRestore?.();
+      cancelResizeRestore();
       resizeObserver?.disconnect();
       viewerRef.current = null;
       linkServiceRef.current = null;
@@ -278,6 +324,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       if (eventBus && pageRenderedListener) eventBus.off("pagerendered", pageRenderedListener);
       if (eventBus && findStateListener) eventBus.off("updatefindcontrolstate", findStateListener);
       finishInitialRestore?.();
+      cancelResizeRestore();
       resizeObserver?.disconnect();
       resetPdfViewer();
       viewerRef.current = null;
