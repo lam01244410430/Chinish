@@ -123,6 +123,13 @@ describe("materials metadata API", () => {
     expect((await first.json()).id).not.toBe((await second.json()).id);
   });
 
+  it("truncates long PDF filenames to a 200-character title", async () => {
+    const ownerId = await makeUser();
+    const response = await post(ownerId, payload({ fileName: `${"L".repeat(250)}.pdf` }));
+    expect(response.status).toBe(201);
+    expect((await response.json()).title).toBe("L".repeat(200));
+  });
+
   it("handles concurrent duplicate posts and stores one row", async () => {
     const ownerId = await makeUser();
     const responses = await Promise.all(Array.from({ length: 8 }, () => post(ownerId, payload())));

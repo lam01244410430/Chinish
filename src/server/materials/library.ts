@@ -40,8 +40,8 @@ function isUniqueViolation(error: unknown): boolean {
 
 export async function createMaterial(ownerId: string, value: unknown): Promise<{ material: MaterialDto; status: 200 | 201 }> {
   const input = createMaterialInputSchema.parse(value);
-  const title = input.fileName.slice(0, -4).trim();
-  if (!title || title.length > 200) throw badRequest("Invalid PDF title");
+  const title = input.fileName.slice(0, -4).slice(0, 200).trim();
+  if (!title) throw badRequest("Invalid PDF title");
   const where = { ownerId_sha256: { ownerId, sha256: input.sha256 } };
   const data = { fileName: input.fileName, sizeBytes: input.sizeBytes, pageCount: input.pageCount };
 

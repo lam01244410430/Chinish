@@ -97,7 +97,8 @@ export function MaterialsShelf({ items, userId }: { items: MaterialItem[]; userI
         fail("tooLarge");
         return;
       }
-      if (!file.name.toLowerCase().endsWith(".pdf") || file.type.toLowerCase() !== "application/pdf") {
+      const contentType = file.type.toLowerCase();
+      if (!file.name.toLowerCase().endsWith(".pdf") || (contentType !== "" && contentType !== "application/pdf")) {
         fail("notPdf");
         return;
       }
@@ -183,27 +184,28 @@ export function MaterialsShelf({ items, userId }: { items: MaterialItem[]; userI
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <section className="card flex flex-wrap items-center gap-3 p-4 sm:p-5">
-        <input
-          ref={inputRef}
-          type="file"
-          accept="application/pdf,.pdf"
-          aria-label={t("fileInput")}
-          className="sr-only"
-          disabled={busy}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void processFile(file);
-          }}
-        />
-        <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => openPicker(null)}>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-label={t("fileInput")}
+        className="sr-only"
+        disabled={busy}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void processFile(file);
+        }}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold">{t("title")}</h1>
+        <button type="button" className="btn btn-primary min-h-11 whitespace-nowrap" disabled={busy} onClick={() => openPicker(null)}>
           <FileText size={18} aria-hidden />
           {t("add")}
         </button>
-        {busy ? <span className="text-sm text-muted" role="status">{t("opening")}</span> : null}
-        {error ? <p className="w-full text-sm font-semibold text-brand" role="alert">{t(error)}</p> : null}
-      </section>
+      </div>
+      {busy ? <p className="text-sm text-muted" role="status">{t("opening")}</p> : null}
+      {error ? <p className="text-sm font-semibold text-brand" role="alert">{t(error)}</p> : null}
 
       {items.length > 0 ? (
         <section className="flex flex-col gap-3" aria-label={t("title")}>

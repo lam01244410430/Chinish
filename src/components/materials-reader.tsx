@@ -137,8 +137,8 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       linkServiceRef.current = linkService;
       eventBusRef.current = bus;
       resizeObserver = new ResizeObserver(() => {
-        if (pdfViewer.currentScaleValue === "page-width") {
-          pdfViewer.currentScaleValue = "page-width";
+        if (pdfViewer.currentScaleValue === "auto" || pdfViewer.currentScaleValue === "page-width") {
+          pdfViewer.currentScaleValue = pdfViewer.currentScaleValue;
         }
       });
       resizeObserver.observe(containerRef.current);
@@ -153,7 +153,7 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         progressTimer.current = setTimeout(() => flushProgress(nextPage), 800);
       };
       pagesInitListener = () => {
-        pdfViewer.currentScaleValue = "page-width";
+        pdfViewer.currentScaleValue = "auto";
         pdfViewer.currentPageNumber = initialPage;
       };
       pageRenderedListener = (event) => {
@@ -255,7 +255,8 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         setError("tooLarge");
         return;
       }
-      if (!file.name.toLowerCase().endsWith(".pdf") || file.type.toLowerCase() !== "application/pdf") {
+      const contentType = file.type.toLowerCase();
+      if (!file.name.toLowerCase().endsWith(".pdf") || (contentType !== "" && contentType !== "application/pdf")) {
         setError("notPdf");
         return;
       }
@@ -336,7 +337,11 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
     return (
       <div className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-[#e9ebee] p-4 pt-10" data-material-reader>
         <section className="card w-full max-w-md p-4 sm:p-5">
-          <h1 className="truncate font-bold" title={fileName}>{fileName}</h1>
+          <Link href="/materials" aria-label={t("back")} className="btn btn-ghost min-h-11 w-fit gap-2 px-3">
+            <ArrowLeft size={18} aria-hidden />
+            {t("back")}
+          </Link>
+          <h1 className="mt-3 truncate font-bold" title={fileName}>{fileName}</h1>
           <input
             ref={fileInputRef}
             type="file"
@@ -392,16 +397,16 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
         </div>
         <div className="flex shrink-0 items-center gap-1 text-sm">
           <input
-            type="number"
-            min={1}
-            max={pageCount}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
             aria-label={t("pageInput")}
-            className="input min-h-11 w-16 px-2 text-center"
+            className="input min-h-11 !w-16 px-2 text-center"
             value={pageInput}
             onChange={(event) => setPageInput(event.currentTarget.value)}
             onKeyDown={changePage}
           />
-          <span className="text-muted">/ {pageCount}</span>
+          <span className="whitespace-nowrap text-muted">/ {pageCount}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button type="button" aria-label={t("zoomOut")} className="btn btn-ghost min-h-11 min-w-11 px-2" onClick={() => { if (viewerRef.current) viewerRef.current.currentScale = Math.max(0.25, viewerRef.current.currentScale - 0.1); }}>
@@ -458,7 +463,11 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
     {opening ? (
       <div className="fixed inset-0 z-50 flex items-start justify-center bg-[#e9ebee] p-4 pt-10">
         <section className="card w-full max-w-md p-4 sm:p-5">
-          <h1 className="truncate font-bold" title={fileName}>{fileName}</h1>
+          <Link href="/materials" aria-label={t("back")} className="btn btn-ghost min-h-11 w-fit gap-2 px-3">
+            <ArrowLeft size={18} aria-hidden />
+            {t("back")}
+          </Link>
+          <h1 className="mt-3 truncate font-bold" title={fileName}>{fileName}</h1>
           <p className="mt-3 text-sm text-muted" role="status">{t("opening")}</p>
         </section>
       </div>

@@ -70,7 +70,7 @@ async function waitForProgress(page: Page, value: string) {
     candidate.request().method() === "PUT" &&
     (candidate.request().postDataJSON() as { page?: number }).page === Number(value),
   );
-  const input = page.getByRole("spinbutton", { name: "Số trang" });
+  const input = page.getByRole("textbox", { name: "Số trang" });
   await input.fill(value);
   await input.press("Enter");
   await expect(input).toHaveValue(value);
@@ -88,7 +88,7 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   );
   await page.locator('input[type="file"]').setInputFiles({
     name: "three-page.pdf",
-    mimeType: "application/pdf",
+    mimeType: "",
     buffer: pdf,
   });
   const request = await metadataRequest;
@@ -102,8 +102,11 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   expect(Object.keys(request.postDataJSON())).toEqual(["sha256", "fileName", "sizeBytes", "pageCount"]);
   await expect(page).toHaveURL(/\/materials\/[^/]+$/);
   const materialId = new URL(page.url()).pathname.split("/").at(-1)!;
-  const pageInput = page.getByRole("spinbutton", { name: "Số trang" });
+  const pageInput = page.getByRole("textbox", { name: "Số trang" });
   await expect(pageInput).toBeVisible();
+  await expect(pageInput).toHaveAttribute("type", "text");
+  await expect(pageInput).toHaveAttribute("inputmode", "numeric");
+  await expect(pageInput).toHaveAttribute("pattern", "[0-9]*");
   await expect(page.getByText("/ 3", { exact: true })).toBeVisible();
   await waitForProgress(page, "3");
   await expectNoOverflow(page);
@@ -116,7 +119,7 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.reload();
-  await expect(page.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("3");
+  await expect(page.getByRole("textbox", { name: "Số trang" })).toHaveValue("3");
   const search = page.getByRole("searchbox", { name: "Tìm trong tài liệu" });
   await search.fill("Page 2");
   const searchProgress = page.waitForResponse((candidate) =>
@@ -125,7 +128,7 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
     (candidate.request().postDataJSON() as { page?: number }).page === 2,
   );
   await search.press("Enter");
-  await expect(page.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("2");
+  await expect(page.getByRole("textbox", { name: "Số trang" })).toHaveValue("2");
   await searchProgress;
   const libraryState = await page.evaluate(async () => (await fetch("/api/materials", { cache: "no-store" })).json());
   expect(libraryState.items.find((item: { id: string }) => item.id === materialId)?.lastPage).toBe(2);
@@ -159,20 +162,20 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
     await row.getByRole("button", { name: "Chọn lại tệp" }).click();
     await newDevicePage.locator('input[type="file"]').setInputFiles({
       name: "different.pdf",
-      mimeType: "application/pdf",
+      mimeType: "",
       buffer: differentPdf,
     });
     await expect(row.getByRole("alert")).toHaveText("Tệp không khớp với bản đã lưu");
     await row.getByRole("button", { name: "Chọn lại tệp" }).click();
     await newDevicePage.locator('input[type="file"]').setInputFiles({
       name: "three-page.pdf",
-      mimeType: "application/pdf",
+      mimeType: "",
       buffer: pdf,
     });
     await expect(newDevicePage).toHaveURL(new RegExp(`/materials/${materialId}$`));
     await expect(newDevicePage.locator(".pdfViewer .page")).toHaveCount(3);
     await expectPageFitsWidth(newDevicePage);
-    await expect(newDevicePage.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("2");
+    await expect(newDevicePage.getByRole("textbox", { name: "Số trang" })).toHaveValue("2");
   } finally {
     await newDevice.close();
   }
