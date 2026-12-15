@@ -583,15 +583,22 @@ export function useMaterialAnnotations(materialId: string) {
       loadedRef.current = true;
       void (async () => {
         try {
-          const response = await fetch(`/api/materials/${materialId}/annotations`, { cache: "no-store" });
-          if (!response.ok) throw new Error("Could not load annotations");
-          const result = await response.json() as { pages: Array<{ page: number; version: number; strokes: Stroke[] }> };
-          for (const item of result.pages) {
-            if (!Number.isInteger(item.page) || item.page < 1 || !Array.isArray(item.strokes)) continue;
-            const strokes = [...item.strokes];
-            strokesRef.current.set(item.page, strokes);
-            acknowledgedRef.current.set(item.page, [...strokes]);
-            projectedRef.current.set(item.page, [...strokes]);
+          let after: number | null = 0;
+          while (after !== null) {
+            const response = await fetch(`/api/materials/${materialId}/annotations?after=${after}`, { cache: "no-store" });
+            if (!response.ok) throw new Error("Could not load annotations");
+            const result = await response.json() as {
+              pages: Array<{ page: number; version: number; strokes: Stroke[] }>;
+              nextPage: number | null;
+            };
+            for (const item of result.pages) {
+              if (!Number.isInteger(item.page) || item.page < 1 || !Array.isArray(item.strokes)) continue;
+              const strokes = [...item.strokes];
+              strokesRef.current.set(item.page, strokes);
+              acknowledgedRef.current.set(item.page, [...strokes]);
+              projectedRef.current.set(item.page, [...strokes]);
+            }
+            after = result.nextPage;
           }
           if (disposedRef.current) return;
           availableRef.current = true;

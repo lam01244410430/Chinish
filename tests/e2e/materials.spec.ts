@@ -132,6 +132,12 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   const metadataRequest = page.waitForRequest((request) =>
     request.url().endsWith("/api/materials") && request.method() === "POST",
   );
+  const annotationsRequest = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/annotations") &&
+      url.searchParams.get("after") === "0" &&
+      response.request().method() === "GET";
+  });
   await page.locator('input[type="file"]').setInputFiles({
     name: "three-page.pdf",
     mimeType: "",
@@ -147,6 +153,9 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   });
   expect(Object.keys(request.postDataJSON())).toEqual(["sha256", "fileName", "sizeBytes", "pageCount"]);
   await expect(page).toHaveURL(/\/materials\/[^/]+$/);
+  const annotationsResponse = await annotationsRequest;
+  expect(annotationsResponse.status()).toBe(200);
+  expect(await annotationsResponse.json()).toEqual({ pages: [], nextPage: null });
   const materialId = new URL(page.url()).pathname.split("/").at(-1)!;
   const pageInput = page.getByRole("textbox", { name: "Số trang" });
   await expect(pageInput).toBeVisible();

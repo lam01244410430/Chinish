@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
   HIGHLIGHT_COLORS,
+  MAX_ANNOTATION_RESPONSE_BYTES,
   MAX_OPS_PER_REQUEST,
   MAX_PAGE_ANNOTATION_BYTES,
   MAX_STROKES_PER_PAGE,
@@ -47,7 +48,16 @@ export type MaterialAnnotationPage = {
   strokes: Stroke[];
 };
 
-export async function getMaterialAnnotations(ownerId: string, materialId: string): Promise<MaterialAnnotationPage[]> {
+export type MaterialAnnotationPageResult = {
+  pages: MaterialAnnotationPage[];
+  nextPage: number | null;
+};
+
+export async function getMaterialAnnotations(
+  ownerId: string,
+  materialId: string,
+  after = 0,
+): Promise<MaterialAnnotationPageResult> {
   const material = await db.material.findFirst({
     where: { id: materialId, ownerId },
     select: { id: true },
@@ -55,14 +65,29 @@ export async function getMaterialAnnotations(ownerId: string, materialId: string
   if (!material) throw notFound("Material");
 
   const rows = await db.materialAnnotation.findMany({
-    where: { materialId },
+    where: { materialId, page: { gt: after } },
     orderBy: { page: "asc" },
+    take: 16,
   });
-  return rows.map((row) => ({
-    page: row.page,
-    version: row.version,
-    strokes: row.strokes as Stroke[],
-  }));
+  const pages: MaterialAnnotationPage[] = [];
+  let responseBytes = 0;
+  for (const row of rows) {
+    const strokes = row.strokes as Stroke[];
+    const pageBytes = JSON.stringify(strokes).length;
+    if (pages.length > 0 && responseBytes + pageBytes > MAX_ANNOTATION_RESPONSE_BYTES) break;
+    pages.push({ page: row.page, version: row.version, strokes });
+    responseBytes += pageBytes;
+  }
+
+  const lastPage = pages.at(-1)?.page;
+  const hasMoreRows = lastPage !== undefined && (
+    pages.length < rows.length ||
+    Boolean(await db.materialAnnotation.findFirst({
+      where: { materialId, page: { gt: lastPage } },
+      select: { page: true },
+    }))
+  );
+  return { pages, nextPage: hasMoreRows ? lastPage : null };
 }
 
 export async function patchMaterialAnnotations(

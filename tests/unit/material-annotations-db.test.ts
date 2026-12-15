@@ -8,7 +8,11 @@ import { DELETE } from "@/app/api/materials/[id]/route";
 import { GET as getAnnotations } from "@/app/api/materials/[id]/annotations/route";
 import { PATCH } from "@/app/api/materials/[id]/annotations/[page]/route";
 import { POST } from "@/app/api/materials/route";
-import type { Stroke } from "@/lib/material-annotations";
+import {
+  MAX_ANNOTATION_RESPONSE_BYTES,
+  MAX_PAGE_ANNOTATION_BYTES,
+  type Stroke,
+} from "@/lib/material-annotations";
 import { db } from "@/server/db";
 
 const prefix = `material-annotations-${randomUUID()}-`;
@@ -54,9 +58,10 @@ async function createMaterial(ownerId: string): Promise<string> {
   return (await response.json() as { id: string }).id;
 }
 
-function get(ownerId: string | null, id: string) {
+function get(ownerId: string | null, id: string, after?: number | string) {
   currentUserId.mockResolvedValue(ownerId);
-  return getAnnotations(new Request(`${origin}/api/materials/${id}/annotations`), {
+  const query = after === undefined ? "" : `?after=${encodeURIComponent(String(after))}`;
+  return getAnnotations(new Request(`${origin}/api/materials/${id}/annotations${query}`), {
     params: Promise.resolve({ id }),
   });
 }
@@ -249,6 +254,9 @@ describe("material annotations API", () => {
       remove: [],
     }), 401, "unauthorized");
     await expectError(await get(strangerId, materialId), 404, "not_found");
+    await expectError(await get(ownerId, materialId, ""), 400, "bad_request");
+    await expectError(await get(ownerId, materialId, "1.5"), 400, "bad_request");
+    await expectError(await get(ownerId, materialId, "-1"), 400, "bad_request");
     await expectError(await patch(strangerId, materialId, "1", {
       add: [stroke("stroke-id-0001")],
       remove: [],
@@ -270,11 +278,51 @@ describe("material annotations API", () => {
     await expectNoStore(response);
     expect(await response.json()).toMatchObject({
       pages: [{ page: 1, version: 1 }, { page: 3, version: 1 }],
+      nextPage: null,
     });
 
     const deleted = await deleteMaterial(ownerId, materialId);
     expect(deleted.status).toBe(204);
     await expectNoStore(deleted);
     expect(await db.materialAnnotation.count({ where: { materialId } })).toBe(0);
+  });
+
+  it("paginates large annotation results within the response budget", async () => {
+    const ownerId = await makeUser();
+    const materialId = await createMaterial(ownerId);
+    const pageStrokes = (page: number): Stroke[] => Array.from({ length: 16 }, (_, index) => ({
+      id: `p${page}-s${String(index).padStart(24, "0")}`,
+      tool: "pen",
+      color: "#111827",
+      width: 0.003,
+      points: Array(4000).fill(0.1234),
+    }));
+    const data = Array.from({ length: 8 }, (_, index) => ({
+      materialId,
+      page: index + 1,
+      version: 1,
+      strokes: pageStrokes(index + 1),
+    }));
+    expect(JSON.stringify(data[0]!.strokes).length).toBeLessThanOrEqual(MAX_PAGE_ANNOTATION_BYTES);
+    await db.materialAnnotation.createMany({ data });
+
+    const pageNumbers: number[] = [];
+    let after: number | null = 0;
+    while (after !== null) {
+      const response = await get(ownerId, materialId, after);
+      expect(response.status).toBe(200);
+      await expectNoStore(response);
+      const body = await response.json() as {
+        pages: Array<{ page: number; version: number; strokes: Stroke[] }>;
+        nextPage: number | null;
+      };
+      expect(JSON.stringify(body).length).toBeLessThanOrEqual(MAX_ANNOTATION_RESPONSE_BYTES);
+      pageNumbers.push(...body.pages.map(({ page }) => page));
+      if (body.nextPage !== null) {
+        expect(body.pages.at(-1)?.page).toBe(body.nextPage);
+      }
+      after = body.nextPage;
+    }
+    expect(pageNumbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });
