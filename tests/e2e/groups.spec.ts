@@ -1,5 +1,4 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { expect, test, type Page } from "@playwright/test";
@@ -9,7 +8,6 @@ const prefix = `e2e-groups-${randomUUID()}-`;
 const password = randomBytes(18).toString("base64url");
 const owner = { id: `${prefix}owner`, email: `${prefix}owner@example.test`, name: "Group Owner" };
 const member = { id: `${prefix}member`, email: `${prefix}member@example.test`, name: "Group Member" };
-const screenshotDir = "/home/ubuntu/screens/groups";
 
 test.beforeAll(async () => {
   const url = new URL(process.env.DATABASE_URL!);
@@ -49,15 +47,15 @@ async function expectMobileTargets(page: Page) {
   expect(shortTargets).toEqual([]);
 }
 
-async function screenshot(page: Page, name: string, fullPage: boolean) {
+async function screenshot(page: Page, path: string, fullPage: boolean) {
   await page.screenshot({
-    path: path.join(screenshotDir, name),
+    path,
     fullPage,
     animations: "disabled",
   });
 }
 
-test("members create, join, leave and delete a group at desktop and mobile sizes", async ({ page, browser, baseURL }) => {
+test("members create, join, leave and delete a group at desktop and mobile sizes", async ({ page, browser, baseURL }, testInfo) => {
   const roomName = `HSK study ${prefix.slice(-8)}`;
   await page.setViewportSize({ width: 1920, height: 1080 });
   await login(page, owner.email, baseURL!);
@@ -88,11 +86,11 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     expect(Number(onlineText?.match(/\d+/)?.[0])).toBeGreaterThanOrEqual(1);
 
     await expectNoHorizontalOverflow(memberPage);
-    await screenshot(memberPage, "lobby-1920x1080.png", false);
+    await screenshot(memberPage, testInfo.outputPath("lobby-1920x1080.png"), false);
     await memberPage.setViewportSize({ width: 390, height: 844 });
     await expectNoHorizontalOverflow(memberPage);
     await expectMobileTargets(memberPage);
-    await screenshot(memberPage, "lobby-390x844.png", true);
+    await screenshot(memberPage, testInfo.outputPath("lobby-390x844.png"), true);
 
     await memberPage.setViewportSize({ width: 1920, height: 1080 });
     await lobbyRow.getByRole("button", { name: "Tham gia", exact: true }).click();
@@ -108,7 +106,7 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await memberPage.setViewportSize({ width: 390, height: 844 });
     await expectNoHorizontalOverflow(memberPage);
     await expectMobileTargets(memberPage);
-    await screenshot(memberPage, "member-390x844.png", true);
+    await screenshot(memberPage, testInfo.outputPath("member-390x844.png"), true);
 
     await page.reload();
     await expect(page.getByText("2/100 thành viên", { exact: true })).toBeVisible();
@@ -118,11 +116,11 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await expect(ownerMemberRow.getByRole("button", { name: "Mời ra", exact: true })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Mã mời" })).toHaveValue(/^[A-Z0-9]{6}$/);
     await expectNoHorizontalOverflow(page);
-    await screenshot(page, "owner-1920x1080.png", false);
+    await screenshot(page, testInfo.outputPath("owner-1920x1080.png"), false);
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoHorizontalOverflow(page);
     await expectMobileTargets(page);
-    await screenshot(page, "owner-390x844.png", true);
+    await screenshot(page, testInfo.outputPath("owner-390x844.png"), true);
 
     const leave = memberPage.getByRole("button", { name: "Rời phòng", exact: true });
     await leave.click();
