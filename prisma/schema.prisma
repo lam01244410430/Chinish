@@ -693,8 +693,21 @@ model Material {
   lastPage  Int      @default(1) @map("last_page")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  annotations MaterialAnnotation[]
 
   @@unique([ownerId, sha256])
   @@index([ownerId, updatedAt])
   @@map("material")
+}
+
+model MaterialAnnotation {
+  materialId String   @map("material_id")
+  page       Int
+  strokes    Json
+  version    Int      @default(1)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@id([materialId, page])
+  @@map("material_annotation")
 }
