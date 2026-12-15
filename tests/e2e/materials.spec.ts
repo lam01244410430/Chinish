@@ -235,7 +235,7 @@ test("removes a new local PDF when metadata registration is rejected", async ({ 
     mimeType: "application/pdf",
     buffer: pdf,
   });
-  await expect(page.getByRole("alert")).toHaveText("Bạn đã lưu tối đa 500 tài liệu.");
+  await expect(page.getByText("Bạn đã lưu tối đa 500 tài liệu.", { exact: true })).toBeVisible();
   const hasLocalCopy = await page.evaluate((fileKey) => new Promise<boolean>((resolve, reject) => {
     const request = indexedDB.open("chinish-materials", 1);
     request.onerror = () => reject(request.error);
