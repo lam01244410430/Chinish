@@ -1,12 +1,14 @@
-import type { Prisma, ReviewCard } from "@prisma/client";
+import { Prisma, type ReviewCard } from "@prisma/client";
 import { db } from "./db";
 import { notFound } from "./errors";
+import { lockCreditGroup, recordGroupCredits } from "./group-goals";
 import { recordActivity } from "./progress";
 import { newCard, rate, type CardState, type Rating } from "./srs";
 
 type Tx = Prisma.TransactionClient;
 
 export const QUEUE_SIZE = 20;
+export const REVIEW_SESSION_COOKIE = "chinish-review-session";
 
 /** Reconcile manual saves and missed lessons against the same unique review card. */
 export async function addCard(tx: Tx, userId: string, wordId: string, origin: "saved" | "lesson_fail", now = new Date()) {
@@ -105,27 +107,65 @@ const stateOf = (c: ReviewCard): CardState => ({
   lastReview: c.lastReview,
 });
 
-export async function rateCard(userId: string, cardId: string, rating: Rating, now = new Date()) {
+export async function rateCard(
+  userId: string, cardId: string, rating: Rating, now = new Date(),
+  { requestId, sessionId }: { requestId?: string; sessionId?: string } = {},
+) {
+  const previousResult = async () => {
+    if (!requestId) return null;
+    const log = await db.reviewLog.findUnique({
+      where: { userId_requestId: { userId, requestId } },
+      select: { nextDue: true, nextState: true },
+    });
+    return log?.nextDue && log.nextState !== null ? { due: log.nextDue, state: log.nextState } : null;
+  };
+  const replay = await previousResult();
+  if (replay) return replay;
+
   const card = await db.reviewCard.findFirst({ where: { id: cardId, userId } });
   if (!card) throw notFound("Card");
   const next = rate(stateOf(card), rating, now);
-  await db.$transaction(async (tx) => {
-    await tx.reviewCard.update({ where: { id: card.id }, data: next });
-    await tx.reviewLog.create({
-      data: {
-        cardId: card.id,
-        userId,
-        rating,
-        state: card.state,
-        due: card.due,
-        stability: card.stability,
-        difficulty: card.difficulty,
-        elapsedDays: next.elapsedDays,
-        scheduledDays: next.scheduledDays,
-        reviewedAt: now,
-      },
+  try {
+    await db.$transaction(async (tx) => {
+      const groupId = await lockCreditGroup(tx, userId, now);
+      const log = await tx.reviewLog.create({
+        data: {
+          cardId: card.id,
+          userId,
+          rating,
+          state: card.state,
+          due: card.due,
+          stability: card.stability,
+          difficulty: card.difficulty,
+          elapsedDays: next.elapsedDays,
+          scheduledDays: next.scheduledDays,
+          reviewedAt: now,
+          requestId,
+          sessionId,
+          ...(requestId ? { nextDue: next.due, nextState: next.state } : {}),
+        },
+        select: { id: true },
+      });
+      await tx.reviewCard.update({ where: { id: card.id }, data: next });
+      await recordActivity(tx, userId, 0, now);
+      if (!groupId) return;
+      const previous = await tx.reviewLog.findFirst({
+        where: { userId, sessionId: sessionId ?? null, reviewedAt: { lte: now }, id: { not: log.id } },
+        orderBy: { reviewedAt: "desc" },
+        select: { reviewedAt: true },
+      });
+      const seconds = previous ? Math.min(60, Math.floor((now.getTime() - previous.reviewedAt.getTime()) / 1000)) : 15;
+      await recordGroupCredits(tx, groupId, userId, now, [
+        { kind: "MINUTES", sourceKey: log.id, seconds },
+        ...(rating >= 2 ? [{ kind: "WORDS" as const, sourceKey: card.wordId }] : []),
+      ]);
     });
-    await recordActivity(tx, userId, 0, now);
-  });
+  } catch (error) {
+    if (requestId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const replay = await previousResult();
+      if (replay) return replay;
+    }
+    throw error;
+  }
   return { due: next.due, state: next.state };
 }

@@ -310,6 +310,7 @@ model User {
   groupMemberships      GroupMember[]
   groupBlocks           GroupBlock[]
   groupConnections      GroupConnection[]
+  groupCredits          GroupCredit[]
 
   @@map("user")
 }
@@ -490,8 +491,14 @@ model ReviewLog {
   elapsedDays   Int        @map("elapsed_days")
   scheduledDays Int        @map("scheduled_days")
   reviewedAt    DateTime   @map("reviewed_at")
+  requestId     String?    @map("request_id") @db.Uuid
+  sessionId     String?    @map("session_id") @db.Uuid
+  nextDue       DateTime?  @map("next_due")
+  nextState     Int?       @map("next_state") @db.SmallInt
 
+  @@unique([userId, requestId])
   @@index([userId, reviewedAt])
+  @@index([userId, sessionId, reviewedAt])
   @@map("review_log")
 }
 
@@ -542,6 +549,7 @@ model StudyGroup {
   blocks           GroupBlock[]
   invites          GroupInvite[]
   goals            GroupGoal[]
+  credits          GroupCredit[]
   events           GroupEvent[]
   connections      GroupConnection[]
 
@@ -601,6 +609,24 @@ model GroupGoal {
 
   @@id([groupId, weekStart])
   @@map("group_goal")
+}
+
+model GroupCredit {
+  id        String        @id @default(cuid())
+  groupId   String        @map("group_id")
+  group     StudyGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  weekStart DateTime      @map("week_start") @db.Date
+  userId    String        @map("user_id")
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      GroupGoalUnit
+  sourceKey String        @map("source_key")
+  seconds   Int           @default(0)
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@unique([groupId, weekStart, userId, kind, sourceKey])
+  @@index([groupId, weekStart, kind])
+  @@index([userId])
+  @@map("group_credit")
 }
 
 model GroupEvent {

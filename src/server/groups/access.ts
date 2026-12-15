@@ -1,6 +1,7 @@
 import { Prisma, type GroupGoalUnit } from "@prisma/client";
 import { db } from "@/server/db";
 import { badRequest, notFound } from "@/server/errors";
+import { getEffectiveGroupGoal } from "@/server/group-goals";
 import { utcWeekStart } from "./week";
 
 const LOBBY_PAGE_SIZE = 20;
@@ -40,11 +41,7 @@ function toGroupCard(group: GroupCardData, memberCount: number, goal: EffectiveG
 async function groupCard(group: GroupCardData, weekStart: Date) {
   const [memberCount, goal] = await Promise.all([
     db.groupMember.count({ where: { groupId: group.id, leftAt: null } }),
-    db.groupGoal.findFirst({
-      where: { groupId: group.id, weekStart: { lte: weekStart } },
-      orderBy: { weekStart: "desc" },
-      select: { unit: true, target: true },
-    }),
+    getEffectiveGroupGoal(group.id, weekStart),
   ]);
   return toGroupCard(group, memberCount, goal);
 }
