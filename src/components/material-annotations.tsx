@@ -6,6 +6,7 @@ import {
   MAX_OPS_PER_REQUEST,
   PEN_COLORS,
   STROKE_ID_PATTERN,
+  strokeHitBySegment,
   type Stroke,
   type StrokeTool,
 } from "@/lib/material-annotations";
@@ -49,6 +50,7 @@ type PointerSession = {
   layer: SVGSVGElement;
   pointerId: number;
   tool: AnnotationTool;
+  lastPoint?: [number, number];
   stroke?: Stroke;
   points?: number[];
   removed: Map<string, Stroke>;
@@ -73,36 +75,6 @@ function applyOps(strokes: Stroke[], operations: OpsBatch): Stroke[] {
     else next[index] = stroke;
   }
   return next;
-}
-
-function pointToSegmentDistance(
-  pointX: number,
-  pointY: number,
-  startX: number,
-  startY: number,
-  endX: number,
-  endY: number,
-): number {
-  const deltaX = endX - startX;
-  const deltaY = endY - startY;
-  const lengthSquared = deltaX * deltaX + deltaY * deltaY;
-  if (lengthSquared === 0) return Math.hypot(pointX - startX, pointY - startY);
-  const ratio = Math.max(0, Math.min(1, ((pointX - startX) * deltaX + (pointY - startY) * deltaY) / lengthSquared));
-  return Math.hypot(pointX - (startX + ratio * deltaX), pointY - (startY + ratio * deltaY));
-}
-
-function isNearStroke(stroke: Stroke, x: number, y: number): boolean {
-  for (let index = 0; index + 3 < stroke.points.length; index += 2) {
-    if (pointToSegmentDistance(
-      x,
-      y,
-      stroke.points[index]!,
-      stroke.points[index + 1]!,
-      stroke.points[index + 2]!,
-      stroke.points[index + 3]!,
-    ) <= 0.012) return true;
-  }
-  return false;
 }
 
 export function useMaterialAnnotations(materialId: string) {
@@ -256,8 +228,11 @@ export function useMaterialAnnotations(materialId: string) {
       const processEraserPoint = (session: PointerSession, event: PointerEvent) => {
         const point = normalize(event);
         if (!point) return;
+        const start = session.lastPoint ?? point;
+        session.lastPoint = point;
         const current = strokesRef.current.get(session.page) ?? [];
-        const hits = current.filter((stroke) => !session.removed.has(stroke.id) && isNearStroke(stroke, point[0], point[1]));
+        const hits = current.filter((stroke) => !session.removed.has(stroke.id)
+          && strokeHitBySegment(stroke, start[0], start[1], point[0], point[1]));
         if (!hits.length) return;
         for (const stroke of hits) session.removed.set(stroke.id, stroke);
         strokesRef.current.set(session.page, current.filter((stroke) => !session.removed.has(stroke.id)));
