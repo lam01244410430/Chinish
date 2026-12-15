@@ -19,20 +19,29 @@ async function lockGroup(tx: Tx, groupId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-async function capUserConnections(tx: Tx, groupId: string, userId: string): Promise<void> {
-  const latestConnections = await tx.groupConnection.findMany({
-    where: { groupId, userId },
+async function capUserConnections(tx: Tx, groupId: string, userId: string, now: Date): Promise<void> {
+  const liveConnections = await tx.groupConnection.findMany({
+    where: { groupId, userId, validUntil: { gt: now } },
     orderBy: [{ updatedAt: "desc" }, { connectionId: "asc" }],
     take: 10,
     select: { connectionId: true },
   });
-  if (latestConnections.length === 0) return;
+  const latestExpiredConnection = await tx.groupConnection.findFirst({
+    where: { groupId, userId, validUntil: { lte: now } },
+    orderBy: [{ validUntil: "desc" }, { updatedAt: "desc" }, { connectionId: "asc" }],
+    select: { connectionId: true },
+  });
+  const retainedConnectionIds = [
+    ...liveConnections.map((connection) => connection.connectionId),
+    ...(latestExpiredConnection ? [latestExpiredConnection.connectionId] : []),
+  ];
+  if (retainedConnectionIds.length === 0) return;
 
   await tx.groupConnection.deleteMany({
     where: {
       groupId,
       userId,
-      connectionId: { notIn: latestConnections.map((connection) => connection.connectionId) },
+      connectionId: { notIn: retainedConnectionIds },
     },
   });
 }
@@ -169,7 +178,7 @@ export async function heartbeat(
       where: { groupId, validUntil: { lt: new Date(now.getTime() - 24 * 60 * 60 * 1_000) } },
     });
 
-    await capUserConnections(tx, groupId, userId);
+    await capUserConnections(tx, groupId, userId, now);
 
     const group = await tx.studyGroup.findUniqueOrThrow({ where: { id: groupId } });
     let status = group.status;
@@ -198,7 +207,7 @@ export async function disconnect(
       where: { groupId, userId, connectionId, validUntil: { gt: now } },
       data: { validUntil: now, updatedAt: now },
     });
-    await capUserConnections(tx, groupId, userId);
+    await capUserConnections(tx, groupId, userId, now);
     await stepGroup(tx, groupId, now);
   });
   return { ok: true };
