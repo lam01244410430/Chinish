@@ -57,6 +57,7 @@ export default async function DashboardPage() {
       <div className="flex flex-wrap gap-3">
         <Link href="/learn" className="btn btn-primary">{t("continueLearn")}</Link>
         <Link href="/leaderboard" className="btn btn-ghost">{t("leaderboard")}</Link>
+        <Link href="/groups" className="btn btn-ghost">{t("groups")}</Link>
         {p.reviewsDue > 0 && <Link href="/review" className="btn btn-jade">{t("startReview")} ({p.reviewsDue})</Link>}
       </div>
     </div>

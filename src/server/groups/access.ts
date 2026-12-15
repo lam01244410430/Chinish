@@ -47,11 +47,11 @@ async function groupCard(group: GroupCardData, weekStart: Date) {
   return toGroupCard(group, memberCount, goal);
 }
 
-async function groupCards(groups: GroupCardData[], weekStart: Date, includeOnlineCount = false, now = new Date()) {
+async function groupCards(groups: GroupCardData[], weekStart: Date, now = new Date()) {
   if (!groups.length) return [];
 
   const groupIds = groups.map((group) => group.id);
-  const [memberCounts, goals] = await Promise.all([
+  const [memberCounts, goals, onlineCounts] = await Promise.all([
     db.groupMember.groupBy({
       by: ["groupId"],
       where: { groupId: { in: groupIds }, leftAt: null },
@@ -67,9 +67,7 @@ async function groupCards(groups: GroupCardData[], weekStart: Date, includeOnlin
         AND "week_start" <= ${weekStart}::date
       ORDER BY "group_id", "week_start" DESC
     `,
-  ]);
-  const onlineCounts = includeOnlineCount
-    ? await db.$queryRaw<Array<{ group_id: string; count: number }>>`
+    db.$queryRaw<Array<{ group_id: string; count: number }>>`
       SELECT connection.group_id, COUNT(DISTINCT connection.user_id)::int AS count
       FROM "group_connection" AS connection
       JOIN "group_member" AS member
@@ -79,8 +77,8 @@ async function groupCards(groups: GroupCardData[], weekStart: Date, includeOnlin
       WHERE connection.group_id IN (${Prisma.join(groupIds)})
         AND connection.valid_until > ${now}
       GROUP BY connection.group_id
-    `
-    : [];
+    `,
+  ]);
   const memberCountByGroup = new Map(memberCounts.map((row) => [row.groupId, row._count._all]));
   const goalByGroup = new Map(
     goals.map((goal) => [goal.group_id, { unit: goal.unit, target: goal.target }]),
@@ -89,7 +87,7 @@ async function groupCards(groups: GroupCardData[], weekStart: Date, includeOnlin
 
   return groups.map((group) => {
     const card = toGroupCard(group, memberCountByGroup.get(group.id) ?? 0, goalByGroup.get(group.id) ?? null);
-    return includeOnlineCount ? { ...card, onlineCount: onlineCountByGroup.get(group.id) ?? 0 } : card;
+    return { ...card, onlineCount: onlineCountByGroup.get(group.id) ?? 0 };
   });
 }
 
@@ -141,7 +139,7 @@ export async function getGroup(viewerId: string | null, groupId: string) {
     return groupCard(group, weekStart);
   }
 
-  const [card, members] = await Promise.all([
+  const [card, members, onlineUsers] = await Promise.all([
     groupCard(group, weekStart),
     db.groupMember.findMany({
       where: { groupId, leftAt: null },
@@ -153,17 +151,30 @@ export async function getGroup(viewerId: string | null, groupId: string) {
         user: { select: { name: true } },
       },
     }),
+    db.$queryRaw<Array<{ user_id: string }>>`
+      SELECT DISTINCT connection.user_id
+      FROM "group_connection" AS connection
+      JOIN "group_member" AS member
+        ON member.group_id = connection.group_id
+        AND member.user_id = connection.user_id
+        AND member.left_at IS NULL
+      WHERE connection.group_id = ${groupId}
+        AND connection.valid_until > ${now}
+    `,
   ]);
+  const onlineUserIds = new Set(onlineUsers.map(({ user_id }) => user_id));
   return {
     ...card,
     visibility: group.visibility,
     status: group.status,
+    onlineCount: onlineUsers.length,
     members: members.map((member) => ({
       userId: member.userId,
       alias: member.alias,
       name: member.user.name,
-      role: group.ownerId === member.userId ? "OWNER" : "MEMBER",
+      role: group.ownerId === member.userId ? "OWNER" as const : "MEMBER" as const,
       joinedAt: member.joinedAt,
+      online: onlineUserIds.has(member.userId),
     })),
   };
 }
@@ -196,7 +207,7 @@ export async function listLobby(cursor?: string) {
     select: { id: true, name: true, capacity: true, locked: true, createdAt: true },
   });
   const page = groups.slice(0, LOBBY_PAGE_SIZE);
-  const items = await groupCards(page, weekStart, true, now);
+  const items = await groupCards(page, weekStart, now);
   const last = page[page.length - 1];
   return {
     items,

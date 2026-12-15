@@ -4,6 +4,7 @@ import { db } from "@/server/db";
 import { ApiError } from "@/server/errors";
 import { getGroup, getMyGroup, listLobby } from "@/server/groups/access";
 import { digestClientIp, inviteCodeDigest } from "@/server/groups/invites";
+import { heartbeat } from "@/server/groups/lifecycle";
 import {
   createGroup,
   deleteGroup,
@@ -91,6 +92,41 @@ describe("study group transactions", () => {
     const storedInvite = await db.groupInvite.findFirst({ where: { groupId: created.group.id, revokedAt: null } });
     expect(storedInvite?.codeDigest).toBe(inviteCodeDigest(created.inviteCode));
     expect(storedInvite?.codeDigest).not.toContain(created.inviteCode);
+  });
+
+  it("returns member online flags and a distinct online count", async () => {
+    const ownerId = await makeUser("online-owner");
+    const memberId = await makeUser("online-member");
+    const room = await makeGroup(ownerId, { visibility: "PUBLIC" });
+    await joinPublic(memberId, room.group.id);
+    const now = new Date();
+
+    await Promise.all([
+      heartbeat(ownerId, room.group.id, randomUUID(), "LOBBY", now),
+      heartbeat(ownerId, room.group.id, randomUUID(), "REVIEW", now),
+      heartbeat(memberId, room.group.id, randomUUID(), "DICTIONARY", now),
+    ]);
+
+    expect(await getGroup(ownerId, room.group.id)).toMatchObject({
+      onlineCount: 2,
+      members: expect.arrayContaining([
+        expect.objectContaining({ userId: ownerId, online: true }),
+        expect.objectContaining({ userId: memberId, online: true }),
+      ]),
+    });
+
+    await db.groupConnection.updateMany({
+      where: { groupId: room.group.id, userId: memberId },
+      data: { validUntil: new Date(now.getTime() - 1_000) },
+    });
+
+    expect(await getGroup(ownerId, room.group.id)).toMatchObject({
+      onlineCount: 1,
+      members: expect.arrayContaining([
+        expect.objectContaining({ userId: ownerId, online: true }),
+        expect.objectContaining({ userId: memberId, online: false }),
+      ]),
+    });
   });
 
   it("uses the latest goal at or before the current week across my group, detail, and lobby", async () => {
