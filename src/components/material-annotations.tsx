@@ -46,11 +46,22 @@ type PageView = {
 };
 type GetPageView = (index: number) => PageView | undefined;
 
+type InkPresenter = {
+  updateInkTrailStartPoint(event: PointerEvent, style: { color: string; diameter: number }): void;
+};
+
+type InkNavigator = Navigator & {
+  ink?: {
+    requestPresenter?: (options?: { presentationArea?: Element | null }) => Promise<InkPresenter>;
+  };
+};
+
 type PointerSession = {
   page: number;
   layer: SVGSVGElement;
   pointerId: number;
   tool: AnnotationTool;
+  inkPresenter?: InkPresenter | null;
   lastPoint?: [number, number];
   stroke?: Stroke;
   points?: number[];
@@ -95,6 +106,7 @@ export function useMaterialAnnotations(materialId: string) {
   const activeRef = useRef(false);
   const availableRef = useRef(false);
   const loadFailedRef = useRef(false);
+  const presenterByLayerRef = useRef(new WeakMap<SVGSVGElement, Promise<InkPresenter | null>>());
   const toolRef = useRef<AnnotationTool>("pen");
   const colorRef = useRef<string>(PEN_COLORS[0]);
   const penSeenRef = useRef(false);
@@ -114,6 +126,22 @@ export function useMaterialAnnotations(materialId: string) {
   const redoRef = useRef<AnnotationHistoryEntry[]>([]);
   const commitActionRef = useRef<CommitAction>(() => undefined);
   const flushPendingRef = useRef<() => void>(() => undefined);
+
+  const getInkPresenter = useCallback((layer: SVGSVGElement) => {
+    const existingPresenter = presenterByLayerRef.current.get(layer);
+    if (existingPresenter) return existingPresenter;
+    let presenter: Promise<InkPresenter | null>;
+    try {
+      const ink = (navigator as InkNavigator).ink;
+      presenter = ink?.requestPresenter
+        ? ink.requestPresenter({ presentationArea: layer }).catch(() => null)
+        : Promise.resolve(null);
+    } catch {
+      presenter = Promise.resolve(null);
+    }
+    presenterByLayerRef.current.set(layer, presenter);
+    return presenter;
+  }, []);
 
   const refresh = useCallback(() => {
     if (disposedRef.current) return;
@@ -283,6 +311,11 @@ export function useMaterialAnnotations(materialId: string) {
           };
         }
         pointerSessionRef.current = session;
+        if (activeTool === "pen") {
+          void getInkPresenter(layer).then((presenter) => {
+            if (pointerSessionRef.current === session) session.inkPresenter = presenter;
+          });
+        }
         try {
           layer.setPointerCapture(event.pointerId);
         } catch {}
@@ -297,7 +330,17 @@ export function useMaterialAnnotations(materialId: string) {
           if (session.tool === "eraser") processEraserPoint(session, sample);
           else appendPoint(session, sample);
         }
-        if (session.tool !== "eraser") renderLayer(session.page);
+        if (session.tool !== "eraser") {
+          renderLayer(session.page);
+          if (session.tool === "pen" && session.inkPresenter && session.stroke) {
+            try {
+              session.inkPresenter.updateInkTrailStartPoint(event, {
+                color: session.stroke.color,
+                diameter: Math.max(1, session.stroke.width * layer.getBoundingClientRect().width),
+              });
+            } catch {}
+          }
+        }
       };
       const finishPointer = (event: PointerEvent) => {
         const session = pointerSessionRef.current;
@@ -328,7 +371,7 @@ export function useMaterialAnnotations(materialId: string) {
       boundLayersRef.current.add(layer);
     }
     renderLayer(pageNumber, layer);
-  }, [renderLayer, refresh]);
+  }, [getInkPresenter, renderLayer, refresh]);
 
   function enqueueDiff(page: number, affectedIds: Set<string>) {
     const projected = projectedRef.current.get(page) ?? acknowledgedRef.current.get(page) ?? [];

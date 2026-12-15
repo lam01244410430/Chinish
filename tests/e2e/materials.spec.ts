@@ -124,6 +124,25 @@ async function waitForProgress(page: Page, value: string) {
 }
 
 test("stores PDFs locally, restores reading position, re-picks on a new device, and scopes ownership", async ({ page, browser, baseURL }, testInfo) => {
+  await page.addInitScript(() => {
+    const inkCalls: Array<{ color: string; diameter: number }> = [];
+    const inkPresentationAreas: boolean[] = [];
+    Object.defineProperty(window, "__inkCalls", { configurable: true, value: inkCalls });
+    Object.defineProperty(window, "__inkPresentationAreas", { configurable: true, value: inkPresentationAreas });
+    Object.defineProperty(navigator, "ink", {
+      configurable: true,
+      value: {
+        requestPresenter: async (options?: { presentationArea?: Element | null }) => {
+          inkPresentationAreas.push(options?.presentationArea?.matches("svg[data-annotation-layer]") ?? false);
+          return {
+            updateInkTrailStartPoint(_event: PointerEvent, style: { color: string; diameter: number }) {
+              inkCalls.push(style);
+            },
+          };
+        },
+      },
+    });
+  });
   const pdf = await createPdf(["Page 1", "Page 2", "Page 3"]);
   const differentPdf = await createPdf(["Different page"]);
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -181,6 +200,15 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   await drawStroke(page, annotationLayer, [[0.12, 0.24], [0.22, 0.28], [0.34, 0.32]]);
   expect((await penSave).status()).toBe(200);
   await expect(annotationLayer.locator("path")).toHaveCount(1);
+  const penInkCalls = await page.evaluate(() => (window as Window & {
+    __inkCalls?: Array<{ color: string; diameter: number }>;
+  }).__inkCalls ?? []);
+  expect(penInkCalls.length).toBeGreaterThan(0);
+  expect(penInkCalls[0]).toMatchObject({ color: "#111827" });
+  expect(penInkCalls.every(({ diameter }) => diameter > 0)).toBe(true);
+  expect(await page.evaluate(() => (window as Window & {
+    __inkPresentationAreas?: boolean[];
+  }).__inkPresentationAreas ?? [])).toContain(true);
 
   const undoSave = page.waitForResponse((response) =>
     response.url().endsWith("/annotations/1") && response.request().method() === "PATCH",
@@ -197,6 +225,9 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   await page.reload();
   await expect(penToggle).toBeEnabled();
   await expect(annotationLayer.locator("path")).toHaveCount(1);
+  const inkCallCountBeforeHighlighter = await page.evaluate(() => (window as Window & {
+    __inkCalls?: Array<{ color: string; diameter: number }>;
+  }).__inkCalls?.length ?? 0);
   await penToggle.click();
   await page.getByRole("button", { name: "Bút dạ quang" }).click();
   const highlighterSave = page.waitForResponse((response) =>
@@ -206,6 +237,9 @@ test("stores PDFs locally, restores reading position, re-picks on a new device, 
   expect((await highlighterSave).status()).toBe(200);
   await expect(annotationLayer.locator("path")).toHaveCount(2);
   await expect(annotationLayer.locator('path[opacity="0.35"]')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => (window as Window & {
+    __inkCalls?: Array<{ color: string; diameter: number }>;
+  }).__inkCalls?.length ?? 0)).toBe(inkCallCountBeforeHighlighter);
 
   await page.getByRole("button", { name: "Tẩy nét" }).click();
   const eraseSave = page.waitForResponse((response) =>
