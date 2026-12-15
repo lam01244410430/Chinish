@@ -145,12 +145,7 @@ export function useMaterialAnnotations(materialId: string) {
   const refresh = useCallback(() => {
     if (disposedRef.current) return;
     setHistoryState({ canUndo: undoRef.current.length > 0, canRedo: redoRef.current.length > 0 });
-    setHasPendingState(
-      pendingRef.current.size > 0 ||
-      retryBatchesRef.current.size > 0 ||
-      inFlightRef.current.size > 0 ||
-      loadFailedRef.current,
-    );
+    setHasPendingState(retryBatchesRef.current.size > 0 || loadFailedRef.current);
   }, []);
 
   const pageLayer = useCallback((page: number) => {
