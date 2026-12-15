@@ -277,6 +277,56 @@ describe("group presence and lifecycle", () => {
     expect((await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).ownerId).toBe(memberId);
   });
 
+  it("caps total connection history and preserves the latest disconnect timestamp", async () => {
+    const ownerId = await makeUser("connection-history-owner");
+    const room = await makeGroup(ownerId);
+    const successorId = await makeUser("connection-history-successor");
+    await joinByCode(successorId, room.inviteCode, null);
+
+    const firstHeartbeatAt = new Date(Date.now() + 60_000);
+    await db.studyGroup.update({
+      where: { id: room.group.id },
+      data: { ownerSince: new Date(firstHeartbeatAt.getTime() - OWNER_OFFLINE_MS - 60_000) },
+    });
+    const firstConnectionId = await addConnection(
+      room.group.id,
+      ownerId,
+      new Date(firstHeartbeatAt.getTime() + PRESENCE_TTL_MS),
+    );
+    let lastDisconnectAt = new Date(firstHeartbeatAt.getTime());
+
+    for (let index = 0; index < 15; index += 1) {
+      const heartbeatAt = new Date(firstHeartbeatAt.getTime() + index * 1_000);
+      const connectionId = index === 0 ? firstConnectionId : randomUUID();
+      await heartbeat(ownerId, room.group.id, connectionId, "LOBBY", heartbeatAt);
+      lastDisconnectAt = new Date(heartbeatAt.getTime() + 500);
+      await disconnect(ownerId, room.group.id, connectionId, lastDisconnectAt);
+    }
+
+    expect(await db.groupConnection.count({ where: { groupId: room.group.id, userId: ownerId } })).toBeLessThanOrEqual(10);
+    expect((await db.groupConnection.aggregate({
+      where: { groupId: room.group.id, userId: ownerId },
+      _max: { validUntil: true },
+    }))._max.validUntil).toEqual(lastDisconnectAt);
+    expect(await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).toMatchObject({
+      ownerId,
+      status: "EMPTY_PENDING",
+      emptySince: lastDisconnectAt,
+      deleteAfter: new Date(lastDisconnectAt.getTime() + EMPTY_DELETE_MS),
+    });
+
+    await addConnection(
+      room.group.id,
+      successorId,
+      new Date(lastDisconnectAt.getTime() + OWNER_OFFLINE_MS + PRESENCE_TTL_MS),
+    );
+    await sweepGroup(room.group.id, new Date(lastDisconnectAt.getTime() + 1_000));
+    expect((await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).ownerId).toBe(ownerId);
+
+    await sweepGroup(room.group.id, new Date(lastDisconnectAt.getTime() + OWNER_OFFLINE_MS));
+    expect((await db.studyGroup.findUniqueOrThrow({ where: { id: room.group.id } })).ownerId).toBe(successorId);
+  });
+
   it("releases an expired membership before creating a new room without deleting personal data", async () => {
     const userId = await makeUser("expired-owner");
     const oldRoom = await makeGroup(userId);

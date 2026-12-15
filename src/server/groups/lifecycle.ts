@@ -19,6 +19,24 @@ async function lockGroup(tx: Tx, groupId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+async function capUserConnections(tx: Tx, groupId: string, userId: string): Promise<void> {
+  const latestConnections = await tx.groupConnection.findMany({
+    where: { groupId, userId },
+    orderBy: [{ updatedAt: "desc" }, { connectionId: "asc" }],
+    take: 10,
+    select: { connectionId: true },
+  });
+  if (latestConnections.length === 0) return;
+
+  await tx.groupConnection.deleteMany({
+    where: {
+      groupId,
+      userId,
+      connectionId: { notIn: latestConnections.map((connection) => connection.connectionId) },
+    },
+  });
+}
+
 export async function stepGroup(tx: Tx, groupId: string, now = new Date()): Promise<SweepResult> {
   const group = await tx.studyGroup.findUnique({ where: { id: groupId } });
   if (!group) return { state: "deleted", transferred: false };
@@ -151,20 +169,7 @@ export async function heartbeat(
       where: { groupId, validUntil: { lt: new Date(now.getTime() - 24 * 60 * 60 * 1_000) } },
     });
 
-    const liveConnections = await tx.groupConnection.findMany({
-      where: { groupId, userId, validUntil: { gt: now } },
-      orderBy: [{ updatedAt: "desc" }, { connectionId: "asc" }],
-      take: 10,
-      select: { connectionId: true },
-    });
-    await tx.groupConnection.deleteMany({
-      where: {
-        groupId,
-        userId,
-        validUntil: { gt: now },
-        connectionId: { notIn: liveConnections.map((connection) => connection.connectionId) },
-      },
-    });
+    await capUserConnections(tx, groupId, userId);
 
     const group = await tx.studyGroup.findUniqueOrThrow({ where: { id: groupId } });
     let status = group.status;
@@ -193,6 +198,7 @@ export async function disconnect(
       where: { groupId, userId, connectionId, validUntil: { gt: now } },
       data: { validUntil: now, updatedAt: now },
     });
+    await capUserConnections(tx, groupId, userId);
     await stepGroup(tx, groupId, now);
   });
   return { ok: true };
