@@ -6,6 +6,7 @@ import { LayoutDashboard, LogOut, Settings, ShieldCheck, UserRound, Users } from
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type PointerEvent } from "react";
+import { clearGroupSessionData } from "./group-shared";
 import styles from "./account-menu.module.css";
 
 type AvatarTier = "normal" | "vip" | "admin";
@@ -127,7 +128,7 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
           </DropdownMenu.Item>
         </AccountMenuContent>
       </DropdownMenu.Portal>
-      <form ref={signOutForm} action={signOutAction} />
+      <form ref={signOutForm} action={signOutAction} onSubmit={() => clearGroupSessionData()} />
     </DropdownMenu.Root>
   );
 }

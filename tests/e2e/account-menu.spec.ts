@@ -122,9 +122,19 @@ test("learner sees the stored avatar and can use preferences and sign out, but d
   await page.getByRole("menuitemradio", { name: "Tiếng Việt" }).click();
   const localizedTrigger = page.getByRole("button", { name: "Menu tài khoản của Alex Chen" });
   await localizedTrigger.click();
+  await page.evaluate(() => {
+    sessionStorage.setItem("chinish:invite:room-a", "invite-a");
+    sessionStorage.setItem("chinish:invite:room-b", "invite-b");
+    sessionStorage.setItem("chinish:presence:conn", "connection");
+  });
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.locator("[data-site-header]").getByRole("link", { name: "Đăng nhập" })).toBeVisible();
+  expect(await page.evaluate(() => [
+    sessionStorage.getItem("chinish:invite:room-a"),
+    sessionStorage.getItem("chinish:invite:room-b"),
+    sessionStorage.getItem("chinish:presence:conn"),
+  ])).toEqual([null, null, null]);
 });
 
 test("moderator enters the admin community from the public header without an admin badge", async ({ page, baseURL }) => {

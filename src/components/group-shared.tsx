@@ -6,6 +6,16 @@ import { useTranslations } from "next-intl";
 export type GoalUnit = "MINUTES" | "LESSONS" | "WORDS";
 export type InlineError = { code: string; currentGroupId?: string } | null;
 
+export function clearGroupSessionData() {
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith("chinish:invite:")) sessionStorage.removeItem(key);
+    }
+    sessionStorage.removeItem("chinish:presence:conn");
+  } catch {}
+}
+
 type ApiFailure = { code?: string; details?: unknown };
 
 export async function readFailure(response: Response): Promise<ApiFailure> {
