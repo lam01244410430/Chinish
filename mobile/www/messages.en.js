@@ -6,7 +6,7 @@ window.chinishEn = {
   loadError: "Could not open the dictionary. Try restarting the app.", loadMore: "Load more",
   sentence: "Sentence breakdown", back: "Back", play: "Pronounce",
   noVoice: "No offline Mandarin voice is installed. Download Simplified Chinese in Android Settings › Text-to-speech.",
-  save: "Save for review", saved: "Saved · Remove", copy: "Copy", copied: "Copied.", share: "Share",
+  save: "Save for review", savedToast: "Word saved", unsavedToast: "Word removed", saved: "Saved · Remove", copy: "Copy", copied: "Copied.", share: "Share",
   traditional: "Traditional", pinyin: "Pinyin", vietnamese: "Vietnamese", english: "English",
   examples: "Examples", expandExamples: "Show more examples", collapseExamples: "Collapse examples", synonyms: "Synonyms", antonyms: "Antonyms", contribute: "Suggest an edit (online)",
   reviewEmpty: "No cards yet. Open a word and save it for review.",

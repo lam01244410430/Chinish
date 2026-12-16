@@ -469,6 +469,17 @@
     return cards;
   }
 
+  let toastTimer;
+  function showToast(text, error = false) {
+    document.querySelector(".save-toast")?.remove();
+    const toast = el("p", text, "save-toast" + (error ? " save-toast-error" : ""));
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.append(toast);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.remove(), 1800);
+  }
+
   function saveControl(word, saved, status, peers = new Map()) {
     const id = word.id;
     let controls = peers.get(id);
@@ -486,8 +497,10 @@
           saved.push(JSON.parse(JSON.stringify(fresh)));
         }
         status.textContent = "";
+        showToast(card ? m.unsavedToast : m.savedToast);
       } catch {
-        status.textContent = m.storageError;
+        status.textContent = "";
+        showToast(m.storageError, true);
       } finally {
         controls.forEach((node) => { node.disabled = false; });
         mark();
@@ -558,10 +571,10 @@
     actions.append(speak, iconButton("copy", m.copy, async () => {
       try {
         await data("copy", { text: summary });
-        status.textContent = m.copied;
+        showToast(m.copied);
       } catch {}
     }), iconButton("share", m.share, () => data("share", { text: summary }).catch(() => {})), keep);
-    hero.append(actions, warning, status);
+    hero.append(actions, warning);
     const shortcuts = el("section");
     shortcuts.append(jumps);
     card.append(shortcuts);

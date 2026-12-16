@@ -301,3 +301,8 @@ h3 { font-size: 16px; }
 p:empty { margin: 0; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--color-brand-dark); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+.save-toast{position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%);margin:0;padding:10px 18px;border-radius:999px;background:#1f2937;color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.22);pointer-events:none;animation:save-toast-in-out 1.8s ease both}
+.save-toast-error{background:#b91c1c}
+@keyframes save-toast-in-out{0%{opacity:0;transform:translate(-50%,10px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,6px)}}
+@media (prefers-reduced-motion:reduce){.save-toast{animation:none}}

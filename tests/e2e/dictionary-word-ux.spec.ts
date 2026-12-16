@@ -280,9 +280,9 @@ test("native share dismissal stays silent, while share and copy failures use liv
   await page.goto(`${fatePath}?q=history#vocabulary`);
   const header = page.locator("#vocabulary");
   const share = header.getByRole("button", { name: "Chia sẻ" });
-  const status = header.locator('p[aria-live="polite"]');
+  const status = page.getByTestId("action-toast");
   await share.click();
-  await expect(status).toBeEmpty();
+  await expect(status).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem("clipboard-attempt"))).toBeNull();
   await page.evaluate(() => sessionStorage.setItem("fail-share", "1"));
   await share.click();
@@ -295,7 +295,7 @@ test("native share dismissal stays silent, while share and copy failures use liv
   await expect(status).toHaveText("Không sao chép được.");
 });
 
-test("save and unsave use the review API and report outcomes below the actions", async ({ page }) => {
+test("save and unsave use the review API and report outcomes in a fading toast", async ({ page }) => {
   const email = `detail-v9-${crypto.randomUUID()}@example.com`;
   try {
     await page.goto("/signup");
@@ -307,7 +307,7 @@ test("save and unsave use the review API and report outcomes below the actions",
     await page.goto(fatePath);
     const header = page.locator("#vocabulary");
     const save = header.locator("[data-headword-actions] button[aria-pressed]");
-    const status = header.locator('p[aria-live="polite"]');
+    const status = page.getByTestId("action-toast");
     const cards = () => db.reviewCard.count({ where: { userId: user.id, wordId: fateId } });
     for (const [method, pressed, message] of [["POST", "true", "Đã lưu từ"], ["DELETE", "false", "Đã bỏ lưu từ"]] as const) {
       const [response] = await Promise.all([
