@@ -186,7 +186,7 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
  * by default; the rest collapse behind an inverted-triangle button
  * (Lam). Word-level examples (no gloss) render without the line.
  */
-function MeaningLines({ examples, word, locale, glossRow, glossLanguage, description, definition, lined = false }: {
+function MeaningLines({ examples, word, locale, glossRow, glossLanguage, description, definition, grammar, lined = false }: {
   examples: ExampleDTO[];
   word: Detail;
   locale: string;
@@ -194,6 +194,7 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
   glossLanguage?: string;
   description?: string;
   definition?: string | null;
+  grammar?: string | null;
   lined?: boolean;
 }) {
   const t = useTranslations("word");
@@ -233,6 +234,13 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
       {glossRow && (
         <p lang={glossLanguage} title={description} data-meaning-gloss>
           {glossRow}
+        </p>
+      )}
+      {grammar && (
+        <p className={styles.grammarStructure} data-grammar-structure>
+          {grammar.split(word.simplified).map((part, i, parts) => (
+            <span key={i}>{part}{i < parts.length - 1 && <span className={styles.grammarHeadword} lang="zh-Hans">{word.simplified}</span>}</span>
+          ))}
         </p>
       )}
       {hasChildren && (lined
@@ -448,6 +456,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       ? /lượng từ|(?:^|[\s(])dùng (?:như|với|để)\s|cách dùng/iu
       : null;
   const grammar = grammarPattern ? selectedMeanings.filter((s) => grammarPattern.test(s)) : [];
+  // Legacy usage notes are not structures; only classifier alias remains.
   const classifierPrefix = meaningLanguage === "vi" ? /^lượng từ\s*:/iu : /^CL\s*:/iu;
   // Classifier-only usage notes keep their old anchor inside the classifier card.
   const classifierNotes = classifiers.map(({ annotations }) =>
@@ -614,8 +623,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     ...(wordLevelExamples.length > 0 ? [{ key: "examples", targetId: "examples", label: t("examples") }] : []),
     ...(word.synonyms.length ? [{ key: "synonyms", targetId: "synonyms", label: t("synonyms") }] : []),
     ...(word.antonyms.length ? [{ key: "antonyms", targetId: "antonyms", label: t("antonyms") }] : []),
-    ...(grammar.length || classifierUsageAlias
-      ? [{ key: "usage", targetId: classifierUsageAlias ? "classifiers" : "usage", label: t("usageNotes") }]
+    ...(classifierUsageAlias
+      ? [{ key: "usage", targetId: "classifiers", label: t("usageNotes") }]
       : []),
     ...(related.length ? [{ key: "related", targetId: "related", label: t("related") }] : []),
     ...(contributions ? [{ key: "contributions", targetId: "contributions", label: locale === "vi" ? "Góp ý" : t("contributions") }] : []),
@@ -676,6 +685,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             }
             description={description}
             definition={sense?.definitionZh}
+            grammar={sense?.grammarPattern}
           />
         </div>
       </li>
@@ -1296,14 +1306,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           </section>
         )}
 
-        {grammar.length > 0 && (
-          <section id="usage" tabIndex={-1} className={detailCard} aria-label={t("usageNotes")}>
-            <SectionHeading id="usage" label={t("usageNotes")} count={grammar.length} expanded={!isCollapsed("usage")} onToggle={() => toggleSection("usage")} />
-            <div id="usage-content" hidden={isCollapsed("usage")} className="ml-1 border-l-2 border-line pl-4 pt-3">
-              <ul className="max-w-[75ch] list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="wrap-anywhere">{note}</li>)}</ul>
-            </div>
-          </section>
-        )}
 
         {related.length > 0 && (
           <section id="related" tabIndex={-1} className={detailCard} aria-label={t("related")}>

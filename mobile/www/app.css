@@ -306,3 +306,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .save-toast-error{background:#b91c1c}
 @keyframes save-toast-in-out{0%{opacity:0;transform:translate(-50%,10px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,6px)}}
 @media (prefers-reduced-motion:reduce){.save-toast{animation:none}}
+
+.grammar-structure { margin-top: 8px; border-left: 4px solid var(--brand, #c8102e); border-radius: 8px; background: #fff1f2; padding: 10px 14px; overflow-wrap: anywhere; }
+.grammar-headword { color: var(--brand, #c8102e); font-weight: 700; }

@@ -248,7 +248,7 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(0);
       await expect(page.locator("#meanings-extra h3")).toHaveText("Nghĩa gốc");
       await expect(page.locator("#meanings-extra ol")).toHaveAttribute("lang", "vi");
-      await expect(page.locator("#usage")).toContainText(text.usageVi);
+      await expect(page.locator("section#usage")).toHaveCount(0);
       await expect(page.locator("#synonyms")).not.toContainText(text.relationEn);
       await expect(page.locator("#antonyms")).toContainText(text.relationVi);
       await expect(page.locator("#related")).not.toContainText(text.relatedEn);
@@ -268,7 +268,7 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(meanings.getByText("English", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("Vietnamese", { exact: true })).toHaveCount(0);
       await expect(page.locator("#meanings-extra ol")).toHaveAttribute("lang", "en");
-      await expect(page.locator("#usage")).toContainText(text.usageEn);
+      await expect(page.locator("section#usage")).toHaveCount(0);
       await expect(page.locator("#synonyms")).toContainText(text.relationEn);
       await expect(page.locator("#antonyms")).not.toContainText(text.relationVi);
       await expect(page.locator("#related")).toContainText(text.relatedEn);
@@ -288,7 +288,7 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
       await expect(meanings.getByText("暂无释义。", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("英语释义", { exact: true })).toHaveCount(0);
       await expect(meanings.getByText("越南语释义", { exact: true })).toHaveCount(0);
-      await expect(page.locator("#usage")).toHaveCount(0);
+      await expect(page.locator("section#usage")).toHaveCount(0);
       await expect(page.locator("#synonyms")).not.toContainText(text.relationEn);
       await expect(page.locator("#antonyms")).not.toContainText(text.relationVi);
       await expect(page.locator("#related")).not.toContainText(text.relatedEn);
@@ -374,22 +374,14 @@ test("dictionary meanings, sentence glosses, suggestions, and contributions foll
   }
 });
 
-test("usage notes follow the selected locale for 上衣", async ({ page }) => {
+test("no usage-notes card at page bottom for 上衣", async ({ page }) => {
   const upperGarment = await db.word.findFirstOrThrow({
     where: { simplified: "上衣" },
     orderBy: { id: "asc" },
     select: { id: true },
   });
-
   await visitLocale(page, "vi", `/dictionary/${upperGarment.id}`);
-  const viUsageJump = page.locator('.word-detail-nav-sidebar a[href="#usage"]');
-  await expect(viUsageJump).toBeVisible();
-  await expect(page.locator("#usage")).toContainText("lượng từ: 件");
-
-  await visitLocale(page, "en", `/dictionary/${upperGarment.id}`);
-  const enUsageJump = page.locator('.word-detail-nav-sidebar a[href="#usage"]');
-  await expect(enUsageJump).toBeVisible();
-  await expect(page.locator("#usage")).toContainText("CL:");
+  await expect(page.locator("section#usage")).toHaveCount(0);
 });
 
 test("shows Hán-Việt readings in every locale only when unambiguous, with no source line", async ({ page }) => {

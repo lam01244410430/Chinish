@@ -656,8 +656,15 @@
           examples.forEach((example) => attached.add(example));
           if (sense.definitionZh || sense.grammarPattern || examples.length) {
             const children = el("div", null, "meaning-children");
+            if (sense.grammarPattern) {
+              const bar = el("p", null, "grammar-structure");
+              sense.grammarPattern.split(w.simplified).forEach((part, i, parts) => {
+                if (part) bar.append(document.createTextNode(part));
+                if (i < parts.length - 1) bar.append(el("span", w.simplified, "grammar-headword"));
+              });
+              item.append(bar);
+            }
             if (sense.definitionZh) children.append(han("p", sense.definitionZh));
-            if (sense.grammarPattern) children.append(han("p", sense.grammarPattern));
             appendExamples(children, examples, true);
             item.append(children);
           }
