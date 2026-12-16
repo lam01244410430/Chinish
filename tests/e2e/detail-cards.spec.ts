@@ -247,21 +247,23 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(exampleHighlights.first()).not.toHaveClass(/bg-/);
   await expect(page.locator(".word-meanings-card [data-testid='example-word-highlight']")).toHaveCount(2);
   // Only the first example per meaning shows; the rest collapse behind
-  // the inverted-triangle toggle (Lam).
+  // the "Xem thêm" pill toggle (Lam).
   const secondExample = page.locator(".word-meanings-card [data-testid='dictionary-example']").filter({ hasText: "Bài kiểm tra này rất dễ." });
   await expect(secondExample).toBeHidden();
   const examplesToggle = page.locator("#pos-noun").getByTestId("examples-toggle");
   await expect(examplesToggle).toHaveAttribute("aria-expanded", "false");
-  // Triangle sits on the meaning line itself, at its right end (Lam).
+  await expect(examplesToggle).toHaveText("Xem thêm");
+  // Pill sits below the meaning line, left-aligned (Lam).
   const glossBox = await page.locator("#pos-noun [data-meaning-gloss]").first().boundingBox();
   const toggleBox = await examplesToggle.boundingBox();
   expect(glossBox).not.toBeNull();
   expect(toggleBox).not.toBeNull();
-  expect(Math.abs(toggleBox!.y - glossBox!.y)).toBeLessThan(8);
-  expect(toggleBox!.x).toBeGreaterThan(glossBox!.x + glossBox!.width);
+  expect(toggleBox!.y).toBeGreaterThan(glossBox!.y + glossBox!.height);
+  expect(Math.abs(toggleBox!.x - glossBox!.x)).toBeLessThan(40);
   await examplesToggle.click();
   await expect(secondExample).toBeVisible();
   await expect(examplesToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(examplesToggle).toHaveText("Thu gọn");
   await examplesToggle.click();
   await expect(secondExample).toBeHidden();
   const generalExample = page.locator("#examples-content .example-block").first();
