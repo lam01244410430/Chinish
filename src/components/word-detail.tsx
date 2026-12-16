@@ -451,9 +451,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null || Boolean(sense.definitionZh) || examplesForSense(sense.id).length > 0,
   );
   for (const sense of visibleSenses) {
-    const group = senseGroups.find((g) => g.pos === sense.pos);
+    const pos = sense.pos ? normalizeWordPos(sense.pos) : null;
+    const group = senseGroups.find((g) => g.pos === pos);
     if (group) group.senses.push(sense);
-    else senseGroups.push({ pos: sense.pos, senses: [sense] });
+    else senseGroups.push({ pos, senses: [sense] });
   }
   const normalizedWordPos = [...new Set(word.pos.map(normalizeWordPos).filter(Boolean))];
   const allSensesPosless = word.senses.every((sense) => sense.pos === null);

@@ -745,7 +745,6 @@
       "measureWord": "量词",
       "classifier": "量词",
       "numeral": "数词",
-      "properNoun": "专有名词",
       "transliteration": "音译"
     }
   },

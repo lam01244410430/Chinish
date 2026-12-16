@@ -138,7 +138,7 @@ export const CLASS_TO_POS: Record<string, string> = {
   "Tiền tố": "prefix",
   "Hậu tố": "suffix",
   "Phiên âm": "transliteration",
-  "Tên riêng": "proper noun",
+  "Tên riêng": "noun",
 };
 
 /** Lowercase free-text label -> workbook class (port of classify_lib.CANON). */
@@ -162,7 +162,7 @@ const LABEL_CANON: Record<string, string> = {
   "hậu tố": "Hậu tố",
   "phiên âm": "Phiên âm",
   "chữ phiên âm": "Phiên âm",
-  "tên riêng": "Tên riêng",
+  "tên riêng": "Danh từ",
 };
 
 function splitTopLevel(text: string, separators: string): string[] {
@@ -217,7 +217,7 @@ export function parseSupplementaryClasses(label: string): string[] {
       head === "tên thương hiệu" ||
       head === "thương hiệu"
     )
-      cls = "Tên riêng";
+      cls = "Danh từ";
     else if (head.startsWith("danh từ")) cls = "Danh từ";
     else if (head.startsWith("động từ")) cls = "Động từ";
     else if (head.startsWith("tính từ")) cls = "Tính từ";
