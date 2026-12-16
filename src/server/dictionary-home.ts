@@ -18,7 +18,7 @@ export type HskCountsResult = { state: "ok"; bands: HskBand[] } | { state: "unav
 const HSK_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 function hskBandLabel(level: number): string {
-  return level >= 7 ? "7–9" : String(level);
+  return level >= 7 ? "7-9" : String(level);
 }
 
 /** Real HSK term counts from the HSK 3.0 import (ivankra/hsk30). Never a

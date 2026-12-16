@@ -76,7 +76,7 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
 
   for (const [label, level, place, bossTag, unitCount, lessonCount, scenarioTitle] of [
     ["HSK 5", 5, "Quảng trường", "Trùm chương", 22, 107, "Trung tâm chuyên nghiệp"],
-    ["HSK 7–9", 7, "Bãi xương", "Trùm cuối — Địa ngục", 113, 564, "Tháp bậc thầy"],
+    ["HSK 7-9", 7, "Bãi xương", "Trùm cuối — Địa ngục", 113, 564, "Tháp bậc thầy"],
   ] as const) {
     await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/learn\\?level=${level}$`));

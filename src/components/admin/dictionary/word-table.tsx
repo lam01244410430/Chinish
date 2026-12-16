@@ -33,7 +33,7 @@ export function WordTable({ rows }: { rows: Row[] }) {
     } },
     { id: "hsk", header: t("hsk"), cell: ({ row: { original: w } }) => (
       w.hskTerms.length ? <div className="flex flex-wrap gap-1">{w.hskTerms.map(({ level }) => (
-        <Badge key={level} variant="secondary">{t("band", { level: level === 7 ? "7–9" : String(level) })}</Badge>
+        <Badge key={level} variant="secondary">{t("band", { level: level === 7 ? "7-9" : String(level) })}</Badge>
       ))}</div> : t("none")
     ) },
     { accessorKey: "pos", header: t("pos"), cell: ({ row: { original: w } }) => (

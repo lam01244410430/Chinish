@@ -161,7 +161,7 @@ test("HSK browse counts distinct source terms and preserves the band across page
   for (const [index, count] of counts.entries()) {
     const level = index + 1;
     await page.goto(`/dictionary?mode=results&level=${level}&type=idiom`);
-    await expect(page.getByTestId("hsk-band")).toHaveText(`Từ vựng HSK ${level === 7 ? "7–9" : level}`);
+    await expect(page.getByTestId("hsk-band")).toHaveText(`Từ vựng HSK ${level === 7 ? "7-9" : level}`);
     await expect(page.getByTestId("search-results").locator(":scope > li")).toHaveCount(20);
     await expect(page.getByText(`${count} kết quả`, { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Sau", exact: true })).toHaveAttribute("href", `/dictionary?mode=results&level=${level}&page=2`);

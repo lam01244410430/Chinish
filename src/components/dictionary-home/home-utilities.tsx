@@ -59,7 +59,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
   const learnHref = resume?.state === "guest" ? "/login?next=%2F%23home-utilities-title"
     : resume?.state === "resume" ? `${lessonPath}?attempt=${encodeURIComponent(resume.attemptId)}` : lessonPath;
   const learnDescription = lesson ? t("continueLearningLesson", {
-    level: lesson.level === 7 ? "7–9" : lesson.level, unit: lesson.unit, lesson: lesson.index,
+    level: lesson.level === 7 ? "7-9" : lesson.level, unit: lesson.unit, lesson: lesson.index,
   }) : t(resume?.state === "guest" ? "continueLearningGuest"
     : resume?.state === "complete" ? "continueLearningComplete"
     : resume?.state === "unavailable" ? "continueLearningUnavailable"

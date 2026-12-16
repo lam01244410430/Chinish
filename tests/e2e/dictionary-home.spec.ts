@@ -179,7 +179,7 @@ test("home landing: desktop layout, real HSK counts, exam medals, no empty notes
   // HSK bands carry the real counts (vi grouping: 5636 renders as 5.636).
   const hsk = page.getByTestId("home-hsk-bands");
   await expect(hsk.getByRole("link", { name: "HSK 1 · 500 mục từ" })).toBeVisible();
-  await expect(hsk.getByRole("link", { name: /HSK 7–9 · 5\.636 mục từ/ })).toBeVisible();
+  await expect(hsk.getByRole("link", { name: /HSK 7-9 · 5\.636 mục từ/ })).toBeVisible();
   // Signed-out, no local history: recents/history sections are omitted
   // entirely and the streak card carries no empty-state message.
   await expect(page.getByTestId("home-recents")).toHaveCount(0);

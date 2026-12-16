@@ -546,9 +546,7 @@
     if (w.hanviet) reading.append(el("span", " [" + w.hanviet.toLocaleUpperCase("vi") + "]", "hanviet"));
     hero.append(top, reading);
     if (w.traditional !== w.simplified) {
-      const variant = el("p", m.traditional + ": ", "muted");
-      variant.append(han("span", w.traditional));
-      hero.append(variant);
+      top.append(han("span", "【" + w.traditional + "】", "traditional"));
     }
     const [speak, warning] = play(w.simplified);
     decorateButton(speak, "play", m.play);
@@ -613,7 +611,7 @@
           const item = el("li", null, "sense");
           const meaning = locale === "en" ? sense.meaningEn || sense.meaningVi : sense.meaningVi || sense.meaningEn;
           const gloss = el("p", null, "sense-gloss");
-          gloss.append(el("span", (index + 1) + ".", "sense-number"));
+          if (group.senses.length > 1) gloss.append(el("span", (index + 1) + ".", "sense-number"));
           if (meaning) gloss.append(el("span", meaning));
           item.append(gloss);
           const examples = w.examples.filter((example) => example.sense === sense.ordinal);

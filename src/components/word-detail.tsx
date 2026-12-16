@@ -611,7 +611,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const posAliasIds = (targetId: string) => sections
     .filter((section) => section.targetId === targetId && section.key !== targetId && !(groupedExamplesTarget && section.key === "examples"))
     .map(({ key }) => key);
-  const renderMeaning = (key: string, index: number, gloss: string | null, sense?: WordSenseDetail) => {
+  const renderMeaning = (key: string, index: number, gloss: string | null, sense?: WordSenseDetail, showNumber = true) => {
     const assigned = examplesByMeaning.get(key) ?? [];
     const attached = sense ? examplesForSense(sense.id) : [];
     const matches = new Set([...assigned, ...attached].map(({ id }) => id));
@@ -637,7 +637,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             glossLanguage={displayGloss ? meaningLanguage ?? undefined : "zh-Latn"}
             glossRow={
               <span className={styles.gloss}>
-                <span>{index + 1}.</span>{" "}
+                {showNumber && <><span>{index + 1}.</span>{" "}</>}
                 {displayGloss
                   ? <span>{displayGloss}</span>
                   : <span lang="zh-Latn"><TonePinyin text={word.pinyin} /></span>}
@@ -656,8 +656,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <h3 className="mb-2 font-bold text-ink">{t("legacyMeanings")}</h3>
       )}
       <ol className="space-y-4" lang={senses.length === 0 ? meaningLanguage ?? undefined : undefined}>
-        {senses.map((sense, i) => renderMeaning(sense.id, i, dictionaryGloss(locale, sense.meaningEn, sense.meaningVi), sense))}
-        {includeLegacy && legacyMeanings.map((gloss, i) => renderMeaning(`legacy-${i}`, senses.length + i, gloss))}
+        {senses.map((sense, i) => renderMeaning(sense.id, i, dictionaryGloss(locale, sense.meaningEn, sense.meaningVi), sense, senses.length + (includeLegacy ? legacyMeanings.length : 0) > 1))}
+        {includeLegacy && legacyMeanings.map((gloss, i) => renderMeaning(`legacy-${i}`, senses.length + i, gloss, undefined, senses.length + legacyMeanings.length > 1))}
       </ol>
     </>
   );
@@ -1000,7 +1000,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 ))}
               </h1>
               {word.traditional !== word.simplified && (
-                <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted" lang="zh-Hant">{word.traditional}</span>
+                <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted" lang="zh-Hant">【{word.traditional}】</span>
               )}
             </div>
             <div className={styles.actions} data-headword-actions>
