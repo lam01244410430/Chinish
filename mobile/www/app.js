@@ -603,7 +603,7 @@
       return row;
     };
     // Only the first example shows by default; the rest collapse behind
-    // an inverted-triangle button (Lam), same as the web word page.
+    // a "Xem thêm" pill button (Lam), same as the web word page.
     const appendExamples = (parent, examples, lined) => {
       if (!examples.length) return;
       parent.append(exampleLines(examples[0], lined));
@@ -611,18 +611,14 @@
       const rest = el("div", null, "examples-rest");
       rest.hidden = true;
       examples.slice(1).forEach((example) => rest.append(exampleLines(example, lined)));
-      const toggle = el("button", null, "examples-toggle");
+      const toggle = el("button", m.expandExamples, "examples-toggle");
       toggle.type = "button";
       toggle.setAttribute("aria-expanded", "false");
-      toggle.setAttribute("aria-label", m.expandExamples);
-      toggle.title = m.expandExamples;
-      toggle.append(el("span", null, "examples-triangle"));
       toggle.addEventListener("click", () => {
         const open = rest.hidden;
         rest.hidden = !open;
         toggle.setAttribute("aria-expanded", String(open));
-        toggle.setAttribute("aria-label", open ? m.collapseExamples : m.expandExamples);
-        toggle.title = open ? m.collapseExamples : m.expandExamples;
+        toggle.textContent = open ? m.collapseExamples : m.expandExamples;
         toggle.classList.toggle("open", open);
       });
       parent.append(rest, toggle);

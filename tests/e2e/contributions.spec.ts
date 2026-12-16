@@ -234,7 +234,7 @@ test("contributions: pagination and the mobile form", async ({ browser }) => {
   await page.goto(wordUrl);
   await expect(page.getByText(`${marker} 01`)).toBeVisible();
   await expect(page.getByText(`${marker} 21`)).toHaveCount(0);
-  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator("#contributions").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByText(`${marker} 21`)).toBeVisible();
 
   // Mobile form: submitting empty focuses the body field and keeps the draft.

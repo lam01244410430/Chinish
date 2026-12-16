@@ -251,9 +251,7 @@ progress::-webkit-progress-bar { background: var(--color-line); border-radius: 8
 :root.dark .sense-example .pinyin, :root.dark .example .pinyin { color: var(--color-jade-dark); }
 .examples-rest { display: flex; flex-direction: column; gap: 8px; }
 .examples-rest[hidden] { display: none; }
-.examples-toggle { display: flex; align-items: center; justify-content: center; width: 32px; min-height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.examples-triangle { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 10px solid var(--color-brand); transition: transform .2s ease-out; }
-.examples-toggle.open .examples-triangle { transform: rotate(180deg); }
+.examples-toggle { display: inline-flex; align-self: flex-start; flex: none; align-items: center; justify-content: center; min-height: 36px; margin-top: 4px; padding: 6px 16px; border: 0; border-radius: 999px; background: var(--color-paper); color: var(--color-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .example { margin-left: 2px; padding: 8px 0 8px 12px; border-left: 2px solid var(--color-line); }
 .example + .example { border-top: 1px solid var(--color-line); }
 .example p { margin-bottom: 2px; }

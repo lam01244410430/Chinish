@@ -26,7 +26,7 @@ window.chinishVi = {
   vietnamese: "Tiếng Việt",
   english: "Tiếng Anh",
   examples: "Ví dụ",
-  expandExamples: "Mở thêm ví dụ", collapseExamples: "Thu gọn ví dụ",
+  expandExamples: "Xem thêm", collapseExamples: "Thu gọn",
   synonyms: "Từ đồng nghĩa",
   antonyms: "Từ trái nghĩa",
   contribute: "Góp ý cho từ này (cần mạng)",
