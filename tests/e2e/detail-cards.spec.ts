@@ -73,6 +73,13 @@ test.beforeAll(async () => {
   });
   await db.example.create({
     data: {
+      id: `card-${stamp}-ex-attached-2`, wordId: main.id, senseId: noun.id, textZh: "这个测戊很简单。",
+      pinyin: "zhè ge cè wù hěn jiǎn dān。", translationVi: "Bài kiểm tra này rất dễ.",
+      translationEn: "This test is easy.", source: "test", sourceRef: null,
+    },
+  });
+  await db.example.create({
+    data: {
       id: `card-${stamp}-ex-word`, wordId: main.id, senseId: null, textZh: "测戊很难。",
       pinyin: "cè wù hěn nán。", translationVi: "Bài kiểm tra rất khó.",
       translationEn: "The test is hard.", source: "test", sourceRef: null,
@@ -238,7 +245,18 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(exampleHighlights.first()).toHaveText("测戊");
   await expect(exampleHighlights.first()).toHaveClass(/text-brand/);
   await expect(exampleHighlights.first()).not.toHaveClass(/bg-/);
-  await expect(page.locator(".word-meanings-card [data-testid='example-word-highlight']")).toHaveCount(1);
+  await expect(page.locator(".word-meanings-card [data-testid='example-word-highlight']")).toHaveCount(2);
+  // Only the first example per meaning shows; the rest collapse behind
+  // the inverted-triangle toggle (Lam).
+  const secondExample = page.locator(".word-meanings-card [data-testid='dictionary-example']").filter({ hasText: "Bài kiểm tra này rất dễ." });
+  await expect(secondExample).toBeHidden();
+  const examplesToggle = page.locator("#pos-noun").getByTestId("examples-toggle");
+  await expect(examplesToggle).toHaveAttribute("aria-expanded", "false");
+  await examplesToggle.click();
+  await expect(secondExample).toBeVisible();
+  await expect(examplesToggle).toHaveAttribute("aria-expanded", "true");
+  await examplesToggle.click();
+  await expect(secondExample).toBeHidden();
   const generalExample = page.locator("#examples-content .example-block").first();
   await expect(generalExample).toBeVisible();
   await expect(generalExample.locator("p.text-xs")).toHaveCount(0);
