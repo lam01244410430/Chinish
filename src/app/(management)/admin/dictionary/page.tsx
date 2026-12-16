@@ -40,7 +40,7 @@ export default async function AdminDictionaryPage({ searchParams }: { searchPara
                   <NativeSelectOption value="">{t("dictionary.all")}</NativeSelectOption>
                   <NativeSelectOption value="none">{t("dictionary.noHsk")}</NativeSelectOption>
                   {[1, 2, 3, 4, 5, 6, 7].map((level) => (
-                    <NativeSelectOption key={level} value={level}>{t("dictionary.band", { level: level === 7 ? "7–9" : String(level) })}</NativeSelectOption>
+                    <NativeSelectOption key={level} value={level}>{t("dictionary.band", { level: level === 7 ? "7-9" : String(level) })}</NativeSelectOption>
                   ))}
                 </NativeSelect>
               </label>

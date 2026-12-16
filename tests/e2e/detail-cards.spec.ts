@@ -218,7 +218,7 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(senseItems.nth(1).locator('p[lang="vi"]').first()).toContainText("kiểm tra");
   await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(0);
   await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(0);
-  await expect(meanings.getByText("1.", { exact: true })).toHaveCount(2);
+  await expect(meanings.getByText("1.", { exact: true })).toHaveCount(0);
 
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
   await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
@@ -874,7 +874,7 @@ test("word detail header aligns actions and displays both scripts with its radic
     await expandHanziTree(page);
     const heading = page.locator("h1").first();
     await expect(heading).toContainText("学习");
-    await expect(page.locator('[data-testid="traditional-word"]')).toHaveText("學習");
+    await expect(page.locator('[data-testid="traditional-word"]')).toHaveText("【學習】");
     await expect(page.getByRole("button", { name: "Phồn thể" })).toHaveCount(0);
     await expect(page.locator('[data-testid="hanviet"]')).toHaveText("[HỌC TẬP]");
     await expect(page.locator(".word-meanings-card")).not.toContainText("Chưa phân loại");

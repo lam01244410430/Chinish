@@ -24,12 +24,12 @@ for (const width of [1920, 1440, 390]) {
       await expect(categories).toBeVisible();
       await expect(categories.getByRole("link", { name: "Từ vựng" })).toHaveAttribute("aria-current", "true");
     }
-    await expect(page.getByTestId("traditional-word")).toHaveText("命運");
+    await expect(page.getByTestId("traditional-word")).toHaveText("【命運】");
     const meaning = page.locator("#pos-noun").filter({ hasText: "số phận; định mệnh" });
     await expect(meaning).toBeVisible();
     await expect(meaning.locator("ol > li")).toHaveCount(1);
     const row = meaning.locator("[data-meaning-gloss]");
-    for (const text of ["1.", "số phận; định mệnh"]) {
+    for (const text of ["số phận; định mệnh"]) {
       const gloss = row.getByText(text, { exact: true });
       await expect(gloss).toHaveCSS("font-size", { 1920: "24px", 1440: "19px", 390: "18px" }[width]!);
       await expect(gloss).toHaveCSS("font-weight", "400");
@@ -154,7 +154,7 @@ test("VI 亲切 shows one gloss group with all three sourced word examples visib
   await expect(page.locator("#examples")).toHaveCount(1);
   await expect(card.locator('p[lang="zh-Hans"]:not(.example-sentence)')).toHaveCount(0);
   // Numbered gloss line; child lines under the vertical line below the number.
-  await expect(group.locator("[data-meaning-gloss]")).toHaveText("1. thân thiện; ấm áp; gần gũi; quen thuộc");
+  await expect(group.locator("[data-meaning-gloss]")).toHaveText("thân thiện; ấm áp; gần gũi; quen thuộc");
   await expect(group.locator("[data-meaning-children]")).toBeVisible();
   await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
   // All examples render immediately, in source order, each with its 3 lines.
@@ -338,7 +338,7 @@ test("exemplar display guards preserve literal glosses if the source rows change
       await db.word.update({ where: { id }, data: { meaningVi: changed } });
       await page.goto(`/dictionary/${id}`);
       const rows = page.locator(".word-meanings-card [data-meaning-gloss]");
-      await expect(rows).toHaveText(changed.map((gloss, index) => `${index + 1}. ${gloss}`));
+      await expect(rows).toHaveText(changed.length > 1 ? changed.map((gloss, index) => `${index + 1}. ${gloss}`) : changed);
       if (id === qinqieId) {
         await expect(page.locator("#pos-adjective [data-example-id]")).toHaveCount(0);
         await expect(page.locator("section#examples [data-example-id]")).toHaveCount(3);

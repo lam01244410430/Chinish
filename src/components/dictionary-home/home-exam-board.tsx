@@ -67,7 +67,7 @@ export function HomeExamBoard({ initial }: { initial: HomeExamBoardResult }) {
                   <span className={styles.examName}>
                     <span className={styles.examNameText}>{row.name}</span>
                     <span className={styles.examDetail}>
-                      HSK {row.level >= 7 ? "7–9" : row.level}
+                      HSK {row.level >= 7 ? "7-9" : row.level}
                     </span>
                   </span>
                   <span className={`${styles.examScore} ${row.rank === 1 ? styles.examScoreRank1 : ""}`}>

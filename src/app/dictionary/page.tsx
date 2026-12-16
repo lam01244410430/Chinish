@@ -61,7 +61,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
   const result = level ? await browseHskTerms(level, currentPage) : await searchWords(query, currentPage, type);
   const items = result.items.map((item) => "termId" in item ? item : { termId: item.id, word: item });
   const searchUx = await getTranslations("dictionarySearch");
-  const bandLabel = level === 7 ? "7–9" : String(level);
+  const bandLabel = level === 7 ? "7-9" : String(level);
   const pages = Math.ceil(result.total / result.pageSize);
 
   return (
