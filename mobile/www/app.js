@@ -604,7 +604,7 @@
     };
     // Only the first example shows by default; the rest collapse behind
     // an inverted-triangle button (Lam), same as the web word page.
-    const appendExamples = (parent, examples, lined) => {
+    const appendExamples = (parent, examples, lined, toggleHost) => {
       if (!examples.length) return;
       parent.append(exampleLines(examples[0], lined));
       if (examples.length < 2) return;
@@ -625,7 +625,9 @@
         toggle.title = open ? m.collapseExamples : m.expandExamples;
         toggle.classList.toggle("open", open);
       });
-      parent.append(rest, toggle);
+      parent.append(rest);
+      // Triangle on the meaning line, right end (Lam); loose examples keep it below.
+      (toggleHost || parent).append(toggle);
     };
     // Five-line meaning blocks, like the web word page: numbered meaning,
     // then Chinese definition, grammar pattern and the sense's examples
@@ -658,7 +660,7 @@
             const children = el("div", null, "meaning-children");
             if (sense.definitionZh) children.append(han("p", sense.definitionZh));
             if (sense.grammarPattern) children.append(han("p", sense.grammarPattern));
-            appendExamples(children, examples, true);
+            appendExamples(children, examples, true, gloss);
             item.append(children);
           }
           rows.append(item);

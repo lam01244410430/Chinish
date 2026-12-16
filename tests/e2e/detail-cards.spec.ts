@@ -252,6 +252,13 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(secondExample).toBeHidden();
   const examplesToggle = page.locator("#pos-noun").getByTestId("examples-toggle");
   await expect(examplesToggle).toHaveAttribute("aria-expanded", "false");
+  // Triangle sits on the meaning line itself, at its right end (Lam).
+  const glossBox = await page.locator("#pos-noun [data-meaning-gloss]").first().boundingBox();
+  const toggleBox = await examplesToggle.boundingBox();
+  expect(glossBox).not.toBeNull();
+  expect(toggleBox).not.toBeNull();
+  expect(Math.abs(toggleBox!.y - glossBox!.y)).toBeLessThan(8);
+  expect(toggleBox!.x).toBeGreaterThan(glossBox!.x + glossBox!.width);
   await examplesToggle.click();
   await expect(secondExample).toBeVisible();
   await expect(examplesToggle).toHaveAttribute("aria-expanded", "true");

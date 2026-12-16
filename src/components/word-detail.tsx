@@ -200,6 +200,22 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
   const restId = useId();
   const [expanded, setExpanded] = useState(false);
   const [firstExample, ...restExamples] = examples;
+  // Triangle sits on the meaning line itself, at its right end (Lam);
+  // word-level examples have no meaning line, so it stays below them.
+  const examplesToggle = restExamples.length > 0 ? (
+    <button
+      type="button"
+      data-testid="examples-toggle"
+      className="flex min-h-8 w-8 shrink-0 items-center justify-center self-start"
+      aria-expanded={expanded}
+      aria-controls={restId}
+      aria-label={expanded ? t("collapseExamples") : t("expandExamples")}
+      title={expanded ? t("collapseExamples") : t("expandExamples")}
+      onClick={() => setExpanded(!expanded)}
+    >
+      <Triangle size={12} fill="currentColor" className={`shrink-0 text-brand transition-transform duration-200 ease-out ${expanded ? "" : "rotate-180"}`} />
+    </button>
+  ) : null;
   const children = (
     <>
       {definition && <p lang="zh-Hans" className="wrap-anywhere">{definition}</p>}
@@ -211,18 +227,7 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
               <ExampleBlock key={example.id} example={example} word={word} locale={locale} />
             ))}
           </div>
-          <button
-            type="button"
-            data-testid="examples-toggle"
-            className="flex min-h-8 min-w-8 items-center justify-center"
-            aria-expanded={expanded}
-            aria-controls={restId}
-            aria-label={expanded ? t("collapseExamples") : t("expandExamples")}
-            title={expanded ? t("collapseExamples") : t("expandExamples")}
-            onClick={() => setExpanded(!expanded)}
-          >
-            <Triangle size={12} fill="currentColor" className={`shrink-0 text-brand transition-transform duration-200 ease-out ${expanded ? "" : "rotate-180"}`} />
-          </button>
+          {!glossRow && examplesToggle}
         </>
       )}
     </>
@@ -231,9 +236,12 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
   return (
     <div>
       {glossRow && (
-        <p lang={glossLanguage} title={description} data-meaning-gloss>
-          {glossRow}
-        </p>
+        <div className="flex items-start gap-2">
+          <p lang={glossLanguage} title={description} data-meaning-gloss className="min-w-0 flex-1">
+            {glossRow}
+          </p>
+          {examplesToggle}
+        </div>
       )}
       {hasChildren && (lined
         ? <div className={styles.meaningChildren} data-meaning-children>{children}</div>
