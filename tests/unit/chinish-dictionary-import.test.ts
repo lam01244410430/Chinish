@@ -139,12 +139,12 @@ describe("classification", () => {
       entryPosList(
         entry({ sheet: "Chưa phân loại", phan_loai_chinh: ["Tên riêng"] }),
       ),
-    ).toEqual(["proper noun"]);
+    ).toEqual(["noun"]);
     expect(
       entryPosList(entry({ sheet: "Động từ", phan_loai_bo_sung: "Tính từ" })),
     ).toEqual(["verb", "adjective"]);
     expect(parseSupplementaryClasses("Tên riêng (địa danh)")).toEqual([
-      "Tên riêng",
+      "Danh từ",
     ]);
     expect(parseSupplementaryClasses("phó từ / danh từ (phương ngữ)")).toEqual([
       "Phó từ",

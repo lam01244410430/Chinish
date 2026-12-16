@@ -155,14 +155,14 @@
     proverb: "Proverb", pronoun: "Pronoun", preposition: "Preposition", conjunction: "Conjunction",
     interjection: "Interjection", particle: "Particle", onomatopoeia: "Onomatopoeia",
     prefix: "Prefix", suffix: "Suffix", "measure word": "Measure word", classifier: "Classifier",
-    numeral: "Numeral", "proper noun": "Proper noun", transliteration: "Transliteration",
+    numeral: "Numeral", "proper noun": "Noun", transliteration: "Transliteration",
     },
     vi: {
     verb: "Động từ", noun: "Danh từ", adjective: "Tính từ", adverb: "Phó từ", idiom: "Thành ngữ",
     proverb: "Tục ngữ", pronoun: "Đại từ", preposition: "Giới từ", conjunction: "Liên từ",
     interjection: "Thán từ", particle: "Trợ từ", onomatopoeia: "Từ tượng thanh",
     prefix: "Tiền tố", suffix: "Hậu tố", "measure word": "Lượng từ", classifier: "Lượng từ",
-    numeral: "Số từ", "proper noun": "Tên riêng", transliteration: "Phiên âm",
+    numeral: "Số từ", "proper noun": "Danh từ", transliteration: "Phiên âm",
     },
   };
   const posLabel = (pos) => posLabels[locale][String(pos).trim().toLowerCase()] || pos;
