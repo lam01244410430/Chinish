@@ -8,7 +8,7 @@ window.chinishEn = {
   noVoice: "No offline Mandarin voice is installed. Download Simplified Chinese in Android Settings › Text-to-speech.",
   save: "Save for review", saved: "Saved · Remove", copy: "Copy", copied: "Copied.", share: "Share",
   traditional: "Traditional", pinyin: "Pinyin", vietnamese: "Vietnamese", english: "English",
-  examples: "Examples", synonyms: "Synonyms", antonyms: "Antonyms", contribute: "Suggest an edit (online)",
+  examples: "Examples", expandExamples: "Show more examples", collapseExamples: "Collapse examples", synonyms: "Synonyms", antonyms: "Antonyms", contribute: "Suggest an edit (online)",
   reviewEmpty: "No cards yet. Open a word and save it for review.",
   reviewCount: (due, total) => due + " due · " + total + " saved",
   noDue: "No cards are due.", showAnswer: "Show answer", ratings: ["Again", "Hard", "Good", "Easy"],

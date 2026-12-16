@@ -775,6 +775,8 @@
     "compounds": "Compounds",
     "collapseSection": "Collapse section",
     "expandSection": "Expand section",
+    "collapseExamples": "Collapse examples",
+    "expandExamples": "Show more examples",
     "copy": "Copy",
     "copied": "Copied",
     "copyError": "Could not copy. Select the text to copy it.",

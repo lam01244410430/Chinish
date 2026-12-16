@@ -775,6 +775,8 @@
     "compounds": "Từ ghép",
     "collapseSection": "Thu gọn phần",
     "expandSection": "Mở rộng phần",
+    "collapseExamples": "Thu gọn ví dụ",
+    "expandExamples": "Mở thêm ví dụ",
     "copy": "Copy",
     "copied": "Đã copy",
     "copyError": "Không copy được. Hãy chọn chữ để copy.",

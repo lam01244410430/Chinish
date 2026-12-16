@@ -775,6 +775,8 @@
     "compounds": "复合词",
     "collapseSection": "折叠部分",
     "expandSection": "展开部分",
+    "collapseExamples": "收起例句",
+    "expandExamples": "展开更多例句",
     "copy": "复制",
     "copied": "已复制",
     "copyError": "无法复制，请选择文字后复制。",

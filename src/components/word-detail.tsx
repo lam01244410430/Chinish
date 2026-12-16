@@ -182,8 +182,9 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
  * One meaning block, Hanzii-style: numbered gloss line, then the child
  * lines (Chinese definition, example sentence, example pinyin, example
  * translation) under a vertical line that starts directly below the
- * number. Lines with no data are omitted; nothing is gated behind a
- * toggle or lock. Word-level examples (no gloss) render without the line.
+ * number. Lines with no data are omitted. Only the first example shows
+ * by default; the rest collapse behind an inverted-triangle button
+ * (Lam). Word-level examples (no gloss) render without the line.
  */
 function MeaningLines({ examples, word, locale, glossRow, glossLanguage, description, definition, lined = false }: {
   examples: ExampleDTO[];
@@ -195,12 +196,35 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
   definition?: string | null;
   lined?: boolean;
 }) {
+  const t = useTranslations("word");
+  const restId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [firstExample, ...restExamples] = examples;
   const children = (
     <>
       {definition && <p lang="zh-Hans" className="wrap-anywhere">{definition}</p>}
-      {examples.map((example) => (
-        <ExampleBlock key={example.id} example={example} word={word} locale={locale} />
-      ))}
+      {firstExample && <ExampleBlock key={firstExample.id} example={firstExample} word={word} locale={locale} />}
+      {restExamples.length > 0 && (
+        <>
+          <div id={restId} hidden={!expanded} className="space-y-3">
+            {restExamples.map((example) => (
+              <ExampleBlock key={example.id} example={example} word={word} locale={locale} />
+            ))}
+          </div>
+          <button
+            type="button"
+            data-testid="examples-toggle"
+            className="flex min-h-8 min-w-8 items-center justify-center"
+            aria-expanded={expanded}
+            aria-controls={restId}
+            aria-label={expanded ? t("collapseExamples") : t("expandExamples")}
+            title={expanded ? t("collapseExamples") : t("expandExamples")}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Triangle size={12} fill="currentColor" className={`shrink-0 text-brand transition-transform duration-200 ease-out ${expanded ? "" : "rotate-180"}`} />
+          </button>
+        </>
+      )}
     </>
   );
   const hasChildren = Boolean(definition) || examples.length > 0;

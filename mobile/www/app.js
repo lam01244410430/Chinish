@@ -589,6 +589,31 @@
       if (!lined && example.reference) row.append(el("small", example.reference, "muted"));
       return row;
     };
+    // Only the first example shows by default; the rest collapse behind
+    // an inverted-triangle button (Lam), same as the web word page.
+    const appendExamples = (parent, examples, lined) => {
+      if (!examples.length) return;
+      parent.append(exampleLines(examples[0], lined));
+      if (examples.length < 2) return;
+      const rest = el("div", null, "examples-rest");
+      rest.hidden = true;
+      examples.slice(1).forEach((example) => rest.append(exampleLines(example, lined)));
+      const toggle = el("button", null, "examples-toggle");
+      toggle.type = "button";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label", m.expandExamples);
+      toggle.title = m.expandExamples;
+      toggle.append(el("span", null, "examples-triangle"));
+      toggle.addEventListener("click", () => {
+        const open = rest.hidden;
+        rest.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", open ? m.collapseExamples : m.expandExamples);
+        toggle.title = open ? m.collapseExamples : m.expandExamples;
+        toggle.classList.toggle("open", open);
+      });
+      parent.append(rest, toggle);
+    };
     // Five-line meaning blocks, like the web word page: numbered meaning,
     // then Chinese definition, grammar pattern and the sense's examples
     // (sentence + audio, pinyin, translation) under a vertical line that
@@ -620,7 +645,7 @@
             const children = el("div", null, "meaning-children");
             if (sense.definitionZh) children.append(han("p", sense.definitionZh));
             if (sense.grammarPattern) children.append(han("p", sense.grammarPattern));
-            examples.forEach((example) => children.append(exampleLines(example, true)));
+            appendExamples(children, examples, true);
             item.append(children);
           }
           rows.append(item);
@@ -650,7 +675,7 @@
     const looseExamples = w.examples.filter((example) => !attached.has(example));
     if (looseExamples.length) {
       const part = section(m.examples, looseExamples.length);
-      looseExamples.forEach((example) => part.append(exampleLines(example, false)));
+      appendExamples(part, looseExamples, false);
     }
     if (jumps.children.length < 2) shortcuts.remove();
     panel.append(card);
