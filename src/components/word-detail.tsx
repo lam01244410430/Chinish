@@ -324,13 +324,19 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const collapsedSectionsRef = useRef(collapsedSections);
   const [treeExpanded, setTreeExpanded] = useState(false);
-  const [actionStatus, setActionStatus] = useState<{ text: string; error: boolean }>();
+  const [actionStatus, setActionStatus] = useState<{ text: string; error: boolean; key: number }>();
+  const showActionStatus = (text: string, error: boolean) => setActionStatus({ text, error, key: Date.now() });
+  useEffect(() => {
+    if (!actionStatus) return;
+    const timer = setTimeout(() => setActionStatus(undefined), 1800);
+    return () => clearTimeout(timer);
+  }, [actionStatus]);
   const copyText = async (text: string, link = false) => {
     try {
       await navigator.clipboard.writeText(text);
-      setActionStatus({ text: ux(link ? "linkCopied" : "copied"), error: false });
+      showActionStatus(ux(link ? "linkCopied" : "copied"), false);
     } catch {
-      setActionStatus({ text: ux(link ? "shareFailed" : "copyFailed"), error: true });
+      showActionStatus(ux(link ? "shareFailed" : "copyFailed"), true);
     }
   };
   const shareWord = async () => {
@@ -340,7 +346,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: word.simplified, url });
-        setActionStatus({ text: ux("shared"), error: false });
+        showActionStatus(ux("shared"), false);
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -1009,7 +1015,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 size={24}
                 variant="pill"
                 onPlaybackState={setHeaderPlayback}
-                onPlaybackResult={(ok) => setActionStatus(ok ? undefined : { text: t("noVoice"), error: true })}
+                onPlaybackResult={(ok) => { if (!ok) showActionStatus(t("noVoice"), true); }}
               />
               <button type="button" aria-label={ux("copy")} title={ux("copy")} onClick={() => void copyText(word.simplified)}>
                 <ChinishIcon name="copy" size={24} />
@@ -1024,11 +1030,13 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 signedIn={signedIn}
                 variant="pill"
                 compact
-                onStatus={(status) => setActionStatus({ text: ux(status), error: status === "saveFailed" })}
+                onStatus={(status) => showActionStatus(ux(status), status === "saveFailed")}
               />
             </div>
           </div>
-          <p role="status" aria-live="polite" className={actionStatus ? `text-sm ${actionStatus.error ? "text-brand-dark" : "text-muted"}` : "sr-only"}>{actionStatus?.text}</p>
+          {actionStatus && (
+            <p key={actionStatus.key} role="status" aria-live="polite" data-testid="action-toast" className={`${styles.toast} ${actionStatus.error ? styles.toastError : ""}`}>{actionStatus.text}</p>
+          )}
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted sm:text-base">
             <span data-testid="pinyin" className="wrap-anywhere" lang="zh-Latn">[<TonePinyin text={word.pinyin} />]</span>
             {word.hanViet && <span data-testid="hanviet" className="wrap-anywhere" lang="vi">[{word.hanViet.toLocaleUpperCase("vi")}]</span>}

@@ -17,7 +17,7 @@ window.chinishVi = {
   play: "Phát âm",
   noVoice: "Máy chưa có giọng đọc tiếng Trung dùng ngoại tuyến. Hãy tải giọng Tiếng Trung (Giản thể) trong Cài đặt Android › Chuyển văn bản thành giọng nói.",
   save: "Lưu để ôn",
-  saved: "Đã lưu · Bỏ lưu",
+  savedToast: "Đã lưu từ", unsavedToast: "Đã bỏ lưu từ", saved: "Đã lưu · Bỏ lưu",
   copy: "Sao chép",
   copied: "Đã sao chép.",
   share: "Chia sẻ",
