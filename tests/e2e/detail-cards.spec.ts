@@ -96,7 +96,7 @@ test.beforeAll(async () => {
   // All examples sense-attached: no separate examples card.
   const attachedOnly = await mk("attached", "测癸", "ce4 gui3", "cè guǐ");
   const attachedNoun = await db.wordSense.create({
-    data: { id: `card-${stamp}-attached-noun`, wordId: attachedOnly.id, ordinal: 1, pos: "noun", meaningVi: "sự đo lường", meaningEn: "measurement", source: "test", sourceRef: "noun-1" },
+    data: { id: `card-${stamp}-attached-noun`, wordId: attachedOnly.id, ordinal: 1, pos: "noun", meaningVi: "sự đo lường", meaningEn: "measurement", grammarPattern: "测癸 + 的 + Danh từ（结果）", source: "test", sourceRef: "noun-1" },
   });
   await db.wordSense.create({
     data: { id: `card-${stamp}-attached-bare`, wordId: attachedOnly.id, ordinal: 2, pos: null, meaningVi: "thử", meaningEn: null, source: "test", sourceRef: "bare-1" },
@@ -1202,6 +1202,13 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   // Examples are never gated behind a toggle or lock.
   await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
   await expect(page.locator("#pos-noun [data-meaning-children]")).toBeVisible();
+  // Grammar structure bar sits directly under the meaning line.
+  const structure = page.locator("#pos-noun [data-grammar-structure]");
+  await expect(structure).toBeVisible();
+  await expect(structure).toContainText("测癸 + 的 + Danh từ（结果）");
+  const glossBox = await page.locator("#pos-noun [data-meaning-gloss]").first().boundingBox();
+  const structureBox = await structure.boundingBox();
+  expect(structureBox!.y).toBeGreaterThan(glossBox!.y);
   await expect(page.locator("#pos-noun")).not.toContainText("Chưa có nội dung mở rộng");
   // Null-POS senses stay in an untitled card.
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
@@ -1221,13 +1228,10 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(0);
   await expect(page.locator('.word-detail-nav a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
 
-  // A classifier note produces the usage card, before the related-words card.
+  // Legacy usage notes are not structures: no usage card at page bottom.
   await page.goto(`/dictionary/${usageId}`);
-  await expect(page.locator("#usage")).toBeVisible();
-  await expect(page.locator("#usage").getByText("lượng từ: 个")).toBeVisible();
+  await expect(page.locator("section#usage")).toHaveCount(0);
   await expect(page.locator("#related")).toBeVisible();
-  const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
-  expect(order.indexOf("usage")).toBeLessThan(order.indexOf("related"));
 });
 
 test("capture requested word-detail layouts", async ({ page }) => {

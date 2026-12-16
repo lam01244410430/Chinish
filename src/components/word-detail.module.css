@@ -314,3 +314,18 @@
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
 }
+
+/* Grammar structure bar directly under the meaning line (Lam): only the
+   structure, pink tint with red headword like the reference. */
+.grammarStructure {
+  margin-top: 8px;
+  border-left: 4px solid var(--color-brand);
+  border-radius: 8px;
+  background: #fff1f2;
+  padding: 10px 14px;
+  color: var(--color-ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.grammarHeadword { color: var(--color-brand); font-weight: 700; }
