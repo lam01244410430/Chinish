@@ -31,7 +31,7 @@ export default async function LearnPage({ searchParams }: { searchParams: Promis
           {path.levels.map((world) => (
             <Link key={world.level} href={`/learn?level=${world.level}`} prefetch={false}
               aria-current={world.level === level.level ? "page" : undefined} data-upcoming={!world.playable || undefined}>
-              {t("hskLevel", { level: world.label.replace("-", "–") })}
+              {t("hskLevel", { level: world.label })}
             </Link>
           ))}
         </nav>

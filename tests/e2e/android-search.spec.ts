@@ -135,7 +135,7 @@ test("Android word details show the originating query or the word opened from hi
   await search.fill("hao");
   await result("好").click();
   await expect(page.getByRole("heading", { name: /Adjective/ })).toBeVisible();
-  await expect(page.getByText("1.")).toBeVisible();
+  await expect(page.getByText("1.", { exact: true })).toHaveCount(0);
   await expect(page.getByText("tốt; hay")).toBeVisible();
   await expect(page.getByText("优点多的；使人满意的。")).toBeVisible();
   await expect(page.getByText("今天天气很好。")).toBeVisible();

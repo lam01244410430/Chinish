@@ -338,7 +338,7 @@ test("exemplar display guards preserve literal glosses if the source rows change
       await db.word.update({ where: { id }, data: { meaningVi: changed } });
       await page.goto(`/dictionary/${id}`);
       const rows = page.locator(".word-meanings-card [data-meaning-gloss]");
-      await expect(rows).toHaveText(changed.map((gloss, index) => `${index + 1}. ${gloss}`));
+      await expect(rows).toHaveText(changed);
       if (id === qinqieId) {
         await expect(page.locator("#pos-adjective [data-example-id]")).toHaveCount(0);
         await expect(page.locator("section#examples [data-example-id]")).toHaveCount(3);
