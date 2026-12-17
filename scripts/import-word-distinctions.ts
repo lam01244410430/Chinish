@@ -116,7 +116,7 @@ async function main() {
   const db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
   try {
     const [words, existing] = await Promise.all([
-      db.word.findMany({ select: { id: true, simplified: true, traditional: true, pinyinNumbered: true } }),
+      db.word.findMany({ select: { id: true, simplified: true, traditional: true, pinyinNumbered: true, hskLevel: true } }),
       db.wordDistinction.findMany({
         select: { wordAId: true, wordBId: true, same: true, aNote: true, bNote: true, source: true, ordinal: true },
       }),

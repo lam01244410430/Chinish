@@ -94,3 +94,19 @@ describe("word distinction import plan", () => {
     expect(plan.planned[0]).toMatchObject({ ordinal: 0, same: "giống", aNote: null });
   });
 });
+
+describe("ambiguous spelling tie-break", () => {
+  it("prefers the HSK candidate, then traditional == simplified", () => {
+    const rows: DictionaryWordRefRow[] = [
+      { id: "w-xing", simplified: "行", traditional: "行", pinyinNumbered: "xing2", hskLevel: 2 },
+      { id: "w-hang", simplified: "行", traditional: "行", pinyinNumbered: "hang2", hskLevel: null },
+      { id: "w-ke", simplified: "可以", traditional: "可以", pinyinNumbered: "ke3 yi3", hskLevel: 1 },
+    ];
+    const plan = planDistinctionImport(
+      [{ wordA: "行", wordB: "可以", same: "giống", aNote: "a", bNote: "b" }],
+      rows, [], "test",
+    );
+    expect(plan.counts).toMatchObject({ planned: 1, ambiguous: 0 });
+    expect([plan.planned[0]!.wordAId, plan.planned[0]!.wordBId]).toContain("w-xing");
+  });
+});

@@ -51,6 +51,7 @@ export type DictionaryWordRefRow = {
   simplified: string;
   traditional: string;
   pinyinNumbered: string;
+  hskLevel?: number | null;
 };
 
 export type PlannedDistinction = Omit<DistinctionRow, "id"> & {
@@ -115,7 +116,10 @@ const pinyinKey = (value: string) => value.toLowerCase().replace(/[\s'-]/g, "");
  * Resolve one import reference to exactly one dictionary word. A bare
  * string is a hanzi spelling (simplified or traditional); an object may
  * pin the entry with id, traditional and/or numbered pinyin. Ambiguous
- * spellings resolve to null with reason "ambiguous" — never guessed.
+ * spellings use Lam's approved tie-break (same as the dictionary
+ * import): exact simplified match, then the candidate with an HSK level,
+ * then traditional == simplified; still tied resolves to null with
+ * reason "ambiguous" — never guessed beyond that rule.
  */
 export function resolveDistinctionWord(
   ref: DistinctionWordRef | undefined,
@@ -140,6 +144,23 @@ export function resolveDistinctionWord(
     if (pinyin) {
       candidates = candidates.filter((word) => pinyinKey(word.pinyinNumbered) === pinyinKey(pinyin));
     }
+  }
+  if (candidates.length > 1) {
+    const exact = candidates.filter((word) => word.simplified === spelling);
+    if (exact.length) candidates = exact;
+  }
+  if (candidates.length > 1) {
+    const hsk = candidates.filter((word) => word.hskLevel != null);
+    if (hsk.length === 1) candidates = hsk;
+    else if (hsk.length > 1) {
+      const lowest = Math.min(...hsk.map((word) => word.hskLevel!));
+      const best = hsk.filter((word) => word.hskLevel === lowest);
+      if (best.length === 1) candidates = best;
+    }
+  }
+  if (candidates.length > 1) {
+    const sameForm = candidates.filter((word) => word.traditional === word.simplified);
+    if (sameForm.length === 1) candidates = sameForm;
   }
   if (candidates.length === 1) return { word: candidates[0]! };
   return { word: null, reason: candidates.length > 1 ? "ambiguous" : "unmatched" };
