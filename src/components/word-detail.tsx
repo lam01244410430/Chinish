@@ -619,6 +619,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     ...(showQinqieGroup
       ? [{ key: "examples", targetId: groupedExamplesTarget ?? "examples", label: t("examples") }]
       : []),
+    ...(word.distinctions.length ? [{ key: "distinctions", targetId: "distinctions", label: t("distinctions") }] : []),
     ...(compounds.length ? [{ key: "compounds", targetId: "compounds", label: t("compounds") }] : []),
     { key: "characters", targetId: "characters", label: t("characters") },
     ...(alternates.length ? [{ key: "alternates", targetId: "alternates", label: t("alternates") }] : []),
@@ -1137,6 +1138,62 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             </div>
           </section>
         )}
+
+        {word.distinctions.map((distinction, index) => {
+          const id = index === 0 ? "distinctions" : `distinctions-${index + 1}`;
+          const columns = [
+            distinction.currentNote
+              ? { key: "current", simplified: word.simplified, pinyin: word.pinyin, note: distinction.currentNote, href: null }
+              : null,
+            distinction.otherNote
+              ? {
+                  key: "other",
+                  simplified: distinction.other.simplified,
+                  pinyin: distinction.other.pinyin,
+                  note: distinction.otherNote,
+                  href: wordHref(distinction.other.simplified, distinction.other.pinyinNumbered, distinction.other.traditional),
+                }
+              : null,
+          ].filter((column) => column !== null);
+          return (
+            <section key={distinction.id} id={id} tabIndex={-1} data-testid="word-distinction" className={detailCard} aria-label={`${t("distinctions")} ${word.simplified} ⇄ ${distinction.other.simplified}`}>
+              <SectionHeading
+                id={id}
+                label={`${t("distinctions")} ${word.simplified} ⇄ ${distinction.other.simplified}`}
+                count={1}
+                hideSingleCount
+                expanded={!isCollapsed(id)}
+                onToggle={() => toggleSection(id)}
+              />
+              <div id={`${id}-content`} hidden={isCollapsed(id)} className="space-y-3">
+                {distinction.same && (
+                  <div data-testid="distinction-same" className={styles.distinctionSame}>
+                    <h3 className={styles.distinctionLabel}>{t("distinctionSame")}</h3>
+                    <p className="wrap-anywhere whitespace-pre-line">{distinction.same}</p>
+                  </div>
+                )}
+                {columns.length > 0 && (
+                  <div data-testid="distinction-different">
+                    <h3 className={styles.distinctionLabel}>{t("distinctionDifferent")}</h3>
+                    <div className={styles.distinctionColumns}>
+                      {columns.map((column) => (
+                        <div key={column.key} className={styles.distinctionColumn}>
+                          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                            {column.href
+                              ? <Link href={column.href} prefetch={false} className="hanzi wrap-anywhere text-lg font-semibold text-brand-dark underline underline-offset-2" lang="zh-Hans">{column.simplified}</Link>
+                              : <span className="hanzi wrap-anywhere text-lg font-semibold text-ink" lang="zh-Hans">{column.simplified}</span>}
+                            <span className="wrap-anywhere text-sm text-muted" lang="zh-Latn">[<TonePinyin text={column.pinyin} />]</span>
+                          </p>
+                          <p className="wrap-anywhere whitespace-pre-line">{column.note}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        })}
 
         {compounds.length > 0 && (
           <section id="compounds" tabIndex={-1} className={detailCard} aria-label={t("compounds")}>

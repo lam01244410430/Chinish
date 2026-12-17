@@ -170,8 +170,9 @@ final class Dictionary {
         if (words.length() == 0) return null;
         JSONObject word = words.getJSONObject(0);
         // Schema 3 packs carry senses and synonyms and link examples to a
-        // sense ordinal; schema 1/2 packs lack those tables/column, so every
-        // read below is guarded and old packs keep working unchanged.
+        // sense ordinal; schema 4 adds distinctions. Older packs lack those
+        // tables/column, so every read below is guarded and old packs keep
+        // working unchanged.
         boolean exampleSense = hasColumn("example", "sense");
         JSONArray examples = new JSONArray();
         try (Cursor c = database().rawQuery("SELECT zh,pinyin,vi,en,reference"
@@ -206,7 +207,8 @@ final class Dictionary {
             }
         }
         return word.put("examples", examples).put("senses", senses)
-            .put("synonyms", related(id, "synonym")).put("antonyms", related(id, "antonym"));
+            .put("synonyms", related(id, "synonym")).put("antonyms", related(id, "antonym"))
+            .put("distinctions", distinctions(id));
     }
 
     private boolean hasTable(String table) throws IOException {
@@ -225,6 +227,37 @@ final class Dictionary {
         if (!hasTable(table)) return new JSONArray();
         return rows("SELECT " + COLUMNS + " FROM " + table + " JOIN word ON word.id=" + table + ".related"
             + " WHERE " + table + ".word=? ORDER BY simplified, id", new String[]{id});
+    }
+
+    /**
+     * Near-synonym distinctions for this word, oriented so this word's note
+     * is currentNote and the paired word is other (current word first in
+     * the UI). Stored pairs are canonical; either side may be this word.
+     */
+    private JSONArray distinctions(String id) throws IOException, JSONException {
+        if (!hasTable("distinction")) return new JSONArray();
+        JSONArray flat = rows("SELECT " + COLUMNS.replaceAll("(^|,)", "$1word.")
+            + ",distinction.same AS same"
+            + ",CASE WHEN distinction.word_a=? THEN distinction.a_note ELSE distinction.b_note END AS currentNote"
+            + ",CASE WHEN distinction.word_a=? THEN distinction.b_note ELSE distinction.a_note END AS otherNote"
+            + ",distinction.ordinal AS ordinal FROM distinction"
+            + " JOIN word ON word.id=CASE WHEN distinction.word_a=? THEN distinction.word_b ELSE distinction.word_a END"
+            + " WHERE distinction.word_a=? OR distinction.word_b=?"
+            + " ORDER BY distinction.ordinal, word.id",
+            new String[]{id, id, id, id, id});
+        JSONArray result = new JSONArray();
+        for (int i = 0; i < flat.length(); i++) {
+            JSONObject row = flat.getJSONObject(i);
+            JSONObject other = new JSONObject();
+            for (String column : COLUMNS.split(",")) other.put(column, row.opt(column));
+            result.put(new JSONObject()
+                .put("other", other)
+                .put("same", row.opt("same"))
+                .put("currentNote", row.opt("currentNote"))
+                .put("otherNote", row.opt("otherNote"))
+                .put("ordinal", row.optInt("ordinal")));
+        }
+        return result;
     }
 
     private JSONArray rows(String sql, String[] values) throws IOException, JSONException {

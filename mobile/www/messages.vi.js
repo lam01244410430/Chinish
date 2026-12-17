@@ -29,6 +29,7 @@ window.chinishVi = {
   expandExamples: "Xem thêm", collapseExamples: "Thu gọn",
   synonyms: "Từ đồng nghĩa",
   antonyms: "Từ trái nghĩa",
+  distinctions: "Phân biệt", distinctionSame: "GIỐNG", distinctionDifferent: "KHÁC",
   contribute: "Góp ý cho từ này (cần mạng)",
   reviewEmpty: "Chưa có thẻ nào. Mở một từ và chọn “Lưu để ôn” để bắt đầu.",
   reviewCount: (due, total) => due + " thẻ đến hạn · " + total + " thẻ đã lưu",

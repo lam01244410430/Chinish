@@ -680,6 +680,41 @@
       }
       if (locale !== "en") legacySenses(m.english, w.en);
     }
+    (Array.isArray(w.distinctions) ? w.distinctions : []).forEach((distinction) => {
+      const other = distinction.other || {};
+      const part = section(m.distinctions + " " + w.simplified + " \u21c4 " + (other.simplified || ""), 1);
+      part.classList.add("distinction");
+      if (distinction.same) {
+        const same = el("div", null, "distinction-same");
+        same.append(el("h4", m.distinctionSame, "distinction-label"), el("p", distinction.same));
+        part.append(same);
+      }
+      const columns = [];
+      if (distinction.currentNote) columns.push({ word: w, note: distinction.currentNote, current: true });
+      if (distinction.otherNote) columns.push({ word: other, note: distinction.otherNote, current: false });
+      if (columns.length) {
+        part.append(el("h4", m.distinctionDifferent, "distinction-label"));
+        const grid = el("div", null, "distinction-columns");
+        columns.forEach((column) => {
+          const cell = el("div", null, "distinction-column");
+          const head = el("p", null, "distinction-head");
+          if (column.current || !column.word.id) {
+            head.append(han("strong", column.word.simplified || ""));
+          } else {
+            const open = button(null, () => {
+              remember(column.word);
+              navigate("search", column.word.id, column.word.simplified);
+            }, "distinction-open");
+            open.append(han("strong", column.word.simplified || ""));
+            head.append(open);
+          }
+          if (column.word.pinyin) head.append(el("span", "[" + column.word.pinyin + "]", "pinyin"));
+          cell.append(head, el("p", column.note));
+          grid.append(cell);
+        });
+        part.append(grid);
+      }
+    });
     if (w.synonyms && w.synonyms.length) {
       const part = section(m.synonyms, w.synonyms.length);
       w.synonyms.forEach((word) => part.append(wordButton(word, "search")));

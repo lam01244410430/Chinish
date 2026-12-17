@@ -577,6 +577,12 @@ describe("word detail senses and relations", () => {
         { wordId: main.id, relatedWordId: ant.id, kind: "ANTONYM", source: "test", sourceRef: "ant-1" },
       ],
     });
+    await db.wordDistinction.create({
+      data: {
+        wordAId: main.id, wordBId: syn.id, same: "điểm giống",
+        aNote: "note của 测甲", bNote: "note của 测乙", source: "test", ordinal: 1,
+      },
+    });
   });
   afterAll(async () => {
     await db.word.deleteMany({ where: { id: { startsWith: `sense-${stamp}-` } } });
@@ -601,6 +607,29 @@ describe("word detail senses and relations", () => {
     expect(d.word.synonyms[0]).toMatchObject({ source: "test", sourceRef: "syn-1" });
     expect(d.word.antonyms.map((r) => r.word.id)).toEqual([antId]);
     expect(d.word.antonyms[0]).toMatchObject({ source: "test", sourceRef: "ant-1" });
+  });
+  it("returns distinctions oriented with the viewed word first, from both sides", async () => {
+    const fromMain = (await getWord(mainId, null)).word.distinctions;
+    expect(fromMain).toHaveLength(1);
+    expect(fromMain[0]).toMatchObject({
+      same: "điểm giống", currentNote: "note của 测甲", otherNote: "note của 测乙",
+    });
+    expect(fromMain[0]!.other.id).toBe(synId);
+    expect(fromMain[0]).not.toHaveProperty("source");
+
+    const fromSyn = (await getWord(synId, null)).word.distinctions;
+    expect(fromSyn).toHaveLength(1);
+    expect(fromSyn[0]).toMatchObject({
+      same: "điểm giống", currentNote: "note của 测乙", otherNote: "note của 测甲",
+    });
+    expect(fromSyn[0]!.other.id).toBe(mainId);
+
+    expect((await getWord(antId, null)).word.distinctions).toEqual([]);
+  });
+  it("rejects a distinction pair stored in the non-canonical direction", async () => {
+    await expect(db.wordDistinction.create({
+      data: { wordAId: synId, wordBId: mainId, same: "trùng", source: "test" },
+    })).rejects.toThrow();
   });
   it("rejects an example linked to a sense of another word", async () => {
     const foreign = await db.wordSense.create({ data: { id: `sense-${stamp}-foreign`, wordId: synId, ordinal: 1, pos: "noun", meaningVi: "khác", meaningEn: "other", source: "test", sourceRef: "foreign-1" } });

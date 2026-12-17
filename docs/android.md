@@ -41,11 +41,12 @@ Handwriting templates are derived from [Make Me a Hanzi's graphics.txt](https://
 revision, run `node scripts/build-android-handwriting.mjs /path/to/graphics.txt`.
 The recognizer matches stroke count, order and shape; it does not require a handwriting service.
 
-The dictionary is a read-only SQLite file (`dictionary.sqlite`, schema 3,
+The dictionary is a read-only SQLite file (`dictionary.sqlite`, schema 4,
 FTS4 for meanings, B-tree indexes for characters and pinyin). It carries the
 same curated senses as the website (Vietnamese meaning, Chinese definition,
-grammar pattern, sense examples), synonyms, antonyms and parts of speech. The app reads
-schema 1/2 packs too: missing sense/synonym tables are guarded, so an older
+grammar pattern, sense examples), synonyms, antonyms, near-synonym
+distinctions (Phân biệt) and parts of speech. The app reads
+schema 1/2/3 packs too: missing sense/synonym/distinction tables are guarded, so an older
 pack still opens.
 `manifest.json` next to it
 records the pack id, SHA-256, sizes and row counts; the app
