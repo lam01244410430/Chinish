@@ -34,6 +34,8 @@ model Word {
   senses            WordSense[]
   outgoingRelations WordRelation[]     @relation("OutgoingWordRelations")
   incomingRelations WordRelation[]     @relation("IncomingWordRelations")
+  distinctionsAsA   WordDistinction[]  @relation("WordDistinctionsA")
+  distinctionsAsB   WordDistinction[]  @relation("WordDistinctionsB")
   contributions     WordContribution[]
 
   @@unique([simplified, traditional, pinyinNumbered])
@@ -105,6 +107,30 @@ model WordRelation {
   @@id([wordId, kind, relatedWordId])
   @@index([relatedWordId], map: "word_relation_related_word_id_idx")
   @@map("word_relation")
+}
+
+/// Near-synonym distinction for one unordered word pair. The pair is stored
+/// canonically (wordAId < wordBId, enforced in SQL) so a pair can only exist
+/// once whichever direction the import file lists it; aNote belongs to
+/// wordAId and bNote to wordBId. Readers orient the row so the word being
+/// viewed comes first. `source` is internal provenance only: never expose
+/// it in DTOs or render it on the product UI. Empty same/notes are null and
+/// their UI blocks are omitted entirely.
+model WordDistinction {
+  id      String @id @default(cuid())
+  wordAId String @map("word_a_id")
+  wordBId String @map("word_b_id")
+  wordA   Word   @relation("WordDistinctionsA", fields: [wordAId], references: [id], onDelete: Cascade)
+  wordB   Word   @relation("WordDistinctionsB", fields: [wordBId], references: [id], onDelete: Cascade)
+  same    String?
+  aNote   String? @map("a_note")
+  bNote   String? @map("b_note")
+  source  String
+  ordinal Int    @default(0)
+
+  @@unique([wordAId, wordBId], map: "word_distinction_pair_key")
+  @@index([wordBId], map: "word_distinction_word_b_id_idx")
+  @@map("word_distinction")
 }
 
 enum ContributionKind {

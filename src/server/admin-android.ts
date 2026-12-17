@@ -34,6 +34,7 @@ const offlineManifest = z.object({
   rows: z.object({
     word: nonnegativeInt, sense: nonnegativeInt, example: nonnegativeInt,
     hsk: nonnegativeInt, synonym: nonnegativeInt, antonym: nonnegativeInt,
+    distinction: nonnegativeInt.default(0),
   }),
 });
 

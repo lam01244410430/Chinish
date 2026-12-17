@@ -349,7 +349,8 @@
         "example": "Examples",
         "hsk": "HSK entries",
         "synonym": "Synonyms",
-        "antonym": "Antonyms"
+        "antonym": "Antonyms",
+        "distinction": "Distinctions"
       }
     },
     "leaderboard": {
@@ -784,6 +785,9 @@
     "meanings": "Meanings",
     "examples": "Examples",
     "synonyms": "Synonyms",
+    "distinctions": "Distinguishing",
+    "distinctionSame": "SAME",
+    "distinctionDifferent": "DIFFERENT",
     "antonyms": "Antonyms",
     "characters": "Characters",
     "usageNotes": "Usage notes",

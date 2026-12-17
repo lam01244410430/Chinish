@@ -40,6 +40,21 @@ export type WordClassifier = ClassifierSpelling & {
 
 export type WordRelationDetail = { word: WordSummary; source: string; sourceRef: string };
 
+/**
+ * One near-synonym distinction, oriented for the word being viewed:
+ * `currentNote` describes that word, `otherNote` the paired word. The
+ * stored pair order and its internal `source` never reach the client.
+ * Null same/notes mean the corresponding UI block is omitted.
+ */
+export type WordDistinctionDetail = {
+  id: string;
+  ordinal: number;
+  other: WordSummary;
+  same: string | null;
+  currentNote: string | null;
+  otherNote: string | null;
+};
+
 export type WordDetail = {
   id: string;
   simplified: string;
@@ -59,6 +74,7 @@ export type WordDetail = {
   senses: WordSenseDetail[];
   synonyms: WordRelationDetail[];
   antonyms: WordRelationDetail[];
+  distinctions: WordDistinctionDetail[];
   examples: { id: string; textZh: string; pinyin: string | null; translationEn: string | null; translationVi: string | null; source: string; senseId: string | null; sourceRef: string | null; textLanguage?: "zh-Hans" | "zh-Hant" }[];
 };
 

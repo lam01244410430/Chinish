@@ -349,7 +349,8 @@
         "example": "Ví dụ",
         "hsk": "Mục HSK",
         "synonym": "Từ đồng nghĩa",
-        "antonym": "Từ trái nghĩa"
+        "antonym": "Từ trái nghĩa",
+        "distinction": "Phân biệt"
       }
     },
     "leaderboard": {
@@ -784,6 +785,9 @@
     "meanings": "Nghĩa",
     "examples": "Ví dụ",
     "synonyms": "Từ đồng nghĩa",
+    "distinctions": "Phân biệt",
+    "distinctionSame": "GIỐNG",
+    "distinctionDifferent": "KHÁC",
     "antonyms": "Từ trái nghĩa",
     "characters": "Chữ Hán",
     "usageNotes": "Cách dùng",

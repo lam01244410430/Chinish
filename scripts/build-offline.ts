@@ -1,5 +1,5 @@
 /**
- * Builds the offline dictionary pack (SQLite schema 3) from DATABASE_URL.
+ * Builds the offline dictionary pack (SQLite schema 4) from DATABASE_URL.
  *
  * DATABASE_URL must be set explicitly in the environment; this script never
  * falls back to a .env file, so a production export is always a deliberate
@@ -49,6 +49,8 @@ async function buildDictionary() {
         definition_zh TEXT, grammar_pattern TEXT, PRIMARY KEY(word, ordinal)) WITHOUT ROWID;
       CREATE TABLE synonym (word TEXT NOT NULL, related TEXT NOT NULL, PRIMARY KEY(word, related)) WITHOUT ROWID;
       CREATE TABLE antonym (word TEXT NOT NULL, related TEXT NOT NULL, PRIMARY KEY(word, related)) WITHOUT ROWID;
+      CREATE TABLE distinction (word_a TEXT NOT NULL, word_b TEXT NOT NULL, same TEXT,
+        a_note TEXT, b_note TEXT, ordinal INT NOT NULL, PRIMARY KEY(word_a, word_b)) WITHOUT ROWID;
       BEGIN;
     `);
     const insert = sqlite.prepare("INSERT INTO word VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
@@ -58,6 +60,7 @@ async function buildDictionary() {
     const sense = sqlite.prepare("INSERT INTO sense VALUES (?,?,?,?,?,?,?)");
     const synonym = sqlite.prepare("INSERT INTO synonym VALUES (?,?)");
     const antonym = sqlite.prepare("INSERT INTO antonym VALUES (?,?)");
+    const distinction = sqlite.prepare("INSERT INTO distinction VALUES (?,?,?,?,?,?)");
     let after: string | undefined;
     let examples = 0;
     let senses = 0;
@@ -107,6 +110,17 @@ async function buildDictionary() {
         after = word.id;
       }
     }
+    // Canonical pairs only, both words shipped in the pack; the internal
+    // source column never leaves the server database.
+    const distinctionRows = await db.wordDistinction.findMany({
+      where: { wordA: { source: { in: wordSources } }, wordB: { source: { in: wordSources } } },
+      select: { wordAId: true, wordBId: true, same: true, aNote: true, bNote: true, ordinal: true },
+      orderBy: [{ ordinal: "asc" }, { wordAId: "asc" }, { wordBId: "asc" }],
+    });
+    for (const row of distinctionRows) {
+      distinction.run(row.wordAId, row.wordBId, row.same, row.aNote, row.bNote, row.ordinal);
+    }
+    const distinctions = distinctionRows.length;
     sqlite.exec(`
       CREATE INDEX word_simplified ON word (simplified);
       CREATE INDEX word_traditional ON word (traditional);
@@ -114,12 +128,14 @@ async function buildDictionary() {
       CREATE INDEX word_numbered ON word (numbered);
       CREATE INDEX example_word ON example (word);
       CREATE INDEX sense_word ON sense (word);
+      CREATE INDEX distinction_word_a ON distinction (word_a);
+      CREATE INDEX distinction_word_b ON distinction (word_b);
       COMMIT;
       INSERT INTO gloss(gloss) VALUES('optimize');
       ANALYZE;
       VACUUM;
     `);
-    console.log(`Offline dictionary: ${words} words, ${levels} HSK source terms, ${senses} senses, ${examples} examples, ${synonyms} synonyms, ${antonyms} antonyms`);
+    console.log(`Offline dictionary: ${words} words, ${levels} HSK source terms, ${senses} senses, ${examples} examples, ${synonyms} synonyms, ${antonyms} antonyms, ${distinctions} distinctions`);
   } finally {
     sqlite.close();
   }
@@ -135,11 +151,11 @@ function writeManifest(file: string, curatedSenses: number) {
   const sqlite = new DatabaseSync(file, { readOnly: true });
   const count = (table: string) => Number((sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n);
   const hanvietWords = Number((sqlite.prepare("SELECT count(*) AS n FROM word WHERE hanviet IS NOT NULL").get() as { n: number }).n);
-  const rows = { word: count("word"), hanvietWord: hanvietWords, sense: count("sense"), curatedSense: curatedSenses, example: count("example"), hsk: count("hsk"), synonym: count("synonym"), antonym: count("antonym") };
+  const rows = { word: count("word"), hanvietWord: hanvietWords, sense: count("sense"), curatedSense: curatedSenses, example: count("example"), hsk: count("hsk"), synonym: count("synonym"), antonym: count("antonym"), distinction: count("distinction") };
   sqlite.close();
   const manifest = {
     id: sha256.slice(0, 12),
-    schema: 3,
+    schema: 4,
     search: "fts4-unicode61",
     file: "dictionary.sqlite",
     sha256,

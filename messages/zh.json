@@ -349,7 +349,8 @@
         "example": "例句",
         "hsk": "HSK 词条",
         "synonym": "同义词",
-        "antonym": "反义词"
+        "antonym": "反义词",
+        "distinction": "辨析"
       }
     },
     "leaderboard": {
@@ -784,6 +785,9 @@
     "meanings": "释义",
     "examples": "例句",
     "synonyms": "同义词",
+    "distinctions": "辨析",
+    "distinctionSame": "相同",
+    "distinctionDifferent": "不同",
     "antonyms": "反义词",
     "characters": "汉字",
     "usageNotes": "用法",
