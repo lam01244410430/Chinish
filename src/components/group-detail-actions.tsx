@@ -45,6 +45,7 @@ export function GroupMembershipActions({ groupId, ownRole, members }: {
     setError(null);
     try {
       await action();
+      setBusy(false);
       router.push(redirect);
       router.refresh();
     } catch {

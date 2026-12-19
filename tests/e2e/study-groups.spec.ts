@@ -63,6 +63,10 @@ test("create, discover, join and count weekly study minutes", async ({ page, bro
 
     await member.clock.install();
     await member.goto("/review");
+    await member.clock.runFor(31_000);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await db.studyTimeSegment.count({ where: { userId: memberId } })).toBe(0);
+
     await member.mouse.click(200, 400);
     await member.clock.runFor(31_000);
     await expect.poll(() => db.studyTimeSegment.count({ where: { userId: memberId } })).toBe(1);

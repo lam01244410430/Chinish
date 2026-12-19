@@ -38,7 +38,7 @@ export async function Header() {
         </Link>
         <nav className="order-last flex w-full items-center justify-between gap-0.5 sm:order-none sm:w-auto sm:flex-1 sm:justify-start sm:gap-1" aria-label="Main">
           {links.map(({ href, label, icon: Icon, badge }) => (
-            <Link key={href} href={href} className="relative flex min-h-11 min-w-11 items-center gap-1.5 rounded-lg px-1.5 text-sm font-semibold text-ink hover:bg-paper sm:px-2.5">
+            <Link key={href} href={href} prefetch={href === "/groups" ? false : undefined} className="relative flex min-h-11 min-w-11 items-center gap-1.5 rounded-lg px-1.5 text-sm font-semibold text-ink hover:bg-paper sm:px-2.5">
               <Icon size={18} className="shrink-0" aria-hidden />
               <span className="hidden lg:inline">{label}</span>
               <span className="sr-only lg:hidden">{label}</span>

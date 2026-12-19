@@ -21,7 +21,7 @@ function GroupCard({ card, visibilityLabel, viewLabel, membersLabel, studyingLab
           {card.name.trim()[0]?.toUpperCase() ?? "群"}
         </div>
         <div className="min-w-0 flex-1">
-          <Link href={`/groups/${card.id}`} className="block truncate font-extrabold hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
+          <Link href={`/groups/${card.id}`} prefetch={false} className="block truncate font-extrabold hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
             {card.name}
           </Link>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-semibold text-muted">
@@ -43,7 +43,7 @@ function GroupCard({ card, visibilityLabel, viewLabel, membersLabel, studyingLab
         </div>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2">
-        <Link href={`/groups/${card.id}`} className="btn btn-ghost min-h-11 px-3 py-1.5 text-xs">{viewLabel}</Link>
+        <Link href={`/groups/${card.id}`} prefetch={false} className="btn btn-ghost min-h-11 px-3 py-1.5 text-xs">{viewLabel}</Link>
         {!card.role && card.memberCount < card.maxMembers ? <JoinGroupButton groupId={card.id} /> : null}
       </div>
     </article>

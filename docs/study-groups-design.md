@@ -62,7 +62,7 @@ Một component client `StudyTimeTracker` được mount trong root layout nhưn
 - Mỗi 30 giây gửi heartbeat `{ clientId, seq, surface }`.
 - Chỉ gửi khi:
   - `document.visibilityState === "visible"`;
-  - có tương tác gần nhất (`pointerdown`, `keydown`, `scroll`, `focus`) trong 120 giây;
+  - có tương tác chủ động gần nhất (`pointerdown`, `keydown`, `wheel`) trong 120 giây;
   - trình duyệt online.
 - Không gửi khi tab ẩn/khóa máy/không tương tác.
 - `seq` tăng dần từ 1. Replay cùng `clientId+seq` không cộng thêm.

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { CopyInviteButton, GroupMembershipActions } from "@/components/group-detail-actions";
 import { JoinGroupButton } from "@/components/group-forms";
+import { GroupLiveRefresh } from "@/components/group-live-refresh";
 import { requireUserPage } from "@/lib/session";
 import { getStudyGroupDetail } from "@/server/groups";
 
@@ -23,6 +24,7 @@ export default async function StudyGroupDetailPage({ params, searchParams }: {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5" data-testid="group-detail-page">
+      <GroupLiveRefresh />
       {created && (
         <p className="rounded-2xl border border-jade/30 bg-jade-soft px-4 py-3 text-sm font-semibold text-jade-dark" role="status">
           {t("createdNotice")}

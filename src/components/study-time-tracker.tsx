@@ -30,7 +30,7 @@ export function StudyTimeTracker() {
     let seq = 0;
     let lastInteraction = 0;
     const markActive = () => { lastInteraction = Date.now(); };
-    const events = ["pointerdown", "keydown", "scroll", "focus"] as const;
+    const events = ["pointerdown", "keydown", "wheel"] as const;
     for (const event of events) window.addEventListener(event, markActive, { passive: true });
 
     const beat = () => {
