@@ -68,11 +68,22 @@ test("administrator sees the badge above the avatar and reaches the account menu
   const dashboard = page.getByRole("menuitem", { name: "Dashboard" });
   await expect(dashboard).toBeFocused();
   await expect(dashboard).toHaveAttribute("href", "/dashboard");
+  const groups = page.getByRole("menuitem", { name: "Study groups" });
+  await expect(groups).toHaveAttribute("href", "/groups");
+  const materials = page.getByRole("menuitem", { name: "Materials" });
+  await expect(materials).toHaveAttribute("href", "/materials");
+  await page.keyboard.press("ArrowDown");
+  await expect(groups).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(materials).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(admin).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(admin).toBeHidden();
   await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Study groups" }).click();
+  await expect(page).toHaveURL("/groups");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectAdminBadgeAboveAvatar(trigger);
 });
@@ -115,9 +126,19 @@ test("learner sees the stored avatar and can use preferences and sign out, but d
   await page.getByRole("menuitemradio", { name: "Tiếng Việt" }).click();
   const localizedTrigger = page.getByRole("button", { name: "Menu tài khoản của Alex Chen" });
   await localizedTrigger.click();
+  await page.evaluate(() => {
+    sessionStorage.setItem("chinish:invite:room-a", "invite-a");
+    sessionStorage.setItem("chinish:invite:room-b", "invite-b");
+    sessionStorage.setItem("chinish:presence:conn", "connection");
+  });
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.locator("[data-site-header]").getByRole("link", { name: "Đăng nhập" })).toBeVisible();
+  expect(await page.evaluate(() => [
+    sessionStorage.getItem("chinish:invite:room-a"),
+    sessionStorage.getItem("chinish:invite:room-b"),
+    sessionStorage.getItem("chinish:presence:conn"),
+  ])).toEqual([null, null, null]);
 });
 
 test("moderator enters the admin community from the public header without an admin badge", async ({ page, baseURL }) => {

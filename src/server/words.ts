@@ -9,6 +9,7 @@ import { hasHan, numberedToMarks } from "@/lib/pinyin";
 import { sortTatoebaExamples } from "@/lib/tatoeba";
 import { hanziRadical, hanziWordTree } from "./hanzi-tree";
 import { chooseWordCandidate, primaryWordCandidate } from "@/lib/word-segment";
+import { orientDistinction } from "@/lib/word-distinctions";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 
@@ -94,6 +95,14 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     where: { id },
     include: {
       senses: { orderBy: [{ ordinal: "asc" }, { id: "asc" }] },
+      distinctionsAsA: {
+        include: { wordB: true },
+        orderBy: [{ ordinal: "asc" }, { id: "asc" }],
+      },
+      distinctionsAsB: {
+        include: { wordA: true },
+        orderBy: [{ ordinal: "asc" }, { id: "asc" }],
+      },
       outgoingRelations: {
         include: { relatedWord: true },
         orderBy: [
@@ -235,6 +244,25 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     source: r.source,
     sourceRef: r.sourceRef,
   });
+  // Stored pairs are canonical (smaller id first); orient each row so the
+  // word being viewed and its note come first. Internal source stays out.
+  const distinctions = [
+    ...w.distinctionsAsA.map((row) => ({ row, other: row.wordB })),
+    ...w.distinctionsAsB.map((row) => ({ row, other: row.wordA })),
+  ]
+    .sort((x, y) => x.row.ordinal - y.row.ordinal || (x.row.id < y.row.id ? -1 : 1))
+    .map(({ row, other }) => {
+      const oriented = orientDistinction(row, id);
+      return {
+        id: oriented.id,
+        ordinal: oriented.ordinal,
+        other: toSummaryFromWord(other),
+        same: oriented.same,
+        currentNote: oriented.currentNote,
+        otherNote: oriented.otherNote,
+      };
+    })
+    .filter((row) => row.same || row.currentNote || row.otherNote);
 
   return {
     word: {
@@ -266,6 +294,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       })),
       synonyms: w.outgoingRelations.filter((r) => r.kind === "SYNONYM").map(toRelation),
       antonyms: w.outgoingRelations.filter((r) => r.kind === "ANTONYM").map(toRelation),
+      distinctions,
       examples: sortTatoebaExamples(examples.map((example) => ({ ...example, textLanguage: "zh-Hans" as const }))),
     },
     characters,

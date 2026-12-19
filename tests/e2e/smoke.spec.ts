@@ -136,7 +136,7 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(page.getByTestId("lesson-quiz")).toHaveCount(0);
   await page.goto("/learn");
 
-  // HSK 7–9 is present but stays locked until the earlier bands are passed.
+  // HSK 7-9 is present but stays locked until the earlier bands are passed.
   await page.goto("/learn?level=7");
   await expect(page.getByRole("heading", { name: "Tháp bậc thầy", exact: true })).toBeVisible();
   await expect(page.getByText("Sắp ra mắt")).toHaveCount(0);

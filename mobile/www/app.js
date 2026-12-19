@@ -155,14 +155,14 @@
     proverb: "Proverb", pronoun: "Pronoun", preposition: "Preposition", conjunction: "Conjunction",
     interjection: "Interjection", particle: "Particle", onomatopoeia: "Onomatopoeia",
     prefix: "Prefix", suffix: "Suffix", "measure word": "Measure word", classifier: "Classifier",
-    numeral: "Numeral", "proper noun": "Proper noun", transliteration: "Transliteration",
+    numeral: "Numeral", "proper noun": "Noun", transliteration: "Transliteration",
     },
     vi: {
     verb: "Động từ", noun: "Danh từ", adjective: "Tính từ", adverb: "Phó từ", idiom: "Thành ngữ",
     proverb: "Tục ngữ", pronoun: "Đại từ", preposition: "Giới từ", conjunction: "Liên từ",
     interjection: "Thán từ", particle: "Trợ từ", onomatopoeia: "Từ tượng thanh",
     prefix: "Tiền tố", suffix: "Hậu tố", "measure word": "Lượng từ", classifier: "Lượng từ",
-    numeral: "Số từ", "proper noun": "Tên riêng", transliteration: "Phiên âm",
+    numeral: "Số từ", "proper noun": "Danh từ", transliteration: "Phiên âm",
     },
   };
   const posLabel = (pos) => posLabels[locale][String(pos).trim().toLowerCase()] || pos;
@@ -469,6 +469,17 @@
     return cards;
   }
 
+  let toastTimer;
+  function showToast(text, error = false) {
+    document.querySelector(".save-toast")?.remove();
+    const toast = el("p", text, "save-toast" + (error ? " save-toast-error" : ""));
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.append(toast);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.remove(), 1800);
+  }
+
   function saveControl(word, saved, status, peers = new Map()) {
     const id = word.id;
     let controls = peers.get(id);
@@ -486,8 +497,10 @@
           saved.push(JSON.parse(JSON.stringify(fresh)));
         }
         status.textContent = "";
+        showToast(card ? m.unsavedToast : m.savedToast);
       } catch {
-        status.textContent = m.storageError;
+        status.textContent = "";
+        showToast(m.storageError, true);
       } finally {
         controls.forEach((node) => { node.disabled = false; });
         mark();
@@ -546,9 +559,7 @@
     if (w.hanviet) reading.append(el("span", " [" + w.hanviet.toLocaleUpperCase("vi") + "]", "hanviet"));
     hero.append(top, reading);
     if (w.traditional !== w.simplified) {
-      const variant = el("p", m.traditional + ": ", "muted");
-      variant.append(han("span", w.traditional));
-      hero.append(variant);
+      top.append(han("span", "【" + w.traditional + "】", "traditional"));
     }
     const [speak, warning] = play(w.simplified);
     decorateButton(speak, "play", m.play);
@@ -560,10 +571,10 @@
     actions.append(speak, iconButton("copy", m.copy, async () => {
       try {
         await data("copy", { text: summary });
-        status.textContent = m.copied;
+        showToast(m.copied);
       } catch {}
     }), iconButton("share", m.share, () => data("share", { text: summary }).catch(() => {})), keep);
-    hero.append(actions, warning, status);
+    hero.append(actions, warning);
     const shortcuts = el("section");
     shortcuts.append(jumps);
     card.append(shortcuts);
@@ -591,6 +602,27 @@
       if (!lined && example.reference) row.append(el("small", example.reference, "muted"));
       return row;
     };
+    // Only the first example shows by default; the rest collapse behind
+    // a "Xem thêm" pill button (Lam), same as the web word page.
+    const appendExamples = (parent, examples, lined) => {
+      if (!examples.length) return;
+      parent.append(exampleLines(examples[0], lined));
+      if (examples.length < 2) return;
+      const rest = el("div", null, "examples-rest");
+      rest.hidden = true;
+      examples.slice(1).forEach((example) => rest.append(exampleLines(example, lined)));
+      const toggle = el("button", m.expandExamples, "examples-toggle");
+      toggle.type = "button";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.addEventListener("click", () => {
+        const open = rest.hidden;
+        rest.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.textContent = open ? m.collapseExamples : m.expandExamples;
+        toggle.classList.toggle("open", open);
+      });
+      parent.append(rest, toggle);
+    };
     // Five-line meaning blocks, like the web word page: numbered meaning,
     // then Chinese definition, grammar pattern and the sense's examples
     // (sentence + audio, pinyin, translation) under a vertical line that
@@ -613,16 +645,23 @@
           const item = el("li", null, "sense");
           const meaning = locale === "en" ? sense.meaningEn || sense.meaningVi : sense.meaningVi || sense.meaningEn;
           const gloss = el("p", null, "sense-gloss");
-          gloss.append(el("span", (index + 1) + ".", "sense-number"));
+          if (group.senses.length > 1) gloss.append(el("span", (index + 1) + ".", "sense-number"));
           if (meaning) gloss.append(el("span", meaning));
           item.append(gloss);
           const examples = w.examples.filter((example) => example.sense === sense.ordinal);
           examples.forEach((example) => attached.add(example));
           if (sense.definitionZh || sense.grammarPattern || examples.length) {
             const children = el("div", null, "meaning-children");
+            if (sense.grammarPattern) {
+              const bar = el("p", null, "grammar-structure");
+              sense.grammarPattern.split(w.simplified).forEach((part, i, parts) => {
+                if (part) bar.append(document.createTextNode(part));
+                if (i < parts.length - 1) bar.append(el("span", w.simplified, "grammar-headword"));
+              });
+              item.append(bar);
+            }
             if (sense.definitionZh) children.append(han("p", sense.definitionZh));
-            if (sense.grammarPattern) children.append(han("p", sense.grammarPattern));
-            examples.forEach((example) => children.append(exampleLines(example, true)));
+            appendExamples(children, examples, true);
             item.append(children);
           }
           rows.append(item);
@@ -641,6 +680,41 @@
       }
       if (locale !== "en") legacySenses(m.english, w.en);
     }
+    (Array.isArray(w.distinctions) ? w.distinctions : []).forEach((distinction) => {
+      const other = distinction.other || {};
+      const part = section(m.distinctions + " " + w.simplified + " \u21c4 " + (other.simplified || ""), 1);
+      part.classList.add("distinction");
+      if (distinction.same) {
+        const same = el("div", null, "distinction-same");
+        same.append(el("h4", m.distinctionSame, "distinction-label"), el("p", distinction.same));
+        part.append(same);
+      }
+      const columns = [];
+      if (distinction.currentNote) columns.push({ word: w, note: distinction.currentNote, current: true });
+      if (distinction.otherNote) columns.push({ word: other, note: distinction.otherNote, current: false });
+      if (columns.length) {
+        part.append(el("h4", m.distinctionDifferent, "distinction-label"));
+        const grid = el("div", null, "distinction-columns");
+        columns.forEach((column) => {
+          const cell = el("div", null, "distinction-column");
+          const head = el("p", null, "distinction-head");
+          if (column.current || !column.word.id) {
+            head.append(han("strong", column.word.simplified || ""));
+          } else {
+            const open = button(null, () => {
+              remember(column.word);
+              navigate("search", column.word.id, column.word.simplified);
+            }, "distinction-open");
+            open.append(han("strong", column.word.simplified || ""));
+            head.append(open);
+          }
+          if (column.word.pinyin) head.append(el("span", "[" + column.word.pinyin + "]", "pinyin"));
+          cell.append(head, el("p", column.note));
+          grid.append(cell);
+        });
+        part.append(grid);
+      }
+    });
     if (w.synonyms && w.synonyms.length) {
       const part = section(m.synonyms, w.synonyms.length);
       w.synonyms.forEach((word) => part.append(wordButton(word, "search")));
@@ -652,7 +726,7 @@
     const looseExamples = w.examples.filter((example) => !attached.has(example));
     if (looseExamples.length) {
       const part = section(m.examples, looseExamples.length);
-      looseExamples.forEach((example) => part.append(exampleLines(example, false)));
+      appendExamples(part, looseExamples, false);
     }
     if (jumps.children.length < 2) shortcuts.remove();
     panel.append(card);

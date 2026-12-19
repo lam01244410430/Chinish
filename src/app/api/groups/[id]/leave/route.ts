@@ -1,5 +1,14 @@
+import { NextResponse } from "next/server";
 import { requireUser, respond } from "@/server/api";
-import { leaveStudyGroup } from "@/server/groups";
+import { leaveGroup } from "@/server/groups/membership";
+import { checkMutationOrigin } from "@/server/groups/request";
 
-export const POST = (_req: Request, ctx: { params: Promise<{ id: string }> }) =>
-  respond(async () => leaveStudyGroup(await requireUser(), (await ctx.params).id));
+const NO_STORE = { "Cache-Control": "private, no-store" } as const;
+
+export const POST = (request: Request, { params }: { params: Promise<{ id: string }> }) =>
+  respond(async () => {
+    checkMutationOrigin(request);
+    const userId = await requireUser();
+    const { id } = await params;
+    return NextResponse.json(await leaveGroup(userId, id), { headers: NO_STORE });
+  });

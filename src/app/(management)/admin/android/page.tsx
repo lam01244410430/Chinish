@@ -93,7 +93,7 @@ export default async function AdminAndroidPage() {
                 <dt>{t("android.packFields.bytes")}</dt><dd>{byteSize(offline.manifest.bytes)}</dd>
                 <dt>{t("android.packFields.gzipBytes")}</dt><dd>{byteSize(offline.manifest.gzipBytes)}</dd>
                 <dt>{t("android.packFields.sha256")}</dt><dd><code className="break-all text-xs">{offline.manifest.sha256}</code></dd>
-                {(["word", "sense", "example", "hsk", "synonym", "antonym"] as const).map((key) => (
+                {(["word", "sense", "example", "hsk", "synonym", "antonym", "distinction"] as const).map((key) => (
                   <PackCount key={key} label={t(`android.packFields.${key}`)} value={format.number(offline.manifest.rows[key])} />
                 ))}
               </dl>

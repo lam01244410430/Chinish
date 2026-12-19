@@ -182,10 +182,11 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
  * One meaning block, Hanzii-style: numbered gloss line, then the child
  * lines (Chinese definition, example sentence, example pinyin, example
  * translation) under a vertical line that starts directly below the
- * number. Lines with no data are omitted; nothing is gated behind a
- * toggle or lock. Word-level examples (no gloss) render without the line.
+ * number. Lines with no data are omitted. Only the first example shows
+ * by default; the rest collapse behind a "Xem thêm" pill button
+ * (Lam). Word-level examples (no gloss) render without the line.
  */
-function MeaningLines({ examples, word, locale, glossRow, glossLanguage, description, definition, lined = false }: {
+function MeaningLines({ examples, word, locale, glossRow, glossLanguage, description, definition, grammar, lined = false }: {
   examples: ExampleDTO[];
   word: Detail;
   locale: string;
@@ -193,14 +194,41 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
   glossLanguage?: string;
   description?: string;
   definition?: string | null;
+  grammar?: string | null;
   lined?: boolean;
 }) {
+  const t = useTranslations("word");
+  const restId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [firstExample, ...restExamples] = examples;
+  // "Xem thêm" pill below the examples, left-aligned like the unlock
+  // pill in Lam's reference; becomes "Thu gọn" when expanded.
+  const examplesToggle = restExamples.length > 0 ? (
+    <button
+      type="button"
+      data-testid="examples-toggle"
+      className="inline-flex min-h-9 shrink-0 items-center self-start rounded-full bg-paper px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-line/60"
+      aria-expanded={expanded}
+      aria-controls={restId}
+      onClick={() => setExpanded(!expanded)}
+    >
+      {expanded ? t("collapseExamples") : t("expandExamples")}
+    </button>
+  ) : null;
   const children = (
     <>
       {definition && <p lang="zh-Hans" className="wrap-anywhere">{definition}</p>}
-      {examples.map((example) => (
-        <ExampleBlock key={example.id} example={example} word={word} locale={locale} />
-      ))}
+      {firstExample && <ExampleBlock key={firstExample.id} example={firstExample} word={word} locale={locale} />}
+      {restExamples.length > 0 && (
+        <>
+          <div id={restId} hidden={!expanded} className="space-y-3">
+            {restExamples.map((example) => (
+              <ExampleBlock key={example.id} example={example} word={word} locale={locale} />
+            ))}
+          </div>
+          {examplesToggle}
+        </>
+      )}
     </>
   );
   const hasChildren = Boolean(definition) || examples.length > 0;
@@ -209,6 +237,13 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
       {glossRow && (
         <p lang={glossLanguage} title={description} data-meaning-gloss>
           {glossRow}
+        </p>
+      )}
+      {grammar && (
+        <p className={styles.grammarStructure} data-grammar-structure>
+          {grammar.split(word.simplified).map((part, i, parts) => (
+            <span key={i}>{part}{i < parts.length - 1 && <span className={styles.grammarHeadword} lang="zh-Hans">{word.simplified}</span>}</span>
+          ))}
         </p>
       )}
       {hasChildren && (lined
@@ -324,13 +359,19 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const collapsedSectionsRef = useRef(collapsedSections);
   const [treeExpanded, setTreeExpanded] = useState(false);
-  const [actionStatus, setActionStatus] = useState<{ text: string; error: boolean }>();
+  const [actionStatus, setActionStatus] = useState<{ text: string; error: boolean; key: number }>();
+  const showActionStatus = (text: string, error: boolean) => setActionStatus({ text, error, key: Date.now() });
+  useEffect(() => {
+    if (!actionStatus) return;
+    const timer = setTimeout(() => setActionStatus(undefined), 1800);
+    return () => clearTimeout(timer);
+  }, [actionStatus]);
   const copyText = async (text: string, link = false) => {
     try {
       await navigator.clipboard.writeText(text);
-      setActionStatus({ text: ux(link ? "linkCopied" : "copied"), error: false });
+      showActionStatus(ux(link ? "linkCopied" : "copied"), false);
     } catch {
-      setActionStatus({ text: ux(link ? "shareFailed" : "copyFailed"), error: true });
+      showActionStatus(ux(link ? "shareFailed" : "copyFailed"), true);
     }
   };
   const shareWord = async () => {
@@ -340,7 +381,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: word.simplified, url });
-        setActionStatus({ text: ux("shared"), error: false });
+        showActionStatus(ux("shared"), false);
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -418,6 +459,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       ? /lượng từ|(?:^|[\s(])dùng (?:như|với|để)\s|cách dùng/iu
       : null;
   const grammar = grammarPattern ? selectedMeanings.filter((s) => grammarPattern.test(s)) : [];
+  // Legacy usage notes are not structures; only classifier alias remains.
   const classifierPrefix = meaningLanguage === "vi" ? /^lượng từ\s*:/iu : /^CL\s*:/iu;
   // Classifier-only usage notes keep their old anchor inside the classifier card.
   const classifierNotes = classifiers.map(({ annotations }) =>
@@ -451,9 +493,10 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     dictionaryGloss(locale, sense.meaningEn, sense.meaningVi) !== null || Boolean(sense.definitionZh) || examplesForSense(sense.id).length > 0,
   );
   for (const sense of visibleSenses) {
-    const group = senseGroups.find((g) => g.pos === sense.pos);
+    const pos = sense.pos ? normalizeWordPos(sense.pos) : null;
+    const group = senseGroups.find((g) => g.pos === pos);
     if (group) group.senses.push(sense);
-    else senseGroups.push({ pos: sense.pos, senses: [sense] });
+    else senseGroups.push({ pos, senses: [sense] });
   }
   const normalizedWordPos = [...new Set(word.pos.map(normalizeWordPos).filter(Boolean))];
   const allSensesPosless = word.senses.every((sense) => sense.pos === null);
@@ -576,6 +619,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     ...(showQinqieGroup
       ? [{ key: "examples", targetId: groupedExamplesTarget ?? "examples", label: t("examples") }]
       : []),
+    ...(word.distinctions.length ? [{ key: "distinctions", targetId: "distinctions", label: t("distinctions") }] : []),
     ...(compounds.length ? [{ key: "compounds", targetId: "compounds", label: t("compounds") }] : []),
     { key: "characters", targetId: "characters", label: t("characters") },
     ...(alternates.length ? [{ key: "alternates", targetId: "alternates", label: t("alternates") }] : []),
@@ -583,8 +627,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     ...(wordLevelExamples.length > 0 ? [{ key: "examples", targetId: "examples", label: t("examples") }] : []),
     ...(word.synonyms.length ? [{ key: "synonyms", targetId: "synonyms", label: t("synonyms") }] : []),
     ...(word.antonyms.length ? [{ key: "antonyms", targetId: "antonyms", label: t("antonyms") }] : []),
-    ...(grammar.length || classifierUsageAlias
-      ? [{ key: "usage", targetId: classifierUsageAlias ? "classifiers" : "usage", label: t("usageNotes") }]
+    ...(classifierUsageAlias
+      ? [{ key: "usage", targetId: "classifiers", label: t("usageNotes") }]
       : []),
     ...(related.length ? [{ key: "related", targetId: "related", label: t("related") }] : []),
     ...(contributions ? [{ key: "contributions", targetId: "contributions", label: locale === "vi" ? "Góp ý" : t("contributions") }] : []),
@@ -611,7 +655,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const posAliasIds = (targetId: string) => sections
     .filter((section) => section.targetId === targetId && section.key !== targetId && !(groupedExamplesTarget && section.key === "examples"))
     .map(({ key }) => key);
-  const renderMeaning = (key: string, index: number, gloss: string | null, sense?: WordSenseDetail) => {
+  const renderMeaning = (key: string, index: number, gloss: string | null, sense?: WordSenseDetail, showNumber = true) => {
     const assigned = examplesByMeaning.get(key) ?? [];
     const attached = sense ? examplesForSense(sense.id) : [];
     const matches = new Set([...assigned, ...attached].map(({ id }) => id));
@@ -637,7 +681,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             glossLanguage={displayGloss ? meaningLanguage ?? undefined : "zh-Latn"}
             glossRow={
               <span className={styles.gloss}>
-                <span>{index + 1}.</span>{" "}
+                {showNumber && <><span>{index + 1}.</span>{" "}</>}
                 {displayGloss
                   ? <span>{displayGloss}</span>
                   : <span lang="zh-Latn"><TonePinyin text={word.pinyin} /></span>}
@@ -645,6 +689,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             }
             description={description}
             definition={sense?.definitionZh}
+            grammar={sense?.grammarPattern}
           />
         </div>
       </li>
@@ -656,8 +701,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <h3 className="mb-2 font-bold text-ink">{t("legacyMeanings")}</h3>
       )}
       <ol className="space-y-4" lang={senses.length === 0 ? meaningLanguage ?? undefined : undefined}>
-        {senses.map((sense, i) => renderMeaning(sense.id, i, dictionaryGloss(locale, sense.meaningEn, sense.meaningVi), sense))}
-        {includeLegacy && legacyMeanings.map((gloss, i) => renderMeaning(`legacy-${i}`, senses.length + i, gloss))}
+        {senses.map((sense, i) => renderMeaning(sense.id, i, dictionaryGloss(locale, sense.meaningEn, sense.meaningVi), sense, senses.length + (includeLegacy ? legacyMeanings.length : 0) > 1))}
+        {includeLegacy && legacyMeanings.map((gloss, i) => renderMeaning(`legacy-${i}`, senses.length + i, gloss, undefined, senses.length + legacyMeanings.length > 1))}
       </ol>
     </>
   );
@@ -1000,7 +1045,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 ))}
               </h1>
               {word.traditional !== word.simplified && (
-                <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted" lang="zh-Hant">{word.traditional}</span>
+                <span data-testid="traditional-word" className="hanzi wrap-anywhere text-2xl text-muted" lang="zh-Hant">【{word.traditional}】</span>
               )}
             </div>
             <div className={styles.actions} data-headword-actions>
@@ -1009,7 +1054,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 size={24}
                 variant="pill"
                 onPlaybackState={setHeaderPlayback}
-                onPlaybackResult={(ok) => setActionStatus(ok ? undefined : { text: t("noVoice"), error: true })}
+                onPlaybackResult={(ok) => { if (!ok) showActionStatus(t("noVoice"), true); }}
               />
               <button type="button" aria-label={ux("copy")} title={ux("copy")} onClick={() => void copyText(word.simplified)}>
                 <ChinishIcon name="copy" size={24} />
@@ -1024,11 +1069,13 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 signedIn={signedIn}
                 variant="pill"
                 compact
-                onStatus={(status) => setActionStatus({ text: ux(status), error: status === "saveFailed" })}
+                onStatus={(status) => showActionStatus(ux(status), status === "saveFailed")}
               />
             </div>
           </div>
-          <p role="status" aria-live="polite" className={actionStatus ? `text-sm ${actionStatus.error ? "text-brand-dark" : "text-muted"}` : "sr-only"}>{actionStatus?.text}</p>
+          {actionStatus && (
+            <p key={actionStatus.key} role="status" aria-live="polite" data-testid="action-toast" className={`${styles.toast} ${actionStatus.error ? styles.toastError : ""}`}>{actionStatus.text}</p>
+          )}
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted sm:text-base">
             <span data-testid="pinyin" className="wrap-anywhere" lang="zh-Latn">[<TonePinyin text={word.pinyin} />]</span>
             {word.hanViet && <span data-testid="hanviet" className="wrap-anywhere" lang="vi">[{word.hanViet.toLocaleUpperCase("vi")}]</span>}
@@ -1091,6 +1138,62 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             </div>
           </section>
         )}
+
+        {word.distinctions.map((distinction, index) => {
+          const id = index === 0 ? "distinctions" : `distinctions-${index + 1}`;
+          const columns = [
+            distinction.currentNote
+              ? { key: "current", simplified: word.simplified, pinyin: word.pinyin, note: distinction.currentNote, href: null }
+              : null,
+            distinction.otherNote
+              ? {
+                  key: "other",
+                  simplified: distinction.other.simplified,
+                  pinyin: distinction.other.pinyin,
+                  note: distinction.otherNote,
+                  href: wordHref(distinction.other.simplified, distinction.other.pinyinNumbered, distinction.other.traditional),
+                }
+              : null,
+          ].filter((column) => column !== null);
+          return (
+            <section key={distinction.id} id={id} tabIndex={-1} data-testid="word-distinction" className={detailCard} aria-label={`${t("distinctions")} ${word.simplified} ⇄ ${distinction.other.simplified}`}>
+              <SectionHeading
+                id={id}
+                label={`${t("distinctions")} ${word.simplified} ⇄ ${distinction.other.simplified}`}
+                count={1}
+                hideSingleCount
+                expanded={!isCollapsed(id)}
+                onToggle={() => toggleSection(id)}
+              />
+              <div id={`${id}-content`} hidden={isCollapsed(id)} className="space-y-3">
+                {distinction.same && (
+                  <div data-testid="distinction-same" className={styles.distinctionSame}>
+                    <h3 className={styles.distinctionLabel}>{t("distinctionSame")}</h3>
+                    <p className="wrap-anywhere whitespace-pre-line">{distinction.same}</p>
+                  </div>
+                )}
+                {columns.length > 0 && (
+                  <div data-testid="distinction-different">
+                    <h3 className={styles.distinctionLabel}>{t("distinctionDifferent")}</h3>
+                    <div className={styles.distinctionColumns}>
+                      {columns.map((column) => (
+                        <div key={column.key} className={styles.distinctionColumn}>
+                          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                            {column.href
+                              ? <Link href={column.href} prefetch={false} className="hanzi wrap-anywhere text-lg font-semibold text-brand-dark underline underline-offset-2" lang="zh-Hans">{column.simplified}</Link>
+                              : <span className="hanzi wrap-anywhere text-lg font-semibold text-ink" lang="zh-Hans">{column.simplified}</span>}
+                            <span className="wrap-anywhere text-sm text-muted" lang="zh-Latn">[<TonePinyin text={column.pinyin} />]</span>
+                          </p>
+                          <p className="wrap-anywhere whitespace-pre-line">{column.note}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        })}
 
         {compounds.length > 0 && (
           <section id="compounds" tabIndex={-1} className={detailCard} aria-label={t("compounds")}>
@@ -1263,14 +1366,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
           </section>
         )}
 
-        {grammar.length > 0 && (
-          <section id="usage" tabIndex={-1} className={detailCard} aria-label={t("usageNotes")}>
-            <SectionHeading id="usage" label={t("usageNotes")} count={grammar.length} expanded={!isCollapsed("usage")} onToggle={() => toggleSection("usage")} />
-            <div id="usage-content" hidden={isCollapsed("usage")} className="ml-1 border-l-2 border-line pl-4 pt-3">
-              <ul className="max-w-[75ch] list-inside list-disc space-y-3">{grammar.map((note, i) => <li key={i} className="wrap-anywhere">{note}</li>)}</ul>
-            </div>
-          </section>
-        )}
 
         {related.length > 0 && (
           <section id="related" tabIndex={-1} className={detailCard} aria-label={t("related")}>

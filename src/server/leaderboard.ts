@@ -1,6 +1,5 @@
 import { unstable_cache } from "next/cache";
 import { db } from "./db";
-import { displayUserName } from "./display-name";
 import { queryLeaderboardSnapshot, type LeaderboardMetric, type RankedScore } from "./leaderboard-query";
 import { utcDay } from "./streak";
 
@@ -12,7 +11,9 @@ export function leaderboardMetric(value: string | undefined): LeaderboardMetric 
 }
 
 export function displayLeaderboardName(name: string | null, email: string): string {
-  return displayUserName(name, email);
+  if (name?.trim()) return name.trim();
+  const local = [...email.split("@")[0]!];
+  return `${local.slice(0, Math.min(3, Math.max(0, local.length - 1))).join("")}***`;
 }
 
 // Names and emails stay out of the cache; each viewer gets one table-and-self snapshot.

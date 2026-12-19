@@ -34,6 +34,8 @@ model Word {
   senses            WordSense[]
   outgoingRelations WordRelation[]     @relation("OutgoingWordRelations")
   incomingRelations WordRelation[]     @relation("IncomingWordRelations")
+  distinctionsAsA   WordDistinction[]  @relation("WordDistinctionsA")
+  distinctionsAsB   WordDistinction[]  @relation("WordDistinctionsB")
   contributions     WordContribution[]
 
   @@unique([simplified, traditional, pinyinNumbered])
@@ -105,6 +107,30 @@ model WordRelation {
   @@id([wordId, kind, relatedWordId])
   @@index([relatedWordId], map: "word_relation_related_word_id_idx")
   @@map("word_relation")
+}
+
+/// Near-synonym distinction for one unordered word pair. The pair is stored
+/// canonically (wordAId < wordBId, enforced in SQL) so a pair can only exist
+/// once whichever direction the import file lists it; aNote belongs to
+/// wordAId and bNote to wordBId. Readers orient the row so the word being
+/// viewed comes first. `source` is internal provenance only: never expose
+/// it in DTOs or render it on the product UI. Empty same/notes are null and
+/// their UI blocks are omitted entirely.
+model WordDistinction {
+  id      String @id @default(cuid())
+  wordAId String @map("word_a_id")
+  wordBId String @map("word_b_id")
+  wordA   Word   @relation("WordDistinctionsA", fields: [wordAId], references: [id], onDelete: Cascade)
+  wordB   Word   @relation("WordDistinctionsB", fields: [wordBId], references: [id], onDelete: Cascade)
+  same    String?
+  aNote   String? @map("a_note")
+  bNote   String? @map("b_note")
+  source  String
+  ordinal Int    @default(0)
+
+  @@unique([wordAId, wordBId], map: "word_distinction_pair_key")
+  @@index([wordBId], map: "word_distinction_word_b_id_idx")
+  @@map("word_distinction")
 }
 
 enum ContributionKind {
@@ -250,6 +276,46 @@ enum AccountStatus {
   SUSPENDED
 }
 
+enum GroupVisibility {
+  PRIVATE
+  PUBLIC
+
+  @@map("group_visibility")
+}
+
+enum GroupStatus {
+  ACTIVE
+  EMPTY_PENDING
+
+  @@map("group_status")
+}
+
+enum GroupGoalUnit {
+  MINUTES
+  LESSONS
+  WORDS
+
+  @@map("group_goal_unit")
+}
+
+enum GroupLeaveReason {
+  LEFT
+  REMOVED
+
+  @@map("group_leave_reason")
+}
+
+enum GroupActivity {
+  LOBBY
+  LESSON
+  REVIEW
+  EXAM
+  DICTIONARY
+  DOCUMENT
+
+  @@map("group_activity")
+}
+
 model User {
   id                    String                     @id @default(cuid())
   email                 String                     @unique
@@ -278,8 +344,11 @@ model User {
   reviewedContributions WordContribution[]         @relation("ContributionReviewer")
   contributionReactions WordContributionReaction[]
   adminAuditLogs        AdminAuditLog[]
-  studyGroupMemberships StudyGroupMember[]
-  studyTimeSegments     StudyTimeSegment[]
+  groupMemberships      GroupMember[]
+  groupBlocks           GroupBlock[]
+  groupConnections      GroupConnection[]
+  groupCredits          GroupCredit[]
+  materials             Material[]
 
   @@map("user")
 }
@@ -460,8 +529,14 @@ model ReviewLog {
   elapsedDays   Int        @map("elapsed_days")
   scheduledDays Int        @map("scheduled_days")
   reviewedAt    DateTime   @map("reviewed_at")
+  requestId     String?    @map("request_id") @db.Uuid
+  sessionId     String?    @map("session_id") @db.Uuid
+  nextDue       DateTime?  @map("next_due")
+  nextState     Int?       @map("next_state") @db.SmallInt
 
+  @@unique([userId, requestId])
   @@index([userId, reviewedAt])
+  @@index([userId, sessionId, reviewedAt])
   @@map("review_log")
 }
 
@@ -496,60 +571,169 @@ model OfficialPaperOverride {
   @@map("official_paper_override")
 }
 
-enum StudyGroupRole {
-  OWNER
-  MEMBER
-
-  @@map("study_group_role")
-}
-
-enum StudySurface {
-  LESSON
-  REVIEW
-  EXAM
-
-  @@map("study_surface")
-}
-
 model StudyGroup {
-  id                String   @id @default(cuid())
-  name              String
-  inviteCode        String   @unique @map("invite_code")
-  weeklyGoalMinutes Int      @map("weekly_goal_minutes")
-  isPublic          Boolean  @default(true) @map("is_public")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
-  members           StudyGroupMember[]
+  id               String            @id @default(cuid())
+  name             String
+  visibility       GroupVisibility   @default(PRIVATE)
+  capacity         Int               @default(100) @db.SmallInt
+  locked           Boolean           @default(false)
+  ownerId          String            @map("owner_id")
+  status           GroupStatus       @default(ACTIVE)
+  emptySince       DateTime?         @map("empty_since")
+  deleteAfter      DateTime?         @map("delete_after")
+  lifecycleVersion Int               @default(0) @map("lifecycle_version")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  ownerSince       DateTime          @default(now()) @map("owner_since")
+  members          GroupMember[]
+  blocks           GroupBlock[]
+  invites          GroupInvite[]
+  goals            GroupGoal[]
+  credits          GroupCredit[]
+  events           GroupEvent[]
+  connections      GroupConnection[]
 
-  @@index([isPublic, createdAt], map: "study_group_public_created_idx")
+  @@index([visibility, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([deleteAfter])
   @@map("study_group")
 }
 
-model StudyGroupMember {
-  groupId  String         @map("group_id")
-  group    StudyGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  userId   String         @map("user_id")
-  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role     StudyGroupRole @default(MEMBER)
-  joinedAt DateTime       @default(now()) @map("joined_at")
+model GroupMember {
+  id         String            @id @default(cuid())
+  groupId    String            @map("group_id")
+  group      StudyGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId     String            @map("user_id")
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alias      String?
+  allowNudge Boolean           @default(true) @map("allow_nudge")
+  joinedAt   DateTime          @default(now()) @map("joined_at")
+  leftAt     DateTime?         @map("left_at")
+  leftReason GroupLeaveReason? @map("left_reason")
 
-  @@id([groupId, userId])
-  @@index([userId, joinedAt], map: "study_group_member_user_idx")
-  @@index([groupId, role], map: "study_group_member_group_role_idx")
-  @@map("study_group_member")
+  @@index([groupId, leftAt])
+  @@index([userId, joinedAt])
+  @@map("group_member")
 }
 
-model StudyTimeSegment {
-  userId     String       @map("user_id")
-  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientId   String       @map("client_id")
-  seq        Int
-  surface    StudySurface
-  seconds    Int          @default(30)
-  occurredAt DateTime     @default(now()) @map("occurred_at")
+model GroupBlock {
+  groupId   String     @map("group_id")
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String     @map("user_id")
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now()) @map("created_at")
+  createdBy String     @map("created_by")
 
-  @@id([userId, clientId, seq])
-  @@index([userId, occurredAt], map: "study_time_segment_user_occurred_idx")
-  @@index([occurredAt], map: "study_time_segment_occurred_idx")
-  @@map("study_time_segment")
+  @@id([groupId, userId])
+  @@map("group_block")
+}
+
+model GroupInvite {
+  id         String     @id @default(cuid())
+  groupId    String     @map("group_id")
+  group      StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  codeDigest String     @map("code_digest")
+  createdBy  String     @map("created_by")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  revokedAt  DateTime?  @map("revoked_at")
+
+  @@index([groupId])
+  @@map("group_invite")
+}
+
+model GroupGoal {
+  groupId   String        @map("group_id")
+  group     StudyGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  weekStart DateTime      @map("week_start") @db.Date
+  unit      GroupGoalUnit
+  target    Int
+
+  @@id([groupId, weekStart])
+  @@map("group_goal")
+}
+
+model GroupCredit {
+  id        String        @id @default(cuid())
+  groupId   String        @map("group_id")
+  group     StudyGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  weekStart DateTime      @map("week_start") @db.Date
+  userId    String        @map("user_id")
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      GroupGoalUnit
+  sourceKey String        @map("source_key")
+  seconds   Int           @default(0)
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@unique([groupId, weekStart, userId, kind, sourceKey])
+  @@index([groupId, weekStart, kind])
+  @@index([userId])
+  @@map("group_credit")
+}
+
+model GroupEvent {
+  id        String     @id @default(cuid())
+  groupId   String     @map("group_id")
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  actorId   String?    @map("actor_id")
+  type      String
+  data      Json       @default("{}")
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  @@index([groupId, createdAt(sort: Desc)])
+  @@map("group_event")
+}
+
+model GroupConnection {
+  groupId      String        @map("group_id")
+  group        StudyGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId       String        @map("user_id")
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId String        @map("connection_id")
+  validUntil   DateTime      @map("valid_until")
+  activity     GroupActivity @default(LOBBY)
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at")
+
+  @@id([groupId, userId, connectionId])
+  @@index([groupId, validUntil])
+  @@map("group_connection")
+}
+
+model GroupJoinAttempt {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  ipDigest  String?  @map("ip_digest")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([ipDigest, createdAt])
+  @@map("group_join_attempt")
+}
+
+model Material {
+  id        String   @id @default(cuid())
+  ownerId   String   @map("owner_id")
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sha256    String
+  title     String
+  fileName  String   @map("file_name")
+  sizeBytes Int      @map("size_bytes")
+  pageCount Int      @map("page_count")
+  lastPage  Int      @default(1) @map("last_page")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  annotations MaterialAnnotation[]
+
+  @@unique([ownerId, sha256])
+  @@index([ownerId, updatedAt])
+  @@map("material")
+}
+
+model MaterialAnnotation {
+  materialId String   @map("material_id")
+  page       Int
+  strokes    Json
+  version    Int      @default(1)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@id([materialId, page])
+  @@map("material_annotation")
 }

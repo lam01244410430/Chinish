@@ -73,6 +73,13 @@ test.beforeAll(async () => {
   });
   await db.example.create({
     data: {
+      id: `card-${stamp}-ex-attached-2`, wordId: main.id, senseId: noun.id, textZh: "这个测戊很简单。",
+      pinyin: "zhè ge cè wù hěn jiǎn dān。", translationVi: "Bài kiểm tra này rất dễ.",
+      translationEn: "This test is easy.", source: "test", sourceRef: null,
+    },
+  });
+  await db.example.create({
+    data: {
       id: `card-${stamp}-ex-word`, wordId: main.id, senseId: null, textZh: "测戊很难。",
       pinyin: "cè wù hěn nán。", translationVi: "Bài kiểm tra rất khó.",
       translationEn: "The test is hard.", source: "test", sourceRef: null,
@@ -89,7 +96,7 @@ test.beforeAll(async () => {
   // All examples sense-attached: no separate examples card.
   const attachedOnly = await mk("attached", "测癸", "ce4 gui3", "cè guǐ");
   const attachedNoun = await db.wordSense.create({
-    data: { id: `card-${stamp}-attached-noun`, wordId: attachedOnly.id, ordinal: 1, pos: "noun", meaningVi: "sự đo lường", meaningEn: "measurement", source: "test", sourceRef: "noun-1" },
+    data: { id: `card-${stamp}-attached-noun`, wordId: attachedOnly.id, ordinal: 1, pos: "noun", meaningVi: "sự đo lường", meaningEn: "measurement", grammarPattern: "测癸 + 的 + Danh từ（结果）", source: "test", sourceRef: "noun-1" },
   });
   await db.wordSense.create({
     data: { id: `card-${stamp}-attached-bare`, wordId: attachedOnly.id, ordinal: 2, pos: null, meaningVi: "thử", meaningEn: null, source: "test", sourceRef: "bare-1" },
@@ -218,7 +225,7 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(senseItems.nth(1).locator('p[lang="vi"]').first()).toContainText("kiểm tra");
   await expect(meanings.getByText("Nghĩa tiếng Việt", { exact: true })).toHaveCount(0);
   await expect(meanings.getByText("Nghĩa tiếng Anh", { exact: true })).toHaveCount(0);
-  await expect(meanings.getByText("1.", { exact: true })).toHaveCount(2);
+  await expect(meanings.getByText("1.", { exact: true })).toHaveCount(0);
 
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
   await expect(page.locator("#pos-verb h2")).toContainText("Động từ");
@@ -238,7 +245,27 @@ test("detail cards render in order with numbered senses, relations and highlight
   await expect(exampleHighlights.first()).toHaveText("测戊");
   await expect(exampleHighlights.first()).toHaveClass(/text-brand/);
   await expect(exampleHighlights.first()).not.toHaveClass(/bg-/);
-  await expect(page.locator(".word-meanings-card [data-testid='example-word-highlight']")).toHaveCount(1);
+  await expect(page.locator(".word-meanings-card [data-testid='example-word-highlight']")).toHaveCount(2);
+  // Only the first example per meaning shows; the rest collapse behind
+  // the "Xem thêm" pill toggle (Lam).
+  const secondExample = page.locator(".word-meanings-card [data-testid='dictionary-example']").filter({ hasText: "Bài kiểm tra này rất dễ." });
+  await expect(secondExample).toBeHidden();
+  const examplesToggle = page.locator("#pos-noun").getByTestId("examples-toggle");
+  await expect(examplesToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(examplesToggle).toHaveText("Xem thêm");
+  // Pill sits below the meaning line, left-aligned (Lam).
+  const glossBox = await page.locator("#pos-noun [data-meaning-gloss]").first().boundingBox();
+  const toggleBox = await examplesToggle.boundingBox();
+  expect(glossBox).not.toBeNull();
+  expect(toggleBox).not.toBeNull();
+  expect(toggleBox!.y).toBeGreaterThan(glossBox!.y + glossBox!.height);
+  expect(Math.abs(toggleBox!.x - glossBox!.x)).toBeLessThan(40);
+  await examplesToggle.click();
+  await expect(secondExample).toBeVisible();
+  await expect(examplesToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(examplesToggle).toHaveText("Thu gọn");
+  await examplesToggle.click();
+  await expect(secondExample).toBeHidden();
   const generalExample = page.locator("#examples-content .example-block").first();
   await expect(generalExample).toBeVisible();
   await expect(generalExample.locator("p.text-xs")).toHaveCount(0);
@@ -874,7 +901,7 @@ test("word detail header aligns actions and displays both scripts with its radic
     await expandHanziTree(page);
     const heading = page.locator("h1").first();
     await expect(heading).toContainText("学习");
-    await expect(page.locator('[data-testid="traditional-word"]')).toHaveText("學習");
+    await expect(page.locator('[data-testid="traditional-word"]')).toHaveText("【學習】");
     await expect(page.getByRole("button", { name: "Phồn thể" })).toHaveCount(0);
     await expect(page.locator('[data-testid="hanviet"]')).toHaveText("[HỌC TẬP]");
     await expect(page.locator(".word-meanings-card")).not.toContainText("Chưa phân loại");
@@ -1175,6 +1202,13 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   // Examples are never gated behind a toggle or lock.
   await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
   await expect(page.locator("#pos-noun [data-meaning-children]")).toBeVisible();
+  // Grammar structure bar sits directly under the meaning line.
+  const structure = page.locator("#pos-noun [data-grammar-structure]");
+  await expect(structure).toBeVisible();
+  await expect(structure).toContainText("测癸 + 的 + Danh từ（结果）");
+  const glossBox = await page.locator("#pos-noun [data-meaning-gloss]").first().boundingBox();
+  const structureBox = await structure.boundingBox();
+  expect(structureBox!.y).toBeGreaterThan(glossBox!.y);
   await expect(page.locator("#pos-noun")).not.toContainText("Chưa có nội dung mở rộng");
   // Null-POS senses stay in an untitled card.
   await expect(page.locator("#pos-noun h2")).toContainText("Danh từ");
@@ -1194,13 +1228,10 @@ test("detail card states: all-attached examples, empty meanings, null POS last, 
   await expect(page.locator('.word-detail-nav a[href="#meanings"]')).toHaveCount(0);
   await expect(page.locator('.word-detail-nav a[href="#vocabulary"]').first()).toHaveText("Từ vựng");
 
-  // A classifier note produces the usage card, before the related-words card.
+  // Legacy usage notes are not structures: no usage card at page bottom.
   await page.goto(`/dictionary/${usageId}`);
-  await expect(page.locator("#usage")).toBeVisible();
-  await expect(page.locator("#usage").getByText("lượng từ: 个")).toBeVisible();
+  await expect(page.locator("section#usage")).toHaveCount(0);
   await expect(page.locator("#related")).toBeVisible();
-  const order = await page.locator("section[id]").evaluateAll((els) => els.map((el) => el.id));
-  expect(order.indexOf("usage")).toBeLessThan(order.indexOf("related"));
 });
 
 test("capture requested word-detail layouts", async ({ page }) => {

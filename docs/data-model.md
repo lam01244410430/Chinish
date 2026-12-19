@@ -118,3 +118,19 @@ Index: (`user_id`, `reviewed_at`).
 `user` 1—1 `user_progress`; `user` 1—n `lesson_attempt`, `lesson_progress`, `review_card`, `review_log`;
 `word` 1—n `hsk_term`, `example`, `review_card`; `unit` 1—n `lesson` 1—n `lesson_word` n—1 `hsk_term`.
 User-owned rows cascade on user delete.
+
+## Học nhóm (giai đoạn 2A)
+
+`study_group` lưu phòng, chủ phòng, quyền riêng tư, sức chứa và trạng thái; `owner_id` là chuỗi không có FK để việc xóa tài khoản không xóa phòng. `group_member` lưu thành viên và lịch sử rời phòng; partial unique index `group_member_one_active_room` bảo đảm mỗi tài khoản chỉ ở một phòng hoạt động. `group_block`, `group_invite`, `group_goal`, `group_event`, `group_connection` và `group_join_attempt` lưu chặn thành viên, mã mời dạng HMAC, mục tiêu theo tuần, sự kiện, kết nối và lượt thử mã.
+
+Xóa phòng sẽ xóa các hàng thuộc phòng theo cascade, không ảnh hưởng dữ liệu học tập cá nhân. Khi chủ phòng rời đi, quyền chủ phòng chuyển cho thành viên đang hoạt động và trực tuyến sớm nhất; nếu không có ai trực tuyến thì chọn thành viên tham gia sớm nhất, hoặc xóa phòng nếu không còn thành viên nào.
+
+## Online và vòng đời phòng (2C)
+
+`group_connection` lưu trạng thái hoạt động, thời điểm cập nhật và hạn kết nối; heartbeat gửi mỗi 3 phút, kết nối hết hạn sau 3 phút 30 giây. Khi không còn thành viên trực tuyến trong 5 phút, phòng bị xóa; kết nối lại trước hạn sẽ hủy việc xóa. Nếu chủ phòng ngoại tuyến liên tục 10 phút và có thành viên khác trực tuyến, quyền chủ phòng được chuyển cho người trực tuyến đủ điều kiện. Luồng yêu cầu kiểm tra vòng đời và cron hằng ngày (`CRON_SECRET`) xử lý các phòng đến hạn.
+
+## Thư viện tài liệu cá nhân (3A)
+
+`material` lưu metadata của PDF, mã băm nội dung và trang đọc gần nhất. Tệp PDF chỉ nằm trên thiết bị của người dùng; máy chủ không nhận hoặc lưu nội dung tệp.
+
+`material_annotation` lưu các nét vẽ vector theo từng trang của tài liệu; hàng chú thích sẽ bị xóa cùng tài liệu khi tài liệu bị xóa.

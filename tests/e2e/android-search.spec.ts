@@ -31,7 +31,10 @@ test("Android word details show the originating query or the word opened from hi
               senses: [{ ordinal: 1, pos: "adjective", meaningVi: "tốt; hay", meaningEn: null,
                 definitionZh: "优点多的；使人满意的。", grammarPattern: null }],
               examples: [{ zh: "今天天气很好。", pinyin: "Jīntiān tiānqì hěn hǎo.", vi: "Hôm nay thời tiết rất đẹp.", en: null, reference: null, sense: 1 }],
-              synonyms: [hello], antonyms: [bad] } };
+              synonyms: [hello], antonyms: [bad],
+              distinctions: [{ other: hello, same: "đều dùng để chào hỏi",
+                currentNote: "好 là tính từ chỉ tính chất tốt.",
+                otherNote: "你好 là lời chào cố định.", ordinal: 0 }] } };
             return { value: { ...bad, vi: [], pos: ["adjective"] } };
           }
           if (method === "cards") return { value: [] };
@@ -135,9 +138,17 @@ test("Android word details show the originating query or the word opened from hi
   await search.fill("hao");
   await result("好").click();
   await expect(page.getByRole("heading", { name: /Adjective/ })).toBeVisible();
-  await expect(page.getByText("1.")).toBeVisible();
+  await expect(page.getByText("1.", { exact: true })).toHaveCount(0);
   await expect(page.getByText("tốt; hay")).toBeVisible();
   await expect(page.getByText("优点多的；使人满意的。")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Distinguishing 好 ⇄ 你好" })).toBeVisible();
+  await expect(page.getByText("SAME", { exact: true })).toBeVisible();
+  await expect(page.getByText("đều dùng để chào hỏi")).toBeVisible();
+  await expect(page.getByText("DIFFERENT", { exact: true })).toBeVisible();
+  const distinctionColumns = page.locator(".distinction-column");
+  await expect(distinctionColumns).toHaveCount(2);
+  await expect(distinctionColumns.nth(0)).toContainText("好 là tính từ");
+  await expect(distinctionColumns.nth(1)).toContainText("你好 là lời chào");
   await expect(page.getByText("今天天气很好。")).toBeVisible();
   await expect(page.getByText("Jīntiān tiānqì hěn hǎo.")).toBeVisible();
   await expect(page.getByText("Hôm nay thời tiết rất đẹp.")).toBeVisible();

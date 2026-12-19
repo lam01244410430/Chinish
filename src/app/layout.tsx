@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { Noto_Sans_SC } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
+import { GroupPresence } from "@/components/group-presence";
 import { Header } from "@/components/header";
 import { SiteFooter } from "@/components/site-footer";
-import { StudyTimeTracker } from "@/components/study-time-tracker";
+import { currentUserId } from "@/server/auth";
+import { db } from "@/server/db";
 import "./fonts/chinish-han-ext.css";
 import "./globals.css";
 
@@ -21,15 +23,21 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const [locale, userId] = await Promise.all([getLocale(), currentUserId()]);
+  const membership = userId
+    ? await db.groupMember.findFirst({
+      where: { userId, leftAt: null },
+      select: { groupId: true },
+    })
+    : null;
   return (
     <html lang={locale} className={notoSansSC.variable}>
       <body className="flex min-h-screen flex-col antialiased">
         <NextIntlClientProvider>
           <Header />
+          {userId && <GroupPresence groupId={membership?.groupId ?? null} />}
           <main className="site-main mx-auto w-full flex-1 px-4 py-6">{children}</main>
           <SiteFooter />
-          <StudyTimeTracker />
         </NextIntlClientProvider>
       </body>
     </html>

@@ -54,9 +54,15 @@ function tatoebaViaEnglishExample(page: Page) {
 }
 
 async function revealExample(page: Page, example: Locator) {
-  // Examples are never gated behind a toggle or lock; all render immediately.
+  // Only the first example per meaning shows by default; the rest sit
+  // behind the inverted-triangle toggle (Lam). Expand until visible.
+  const toggles = page.getByTestId("examples-toggle");
+  for (let i = 0; i < await toggles.count(); i += 1) {
+    if (await example.isVisible().catch(() => false)) break;
+    const toggle = toggles.nth(i);
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  }
   await expect(example).toBeVisible();
-  await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
   const ids = await page.locator("[data-example-id]").evaluateAll((rows) =>
     rows.map((row) => row.getAttribute("data-example-id")),
   );

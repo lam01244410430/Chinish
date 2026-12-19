@@ -22,7 +22,9 @@ const WORD_POS_CODES: Record<string, string> = {
 
 export function normalizeWordPos(pos: string): string {
   const normalized = pos.trim();
-  return WORD_POS_CODES[normalized.toUpperCase()] ?? normalized.toLowerCase();
+  const lower = normalized.toLowerCase();
+  if (lower === "proper noun") return "noun";
+  return WORD_POS_CODES[normalized.toUpperCase()] ?? lower;
 }
 
 const BROWSE_WORD_TYPES = new Set<string>([...TIER_ONE_WORD_TYPES, ...TIER_TWO_WORD_TYPES]);

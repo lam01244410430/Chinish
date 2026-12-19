@@ -23,10 +23,11 @@
     "data:offline": "tsx scripts/build-offline.ts",
     "data:offline:full": "bash scripts/build-android-full-data.sh",
     "official:upload": "tsx scripts/upload-official-papers.ts",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node scripts/copy-pdfjs.mjs",
     "db:wiktionary": "tsx scripts/import-wiktionary-pos-antonyms.ts",
     "db:chinish-dictionary": "tsx scripts/import-chinish-dictionary.ts",
-    "db:seed-hanviet": "tsx scripts/seed-hanviet.ts"
+    "db:seed-hanviet": "tsx scripts/seed-hanviet.ts",
+    "db:import-distinctions": "tsx scripts/import-word-distinctions.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
@@ -47,6 +48,7 @@
     "next": "15.5.29",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "^4.16.3",
+    "pdfjs-dist": "5.4.624",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -67,6 +69,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "15.5.29",
     "opencc-js": "1.4.2",
+    "pdf-lib": "1.17.1",
     "postcss": "^8.5.34",
     "prisma": "6.19.3",
     "tailwindcss": "^4.3.5",

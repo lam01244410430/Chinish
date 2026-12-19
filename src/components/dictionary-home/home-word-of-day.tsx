@@ -25,7 +25,7 @@ export async function HomeWordOfDay({ result }: { result: HomeWordOfDayResult })
               <span lang="zh" className="hanzi text-xl">{result.word.simplified}</span>
             </Link>
             {result.word.pinyin && <span className={styles.sectionNote} lang="zh-Latn">{result.word.pinyin}</span>}
-            <span className={styles.dailyWordLevel}>HSK {result.word.level === 7 ? "7–9" : result.word.level}</span>
+            <span className={styles.dailyWordLevel}>HSK {result.word.level === 7 ? "7-9" : result.word.level}</span>
           </div>
           {gloss && <p data-testid="home-daily-word-gloss">{gloss}</p>}
           {result.example ? (

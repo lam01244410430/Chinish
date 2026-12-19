@@ -2,10 +2,11 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Avatar } from "radix-ui";
-import { LayoutDashboard, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { FileText, LayoutDashboard, LogOut, Settings, ShieldCheck, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type PointerEvent } from "react";
+import { clearGroupSessionData } from "./group-shared";
 import styles from "./account-menu.module.css";
 
 type AvatarTier = "normal" | "vip" | "admin";
@@ -49,6 +50,8 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
   const signOutForm = useRef<HTMLFormElement>(null);
   const links = [
     { href: "/dashboard", label: t("dashboard"), icon: LayoutDashboard },
+    { href: "/groups", label: t("groups"), icon: Users },
+    { href: "/materials", label: t("materials"), icon: FileText },
     ...(canOpenAdmin ? [{ href: "/admin", label: t("admin"), icon: ShieldCheck }] : []),
     { href: "/profile", label: t("profile"), icon: UserRound },
     { href: "/profile#preferences", label: t("settings"), icon: Settings },
@@ -126,7 +129,7 @@ export function AccountMenu({ name, image, isAdmin, canOpenAdmin, signOutAction 
           </DropdownMenu.Item>
         </AccountMenuContent>
       </DropdownMenu.Portal>
-      <form ref={signOutForm} action={signOutAction} />
+      <form ref={signOutForm} action={signOutAction} onSubmit={() => clearGroupSessionData()} />
     </DropdownMenu.Root>
   );
 }
