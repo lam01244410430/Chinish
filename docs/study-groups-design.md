@@ -125,7 +125,8 @@ Mỗi card public có:
 - progress tổng của nhóm;
 - giá trị từng thành viên;
 - rank cùng điểm;
-- presence online từ `group_connection`.
+- presence online từ `group_connection`;
+- refresh server-rendered mỗi 30 giây khi tab phòng đang visible, để progress/presence cập nhật gần realtime mà không cần WebSocket.
 
 ## 6. Giới hạn và vòng đời
 
