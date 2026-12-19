@@ -1,392 +1,170 @@
-# Thiết kế chi tiết tính năng Học nhóm cho Chinish — bản phút học
+# Thiết kế Học nhóm theo phút học
 
-Nguồn tham chiếu: màn `Học nhóm` trong ảnh người dùng gửi — hero mô tả học cùng bạn, form tạo nhóm, form nhập mã mời 6 ký tự, sảnh nhóm 3 cột với trạng thái thành viên/mục tiêu tuần/đang học. Bản này thay thế phương án XP tuần trước đó vì người dùng chọn **đúng kiểu phút học như ảnh mẫu**.
+Nguồn tham chiếu là ảnh `Học nhóm` người dùng gửi: form tạo nhóm, form nhập mã mời 6 ký tự, sảnh nhóm với số thành viên, trạng thái đang học và tiến độ mục tiêu tuần. Yêu cầu then chốt là tiến độ phải theo **phút học thật**, không phải XP.
 
-## 1. Kết quả kiểm tra repo ảnh hưởng thiết kế
+Tài liệu này mô tả thiết kế đang implement sau khi hợp nhất với nền Học nhóm đã có trên `main`.
 
-| Khu vực | Hiện trạng | Quyết định |
-|---|---|---|
-| Auth | Auth.js credentials + JWT; page dùng `requireUserPage()`, API/action dùng `requireUser()` | Học nhóm bắt buộc đăng nhập |
-| DB | PostgreSQL + Prisma; production migration chạy qua `prisma migrate deploy` trong Vercel build | Thêm migration mới, không sửa dữ liệu hiện có |
-| Thời gian học | Chưa có time-tracking; lesson/review/exam chỉ lưu mốc bắt đầu/kết thúc | Thêm heartbeat time-tracking riêng, không suy ra từ timestamp bài học |
-| Tiến độ hiện có | XP/streak theo UTC trong `user_progress`; lesson XP trong `lesson_attempt` | Phút nhóm là metric riêng, không ảnh hưởng XP/streak hiện có |
-| Privacy | Leaderboard che email bằng `displayLeaderboardName()` | Reuse/tách helper hiển thị tên an toàn |
-| UI | Tailwind tokens `card/input/btn`, `next-intl` vi/en/zh | Không hardcode text/màu |
-| Navigation | Header đã có nhiều item, mobile chật | Thêm icon Học nhóm và phải regression test mobile |
-| Android | Capacitor offline, không có backend social | MVP web responsive; offline Android không đồng bộ phút nhóm |
+## 1. Nguyên tắc sản phẩm
 
-## 2. Mục tiêu sản phẩm
+1. Nhóm nhỏ để học cùng nhau; nhóm tạo mới mặc định tối đa 8 người.
+2. Mỗi người ở một nhóm hoạt động tại một thời điểm, tránh chia nhỏ tiến độ và làm luồng join/leave phức tạp.
+3. Mục tiêu tuần mặc định là phút học; hệ thống vẫn hỗ trợ mục tiêu bài học/từ vì nền hiện tại đã có.
+4. Phút học chỉ được ghi khi người học đang tương tác chủ động trong màn làm bài.
+5. Treo tab, tab ẩn, offline hoặc chỉ mở trang không được tính.
+6. Không làm chat/feed/reward trong MVP.
 
-Học nhóm giúp người học tiếng Trung có trách nhiệm nhóm nhẹ nhàng:
+## 2. Kiến trúc hiện có được giữ lại
 
-1. Tạo nhóm nhỏ tối đa 8 người.
-2. Đặt mục tiêu **phút học của cả nhóm theo tuần**.
-3. Mời bạn bằng mã 6 ký tự.
-4. Nhìn thấy tiến độ nhóm, đóng góp từng thành viên và ai đang học.
-5. Chỉ tính thời gian đang làm bài/học thật, không tính treo tab.
+Nền trên `main` đã có các phần quan trọng và được giữ:
 
-## 3. Phạm vi MVP
+- `/groups`: lobby tạo phòng, nhập mã mời, danh sách phòng public có phân trang.
+- `/groups/[id]`: phòng chi tiết, thành viên, quyền owner, mã mời xoay vòng.
+- `group_invite` chỉ lưu HMAC digest của mã, không lưu mã plaintext sau phản hồi tạo mã.
+- Mỗi user chỉ có một membership active nhờ partial unique index `group_member_one_active_room`.
+- Presence/lifecycle bằng `group_connection`: biết ai đang online, tự chuyển owner khi owner offline quá lâu, xóa phòng trống đến hạn.
+- `group_goal` hỗ trợ mục tiêu theo tuần và cho phép đổi mục tiêu từ tuần sau.
+- `group_credit` là ledger chống trùng theo `(groupId, weekStart, userId, kind, sourceKey)`.
 
-### Có trong MVP
+Quyết định tích hợp: không tạo thêm bảng `study_time_segment`. Heartbeat phút học được ghi trực tiếp vào `group_credit`, nhờ đó lobby/detail/leaderboard nhóm dùng cùng một nguồn tiến độ.
 
-- `/groups` theo tinh thần ảnh tham chiếu:
-  - Hero “Học nhóm”.
-  - Card “Tạo nhóm học”.
-  - Card “Có mã mời?”.
-  - “Sảnh nhóm” gồm nhóm public và nhóm của tôi.
-- `/groups/[groupId]`:
-  - Progress phút tuần của nhóm.
-  - Danh sách thành viên, phút đóng góp, số phiên/đang học.
-  - Mã mời, copy mã, rời nhóm, xóa nhóm/chuyển owner.
-- Nhóm public hiện trong sảnh; private chỉ vào bằng mã.
-- Tracking phút học ở các surface làm bài:
-  - `/learn/lesson/[lessonId]`
-  - `/review`
-  - `/exam/[attemptId]`
+## 3. Cách đo phút học
 
-### Không làm trong MVP
+### 3.1 Client
 
-- Chat nhóm, feed, comment, upload avatar.
-- WebSocket/presence realtime chính xác.
-- Đồng bộ offline Android.
-- Moderation/report tên nhóm.
-- Reward/league/season.
+`StudyTimeTracker` được mount ở root layout cho user đã đăng nhập.
 
-## 4. Cách đo phút học đáng tin
+Surface được tính:
 
-### 4.1 Heartbeat client
+- `/learn/lesson/[lessonId]` → `lesson`
+- `/review` → `review`
+- `/exam/[attemptId]` → `exam`
 
-Một component client `StudyTimeTracker` được mount trong root layout nhưng chỉ hoạt động khi pathname thuộc surface làm bài.
+Mỗi lần vào surface tạo `clientId` random. Mỗi 30 giây client gửi:
 
-- Mỗi lần vào surface tạo `clientSessionId` random (uuid/crypto random).
-- Mỗi 30 giây gửi heartbeat `{ clientId, seq, surface }`.
-- Chỉ gửi khi:
-  - `document.visibilityState === "visible"`;
-  - có tương tác chủ động gần nhất (`pointerdown`, `keydown`, `wheel`) trong 120 giây;
-  - trình duyệt online.
-- Không gửi khi tab ẩn/khóa máy/không tương tác.
-- `seq` tăng dần từ 1. Replay cùng `clientId+seq` không cộng thêm.
+```json
+{
+  "clientId": "random-client-id",
+  "seq": 1,
+  "surface": "review"
+}
+```
 
-### 4.2 Server ghi segment cố định
+Chỉ gửi khi tất cả đúng:
 
-Mỗi heartbeat hợp lệ tạo một segment **30 giây do server cố định**, client không gửi số giây.
+- `document.visibilityState === "visible"`;
+- `navigator.onLine === true`;
+- có tương tác chủ động trong tối đa 120 giây gần nhất.
+
+Sự kiện được xem là tương tác chủ động:
+
+- `pointerdown`
+- `keydown`
+- `wheel`
+
+`focus` và `scroll` không được dùng vì browser có thể tự khôi phục focus/scroll khi điều hướng, làm trang vừa mở bị tính giờ sai.
+
+### 3.2 Server
+
+Endpoint: `POST /api/study-time/heartbeat`.
+
+Server validate bằng `studyHeartbeatSchema`, kiểm tra origin mutation, xác thực user, rồi ghi trong transaction:
+
+1. Lock row user để hai heartbeat đồng thời của cùng user không vượt qua kiểm tra cùng lúc.
+2. Xác định nhóm active hiện tại qua `lockCreditGroup()`.
+3. Không có nhóm active → `{ counted:false, reason:"no_group" }`.
+4. Tìm heartbeat gần nhất cùng `clientId` trong tuần hiện tại.
+5. `seq <= seq đã lưu` → duplicate.
+6. heartbeat trước mới hơn 20 giây → `too_fast`.
+7. Tạo credit cố định 30 giây:
 
 ```ts
-seconds = 30
-```
-
-Server kiểm tra thêm:
-
-- `clientId` hợp lệ, `seq` integer dương.
-- Composite key `(userId, clientId, seq)` chống duplicate/retry.
-- Nếu heartbeat trước của cùng `clientId` mới hơn 20 giây → từ chối spam nhưng không lỗi UI.
-- Không backfill khoảng offline/treo tab; mất heartbeat là mất thời gian đó.
-
-Đây là đo xấp xỉ theo block 30 giây, đủ đúng cho mục tiêu nhóm và không thể bị client khai một lần nhiều giờ.
-
-## 5. Data model Prisma
-
-```prisma
-enum StudyGroupRole {
-  OWNER
-  MEMBER
-
-  @@map("study_group_role")
-}
-
-enum StudySurface {
-  LESSON
-  REVIEW
-  EXAM
-
-  @@map("study_surface")
-}
-
-model StudyGroup {
-  id                 String   @id @default(cuid())
-  name               String
-  inviteCode         String   @unique @map("invite_code")
-  weeklyGoalMinutes  Int      @map("weekly_goal_minutes")
-  isPublic           Boolean  @default(true) @map("is_public")
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
-  members            StudyGroupMember[]
-
-  @@index([isPublic, createdAt], map: "study_group_public_created_idx")
-  @@map("study_group")
-}
-
-model StudyGroupMember {
-  groupId  String         @map("group_id")
-  group    StudyGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  userId   String         @map("user_id")
-  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role     StudyGroupRole @default(MEMBER)
-  joinedAt DateTime       @default(now()) @map("joined_at")
-
-  @@id([groupId, userId])
-  @@index([userId, joinedAt], map: "study_group_member_user_idx")
-  @@index([groupId, role], map: "study_group_member_group_role_idx")
-  @@map("study_group_member")
-}
-
-model StudyTimeSegment {
-  userId    String       @map("user_id")
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientId  String       @map("client_id")
-  seq       Int
-  surface   StudySurface
-  seconds   Int          @default(30)
-  occurredAt DateTime    @default(now()) @map("occurred_at")
-
-  @@id([userId, clientId, seq])
-  @@index([userId, occurredAt], map: "study_time_segment_user_occurred_idx")
-  @@index([occurredAt], map: "study_time_segment_occurred_idx")
-  @@map("study_time_segment")
+{
+  kind: "MINUTES",
+  seconds: 30,
+  sourceKey: `heartbeat:${clientId}:${seq}:${surface}`,
+  weekStart: utcWeekStart(now),
 }
 ```
 
-Quan hệ thêm vào `User`:
+`sourceKey` nằm trong unique constraint của `group_credit`, nên retry/replay không cộng thêm phút. Client không được gửi số giây, vì vậy không thể tự khai một phiên nhiều giờ.
 
-```prisma
-studyGroupMemberships StudyGroupMember[]
-studyTimeSegments      StudyTimeSegment[]
-```
+## 4. Không cộng dồn thời gian hai lần
 
-Ràng buộc app-level:
+Trước khi tích hợp, lesson/review trên `main` tự cộng phút sau khi submit:
 
-- Tối đa 8 members/group.
-- Mỗi user tối đa 3 nhóm đang tham gia.
-- Tạo tối đa 5 nhóm/ngày/user.
-- Group name trim/collapse whitespace, 3–60 chars.
-- Weekly goal minutes mặc định 600, min 60, max 10.000.
-- Invite code regex `^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$` — bỏ ký tự dễ nhầm.
+- lesson lấy `completedAt - startedAt`, clamp 30–900 giây;
+- review ước lượng khoảng cách giữa hai lần rate, tối đa 60 giây.
 
-Không cần bảng session riêng trong MVP: heartbeat segment đã là ledger nhỏ nhất, idempotent và dễ aggregate.
+Cách đó không khớp yêu cầu “phút đang học thật” và sẽ double-count nếu giữ cùng heartbeat. Vì vậy:
 
-## 6. Cách tính tuần và phút nhóm
+- lesson chỉ còn ghi credit `LESSONS` và `WORDS`;
+- review chỉ còn ghi credit `WORDS`;
+- mọi credit `MINUTES` mới chỉ đến từ heartbeat.
 
-- Tuần bắt đầu **Monday 00:00 UTC**, kết thúc trước Monday kế tiếp, đồng nhất với streak UTC hiện có.
-- Segment chỉ tính nếu:
-  - `occurredAt` trong tuần hiện tại;
-  - `occurredAt >= member.joinedAt`.
-- Phút user = `floor(sum(seconds)/60)`.
-- Phút nhóm = tổng phút members hiện tại.
-- Progress bar cap 100%, số hiển thị vẫn giữ giá trị thật nếu vượt mục tiêu.
+## 5. Hiển thị tiến độ
 
-Query detail tránh N+1:
+### Lobby
 
-```sql
-SELECT
-  m.user_id,
-  COALESCE(SUM(s.seconds), 0)::integer AS weekly_seconds,
-  COUNT(DISTINCT s.client_id)::integer AS sessions
-FROM study_group_member m
-LEFT JOIN study_time_segment s
-  ON s.user_id = m.user_id
- AND s.occurred_at >= m.joined_at
- AND s.occurred_at >= $weekStart
- AND s.occurred_at < $weekEnd
-WHERE m.group_id = $groupId
-GROUP BY m.user_id
-```
+Mỗi card public có:
 
-## 7. Trạng thái “đang học”
+- tên nhóm;
+- số thành viên/sức chứa;
+- số người online;
+- mục tiêu tuần;
+- progress bar tuần hiện tại.
 
-Vì heartbeat có `surface` và `occurredAt`, presence MVP không cần WebSocket:
+`listLobby()` aggregate `group_credit` một lần cho tất cả nhóm trong trang:
 
-- “Đang học” nếu có heartbeat trong 90 giây gần nhất.
-- “Hoạt động gần đây” nếu có heartbeat trong 15 phút gần nhất nhưng không còn trong 90 giây.
-- Không hiển thị nếu cũ hơn.
+- `MINUTES`: cộng `seconds`, floor xuống phút;
+- `LESSONS`/`WORDS`: đếm credit.
 
-Đây vẫn là xấp xỉ hợp lý vì heartbeat chỉ phát khi user đang tương tác trong màn học.
+### Detail
 
-## 8. User flow
+`GroupRoom` tiếp tục dùng `getWeeklyProgress()`:
 
-### Tạo nhóm
+- progress tổng của nhóm;
+- giá trị từng thành viên;
+- rank cùng điểm;
+- presence online từ `group_connection`.
 
-1. User vào `/groups`.
-2. Nhập tên nhóm 3–60 ký tự.
-3. Nhập mục tiêu phút tuần, mặc định 600.
-4. Chọn public/private.
-5. Server tạo group + owner membership trong transaction.
-6. Redirect `/groups/[groupId]?created=1`.
+## 6. Giới hạn và vòng đời
 
-### Tham gia bằng mã
+- Nhóm tạo mới mặc định capacity 8.
+- API vẫn cho owner cấu hình capacity 2–100 để không phá vỡ các use case lớn đã có.
+- Mỗi user một nhóm active.
+- Owner có thể chuyển owner, remove member, lock/unlock, public/private, rotate/revoke invite, delete.
+- Hệ thống lifecycle hiện có vẫn quyết định auto-transfer/delete; heartbeat phút học không can thiệp lifecycle.
 
-1. User nhập mã 6 ký tự.
-2. Normalize uppercase, bỏ whitespace/gạch.
-3. Nếu đúng và còn chỗ: tạo membership, redirect detail.
-4. Nếu đã là member: redirect detail, không lỗi.
-5. Nếu sai: lỗi chung “Mã mời không hợp lệ”.
+## 7. Bảo mật và privacy
 
-### Sảnh nhóm
+- Mã mời không plaintext trong DB.
+- Không trả email thành viên; UI dùng name/alias/fallback.
+- API mutation nhóm và heartbeat đều kiểm tra origin.
+- Rate-limit join bằng mã đã có từ nền `main`.
+- Mọi query danh sách public đều exclude private/expired group.
 
-- Nhóm của tôi luôn hiện trước.
-- Public groups của người khác hiện sau, mới nhất trước.
-- Card hiển thị:
-  - avatar deterministic từ group id/name;
-  - tên nhóm;
-  - `x/8 người`;
-  - mục tiêu phút/tuần;
-  - số người đang học;
-  - nút “Tham gia” hoặc “Xem”.
+## 8. Kiểm thử bắt buộc
 
-### Rời/xóa/chuyển owner
+Unit:
 
-- Member thường được rời.
-- Owner chỉ rời khi là người cuối cùng; nếu còn member phải chuyển owner.
-- Owner có thể xóa nhóm; memberships cascade.
-- Transfer owner trong cùng transaction.
+- heartbeat không có nhóm → `no_group`;
+- heartbeat đầu tiên tạo credit 30 giây đúng `weekStart/sourceKey`;
+- duplicate cùng seq không tạo thêm;
+- seq mới trong vòng 20 giây bị `too_fast`;
+- hai credit 30 giây floor thành 1 phút trong weekly progress;
+- lesson/review không còn tạo `MINUTES`;
+- lobby aggregate progress đúng theo goal unit.
 
-## 9. Wireframe
+E2E browser:
 
-### `/groups` desktop
+- mở `/review` không tương tác → 0 credit;
+- click/keyboard/wheel chủ động → heartbeat tạo credit 30 giây;
+- create/public join/private invite/leave/delete/transfer vẫn hoạt động;
+- mobile 390px không tràn ngang, target tối thiểu 44px.
 
-```text
-┌────────────────────────────────────────────────────────────┐
-│ Học nhóm                                                   │
-│ Học cùng vài người bạn: chung mục tiêu tuần, nhắc nhau học │
-├───────────────────────────────┬────────────────────────────┤
-│ Tạo nhóm học                  │ Có mã mời?                 │
-│ Tên nhóm                      │ [MÃ 6 KÝ TỰ]              │
-│ Mục tiêu phút của cả nhóm     │ [Tham gia]                │
-│ [600]  Public/Private         │                            │
-│ [Tạo nhóm]                    │                            │
-├────────────────────────────────────────────────────────────┤
-│ Sảnh nhóm        N nhóm đang học · M người đang học         │
-│ ┌──────────┐ ┌──────────┐ ┌──────────┐                     │
-│ │ avatar   │ │ avatar   │ │ avatar   │                     │
-│ │ tên nhóm │ │ tên nhóm │ │ tên nhóm │                     │
-│ │ 5/8 · 🔥 │ │ 8/8 · 🔥 │ │ 3/8 · 🔥 │ [Tham gia]          │
-│ │ 2 đang học · 350/600 phút                              │
-│ └──────────┘ └──────────┘ └──────────┘                     │
-└────────────────────────────────────────────────────────────┘
-```
+## 9. Giới hạn còn lại
 
-Responsive: desktop 3 cột, tablet 2 cột, mobile 1 cột. Form xếp dọc trên mobile.
-
-### `/groups/[groupId]`
-
-```text
-┌────────────────────────────────────────────┐
-│ Tên nhóm            [Mã: ABC234] [Copy]    │
-│ 5/8 thành viên · Public · Mục tiêu 600 phút│
-│ ████████░░░░░░ 420/600 phút tuần này        │
-├────────────────────────────────────────────┤
-│ Thành viên                                  │
-│ 1. A***  180 phút · đang học                │
-│ 2. B     120 phút · hoạt động gần đây       │
-├────────────────────────────────────────────┤
-│ [Học tiếp] [Ôn tập] [Thi thử] [Rời nhóm]    │
-└────────────────────────────────────────────┘
-```
-
-## 10. Server functions/actions
-
-### Files
-
-- `src/server/groups.ts` — create/join/leave/delete/transfer/list/detail.
-- `src/server/group-progress.ts` — week helpers, aggregate minutes, presence.
-- `src/server/study-time.ts` — heartbeat validation/create segment.
-- `src/app/api/study-time/heartbeat/route.ts` — POST heartbeat.
-- `src/app/groups/page.tsx`.
-- `src/app/groups/actions.ts`.
-- `src/app/groups/[groupId]/page.tsx`.
-- `src/components/group-forms.tsx`, `group-cards.tsx`, `study-time-tracker.tsx`.
-
-### Functions
-
-```ts
-createStudyGroup(userId, input)
-joinStudyGroupByCode(userId, rawCode)
-joinPublicStudyGroup(userId, groupId)
-leaveStudyGroup(userId, groupId)
-deleteStudyGroup(userId, groupId)
-transferStudyGroupOwnership(userId, groupId, newOwnerUserId)
-listStudyGroups(userId)
-getStudyGroupDetail(userId, groupId)
-recordStudyHeartbeat(userId, input, now)
-```
-
-Authorization:
-
-- Mọi mutation cần login.
-- Detail private chỉ member xem.
-- Delete/transfer chỉ owner.
-- Không trả email/raw user id ra UI.
-
-## 11. Validation, privacy, anti-abuse
-
-- Zod validate mọi input.
-- Invite code random crypto.
-- Join code error dùng chung, không tiết lộ group tồn tại.
-- Không expose email; fallback masked local part như leaderboard.
-- Server cố định 30s/segment; client không gửi duration.
-- Composite key chống duplicate.
-- Tối thiểu 20s giữa hai heartbeat cùng client session.
-- Cap số group/members để tránh spam.
-- Group name render bằng React text, không HTML.
-
-## 12. Localization keys chính
-
-Namespace `groups` trong `messages/vi/en/zh.json` gồm:
-
-`title`, `description`, `createTitle`, `joinTitle`, `groupName`, `weeklyGoalMinutes`, `visibility`, `public`, `private`, `create`, `join`, `hall`, `activeGroups`, `activeLearners`, `membersCount`, `weeklyMinutes`, `studyingNow`, `recentlyActive`, `myGroups`, `inviteCode`, `copyCode`, `copied`, `leave`, `delete`, `transferOwner`, `invalidCode`, `groupFull`, `groupLimit`, `notFound`, `goalHint`, `learnNow`, `reviewNow`, `examNow`.
-
-Việc cần bám copy ảnh:
-
-- “Học cùng vài người bạn: chung mục tiêu tuần, nhắc nhau học, cùng tiến bộ.”
-- “Mục tiêu tuần tính bằng phút học của cả nhóm.”
-- “Chỉ tính phút đang làm bài thật.”
-
-## 13. Accessibility/mobile/performance
-
-- Label thật cho input, error `role="alert"`.
-- Progress bar đầy đủ aria attributes.
-- Touch target ≥44px.
-- Mobile 1 cột, không table ngang.
-- Hall phân trang/tối đa 24 nhóm mới nhất.
-- Aggregate query group by thay vì N+1.
-- Heartbeat payload nhỏ, 30s/lần, không render lại trang.
-- Tôn trọng reduced motion; không cần animation nặng.
-
-## 14. Test plan
-
-### Unit tests
-
-- Invite code alphabet/length.
-- Create group tạo owner membership atomic.
-- Join code normalize/idempotent.
-- Full group/3-group limit bị chặn.
-- Heartbeat duplicate `(userId, clientId, seq)` không cộng lặp.
-- Heartbeat spam dưới 20s bị bỏ.
-- Weekly minutes chỉ tính sau `joinedAt` và trong week range.
-- Owner leave/transfer rules.
-
-### E2E Playwright
-
-1. User A tạo nhóm public, thấy mã và goal 600 phút.
-2. User B join bằng mã, members 2/8.
-3. Mở lesson/review/exam và mock heartbeat/time thấy phút nhóm tăng.
-4. Private group không xuất hiện trong sảnh.
-5. Mobile 390px không tràn ngang, controls ≥44px.
-6. vi/en/zh không thiếu key.
-
-## 15. Kế hoạch implement
-
-Có thể làm trong một PR nếu diff còn gọn:
-
-1. Migration + Prisma models.
-2. Server domain logic + heartbeat API.
-3. StudyTimeTracker mount cho lesson/review/exam.
-4. UI `/groups` + detail + localization + nav.
-5. Unit/e2e tests.
-
-Acceptance criteria:
-
-- `pnpm typecheck`, `pnpm test`, production build pass.
-- E2E chính pass.
-- Tạo/join/group detail hoạt động bằng dữ liệu thật.
-- Phút nhóm tăng chỉ khi heartbeat hợp lệ trong màn học.
-- Không thay đổi XP/streak/lesson hiện có.
+- Phút học là xấp xỉ block 30 giây, không phải đồng hồ chính xác tuyệt đối.
+- Nếu mất mạng hoặc đóng tab giữa block, phần thời gian chưa heartbeat không được backfill.
+- Android offline chưa đồng bộ phút nhóm.
+- Không dùng WebSocket; presence vẫn là heartbeat/lifecycle hiện có.

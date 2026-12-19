@@ -175,7 +175,7 @@ export async function createGroup(userId: string, rawInput: CreateGroupInput): P
         data: {
           name: input.name,
           visibility: input.visibility,
-          capacity: input.capacity ?? 100,
+          capacity: input.capacity ?? 8,
           ownerId: userId,
         },
       });

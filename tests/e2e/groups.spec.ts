@@ -95,7 +95,7 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await memberPage.setViewportSize({ width: 1920, height: 1080 });
     await lobbyRow.getByRole("button", { name: "Tham gia", exact: true }).click();
     await expect(memberPage).toHaveURL(new RegExp(`/groups/${groupId}$`));
-    await expect(memberPage.getByText("2/100 thành viên", { exact: true })).toBeVisible();
+    await expect(memberPage.getByText("2/8 thành viên", { exact: true })).toBeVisible();
     await expect(memberPage.getByText(owner.name, { exact: true })).toBeVisible();
     await expect(memberPage.getByText(member.name, { exact: true })).toBeVisible();
     await expect(memberPage.locator("ol > li").filter({ hasText: owner.name }).locator('[aria-label="Đang trực tuyến"]')).toBeVisible();
@@ -108,8 +108,20 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await expectMobileTargets(memberPage);
     await screenshot(memberPage, testInfo.outputPath("member-390x844.png"), true);
 
+    await memberPage.clock.install();
+    await memberPage.goto("/review");
+    await memberPage.clock.runFor(31_000);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await db.groupCredit.count({ where: { userId: member.id, kind: "MINUTES" } })).toBe(0);
+    await memberPage.keyboard.press("Shift");
+    await memberPage.clock.runFor(31_000);
+    await expect.poll(() => db.groupCredit.count({ where: { userId: member.id, kind: "MINUTES" } })).toBe(1);
+    expect(await db.groupCredit.findFirst({ where: { userId: member.id, kind: "MINUTES" } })).toMatchObject({ groupId, seconds: 30 });
+    await memberPage.clock.resume();
+    await memberPage.goto(`/groups/${groupId}`);
+
     await page.reload();
-    await expect(page.getByText("2/100 thành viên", { exact: true })).toBeVisible();
+    await expect(page.getByText("2/8 thành viên", { exact: true })).toBeVisible();
     await expect(page.getByText(member.name, { exact: true })).toBeVisible();
     const ownerMemberRow = page.locator("ol > li").filter({ hasText: member.name });
     await expect(ownerMemberRow.getByRole("button", { name: "Chuyển chủ", exact: true })).toBeVisible();

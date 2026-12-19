@@ -258,19 +258,13 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
       },
     });
     await recordActivity(tx, userId, xpEarned, now);
-    await recordGroupCredits(tx, groupId, userId, now, [
-      {
-        kind: "MINUTES",
-        sourceKey: attempt.id,
-        seconds: Math.min(900, Math.max(30, Math.floor((now.getTime() - attempt.startedAt.getTime()) / 1000))),
-      },
-      ...(passed ? [
-        { kind: "LESSONS" as const, sourceKey: lessonId },
-        ...keys.flatMap((key, index) => answers[index]?.correct
-          ? key.wordIds.map((sourceKey) => ({ kind: "WORDS" as const, sourceKey }))
-          : []),
-      ] : []),
-    ]);
+    const groupCredits = passed ? [
+      { kind: "LESSONS" as const, sourceKey: lessonId },
+      ...keys.flatMap((key, index) => answers[index]?.correct
+        ? key.wordIds.map((sourceKey) => ({ kind: "WORDS" as const, sourceKey }))
+        : []),
+    ] : [];
+    if (groupCredits.length) await recordGroupCredits(tx, groupId, userId, now, groupCredits);
     if (failedWordIds.length) {
       const words = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM word WHERE id = ANY(${failedWordIds}::text[]) ORDER BY id FOR KEY SHARE

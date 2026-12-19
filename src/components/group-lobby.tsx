@@ -13,6 +13,7 @@ type GroupCard = {
   goal: { unit: GoalUnit; target: number } | null;
   locked: boolean;
   onlineCount: number;
+  progress: number;
 };
 type LobbyPage = { items: GroupCard[]; nextCursor: string | null };
 
@@ -192,6 +193,7 @@ function CreateForm() {
         <button type="submit" className="btn btn-primary min-h-11 w-full" disabled={busy || name.trim().length < 2}>
           {t("create")}
         </button>
+        <p className="text-xs leading-5 text-muted">{t("trackingNote")}</p>
         <ErrorAlert error={error} />
       </form>
     </section>
@@ -299,6 +301,24 @@ export function GroupLobby({ initialLobby }: { initialLobby: LobbyPage }) {
                     {disabledLabel ?? t("join")}
                   </button>
                 </div>
+                {group.goal && (
+                  <div className="mt-3">
+                    <div className="mb-1 flex justify-between text-xs font-semibold text-muted">
+                      <span>{t("progress")}</span>
+                      <span className="tabular-nums">{group.progress}/{group.goal.target} {goalUnitLabel(group.goal.unit)}</span>
+                    </div>
+                    <div
+                      className="h-2 overflow-hidden rounded-full bg-paper"
+                      role="progressbar"
+                      aria-valuenow={Math.min(group.progress, group.goal.target)}
+                      aria-valuemin={0}
+                      aria-valuemax={group.goal.target}
+                      aria-label={t("progress")}
+                    >
+                      <div className="h-full rounded-full bg-jade transition-all" style={{ width: `${Math.min(100, Math.round(group.progress / group.goal.target * 100))}%` }} />
+                    </div>
+                  </div>
+                )}
                 {joinError?.groupId === group.id && <ErrorAlert error={joinError.error} />}
               </li>
             );
