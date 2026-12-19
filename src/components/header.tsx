@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, Zap } from "lucide-react";
+import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, Users, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -26,6 +26,7 @@ export async function Header() {
     { href: "/learn", label: t("nav.learn"), icon: GraduationCap },
     { href: "/review", label: t("nav.review"), icon: Repeat, badge: progress?.reviewsDue },
     { href: "/exam", label: t("nav.exam"), icon: ClipboardList },
+    { href: "/groups", label: t("nav.groups"), icon: Users },
     { href: "/leaderboard", label: t("nav.leaderboard"), icon: Trophy },
   ];
   return (

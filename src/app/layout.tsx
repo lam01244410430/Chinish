@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { Header } from "@/components/header";
 import { SiteFooter } from "@/components/site-footer";
+import { StudyTimeTracker } from "@/components/study-time-tracker";
 import "./fonts/chinish-han-ext.css";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Header />
           <main className="site-main mx-auto w-full flex-1 px-4 py-6">{children}</main>
           <SiteFooter />
+          <StudyTimeTracker />
         </NextIntlClientProvider>
       </body>
     </html>

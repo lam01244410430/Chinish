@@ -278,6 +278,8 @@ model User {
   reviewedContributions WordContribution[]         @relation("ContributionReviewer")
   contributionReactions WordContributionReaction[]
   adminAuditLogs        AdminAuditLog[]
+  studyGroupMemberships StudyGroupMember[]
+  studyTimeSegments     StudyTimeSegment[]
 
   @@map("user")
 }
@@ -492,4 +494,62 @@ model OfficialPaperOverride {
   blobReady Boolean @default(false) @map("blob_ready")
 
   @@map("official_paper_override")
+}
+
+enum StudyGroupRole {
+  OWNER
+  MEMBER
+
+  @@map("study_group_role")
+}
+
+enum StudySurface {
+  LESSON
+  REVIEW
+  EXAM
+
+  @@map("study_surface")
+}
+
+model StudyGroup {
+  id                String   @id @default(cuid())
+  name              String
+  inviteCode        String   @unique @map("invite_code")
+  weeklyGoalMinutes Int      @map("weekly_goal_minutes")
+  isPublic          Boolean  @default(true) @map("is_public")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  members           StudyGroupMember[]
+
+  @@index([isPublic, createdAt], map: "study_group_public_created_idx")
+  @@map("study_group")
+}
+
+model StudyGroupMember {
+  groupId  String         @map("group_id")
+  group    StudyGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String         @map("user_id")
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     StudyGroupRole @default(MEMBER)
+  joinedAt DateTime       @default(now()) @map("joined_at")
+
+  @@id([groupId, userId])
+  @@index([userId, joinedAt], map: "study_group_member_user_idx")
+  @@index([groupId, role], map: "study_group_member_group_role_idx")
+  @@map("study_group_member")
+}
+
+model StudyTimeSegment {
+  userId     String       @map("user_id")
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId   String       @map("client_id")
+  seq        Int
+  surface    StudySurface
+  seconds    Int          @default(30)
+  occurredAt DateTime     @default(now()) @map("occurred_at")
+
+  @@id([userId, clientId, seq])
+  @@index([userId, occurredAt], map: "study_time_segment_user_occurred_idx")
+  @@index([occurredAt], map: "study_time_segment_occurred_idx")
+  @@map("study_time_segment")
 }
