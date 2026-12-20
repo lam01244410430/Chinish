@@ -6,7 +6,6 @@ import { Skeleton } from "./ui/skeleton";
 const layouts = {
   groups: { width: "max-w-5xl", columns: "lg:grid-cols-[minmax(0,1fr)_22rem]", count: 2 },
   dashboard: { width: "max-w-4xl", columns: "grid-cols-2 sm:grid-cols-4", count: 4 },
-  leaderboard: { width: "max-w-4xl", columns: "", count: 2 },
   profile: { width: "max-w-xl", columns: "", count: 2 },
   auth: { width: "max-w-md", columns: "", count: 1 },
 };
