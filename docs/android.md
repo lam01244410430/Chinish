@@ -115,6 +115,11 @@ other's data: re-save the words in the new app before uninstalling 2.1.0. Keep t
 new key, because changing the key or the application id again creates another
 separate app.
 
+Version 1.0.0 (`versionCode 17`) is the first official release; the version
+name restarted there after the 2.x pre-releases. Only `versionCode` decides
+whether an APK updates an installed app, so it keeps increasing: 1.0.0 installs
+over 2.6.1 and keeps the review cards.
+
 Run the same Gradle command to get `app/build/outputs/apk/release/app-release.apk`.
 To check and install it:
 
