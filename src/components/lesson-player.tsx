@@ -726,8 +726,8 @@ function Matching({ ex, pairs, activeLeft, locked, labelText, onLeft, onRight }:
     <div className="grid grid-cols-2 gap-2.5">
       <div className="flex min-w-0 flex-col gap-2.5">
         {ex.left.map((o) => (
-          <Button variant="outline" key={o.id} type="button" disabled={locked} data-left={o.id} aria-pressed={activeLeft === o.id} onClick={() => onLeft(o.id)}
-            className={cn(cell, "hanzi text-2xl", activeLeft === o.id ? "border-brand-dark bg-brand-soft" : colorOfLeft(o.id))}>
+          <Button variant={activeLeft === o.id ? "primary" : "outline"} key={o.id} type="button" disabled={locked} data-left={o.id} aria-pressed={activeLeft === o.id} onClick={() => onLeft(o.id)}
+            className={cn(cell, "hanzi text-2xl", activeLeft !== o.id && colorOfLeft(o.id))}>
             {labelText(o.label)}
           </Button>
         ))}
