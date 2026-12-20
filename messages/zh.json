@@ -683,7 +683,8 @@
     "signup": "注册",
     "profile": "账户",
     "exam": "模拟考试",
-    "leaderboard": "排行榜"
+    "leaderboard": "排行榜",
+    "groups": "小组"
   },
   "accountMenu": {
     "open": "{name}的账户菜单",
@@ -1148,7 +1149,8 @@
       "too_many_requests": "尝试次数过多，请稍后再试。",
       "bad_request": "提交的信息无效。"
     },
-    "goToCurrentGroup": "前往当前房间"
+    "goToCurrentGroup": "前往当前房间",
+    "trackingNote": "只有在课程、复习或考试中主动学习的时间才会计入分钟数。"
   },
   "materials": {
     "title": "资料",
