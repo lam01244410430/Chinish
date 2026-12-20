@@ -256,7 +256,7 @@ export function GroupRoom({ room, viewerId, progress }: {
               <span className="text-muted">{progress.total}/{goal.target} {goalUnitLabel(goal.unit)}</span>
             </div>
             <div
-              className="h-3 overflow-hidden rounded-full bg-paper"
+              className="h-3 overflow-hidden rounded-full border border-line bg-paper"
               role="progressbar"
               aria-valuenow={Math.min(progress.total, goal.target)}
               aria-valuemin={0}
@@ -290,14 +290,14 @@ export function GroupRoom({ room, viewerId, progress }: {
                       <ConfirmAction
                         label={t("transferOwner")}
                         confirmLabel={t("confirmTransferOwner")}
-                        className="btn btn-ghost px-3 text-sm"
+                        className="btn btn-ghost min-h-11 px-3 text-sm"
                         disabled={busy}
                         onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/owner`, "POST", { userId: member.userId })}
                       />
                       <ConfirmAction
                         label={t("removeMember")}
                         confirmLabel={t("confirmRemoveMember")}
-                        className="btn btn-ghost text-brand px-3 text-sm"
+                        className="btn btn-ghost min-h-11 text-brand px-3 text-sm"
                         disabled={busy}
                         onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/members/${encodeURIComponent(member.userId)}/remove`, "POST", {}).then((removed) => {
                           if (removed) announceGroupChange();
@@ -380,7 +380,7 @@ export function GroupRoom({ room, viewerId, progress }: {
           <ConfirmAction
             label={t("leave")}
             confirmLabel={t("confirmLeave")}
-            className={`btn w-full ${isOwner ? "btn-ghost text-brand" : "btn-primary"}`}
+            className="btn btn-ghost min-h-11 w-full text-brand"
             disabled={busy}
             onConfirm={() => void leaveRoom()}
           />

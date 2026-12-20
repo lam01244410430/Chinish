@@ -57,7 +57,7 @@ function InviteForm() {
     <section className="card min-w-0 p-4 sm:p-5">
       <h2 className="mb-3 text-lg font-bold">{t("inviteTitle")}</h2>
       <form onSubmit={submit}>
-        <label htmlFor="group-invite-code" className="mb-1 block text-sm font-semibold">{t("inviteTitle")}</label>
+        <label htmlFor="group-invite-code" className="sr-only">{t("inviteTitle")}</label>
         <input
           id="group-invite-code"
           className="input min-h-11 uppercase tracking-[0.2em]"
