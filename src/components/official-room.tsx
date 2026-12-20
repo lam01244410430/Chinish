@@ -192,7 +192,7 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
 
       {saveFailed && <p role="alert" className="bg-ds-destructive-soft px-4 py-2 text-center text-sm text-ds-destructive">{t("saveFailed")}</p>}
 
-      <div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_minmax(0,42%)] gap-3 p-3 md:grid-cols-[minmax(0,1fr)_22rem] md:grid-rows-1 sm:p-5">
+      <div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_minmax(0,42%)] gap-3 p-3 sm:p-5 landscape:min-[600px]:max-md:grid-cols-[minmax(0,1fr)_17rem] landscape:min-[600px]:max-md:grid-rows-1 md:grid-cols-[minmax(0,1fr)_22rem] md:grid-rows-1">
         <section aria-label={t("paperPages")} className="min-h-0 min-w-0">
           <Card className="flex h-full flex-col overflow-hidden">
           {sec.kind === "listening" && (
