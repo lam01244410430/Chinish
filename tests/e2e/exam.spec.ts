@@ -144,4 +144,20 @@ test("exam lists filter by HSK standard and use neutral start buttons", async ({
   await page.getByRole("link", { name: "2.0", exact: true }).click();
   await expect(page).toHaveURL(/\/exam\?standard=2\.0$/);
   await expectStandard("2.0");
+
+  await page.getByRole("combobox", { name: "Lọc theo cấp độ" }).click();
+  await page.getByRole("option", { name: "HSK 4", exact: true }).click();
+  await expect(page).toHaveURL(/\/exam\?standard=2\.0&level=4$/);
+  const generated = page.getByTestId("generated-papers");
+  await expect(generated.locator('button[data-testid^="exam-start-"]')).toHaveCount(1);
+  await expect(generated.getByTestId("exam-start-2.0-4")).toBeVisible();
+  await expect(page.getByTestId("official-papers").getByRole("heading", { level: 3 }).first()).toHaveText("HSK 4 · 2.0");
+
+  for (const series of ["HSKK", "TOCFL", "BCT", "YCT"]) {
+    await page.getByRole("navigation", { name: "Kỳ thi" }).getByRole("link", { name: series, exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Chưa có đề thi" })).toBeVisible();
+    await expect(generated).toHaveCount(0);
+  }
+  await page.getByRole("navigation", { name: "Kỳ thi" }).getByRole("link", { name: "HSK", exact: true }).click();
+  await expect(generated.getByTestId("exam-start-2.0-4")).toBeVisible();
 });
