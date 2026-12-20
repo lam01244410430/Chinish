@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { expect, test, type Page } from "@playwright/test";
-import vi from "../../messages/vi.json";
 
 const db = new PrismaClient();
 const prefix = `e2e-leaderboard-${Date.now()}-`;
@@ -53,7 +52,7 @@ test("local demo: three tabs, highlighted self, warm-cache privacy and mobile", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await login(page, "demo@chinish.app");
-  await expect(page.getByRole("navigation", { name: vi.nav.main }).getByRole("link", { name: "Xếp hạng" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Xếp hạng" })).toBeVisible();
   for (const label of ["XP tổng", "XP hôm nay", "Chuỗi ngày"]) {
     await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page.getByTestId("leaderboard-self")).toContainText(demoName);

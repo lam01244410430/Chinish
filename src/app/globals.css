@@ -34,34 +34,6 @@
 
 @theme static {
   --color-stroke-outline: #d7dbe3;
-  --color-ds-surface: #fffdf9;
-  --color-ds-paper: #faf2e7;
-  --color-ds-line: #e5d9ca;
-  --color-ds-control: #9d8a78;
-  --color-ds-muted: #665d54;
-  --color-ds-on-brand: #fffdf9;
-  --color-ds-success: #16634b;
-  --color-ds-success-soft: #e5f5ed;
-  --color-ds-warning: #795008;
-  --color-ds-warning-soft: #fff0cd;
-  --color-ds-info: #24567a;
-  --color-ds-info-soft: #eaf4fb;
-  --color-ds-destructive: #9f2433;
-  --color-ds-destructive-soft: #fce7eb;
-  --color-ds-scrim: rgb(29 36 51 / 55%);
-  --spacing-ds-target: 2.75rem;
-  --radius-ds-control: 0.75rem;
-  --radius-ds-panel: 1.125rem;
-  --shadow-ds-panel: 0 1px 2px rgb(48 28 16 / 6%), 0 6px 18px rgb(48 28 16 / 5%);
-  --shadow-ds-float: 0 12px 36px rgb(48 28 16 / 16%), 0 2px 6px rgb(48 28 16 / 8%);
-  --text-ds-caption: 0.75rem;
-  --text-ds-caption--line-height: 1.125rem;
-  --text-ds-body: 1rem;
-  --text-ds-body--line-height: 1.5rem;
-  --text-ds-title: 1.25rem;
-  --text-ds-title--line-height: 1.75rem;
-  --text-ds-display: 2rem;
-  --text-ds-display--line-height: 2.5rem;
 }
 
 :root {
