@@ -32,6 +32,10 @@ export function StudyTimeTracker() {
     const markActive = () => { lastInteraction = Date.now(); };
     const events = ["pointerdown", "keydown", "wheel"] as const;
     for (const event of events) window.addEventListener(event, markActive, { passive: true });
+    const resetOnHidden = () => {
+      if (document.visibilityState !== "visible") lastInteraction = 0;
+    };
+    document.addEventListener("visibilitychange", resetOnHidden);
 
     const beat = () => {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
@@ -47,6 +51,7 @@ export function StudyTimeTracker() {
     const timer = window.setInterval(beat, HEARTBEAT_MS);
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", resetOnHidden);
       for (const event of events) window.removeEventListener(event, markActive);
     };
   }, [surface]);
