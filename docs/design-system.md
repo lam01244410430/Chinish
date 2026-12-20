@@ -34,6 +34,7 @@ Ví dụ dưới đây giả định `t` đến từ `useTranslations` hoặc `g
 | `tabs` | `<Tabs defaultValue="all"><TabsList aria-label={t("views")}><TabsTrigger value="all">{t("all")}</TabsTrigger></TabsList><TabsContent value="all">{content}</TabsContent></Tabs>` |
 | `badge` | `<Badge variant="success">{t("ready")}</Badge>`. Variants: `brand`, `muted`, `success`, `warning`, `destructive`, `outline`. |
 | `progress`, `skeleton` | `<Progress value={completed} max={total} aria-label={t("progress")} />`; bỏ `value` khi chưa rõ tiến độ. `<Skeleton className="h-4 w-48" />`; đặt tên trạng thái tải trên vùng cha, không trên từng skeleton. |
+| `kbd` | `<Kbd>{t("shortcut")}</Kbd>` hiển thị phím tắt; đặt `aria-keyshortcuts` trên điều khiển tương ứng. |
 | `tooltip` | `<TooltipProvider><Tooltip><TooltipTrigger asChild><Button aria-label={t("help")} size="icon">{icon}</Button></TooltipTrigger><TooltipContent>{t("hint")}</TooltipContent></Tooltip></TooltipProvider>`. Không đặt thông tin bắt buộc chỉ trong tooltip. |
 | `dropdown-menu` | `<DropdownMenu><DropdownMenuTrigger asChild><Button>{t("actions")}</Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onSelect={save}>{t("save")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>`. Có nhãn nhóm, phân cách, mục chọn và mục nguy hiểm. |
 | `sonner` | Mount một `<Toaster />` cho vùng sử dụng, bên trong `NextIntlClientProvider`; gọi `toast.success(t("saved"))`, `toast.warning(t("warning"))` hoặc `toast.error(t("error"))`. Không thay lỗi của trường nhập bằng toast. |
