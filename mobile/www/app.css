@@ -307,8 +307,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 @keyframes save-toast-in-out{0%{opacity:0;transform:translate(-50%,10px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,6px)}}
 @media (prefers-reduced-motion:reduce){.save-toast{animation:none}}
 
-.grammar-structure { margin-top: 8px; border-left: 4px solid var(--brand, #c8102e); border-radius: 8px; background: #fff1f2; padding: 10px 14px; overflow-wrap: anywhere; }
-.grammar-headword { color: var(--brand, #c8102e); font-weight: 700; }
+.grammar-structure { margin: 6px 0 0; border-left: 3px solid var(--color-brand-dark); border-radius: 8px; background: var(--color-brand-soft); color: var(--color-ink); padding: 8px 12px; overflow-wrap: anywhere; }
+.headword-mark { color: var(--color-brand-dark); font-weight: 700; }
 /* Phân biệt A ⇄ B: GIỐNG box, then KHÁC in two columns, current word first. */
 .distinction-label { margin: 0 0 6px; color: var(--color-muted); font-size: 13px; font-weight: 700; letter-spacing: .04em; }
 .distinction-same { margin-bottom: 12px; border-radius: 12px; padding: 12px; background: var(--color-jade-soft); }
@@ -318,3 +318,35 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .distinction-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 6px; }
 .distinction-head strong { font-size: 18px; }
 .distinction-open { min-height: 0; padding: 0; border: 0; background: none; color: var(--color-brand-dark); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Word page, laid out like Hanzii: compact header, one-line jumps, folding sections. */
+.word > section { padding: 12px 14px; }
+.word-head .head-row { display: flex; align-items: center; justify-content: space-between; }
+.head-title { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; }
+.headword { margin: 0; font-size: 34px; line-height: 1.2; color: var(--color-brand-dark); }
+.word-head .traditional { font-size: 26px; color: var(--color-brand-dark); }
+.head-tools { display: flex; flex: none; margin-left: 8px; }
+.word-head .head-tools .icon-button { width: 40px; height: 40px; border: 0; background: transparent; color: var(--color-ink); }
+.word-head .head-tools .icon-button[aria-pressed="true"] { color: var(--color-brand-dark); background: transparent; }
+.word-head .reading { margin: 0; color: var(--color-muted); font-size: 17px; }
+.word-head .reading .pinyin { color: var(--color-muted); }
+.word-head .hanviet { font-weight: 400; letter-spacing: .02em; }
+.level-row { display: flex; align-items: center; margin: 8px 0 0; }
+.level-row .badge { margin-left: 8px; }
+.word-head .tags { margin: 8px 0 0; }
+.word .jumps { flex-wrap: nowrap; overflow-x: auto; margin: -2px -4px; padding-bottom: 2px; scrollbar-width: none; }
+.word .jumps::-webkit-scrollbar { display: none; }
+.word .jumps button { flex: none; min-height: 36px; padding: 4px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; background: var(--color-paper); border-color: transparent; }
+.word h3 { margin: 0 0 6px; font-size: 18px; }
+.fold { display: flex; align-items: center; min-height: 36px; width: 100%; padding: 0; border: 0; background: none; text-align: left; font-size: 18px; font-weight: 700; }
+.fold::before { content: ""; flex: none; width: 0; height: 0; margin-right: 10px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid var(--color-brand); transition: transform .2s; }
+.fold[aria-expanded="false"]::before { transform: rotate(-90deg); }
+.fold .count { margin-left: 8px; padding: 0 8px; font-size: 13px; }
+.word > section.folded > :not(h3) { display: none; }
+.word > section.folded > h3 { margin-bottom: 0; }
+.sense-gloss { font-weight: 650; font-size: 17px; }
+.meaning-children { margin-left: 2px; padding-left: 14px; }
+.meaning-children .definition { color: var(--color-muted); font-size: 17px; }
+.example-head .icon-button { width: 30px; height: 30px; background: transparent; color: var(--color-ink); }
+.sense-example .pinyin, .example .pinyin, :root.dark .sense-example .pinyin, :root.dark .example .pinyin { color: var(--color-muted); font-size: 15px; }
+.sense-example > p, .example > p { font-size: 16px; margin-bottom: 2px; }

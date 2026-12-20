@@ -21,7 +21,7 @@ window.chinishVi = {
   copy: "Sao chép",
   copied: "Đã sao chép.",
   share: "Chia sẻ",
-  traditional: "Phồn thể",
+  traditional: "Phồn thể", level: "Cấp độ",
   pinyin: "Pinyin",
   vietnamese: "Tiếng Việt",
   english: "Tiếng Anh",
