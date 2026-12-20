@@ -7,6 +7,10 @@ import { ArrowDown, ArrowDownUp, ArrowLeftRight, ChevronLeft, ChevronRight } fro
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { saveLearnMotion } from "@/app/learn/actions";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
 import { LearnWorldBackdrop } from "./learn-world-backdrop";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -250,53 +254,49 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
       <LearnWorldBackdrop level={level} />
 
       <div className="learn-map-shell">
-        <div className="learn-map-header">
-          <h1>{t("title")}</h1>
-          <div className="learn-map-settings">
-            <div className="learn-orientation" role="group" aria-label={t("mapOrientationLabel")}>
-              <button type="button" aria-label={t("orientationVertical")} aria-pressed={orientation === "vertical"} onClick={() => chooseOrientation("vertical")}>
-                <ArrowDownUp size={17} aria-hidden /><span>{t("orientationVertical")}</span>
-              </button>
-              <button type="button" aria-label={t("orientationHorizontal")} aria-pressed={orientation === "horizontal"} onClick={() => chooseOrientation("horizontal")}>
-                <ArrowLeftRight size={17} aria-hidden /><span>{t("orientationHorizontal")}</span>
-              </button>
+        <Card className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-3 sm:px-5">
+          <h1 className="text-ds-title font-extrabold sm:text-ds-display">{t("title")}</h1>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
+            <div className="inline-flex gap-1 rounded-ds-control bg-ds-paper p-1" role="group" aria-label={t("mapOrientationLabel")}>
+              <Button size="sm" variant={orientation === "vertical" ? "primary" : "ghost"} aria-label={t("orientationVertical")} aria-pressed={orientation === "vertical"} onClick={() => chooseOrientation("vertical")}>
+                <ArrowDownUp size={17} aria-hidden /><span className="hidden sm:inline">{t("orientationVertical")}</span>
+              </Button>
+              <Button size="sm" variant={orientation === "horizontal" ? "primary" : "ghost"} aria-label={t("orientationHorizontal")} aria-pressed={orientation === "horizontal"} onClick={() => chooseOrientation("horizontal")}>
+                <ArrowLeftRight size={17} aria-hidden /><span className="hidden sm:inline">{t("orientationHorizontal")}</span>
+              </Button>
             </div>
-            <div className="learn-motion">
-              <span>{t("motionLabel")}</span>
-              <button type="button" role="switch" aria-label={t("motionLabel")} aria-checked={motionOff === false}
-                disabled={saving || motionOff == null} onClick={toggleMotion}>
-                <span />
-              </button>
-              <strong>{t(motionOff === false ? "motionOn" : "motionOff")}</strong>
-            </div>
+            <label className="flex items-center gap-2 text-ds-caption font-semibold text-ds-muted">
+              <span className="sr-only sm:not-sr-only">{t("motionLabel")}</span>
+              <Switch checked={motionOff === false} disabled={saving || motionOff == null} onCheckedChange={toggleMotion} />
+            </label>
           </div>
-        </div>
-        {saveFailed && <p className="learn-world-note" role="alert">{t("motionError")}</p>}
+        </Card>
+        {saveFailed && <p className="mt-2 rounded-ds-control bg-ds-destructive-soft p-3 text-sm font-semibold text-ds-destructive" role="alert">{t("motionError")}</p>}
         {tabs}
       </div>
 
       {usesChapterPicker && (
         <nav className="learn-chapter-picker" aria-label={t("chapterProgress")}>
-          <button type="button" aria-label={t("previousChapter")} disabled={activeChapterIndex <= 0}
+          <Button variant="ghost" size="icon" aria-label={t("previousChapter")} disabled={activeChapterIndex <= 0}
             onClick={() => goToChapter(chapterNumbers[activeChapterIndex - 1]!)}>
             <ChevronLeft size={20} aria-hidden />
-          </button>
-          <form onSubmit={(event) => {
+          </Button>
+          <form className="flex min-w-0 items-center gap-1" onSubmit={(event) => {
             event.preventDefault();
             submitPendingChapter();
           }}>
-            <select aria-label={t("jumpChapterLabel")} value={pendingChapter} onChange={(event) => setPendingChapter(event.target.value)}>
+            <NativeSelect className="w-38 max-w-full font-semibold" aria-label={t("jumpChapterLabel")} value={pendingChapter} onChange={(event) => setPendingChapter(event.target.value)}>
               <option value="" disabled>{t("chapterOption", { n: activeChapter, total: chapterNumbers.length })}</option>
               {chapterNumbers.map((chapter) => (
                 <option key={chapter} value={chapter}>{t("chapterOption", { n: chapter, total: chapterNumbers.length })}</option>
               ))}
-            </select>
-            <button type="submit" className="learn-chapter-go" disabled={!pendingChapter}>{t("goToChapter")}</button>
+            </NativeSelect>
+            <Button type="submit" size="sm" disabled={!pendingChapter}>{t("goToChapter")}</Button>
           </form>
-          <button type="button" aria-label={t("nextChapter")} disabled={activeChapterIndex >= chapterNumbers.length - 1}
+          <Button variant="ghost" size="icon" aria-label={t("nextChapter")} disabled={activeChapterIndex >= chapterNumbers.length - 1}
             onClick={() => goToChapter(chapterNumbers[activeChapterIndex + 1]!)}>
             <ChevronRight size={20} aria-hidden />
-          </button>
+          </Button>
         </nav>
       )}
 
@@ -312,10 +312,10 @@ export function LearnMap({ userId, level, motionPreference, chapterNumbers, tabs
       {!usesChapterPicker && (
         <nav className="learn-chapter-dots" aria-label={t("chapterProgress")}>
           {chapterNumbers.map((chapter) => (
-            <button key={chapter} type="button" aria-current={chapter === activeChapter ? "location" : undefined}
+            <Button key={chapter} size="icon" variant={chapter === activeChapter ? "primary" : "outline"} aria-current={chapter === activeChapter ? "location" : undefined}
               aria-label={t("jumpToChapterNumber", { n: chapter })} onClick={() => goToChapter(chapter)}>
-              <span aria-hidden>{t("chapterDot", { n: chapter })}</span>
-            </button>
+              <span className="whitespace-nowrap leading-4" aria-hidden>{t("chapterDot", { n: chapter })}</span>
+            </Button>
           ))}
         </nav>
       )}

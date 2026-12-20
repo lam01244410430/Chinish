@@ -932,6 +932,8 @@
     "motionError": "设置保存失败，请重试。",
     "scrollHint": "向下滚动继续",
     "chapterProgress": "章节进度",
+    "levelProgress": "级别进度",
+    "emptyDescription": "这个级别暂时没有课程。",
     "jumpToChapter": "跳转到单元",
     "jumpToChapterNumber": "前往第 {n} 章",
     "chapterDot": "{n}",
@@ -1119,6 +1121,7 @@
     "chapterOption": "第 {n}/{total} 章"
   },
   "lesson": {
+    "progress": "进度",
     "homeResumeStale": "本次作答已无法继续。",
     "homeResumeSubmit": "提交作答",
     "introTitle": "生词",

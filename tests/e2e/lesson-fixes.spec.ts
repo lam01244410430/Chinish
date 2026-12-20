@@ -116,7 +116,8 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
     const index = Number(await quiz.getAttribute("data-index"));
     const key = keys[index]!;
     if (key.type === "arrange_chars") await expect(page.getByTestId("arrange-bank").getByRole("button")).toHaveCount([...key.correct].length);
-    if (key.type === "translate_zh") await expect(quiz.locator(".card").first()).not.toBeEmpty();
+    if (key.type === "translate_zh") await expect(quiz.getByTestId("exercise-prompt")).not.toBeEmpty();
+    await expect(quiz.getByRole("progressbar", { name: "Tiến độ" })).toBeVisible();
     const wrong = index === 0 && !seen.has(index);
     seen.add(index);
     await answerLessonQuestion(page, key, wrong);
