@@ -11,7 +11,7 @@ Khai báo bằng Tailwind 4 `@theme` trong `src/app/globals.css`. Các token cũ
 | Thương hiệu | `brand`, `brand-dark`, `brand-soft`, `ds-on-brand` | Nét đỏ nhận diện, nút chính có chữ sáng dễ đọc, nền nhãn thương hiệu |
 | Nền và chữ | `ds-surface`, `ds-paper`, `ink`, `ds-muted` | Mặt thẻ/ô nhập, tầng giấy ấm, chữ chính và chữ phụ |
 | Đường viền | `ds-line`, `ds-control` | Phân cách nhẹ và viền điều khiển rõ hơn |
-| Phản hồi | `ds-success`, `ds-warning`, `ds-destructive` và các biến thể `-soft` | Chữ/biểu tượng trên nền nhạt tương ứng; luôn kèm chữ hoặc biểu tượng có nghĩa |
+| Phản hồi | `ds-success`, `ds-warning`, `ds-destructive`, `ds-info` và các biến thể `-soft` | Chữ/biểu tượng trên nền nhạt tương ứng; luôn kèm chữ hoặc biểu tượng có nghĩa |
 | Lớp phủ | `ds-scrim` | Làm tối nền phía sau hộp thoại |
 | Khoảng cách | `gap-1/2/3/4/5/6/8` = 4/8/12/16/20/24/32 px; `ds-target` = 44 px | Nhãn–ô nhập: 4 px; nhóm điều khiển: 8–16 px; thẻ và phần nội dung: 20–32 px |
 | Bo góc | `rounded-ds-control` (12 px), `rounded-ds-panel` (18 px), `rounded-full` | Điều khiển, vùng nội dung và nhãn/ảnh đại diện |

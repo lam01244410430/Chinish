@@ -99,6 +99,7 @@
     "indeterminate": "Đang tính tiến độ",
     "skeleton": "Đang tải nội dung",
     "toast": "Thông báo nhanh",
+    "infoToast": "Thông tin",
     "successToast": "Đã lưu thành công",
     "defaultToast": "Đã lưu thay đổi.",
     "warningToast": "Hãy kiểm tra lựa chọn.",

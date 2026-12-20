@@ -99,6 +99,7 @@
     "indeterminate": "正在计算进度",
     "skeleton": "正在加载内容",
     "toast": "提示",
+    "infoToast": "信息",
     "successToast": "保存成功",
     "defaultToast": "已保存更改。",
     "warningToast": "请检查选项。",

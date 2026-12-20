@@ -99,6 +99,7 @@
     "indeterminate": "Loading progress",
     "skeleton": "Loading content",
     "toast": "Toast",
+    "infoToast": "Information",
     "successToast": "Saved successfully",
     "defaultToast": "Changes saved.",
     "warningToast": "Check your selection.",

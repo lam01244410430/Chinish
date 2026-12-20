@@ -214,6 +214,7 @@ export function DesignSystemPreview() {
               <Separator />
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => toast(t("defaultToast"), { closeButton: true })}>{t("toast")}</Button>
+                <Button variant="outline" onClick={() => toast.info(t("toastDescription"))}>{t("infoToast")}</Button>
                 <Button variant="secondary" onClick={() => toast.success(t("successToast"), { description: t("toastDescription") })}>{t("badgeVariants.success")}</Button>
                 <Button variant="secondary" onClick={() => toast.warning(t("warningToast"))}>{t("badgeVariants.warning")}</Button>
                 <Button variant="destructive" onClick={() => toast.error(t("errorToast"))}>{t("badgeVariants.destructive")}</Button>
