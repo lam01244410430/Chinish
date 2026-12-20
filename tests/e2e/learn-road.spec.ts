@@ -146,6 +146,14 @@ test("mobile fits the HSK chips and gives the chapter picker a full-size touch t
   })).toBe(true);
 
   const nodes = map.getByTestId("lesson-node");
+  await expect(map.getByRole("progressbar", { name: "Tiến độ cấp độ" })).toHaveAttribute("aria-valuenow", "0");
+  expect(await nodes.locator(".learn-node-circle").evaluateAll((targets) =>
+    targets.every((target) => {
+      const { width, height } = target.getBoundingClientRect();
+      return width >= 44 && height >= 44;
+    })
+  )).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(nodes.first()).toHaveAttribute("data-focus", "current");
   await expect(nodes.nth(1)).toHaveAttribute("data-focus", "next");
   await expect(nodes.nth(1)).toHaveAttribute("data-status", "locked");

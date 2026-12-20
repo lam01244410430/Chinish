@@ -11,7 +11,7 @@ import { TonePinyin } from "./tone-pinyin";
 function WordMeaning({ word }: { word: ExplanationWord }) {
   return <>
     {word.meaningVi.length > 0 && <p lang="vi">{word.meaningVi.join("; ")}</p>}
-    {word.meaningEn.length > 0 && <p className="text-sm text-muted" lang="en">{word.meaningEn.join("; ")}</p>}
+    {word.meaningEn.length > 0 && <p className="text-sm text-ds-muted" lang="en">{word.meaningEn.join("; ")}</p>}
   </>;
 }
 
@@ -31,7 +31,7 @@ export function LessonExplanation({ exercise, feedback, answer }: {
     ? words.find((w) => w.id === answer) : null;
   const chosenOption = exercise.type !== "matching" && exercise.type !== "arrange_chars" ? exercise.options.find((o) => o.id === answer) : null;
   return (
-    <div className="space-y-4 border-t border-current/15 pt-4" data-testid="lesson-explanation">
+    <div className="wrap-anywhere space-y-4 border-t border-ds-line pt-4" data-testid="lesson-explanation">
       <h2 className="font-bold">{t("correctWord")}</h2>
       {correctWords.map((word) => <div key={word.id} className="space-y-1">
         <p className="hanzi wrap-anywhere text-4xl font-medium" lang="zh-Hans">

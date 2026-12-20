@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { CircleAlert } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { LessonPlayer } from "@/components/lesson-player";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { requireUserPage } from "@/lib/session";
 import { db } from "@/server/db";
 import { getHomeLessonAttempt } from "@/server/lessons";
@@ -25,12 +28,11 @@ export default async function LessonPage({ params, searchParams }: {
   const t = await getTranslations("lesson");
   const tc = await getTranslations("common");
   return (
-    <div className="flex flex-col items-center gap-4 py-24 text-center" role="alert" data-testid={loadFailed ? undefined : "lesson-resume-stale"}>
-      <p className="font-bold">{t(loadFailed ? "loadError" : "homeResumeStale")}</p>
-      <div className="flex gap-3">
-        {loadFailed && <a href={href} className="btn btn-primary">{tc("retry")}</a>}
-        <Link href="/learn" className="btn btn-ghost">{t("backToPath")}</Link>
-      </div>
+    <div className="mx-auto max-w-xl" role="alert" data-testid={loadFailed ? undefined : "lesson-resume-stale"}>
+      <EmptyState title={t(loadFailed ? "loadError" : "homeResumeStale")} icon={<CircleAlert aria-hidden />} action={<div className="flex flex-wrap justify-center gap-2">
+        {loadFailed && <Button asChild><a href={href}>{tc("retry")}</a></Button>}
+        <Button asChild variant="outline"><Link href="/learn">{t("backToPath")}</Link></Button>
+      </div>} />
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/
 import { EmptyState } from "./ui/empty-state";
 import { Input } from "./ui/input";
 import { Progress } from "./ui/progress";
-import { NativeSelect } from "./ui/select";
+import { NativeSelect } from "./ui/native-select";
 
 type GroupCard = {
   id: string;
