@@ -35,6 +35,14 @@ test("mock exam from start to result", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: "1 Đã trả lời" })).toBeVisible();
 
+  await page.locator("aside").getByRole("button", { name: "15", exact: true }).click();
+  const choice = page.getByTestId("exam-opt-A");
+  await expect(choice).toHaveCSS("font-size", "16px");
+  await page.getByRole("button", { name: "Cỡ chữ" }).click();
+  await expect(choice).toHaveCSS("font-size", "18px");
+  await page.getByRole("button", { name: "Cỡ chữ" }).click();
+  await expect(choice).toHaveCSS("font-size", "20px");
+
   await page.getByTestId("exam-close-section").click();
   await expect(page.getByText("Còn 19 câu chưa trả lời.")).toBeVisible();
   await page.getByTestId("exam-confirm").click();

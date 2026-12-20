@@ -262,7 +262,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
             <div className="flex flex-col gap-2" role="radiogroup" aria-label={t(`task.${q.type}`)}>
               {q.options.map((o) => (
                 <Button key={o.id} role="radio" variant="outline" aria-checked={value === o.id} data-testid={`exam-opt-${o.id}`} onClick={() => choose(q.number, o.id)}
-                  className="group justify-start py-2 text-start text-inherit aria-checked:border-ds-info aria-checked:bg-ds-info-soft">
+                  className="group justify-start py-2 text-start text-[length:inherit] aria-checked:border-ds-info aria-checked:bg-ds-info-soft">
                   <span className="grid size-7 shrink-0 place-items-center rounded-full border border-ds-line bg-ds-paper text-sm font-bold group-aria-checked:border-ds-info group-aria-checked:bg-ds-surface group-aria-checked:text-ds-info">{o.id}</span>
                   <span className={cn("wrap-anywhere min-w-0", o.label.zh && "font-hanzi text-2xl")}>{text(o.label)}</span>
                 </Button>
