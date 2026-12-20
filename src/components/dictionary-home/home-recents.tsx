@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { isHanLookupLabel, useDictionaryHistory } from "@/lib/dictionary-history";
 import styles from "@/app/dictionary-home.module.css";
 import { ChinishIcon } from "../chinish-icons";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
 
 // Left-column "Lịch sử" (desktop) / "Tra cứu gần đây" (mobile): the last 4
 // Han-only lookups from the local history store, each with a detail link and
@@ -17,11 +19,11 @@ export function HomeRecents() {
   const recents = items.filter((item) => isHanLookupLabel(item.hanzi)).slice(0, 4);
   if (recents.length === 0) return null;
   return (
-    <section className={`${styles.recents} card p-4`} aria-labelledby="home-recents-title" data-testid="home-recents">
-      <h2 id="home-recents-title" className={styles.cardTitle}>
+    <Card className={`${styles.recents} p-5`} role="region" aria-labelledby="home-recents-title" data-testid="home-recents">
+      <CardTitle id="home-recents-title">
         <span className={styles.titleDesktop}>{t("history")}</span>
         <span className={styles.titleMobile}>{t("recents")}</span>
-      </h2>
+      </CardTitle>
       <ul className={styles.recentChips}>
           {recents.map((item) => (
             <li key={item.wordId} className={styles.recentChip}>
@@ -29,17 +31,16 @@ export function HomeRecents() {
                 <ChinishIcon name="search" size={16} aria-hidden />
                 <span className="hanzi">{item.hanzi}</span>
               </Link>
-              <button
-                type="button"
+              <Button variant="ghost" size="icon"
                 onClick={() => remove(item.wordId)}
                 className={styles.recentRemove}
                 aria-label={t("removeRecent", { hanzi: item.hanzi })}
               >
                 <ChinishIcon name="x" size={16} aria-hidden />
-              </button>
+              </Button>
             </li>
           ))}
       </ul>
-    </section>
+    </Card>
   );
 }

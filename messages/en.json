@@ -1559,6 +1559,27 @@
     "hskBand": "HSK {level} vocabulary"
   },
   "dictionaryHome": {
+    "weekdays": ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
+    "hskLabel": "HSK {level}",
+    "savedEmpty": "Words you save from the dictionary will appear here.",
+    "heroTitle": "Your Chinese study desk",
+    "heroDescription": "Look up a word, pick up a lesson, or practice for an exam.",
+    "examEmpty": "No results on this leaderboard yet.",
+    "communityEmpty": "No community posts yet. Open a word to join the discussion.",
+    "discovery": {
+      "eyebrow": "Dictionary",
+      "title": "Chinese dictionary",
+      "intro": "Look up Chinese characters, pinyin, or a translation to find the right word.",
+      "suggested": "Suggested lookups",
+      "suggestedDescription": "Try a common word to get started.",
+      "recent": "Recent lookups",
+      "recentDescription": "Return to words you looked up on this device.",
+      "recentEmpty": "Words you look up will appear here.",
+      "hsk": "Explore by HSK level",
+      "hskDescription": "Browse vocabulary at the level you’re studying.",
+      "emptyBrowse": "No words found in this category",
+      "loading": "Loading dictionary"
+    },
     "wordOfDayTitle": "Word of the day",
     "wordOfDayUnavailable": "Today’s word couldn’t be loaded.",
     "recentSavedWordsTitle": "Recently saved words",
@@ -1624,6 +1645,13 @@
       "BCT": "BCT",
       "YCT": "YCT"
     }
+  },
+  "wordDetail": {
+    "languageVi": "Vietnamese",
+    "languageEn": "English",
+    "contributionsEmpty": "No approved contributions yet.",
+    "surnameGloss": "surname {name}",
+    "shangGloss": "small state of the Shang period"
   },
   "dictionaryWordUx": {
     "back": "Back to the dictionary",

@@ -1559,6 +1559,27 @@
     "hskBand": "Từ vựng HSK {level}"
   },
   "dictionaryHome": {
+    "weekdays": ["T2","T3","T4","T5","T6","T7","CN"],
+    "hskLabel": "HSK {level}",
+    "savedEmpty": "Các từ bạn lưu từ từ điển sẽ xuất hiện ở đây.",
+    "heroTitle": "Góc học tiếng Trung của bạn",
+    "heroDescription": "Tra từ, tiếp tục bài học hoặc luyện đề thi thử.",
+    "examEmpty": "Bảng xếp hạng này chưa có kết quả.",
+    "communityEmpty": "Chưa có bài viết. Mở một từ để tham gia thảo luận.",
+    "discovery": {
+      "eyebrow": "Tra cứu",
+      "title": "Từ điển tiếng Trung",
+      "intro": "Tra bằng chữ Hán, pinyin hoặc nghĩa để tìm đúng từ.",
+      "suggested": "Gợi ý tra cứu",
+      "suggestedDescription": "Thử một từ thông dụng để bắt đầu.",
+      "recent": "Tra cứu gần đây",
+      "recentDescription": "Xem lại những từ bạn đã tra trên thiết bị này.",
+      "recentEmpty": "Các từ bạn tra sẽ xuất hiện ở đây.",
+      "hsk": "Khám phá theo cấp HSK",
+      "hskDescription": "Duyệt từ vựng theo cấp độ bạn đang học.",
+      "emptyBrowse": "Không tìm thấy từ trong danh mục này",
+      "loading": "Đang tải từ điển"
+    },
     "wordOfDayTitle": "Từ mới mỗi ngày",
     "wordOfDayUnavailable": "Chưa tải được từ mới hôm nay.",
     "recentSavedWordsTitle": "Từ đã lưu gần đây",
@@ -1624,6 +1645,13 @@
       "BCT": "BCT",
       "YCT": "YCT"
     }
+  },
+  "wordDetail": {
+    "languageVi": "Tiếng Việt",
+    "languageEn": "Tiếng Anh",
+    "contributionsEmpty": "Chưa có đóng góp được duyệt.",
+    "surnameGloss": "họ {name}",
+    "shangGloss": "nhà nước nhỏ thời Thương"
   },
   "dictionaryWordUx": {
     "back": "Quay lại từ điển",
