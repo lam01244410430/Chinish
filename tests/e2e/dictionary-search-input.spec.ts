@@ -41,6 +41,25 @@ test("dictionary discovery reopens exact recent entries and supports history wit
   await expect(page.locator("main h1")).toHaveText("学习");
 });
 
+test("dictionary discovery includes mixed-script recent lookups but not Latin-only labels", async ({ page }) => {
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, JSON.stringify([{ hanzi: "hello", pinyin: "", lookedUpAt: new Date().toISOString() }]));
+    }
+  }, historyKey);
+  await page.goto(`/dictionary/${encodeURIComponent("T恤")}`);
+  await expect(page.locator("main h1")).toHaveText("T恤");
+  await expect.poll(() => page.evaluate((key) =>
+    JSON.parse(localStorage.getItem(key) ?? "[]").some((item: { hanzi: string }) => item.hanzi === "T恤"), historyKey
+  )).toBe(true);
+
+  await page.goto("/dictionary");
+  const recents = page.getByTestId("dictionary-recent-lookups");
+  await expect(recents.getByRole("link", { name: "hello", exact: true })).toHaveCount(0);
+  await recents.getByRole("link", { name: "T恤", exact: true }).click();
+  await expect(page.locator("main h1")).toHaveText("T恤");
+});
+
 test("capture failures preserve typing and clear aborts stale search", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperties(window, {

@@ -6,14 +6,14 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dictionaryHskBands, suggestedLookups } from "@/lib/dictionary-discovery";
-import { isHanLookupLabel, useStoredDictionaryLookups } from "@/lib/dictionary-history";
+import { useStoredDictionaryLookups } from "@/lib/dictionary-history";
 import { wordHref } from "@/lib/word-url";
 
 export function DictionaryDiscovery() {
   const t = useTranslations("dictionaryHome.discovery");
   const search = useTranslations("dictionarySearch");
   const items = useStoredDictionaryLookups();
-  const recent = items.filter(({ hanzi }) => isHanLookupLabel(hanzi)).slice(0, 4);
+  const recent = items.filter(({ hanzi }) => /\p{Script=Han}/u.test(hanzi)).slice(0, 4);
   return (
     <div className="grid min-w-0 gap-4 md:grid-cols-2" data-testid="dictionary-discovery">
       <Card>
