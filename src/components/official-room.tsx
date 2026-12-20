@@ -1,20 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Headphones } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExamRoomHeader, ExamRoomStatus, ExamScoreCards, ExamSheetProgress, ExamSubmit } from "@/components/exam-room-ui";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/cn";
 import type { ExamQuestion } from "@/server/exam-gen";
 import type { ExamView } from "@/server/exams";
 
+const SECTION_ZH = { listening: "听力", reading: "阅读", writing: "书写" } as const;
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 const pageNames = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}.png`);
 const shown = (q: ExamQuestion, v: string) => (q.sheet !== "tf" ? v : v === "T" ? "✓" : "✗");
 
@@ -113,52 +107,66 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
     }
   };
 
-  if (error || !exam) return <ExamRoomStatus error={error} />;
+  if (error) return <p className="card p-6 text-center" role="alert">{t("loadFailed")}</p>;
+  if (!exam) return <p className="p-10 text-center text-muted">{t("loading")}</p>;
   const info = exam.paper.official!;
   const file = (name: string) => `/api/official/${info.id}/${name}`;
 
   if (exam.status === "submitted") {
+    const correct = exam.result.reduce((n, r) => n + r.correct, 0);
+    const total = exam.result.reduce((n, r) => n + r.total, 0);
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-5" data-testid="exam-result">
         <div>
-          <h1 className="wrap-anywhere font-hanzi text-ds-display font-extrabold" lang="zh">{info.title}</h1>
-          <p className="mt-1 text-sm text-ds-muted">{t("officialNote")}</p>
+          <h1 className="hanzi text-2xl font-extrabold">{info.title}</h1>
+          <p className="mt-1 text-sm text-muted">{t("officialNote")}</p>
         </div>
-        <ExamScoreCards result={exam.result} official />
-        <h2 className="text-ds-title font-bold">{t("review")}</h2>
+        <div className="grid gap-3 sm:grid-cols-4">
+          {exam.result.map((r) => (
+            <div key={r.kind} className="card p-4 text-center">
+              <div className="text-sm text-muted"><span className="hanzi">{SECTION_ZH[r.kind]}</span> · {t(r.kind)}</div>
+              <div className="text-2xl font-extrabold">{r.total ? `${r.correct}/${r.total}` : "–"}</div>
+              {r.ungraded > 0 && <div className="text-xs text-muted">{t("selfCheck", { n: r.ungraded })}</div>}
+            </div>
+          ))}
+          <div className="card border-brand p-4 text-center">
+            <div className="text-sm text-muted">{t("total")}</div>
+            <div className="text-2xl font-extrabold text-brand" data-testid="exam-total">{correct}/{total}</div>
+            <div className="text-xs text-muted">{total ? Math.round((correct / total) * 100) : 0}%</div>
+          </div>
+        </div>
+        <h2 className="text-lg font-bold">{t("review")}</h2>
         <ol className="grid gap-1.5 sm:grid-cols-2">
           {exam.paper.sections.flatMap((s) => s.items).map((q) => {
             const key = exam.keys[q.number];
             const mine = (exam.answers[q.number] ?? "").trim();
             const ref = exam.refs[q.number];
             return (
-              <li key={q.number} className={cn("min-w-0", key === undefined && "sm:col-span-2")}>
-                <Card className="wrap-anywhere flex h-full flex-wrap items-baseline gap-x-3 gap-y-1 p-3 text-sm">
+              <li key={q.number} className={`card flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm ${key === undefined ? "sm:col-span-2" : ""}`}>
                 <span className="w-8 font-bold">{q.number}</span>
                 {key === undefined ? (
                   <>
-                    <span className="font-hanzi min-w-0 flex-1 whitespace-pre-wrap">{mine || t("blank")}</span>
-                    {ref && <span className="font-hanzi basis-full text-ds-success">{t("refAnswer")} {ref}</span>}
+                    <span className="hanzi flex-1 whitespace-pre-wrap">{mine || t("blank")}</span>
+                    {ref && <span className="hanzi basis-full text-jade">{t("refAnswer")} {ref}</span>}
                   </>
                 ) : (
                   <>
-                    <Badge variant={mine === key ? "success" : "destructive"}>{mine ? shown(q, mine) : t("blank")}</Badge>
-                    {mine !== key && <span className="font-hanzi text-ds-success">{t("correctIs")} {shown(q, key)}</span>}
+                    <span className={`hanzi font-semibold ${mine === key ? "text-jade" : "text-brand"}`}>{mine ? shown(q, mine) : t("blank")}</span>
+                    {mine !== key && <span className="hanzi text-jade">{t("correctIs")} {shown(q, key)}</span>}
                   </>
                 )}
-                </Card>
               </li>
             );
           })}
         </ol>
-        <h2 className="text-ds-title font-bold">{t("transcriptKey")}</h2>
+        <h2 className="text-lg font-bold">{t("transcriptKey")}</h2>
         <div className="flex flex-col gap-2">
           {pageNames("after", info.afterPages).map((p) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={p} src={file(p)} alt="" loading="lazy" className="w-full rounded-ds-control border border-ds-line bg-ds-surface" />
+            <img key={p} src={file(p)} alt="" loading="lazy" className="w-full rounded border border-line bg-white" />
           ))}
         </div>
-        <Button asChild className="self-start"><Link href="/exam">{t("back")}</Link></Button>
+        <Link href="/exam" className="btn btn-primary self-start">{t("back")}</Link>
       </div>
     );
   }
@@ -169,8 +177,8 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   const bubble = (q: ExamQuestion, id: string, label: string) => {
     const on = answers[q.number] === id;
     return (
-      <Button key={id} role="radio" variant="outline" size="icon" aria-checked={on} data-testid={`sheet-${q.number}-${id}`} onClick={() => choose(q.number, id)}
-        className="rounded-full text-sm aria-checked:border-ds-info aria-checked:bg-ds-info-soft aria-checked:text-ds-info">{label}</Button>
+      <button key={id} type="button" role="radio" aria-checked={on} data-testid={`sheet-${q.number}-${id}`} onClick={() => choose(q.number, id)}
+        className={`hanzi h-8 min-w-8 rounded-full border px-1 text-sm font-bold ${on ? "border-[#1f3a5f] bg-[#1f3a5f] text-white" : "border-muted bg-white"}`}>{label}</button>
     );
   };
   const typed = (q: ExamQuestion, clean: (v: string) => string = (v) => v) => ({
@@ -187,49 +195,75 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   });
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-ds-paper text-ink" data-testid="exam-room">
-      <ExamRoomHeader exam={exam} title={<span className="font-hanzi" lang="zh">{info.title}</span>} candidate={candidate} left={left} />
+    <div className="fixed inset-0 z-50 flex flex-col bg-page text-ink" data-testid="exam-room">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-white px-4 py-2 text-ink">
+        <div className="hanzi font-bold">{info.title}</div>
+        <div className="text-sm opacity-90">{t("candidate")}: {candidate}</div>
+        <div className="ml-auto flex items-center gap-4">
+          <div className="text-sm"><span className="hanzi">{SECTION_ZH[sec.kind]}</span> · {t(sec.kind)}</div>
+          <div className={`rounded px-3 py-1 font-mono text-lg font-bold text-white ${left <= 60 ? "bg-brand" : "bg-ink"}`} role="timer" data-testid="exam-timer">{clock(left)}</div>
+        </div>
+      </header>
 
-      {saveFailed && <p role="alert" className="bg-ds-destructive-soft px-4 py-2 text-center text-sm text-ds-destructive">{t("saveFailed")}</p>}
+      <ol className="flex bg-white text-sm shadow-sm" aria-label={t("sections")}>
+        {exam.paper.sections.map((s, i) => (
+          <li key={s.kind} className={`flex-1 border-b-4 px-3 py-2 text-center ${i === exam.sectionIndex ? "border-[#1f3a5f] font-bold" : i < exam.sectionIndex ? "border-line text-muted line-through" : "border-line text-muted"}`}>
+            <span className="hanzi">{SECTION_ZH[s.kind]}</span> · {t(s.kind)} ({s.items.length} / {s.minutes}′)
+          </li>
+        ))}
+      </ol>
 
-      <div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_minmax(0,42%)] gap-3 p-3 sm:p-5 landscape:min-[600px]:max-md:grid-cols-[minmax(0,1fr)_17rem] landscape:min-[600px]:max-md:grid-rows-1 md:grid-cols-[minmax(0,1fr)_22rem] md:grid-rows-1">
-        <section aria-label={t("paperPages")} className="min-h-0 min-w-0">
-          <Card className="flex h-full flex-col overflow-hidden">
+      {saveFailed && <p role="alert" className="bg-brand px-4 py-1 text-center text-sm text-white">{t("saveFailed")}</p>}
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 md:flex-row">
+        <main className="card flex min-h-0 flex-1 flex-col">
           {sec.kind === "listening" && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ds-line bg-ds-info-soft p-3 text-sm text-ds-info">
-              <span className="flex items-center gap-2 font-semibold"><Headphones className="size-4" aria-hidden />{t("recording")}</span>
+            <div className="flex flex-wrap items-center gap-3 border-b border-line p-2 text-sm">
+              <span className="font-semibold">{t("recording")}</span>
               {/* The recording is the publisher's own file; the section has time for one full playback. */}
-              <audio controls preload="metadata" src={file("audio.mp3")} className="h-14 w-full min-w-0 sm:w-auto sm:flex-1" aria-label={t("recording")} data-testid="official-audio" />
+              <audio controls preload="metadata" src={file("audio.mp3")} className="h-9 min-w-0 flex-1" data-testid="official-audio" />
             </div>
           )}
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2" data-testid="official-pages">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto bg-white p-2" data-testid="official-pages">
             {pageNames("page", info.pages).map((p, i) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={p} src={file(p)} alt={`${info.title} ${i + 1}/${info.pages}`} loading={i < 2 ? "eager" : "lazy"} className="mx-auto w-full max-w-4xl rounded-ds-control border border-ds-line bg-ds-surface" />
+              <img key={p} src={file(p)} alt={`${info.title} ${i + 1}/${info.pages}`} loading={i < 2 ? "eager" : "lazy"} className="mx-auto w-full max-w-4xl bg-white shadow" />
             ))}
           </div>
-          </Card>
-        </section>
+        </main>
 
-        <aside className="min-h-0 min-w-0">
-          <Card className="flex h-full flex-col gap-2.5 p-3 md:gap-4 md:p-4">
-          <ExamSheetProgress answered={answered} total={sec.items.length} />
-          <ol className="flex min-h-0 flex-1 flex-col divide-y divide-ds-line overflow-y-auto px-1">
+        <aside className="card flex max-h-[45vh] shrink-0 flex-col gap-2 p-3 md:max-h-none md:w-80">
+          <div className="text-sm font-bold">{t("sheet")} · {answered}/{sec.items.length}</div>
+          <ol className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
             {sec.items.map((q) => (
-              <li key={q.number} className="flex items-start gap-2 py-2">
-                <span className="grid h-ds-target w-7 shrink-0 place-items-center text-sm font-bold">{q.number}</span>
-                {q.sheet === "tf" && <div role="radiogroup" aria-label={String(q.number)} className="flex gap-1">{bubble(q, "T", "✓")}{bubble(q, "F", "✗")}</div>}
-                {q.sheet === "choice" && <div role="radiogroup" aria-label={String(q.number)} className="flex min-w-0 flex-wrap gap-1">{[...(q.letters ?? "ABCD")].map((l) => bubble(q, l, l))}</div>}
-                {q.sheet === "order" && <Input className="w-24 uppercase" maxLength={3} placeholder={t("orderPlaceholder")} {...typed(q, (v) => v.toUpperCase().replace(/[^A-C]/g, ""))} />}
-                {q.sheet === "char" && <Input className="font-hanzi w-24 text-lg" maxLength={4} {...typed(q, (v) => v.trim())} />}
-                {q.sheet === "text" && <Textarea className="font-hanzi min-h-16 min-w-0 flex-1" maxLength={2000} {...typed(q)} />}
+              <li key={q.number} className="flex items-start gap-2">
+                <span className="w-8 shrink-0 pt-1 text-right text-sm font-bold">{q.number}</span>
+                {q.sheet === "tf" && <div role="radiogroup" className="flex gap-1.5">{bubble(q, "T", "✓")}{bubble(q, "F", "✗")}</div>}
+                {q.sheet === "choice" && <div role="radiogroup" className="flex flex-wrap gap-1.5">{[...(q.letters ?? "ABCD")].map((l) => bubble(q, l, l))}</div>}
+                {q.sheet === "order" && <input className="input w-24 py-1 uppercase" maxLength={3} placeholder="ABC" {...typed(q, (v) => v.toUpperCase().replace(/[^A-C]/g, ""))} />}
+                {q.sheet === "char" && <input className="input hanzi w-16 py-1 text-lg" maxLength={4} {...typed(q, (v) => v.trim())} />}
+                {q.sheet === "text" && <textarea className="input hanzi min-h-16 flex-1 py-1" maxLength={2000} {...typed(q)} />}
               </li>
             ))}
           </ol>
-          <ExamSubmit open={confirm} onOpenChange={setConfirm} last={lastSection} unanswered={sec.items.length - answered} onConfirm={closeSection} />
-          </Card>
+          <button type="button" className="btn btn-primary" onClick={() => setConfirm(true)} data-testid="exam-close-section">
+            {lastSection ? t("submit") : t("nextSection")}
+          </button>
         </aside>
       </div>
+
+      {confirm && (
+        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="card flex max-w-sm flex-col gap-4 p-5">
+            <p className="font-semibold">{lastSection ? t("confirmSubmit") : t("confirmSection")}</p>
+            <p className="text-sm text-muted">{t("unanswered", { n: sec.items.length - answered })}</p>
+            <div className="flex justify-end gap-3">
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirm(false)}>{t("cancel")}</button>
+              <button type="button" className="btn btn-primary" onClick={closeSection} data-testid="exam-confirm">{t("confirm")}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

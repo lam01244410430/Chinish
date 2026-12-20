@@ -1,17 +1,9 @@
 "use client";
 
-import { ArrowRight, KeyRound, Plus, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { announceGroupChange, currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { EmptyState } from "./ui/empty-state";
-import { Input } from "./ui/input";
-import { Progress } from "./ui/progress";
-import { NativeSelect } from "./ui/native-select";
 
 type GroupCard = {
   id: string;
@@ -21,7 +13,6 @@ type GroupCard = {
   goal: { unit: GoalUnit; target: number } | null;
   locked: boolean;
   onlineCount: number;
-  progress: number;
 };
 type LobbyPage = { items: GroupCard[]; nextCursor: string | null };
 
@@ -62,36 +53,29 @@ function InviteForm() {
   }
 
   return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <KeyRound className="mb-1 size-5 text-brand-dark" aria-hidden />
-        <CardTitle id="group-invite-label">{t("inviteTitle")}</CardTitle>
-        <CardDescription>{t("inviteDescription")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="grid gap-3">
-          <Input
-            id="group-invite-code"
-            aria-labelledby="group-invite-label"
-            className="font-mono uppercase tracking-widest placeholder:font-sans placeholder:normal-case placeholder:tracking-normal"
-            value={code}
-            placeholder={t("invitePlaceholder")}
-            maxLength={6}
-            minLength={6}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            onChange={(event) => setCode(event.target.value.toUpperCase())}
-            required
-          />
-          <Button type="submit" variant="outline" loading={busy} disabled={code.trim().length !== 6}>
-            {t("inviteSubmit")}
-            <ArrowRight className="size-4" aria-hidden />
-          </Button>
-          <ErrorAlert error={error} />
-        </form>
-      </CardContent>
-    </Card>
+    <section className="card min-w-0 p-4 sm:p-5">
+      <h2 className="mb-3 text-lg font-bold">{t("inviteTitle")}</h2>
+      <form onSubmit={submit}>
+        <label htmlFor="group-invite-code" className="mb-1 block text-sm font-semibold">{t("inviteTitle")}</label>
+        <input
+          id="group-invite-code"
+          className="input min-h-11 uppercase tracking-[0.2em]"
+          value={code}
+          placeholder={t("invitePlaceholder")}
+          maxLength={6}
+          minLength={6}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          required
+        />
+        <button type="submit" className="btn btn-primary mt-3 min-h-11 w-full" disabled={busy || code.trim().length !== 6}>
+          {t("inviteSubmit")}
+        </button>
+        <ErrorAlert error={error} />
+      </form>
+    </section>
   );
 }
 
@@ -134,89 +118,83 @@ function CreateForm() {
   }
 
   return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <Plus className="mb-1 size-5 text-brand-dark" aria-hidden />
-        <CardTitle>{t("createTitle")}</CardTitle>
-        <CardDescription>{t("createDescription")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="space-y-3">
-          <div>
-            <label htmlFor="group-name" className="mb-1 block text-sm font-semibold">{t("name")}</label>
-            <Input
-              id="group-name"
-              value={name}
-              minLength={2}
-              maxLength={60}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t("namePlaceholder")}
+    <section className="card min-w-0 p-4 sm:p-5">
+      <h2 className="mb-3 text-lg font-bold">{t("createTitle")}</h2>
+      <form onSubmit={submit} className="space-y-3">
+        <div>
+          <label htmlFor="group-name" className="mb-1 block text-sm font-semibold">{t("name")}</label>
+          <input
+            id="group-name"
+            className="input min-h-11"
+            value={name}
+            minLength={2}
+            maxLength={60}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={t("namePlaceholder")}
+            required
+          />
+        </div>
+        <fieldset>
+          <legend className="mb-1 text-sm font-semibold">{t("visibility")}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(["PRIVATE", "PUBLIC"] as const).map((value) => (
+              <label
+                key={value}
+                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-semibold ${
+                  visibility === value ? "border-brand bg-brand-soft text-brand-dark" : "border-line bg-white"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="group-visibility"
+                  value={value}
+                  checked={visibility === value}
+                  onChange={() => setVisibility(value)}
+                  className="sr-only"
+                />
+                {value === "PRIVATE" ? t("private") : t("public")}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0">
+            <label htmlFor="group-goal-unit" className="mb-1 block text-sm font-semibold">{t("goalUnit")}</label>
+            <select
+              id="group-goal-unit"
+              className="input min-h-11 px-2"
+              value={goalUnit}
+              onChange={(event) => {
+                const nextUnit = event.target.value as GoalUnit;
+                setGoalUnit(nextUnit);
+                setGoalTarget(defaultTargets[nextUnit]);
+              }}
+            >
+              <option value="MINUTES">{t("goalUnits.MINUTES")}</option>
+              <option value="LESSONS">{t("goalUnits.LESSONS")}</option>
+              <option value="WORDS">{t("goalUnits.WORDS")}</option>
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="group-goal-target" className="mb-1 block text-sm font-semibold">{t("goalTarget")}</label>
+            <input
+              id="group-goal-target"
+              className="input min-h-11 px-2"
+              type="number"
+              min={1}
+              max={100_000}
+              value={goalTarget}
+              onChange={(event) => setGoalTarget(Number(event.target.value))}
               required
             />
           </div>
-          <fieldset>
-            <legend className="mb-1 text-sm font-semibold">{t("visibility")}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {(["PRIVATE", "PUBLIC"] as const).map((value) => (
-                <label
-                  key={value}
-                  className={`flex min-h-ds-target cursor-pointer items-center justify-center rounded-ds-control border px-2 text-center text-sm font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-dark ${
-                    visibility === value ? "border-brand bg-brand-soft text-brand-dark" : "border-ds-control bg-ds-surface hover:bg-ds-paper"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="group-visibility"
-                    value={value}
-                    checked={visibility === value}
-                    onChange={() => setVisibility(value)}
-                    className="sr-only"
-                  />
-                  {value === "PRIVATE" ? t("private") : t("public")}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="min-w-0">
-              <label htmlFor="group-goal-unit" className="mb-1 block text-sm font-semibold">{t("goalUnit")}</label>
-              <NativeSelect
-                id="group-goal-unit"
-                className="ps-2"
-                value={goalUnit}
-                onChange={(event) => {
-                  const nextUnit = event.target.value as GoalUnit;
-                  setGoalUnit(nextUnit);
-                  setGoalTarget(defaultTargets[nextUnit]);
-                }}
-              >
-                <option value="MINUTES">{t("goalUnits.MINUTES")}</option>
-                <option value="LESSONS">{t("goalUnits.LESSONS")}</option>
-                <option value="WORDS">{t("goalUnits.WORDS")}</option>
-              </NativeSelect>
-            </div>
-            <div className="min-w-0">
-              <label htmlFor="group-goal-target" className="mb-1 block text-sm font-semibold">{t("goalTarget")}</label>
-              <Input
-                id="group-goal-target"
-                className="px-2"
-                type="number"
-                min={1}
-                max={100_000}
-                value={goalTarget}
-                onChange={(event) => setGoalTarget(Number(event.target.value))}
-                required
-              />
-            </div>
-          </div>
-          <Button type="submit" className="w-full" loading={busy} disabled={name.trim().length < 2}>
-            {t("create")}
-          </Button>
-          <p className="text-ds-caption text-ds-muted">{t("trackingNote")}</p>
-          <ErrorAlert error={error} />
-        </form>
-      </CardContent>
-    </Card>
+        </div>
+        <button type="submit" className="btn btn-primary min-h-11 w-full" disabled={busy || name.trim().length < 2}>
+          {t("create")}
+        </button>
+        <ErrorAlert error={error} />
+      </form>
+    </section>
   );
 }
 
@@ -278,78 +256,61 @@ export function GroupLobby({ initialLobby }: { initialLobby: LobbyPage }) {
     }
   }
 
+  const sideCards = <><InviteForm /><CreateForm /></>;
+  if (!items.length) {
+    return (
+      <div className="mx-auto w-full max-w-3xl">
+        <h1 className="mb-4 text-2xl font-extrabold">{t("pageTitle")}</h1>
+        <div className="grid gap-5 sm:grid-cols-2">{sideCards}</div>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <Card className="bg-ds-paper lg:col-span-2">
-        <CardHeader className="flex items-start gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-ds-control bg-brand-soft text-brand-dark">
-            <UsersRound className="size-6" aria-hidden />
-          </span>
-          <div>
-            <h1 className="text-ds-display font-extrabold tracking-tight">{t("pageTitle")}</h1>
-            <CardDescription>{t("description")}</CardDescription>
-          </div>
-        </CardHeader>
-      </Card>
-      <section className="min-w-0 lg:col-start-1 lg:row-start-2">
-        <h2 className="text-ds-title font-bold">{t("lobby")}</h2>
-        <p className="mb-4 text-sm text-ds-muted">{t("lobbyDescription")}</p>
-        {!items.length && <EmptyState title={t("emptyTitle")} description={t("emptyDescription")} icon={<UsersRound className="size-6" />} />}
+    <div className="mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <aside className="order-1 flex min-w-0 flex-col gap-5 lg:order-2">{sideCards}</aside>
+      <section className="order-2 min-w-0 lg:order-1">
+        <h1 className="mb-4 text-2xl font-extrabold">{t("lobby")}</h1>
         <ul className="space-y-3">
           {items.map((group) => {
             const disabledLabel = group.locked ? t("locked") : group.memberCount >= group.capacity ? t("full") : null;
             return (
-              <li key={group.id} className="min-w-0">
-                <Card className="p-4 transition-colors hover:border-ds-control sm:p-5">
-                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <h3 className="wrap-anywhere text-lg font-bold">{group.name}</h3>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ds-muted">
-                        <Badge variant="success">
-                          {t("onlineCount", { count: group.onlineCount })}
-                        </Badge>
-                        <span>{t("roomMembers", { members: group.memberCount, capacity: group.capacity })}</span>
-                        {group.goal && (
-                          <span>{group.goal.target} {goalUnitLabel(group.goal.unit)}</span>
-                        )}
-                      </div>
+              <li key={group.id} className="card min-w-0 p-4 sm:p-5">
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h2 className="break-words text-lg font-bold">{group.name}</h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-jade" aria-hidden />
+                        {t("onlineCount", { count: group.onlineCount })}
+                      </span>
+                      <span>{t("roomMembers", { members: group.memberCount, capacity: group.capacity })}</span>
+                      {group.goal && (
+                        <span>{group.goal.target} {goalUnitLabel(group.goal.unit)}</span>
+                      )}
                     </div>
-                    <Button
-                      variant={disabledLabel ? "secondary" : "primary"}
-                      className="sm:min-w-28"
-                      disabled={Boolean(disabledLabel)}
-                      loading={joining === group.id}
-                      onClick={() => void joinRoom(group.id)}
-                    >
-                      {disabledLabel ?? t("join")}
-                    </Button>
                   </div>
-                  {group.goal && (
-                    <div className="mt-4 grid gap-2 rounded-ds-control bg-ds-paper p-3">
-                      <div className="flex flex-wrap justify-between gap-x-2 text-ds-caption font-semibold text-ds-muted">
-                        <span>{t("weeklyGoal")}</span>
-                        <span className="tabular-nums">{group.progress}/{group.goal.target} {goalUnitLabel(group.goal.unit)}</span>
-                      </div>
-                      <Progress value={group.progress} max={group.goal.target} aria-label={t("progress")} />
-                    </div>
-                  )}
-                  {joinError?.groupId === group.id && <ErrorAlert error={joinError.error} />}
-                </Card>
+                  <button
+                    type="button"
+                    className={`btn min-h-11 shrink-0 sm:min-w-28 ${disabledLabel ? "btn-ghost" : "btn-primary"}`}
+                    disabled={Boolean(disabledLabel) || joining === group.id}
+                    onClick={() => void joinRoom(group.id)}
+                  >
+                    {disabledLabel ?? t("join")}
+                  </button>
+                </div>
+                {joinError?.groupId === group.id && <ErrorAlert error={joinError.error} />}
               </li>
             );
           })}
         </ul>
         {loadError && <ErrorAlert error={loadError} />}
         {nextCursor && (
-          <Button variant="outline" className="mt-4 w-full" onClick={() => void loadMore()} loading={loadingMore}>
+          <button type="button" className="btn btn-ghost mt-4 min-h-11 w-full" onClick={() => void loadMore()} disabled={loadingMore}>
             {t("showMore")}
-          </Button>
+          </button>
         )}
       </section>
-      <aside className="grid min-w-0 content-start gap-4 sm:grid-cols-2 lg:col-start-2 lg:row-start-2 lg:grid-cols-1">
-        <InviteForm />
-        <CreateForm />
-      </aside>
     </div>
   );
 }

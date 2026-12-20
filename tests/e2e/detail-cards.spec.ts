@@ -405,7 +405,7 @@ test("section heading gaps stay compact on mobile and desktop", async ({ page })
       return content.top - heading.bottom;
     });
     expect(verbGap).toBeGreaterThanOrEqual(0);
-    expect(verbGap).toBeLessThanOrEqual(24);
+    expect(verbGap).toBeLessThanOrEqual(12);
 
     await page.goto(`/dictionary/${hello.id}`);
     const meaningsGap = await page.locator("#meanings").evaluate((section) => {
@@ -414,7 +414,7 @@ test("section heading gaps stay compact on mobile and desktop", async ({ page })
       return content.top - heading.bottom;
     });
     expect(meaningsGap).toBeGreaterThanOrEqual(0);
-    expect(meaningsGap).toBeLessThanOrEqual(24);
+    expect(meaningsGap).toBeLessThanOrEqual(12);
   }
 });
 
@@ -831,20 +831,19 @@ test("clicking the final section keeps it active when scrolling reaches the page
   await expect(lastLink).toHaveAttribute("aria-current", "true");
 });
 
-test("mobile section navigation keeps the last active link inside its scroll area", async ({ page }) => {
+test("mobile Gooey canvas covers the last active navigation link", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(`/dictionary/${cardWordId}`);
   const lastLink = page.locator(".word-detail-nav a[href]").last();
   await lastLink.click();
   await expect(lastLink).toHaveAttribute("aria-current", "true");
-  const bounds = await lastLink.evaluate((element) => {
-    const link = element.getBoundingClientRect();
-    const scrollArea = element.closest(".word-detail-nav")!.getBoundingClientRect();
-    return { linkLeft: link.left, linkRight: link.right, navLeft: scrollArea.left, navRight: scrollArea.right, height: link.height };
+  const bounds = await page.evaluate(() => {
+    const link = document.querySelector('.word-detail-nav a[aria-current="true"]')!.getBoundingClientRect();
+    const canvas = document.querySelector(".word-detail-nav-gooey canvas")!.getBoundingClientRect();
+    return { linkLeft: link.left, linkRight: link.right, canvasLeft: canvas.left, canvasRight: canvas.right };
   });
-  expect(bounds.linkLeft).toBeGreaterThanOrEqual(bounds.navLeft - 1);
-  expect(bounds.linkRight).toBeLessThanOrEqual(bounds.navRight + 1);
-  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  expect(bounds.linkLeft).toBeGreaterThanOrEqual(bounds.canvasLeft);
+  expect(bounds.linkRight).toBeLessThanOrEqual(bounds.canvasRight);
   await expectNoHorizontalOverflow(page);
   await capture(page, "nav-last-360.png");
 });
@@ -1112,25 +1111,6 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await page.setViewportSize({ width: 360, height: 780 });
   await page.locator("#related").scrollIntoViewIfNeeded();
   await capture(page, "word-detail-lower-360x780.png");
-});
-
-test("word card and character speakers and inline radical links have 44px touch targets", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/dictionary/${encodeURIComponent("学习")}`);
-
-  const groups = [
-    page.locator("#compounds, #related").getByRole("button", { name: "Nghe", exact: true }),
-    page.locator("#characters").getByRole("button", { name: "Nghe", exact: true }),
-    page.getByTestId("hanzi-tree-radicals").getByRole("link"),
-  ];
-  for (const group of groups) {
-    await expect(group.first()).toBeVisible();
-    for (const target of await group.all()) {
-      const box = await target.boundingBox();
-      expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
-    }
-  }
-  await expectNoHorizontalOverflow(page);
 });
 
 test("clicking a section link flashes its target card", async ({ page }) => {

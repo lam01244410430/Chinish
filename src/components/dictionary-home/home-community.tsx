@@ -10,14 +10,12 @@ import { chinishAssets, type ChinishAvatar } from "@/components/chinish-icons";
 import type { HomeCommunityPost, HomeCommunityResult } from "@/server/dictionary-home";
 import styles from "@/app/dictionary-home.module.css";
 import { ChinishIcon } from "../chinish-icons";
-import { MessageCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 
 // Centre column "Hỏi đáp cộng đồng": one fixed horizontal frame with
 // overflow-x: auto and equal cards. Posts are the latest APPROVED root
 // comments from the server — no pin, no invented content. Liking is real
 // (PATCH /api/words/{wordId}/contributions); signed-out users go to login.
+// No approved posts, no section (no empty-state note).
 // The 12 offline Devin avatars (ChinishAvatar); the hash picks one
 // deterministically per author id — no real identity is bound to a mockup name.
 const AVATARS: ChinishAvatar[] = ["ink", "bamboo", "lantern", "moon", "peach", "cloud", "scholar", "lotus", "tea", "plum", "ocean", "spark"];
@@ -83,18 +81,20 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
   };
 
 
-  if (posts.length === 0) {
+  if (initial.state === "unavailable") {
     return (
-      <Card className={`${styles.community} p-5`} role="region" aria-labelledby="home-community-title" data-testid="home-community">
-        <CardTitle id="home-community-title" className="flex items-center gap-2"><MessageCircle className="size-5 shrink-0 text-brand-dark" aria-hidden />{t("communityTitle")}</CardTitle>
-        <p className={styles.sectionNote}>{t(initial.state === "unavailable" ? "communityUnavailable" : "communityEmpty")}</p>
-      </Card>
+      <section className={`${styles.community} card p-4`} aria-labelledby="home-community-title" data-testid="home-community">
+        <h2 id="home-community-title" className={styles.cardTitle}>{t("communityTitle")}</h2>
+        <p className={styles.sectionNote}>{t("communityUnavailable")}</p>
+      </section>
     );
   }
 
+  if (posts.length === 0) return null;
+
   return (
-    <Card className={`${styles.community} p-5`} role="region" aria-labelledby="home-community-title" data-testid="home-community">
-      <CardTitle id="home-community-title" className="flex items-center gap-2"><MessageCircle className="size-5 shrink-0 text-brand-dark" aria-hidden />{t("communityTitle")}</CardTitle>
+    <section className={`${styles.community} card p-4`} aria-labelledby="home-community-title" data-testid="home-community">
+      <h2 id="home-community-title" className={styles.cardTitle}>{t("communityTitle")}</h2>
         <div className={styles.scrollRow} data-testid="home-community-scroll">
           {posts.map((post) => (
             <article key={post.id} className={styles.postCard} data-testid={`home-community-post-${post.id}`}>
@@ -114,7 +114,8 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
               </div>
               <p className={styles.postBody}>{post.body}</p>
               <div className={styles.postActions}>
-                <Button variant="ghost" size="sm"
+                <button
+                  type="button"
                   className={`${styles.postAction} ${post.viewerReaction === "LIKE" ? styles.postActionLiked : ""}`}
                   aria-pressed={post.viewerReaction === "LIKE"}
                   disabled={pendingLike === post.id}
@@ -124,11 +125,11 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
                     <ChinishIcon name="heart" size={18} aria-hidden />
                   </span>
                   {t("communityLike")} {post.likeCount}
-                </Button>
-                <Button asChild variant="ghost" size="sm" className={styles.postAction}><Link href={`${wordHref(post.wordSimplified, post.wordPinyinNumbered, post.wordTraditional)}#contributions`}>
+                </button>
+                <Link href={`${wordHref(post.wordSimplified, post.wordPinyinNumbered, post.wordTraditional)}#contributions`} className={styles.postAction}>
                   <ChinishIcon name="message-circle" size={18} aria-hidden />
                   {t("communityComment")} {post.replyCount}
-                </Link></Button>
+                </Link>
               </div>
             </article>
           ))}
@@ -136,6 +137,6 @@ export function HomeCommunity({ initial, signedIn }: { initial: HomeCommunityRes
       {likeFailed ? (
         <p className={styles.sectionNote} role="alert">{tc("error")}</p>
       ) : null}
-    </Card>
+    </section>
   );
 }

@@ -575,7 +575,7 @@ model StudyGroup {
   id               String            @id @default(cuid())
   name             String
   visibility       GroupVisibility   @default(PRIVATE)
-  capacity         Int               @default(8) @db.SmallInt
+  capacity         Int               @default(100) @db.SmallInt
   locked           Boolean           @default(false)
   ownerId          String            @map("owner_id")
   status           GroupStatus       @default(ACTIVE)

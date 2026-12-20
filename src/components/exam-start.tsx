@@ -1,9 +1,7 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 
 /** Starts a generated paper, or the official paper `paperId` when given. */
@@ -20,9 +18,8 @@ export function ExamStart({ standard, level, paperId }: { standard: string; leve
     }
   };
   return (
-    <Button variant={state === "error" ? "destructive" : paperId ? "outline" : "secondary"} loading={state === "busy"} onClick={start} data-testid={paperId ? `exam-start-${paperId}` : `exam-start-${standard}-${level}`}>
+    <button type="button" className="btn btn-ghost min-h-11 px-3 py-1.5" disabled={state === "busy"} onClick={start} data-testid={paperId ? `exam-start-${paperId}` : `exam-start-${standard}-${level}`}>
       {state === "error" ? t("startFailed") : t("start")}
-      {state !== "busy" && <ArrowRight className="size-4" aria-hidden />}
-    </Button>
+    </button>
   );
 }

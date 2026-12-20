@@ -804,8 +804,7 @@
     "signup": "Đăng ký",
     "profile": "Tài khoản",
     "exam": "Thi thử",
-    "leaderboard": "Xếp hạng",
-    "groups": "Nhóm"
+    "leaderboard": "Xếp hạng"
   },
   "accountMenu": {
     "open": "Menu tài khoản của {name}",
@@ -934,8 +933,6 @@
     "scrollHint": "Cuộn xuống để đi tiếp",
     "jumpToChapter": "Tới chương",
     "chapterProgress": "Tiến độ chương",
-    "levelProgress": "Tiến độ cấp độ",
-    "emptyDescription": "Cấp này chưa có bài học.",
     "jumpToChapterNumber": "Tới Chương {n}",
     "chapterDot": "C{n}",
     "mapOrientationLabel": "Kiểu bản đồ",
@@ -1122,7 +1119,6 @@
     "chapterOption": "Chương {n}/{total}"
   },
   "lesson": {
-    "progress": "Tiến độ",
     "homeResumeStale": "Bài làm này không còn mở.",
     "homeResumeSubmit": "Nộp bài",
     "introTitle": "Từ mới",
@@ -1184,17 +1180,6 @@
     "finishing": "Đang nhận kết quả chấm từ máy chủ…"
   },
   "review": {
-    "label": "Thẻ ghi nhớ",
-    "intro": "Gợi nhớ những từ đã học, từng thẻ một.",
-    "emptyTitle": "Bạn đã ôn hết thẻ đến hạn",
-    "emptyDescription": "Hiện không có thẻ nào đến hạn. Bạn có thể tìm thêm từ trong từ điển hoặc học tiếp một bài.",
-    "progress": "Tiến độ phiên ôn",
-    "sessionStats": "Thẻ {current}/{total} · Đã ôn {reviewed} thẻ",
-    "showHint": "Nhấn phím Cách hoặc Enter để xem đáp án.",
-    "ratePrompt": "Bạn nhớ từ này đến mức nào?",
-    "frontLabel": "Nhớ lại nghĩa của từ",
-    "hskLevel": "HSK {level}",
-    "advancedLevel": "7–9",
     "title": "Ôn tập",
     "show": "Xem đáp án",
     "again": "Quên",
@@ -1209,12 +1194,6 @@
     "more": "Ôn tiếp"
   },
   "dash": {
-    "description": "Xem mục tiêu hôm nay, thẻ cần ôn và tiến độ theo cấp độ HSK.",
-    "xpGoal": "{current} / {target} XP",
-    "level": "HSK {level}",
-    "levelCount": "{done}/{total} · {percent}%",
-    "emptyTitle": "Chưa có cấp độ HSK",
-    "emptyDescription": "Tiến độ bài học sẽ xuất hiện ở đây khi có cấp độ.",
     "title": "Tiến độ của bạn",
     "streak": "Chuỗi ngày",
     "longest": "Dài nhất: {n} ngày",
@@ -1231,20 +1210,6 @@
     "materials": "Tài liệu"
   },
   "groups": {
-    "description": "Học cùng nhau, đặt mục tiêu tuần và theo dõi tiến độ của nhóm.",
-    "lobbyDescription": "Tìm phòng để học cùng những người học khác.",
-    "inviteDescription": "Nhập mã gồm sáu ký tự mà bạn nhận được.",
-    "createDescription": "Chọn người có thể tham gia và đặt mục tiêu chung.",
-    "emptyTitle": "Chưa có phòng công khai",
-    "emptyDescription": "Tạo phòng để học cùng nhau hoặc dùng mã mời để vào phòng riêng tư.",
-    "cancel": "Hủy",
-    "roomControls": "Cài đặt phòng",
-    "inviteEmpty": "Tạo mã để mời người khác vào phòng này.",
-    "leaveDescription": "Bạn sẽ rời phòng và quay về trang nhóm học.",
-    "deleteDescription": "Thao tác này sẽ xóa vĩnh viễn phòng của tất cả thành viên.",
-    "revokeDescription": "Không ai có thể dùng mã hiện tại để vào phòng nữa.",
-    "transferDescription": "Thành viên này sẽ trở thành chủ phòng và quản lý phòng.",
-    "removeDescription": "Thành viên này sẽ bị xóa khỏi phòng.",
     "pageTitle": "Học nhóm",
     "lobby": "Phòng công khai",
     "inviteTitle": "Nhập mã mời",
@@ -1306,8 +1271,7 @@
       "too_many_requests": "Bạn thử quá nhiều lần. Hãy thử lại sau.",
       "bad_request": "Thông tin gửi lên không hợp lệ."
     },
-    "goToCurrentGroup": "Đến phòng hiện tại",
-    "trackingNote": "Chỉ tính phút khi bạn đang tương tác trong bài học, ôn tập hoặc thi thử."
+    "goToCurrentGroup": "Đến phòng hiện tại"
   },
   "materials": {
     "title": "Tài liệu",
@@ -1362,8 +1326,6 @@
     "colorLightBlue": "Xanh da trời"
   },
   "auth": {
-    "loginDescription": "Đăng nhập để tiếp tục học từ nơi bạn đã dừng.",
-    "signupDescription": "Tạo tài khoản để bắt đầu theo dõi tiến độ học tiếng Trung.",
     "email": "Email",
     "password": "Mật khẩu",
     "name": "Tên hiển thị (không bắt buộc)",
@@ -1377,7 +1339,6 @@
     "error": "Có lỗi xảy ra, thử lại."
   },
   "profile": {
-    "description": "Quản lý tài khoản, ngôn ngữ và quyền riêng tư trên bảng xếp hạng.",
     "title": "Tài khoản",
     "language": "Ngôn ngữ giao diện",
     "signOut": "Đăng xuất",
@@ -1398,39 +1359,6 @@
     "more": "Xem chi tiết"
   },
   "exam": {
-    "catalogTitle": "Thi thử",
-    "catalogIntro": "Chọn kỳ thi và cấp độ để luyện tập theo thời gian quy định.",
-    "examType": "Kỳ thi",
-    "hsk": "HSK",
-    "hskk": "HSKK",
-    "tocfl": "TOCFL",
-    "bct": "BCT",
-    "yct": "YCT",
-    "levelFilter": "Lọc theo cấp độ",
-    "allLevels": "Tất cả cấp độ",
-    "levelTitle": "HSK {level}",
-    "paperPages": "Các trang đề thi",
-    "noPapers": "Chưa có đề thi",
-    "noSeriesPapers": "Danh mục chưa có đề luyện thi {series}.",
-    "noOfficialPapers": "Không có đề chính thức khớp với cấp độ và chuẩn này.",
-    "unavailable": "Chưa khả dụng",
-    "noAttempts": "Chưa có lượt thi",
-    "noAttemptsDetail": "Khi bắt đầu làm đề, lượt thi sẽ xuất hiện ở đây.",
-    "resume": "Làm tiếp",
-    "viewResult": "Xem kết quả",
-    "questions": "{n} câu",
-    "minutes": "{n} phút",
-    "sectionMeta": "{questions} / {minutes}",
-    "historyTime": "{time} UTC",
-    "timer": "Thời gian còn lại",
-    "questionProgress": "Câu {current}/{total}",
-    "examHeading": "Thi thử HSK {level}",
-    "trueAnswer": "对 ✓",
-    "falseAnswer": "错 ✗",
-    "trueMark": "对",
-    "falseMark": "错",
-    "fontControl": "A±",
-    "orderPlaceholder": "ABC",
     "title": "Thi thử HSK",
     "standard": "Chuẩn HSK",
     "intro": "Đề luyện tập tự sinh từ danh sách từ vựng, theo đúng số câu và thời gian từng phần của đề HSK. Đây chưa phải đề chính thức: câu hỏi chỉ kiểm tra từ vựng, không có tranh, hội thoại hay đoạn văn. Đề HSK 2.0 dùng danh sách từ HSK 3.0 cùng cấp. Đồng hồ chạy ngay khi bấm Bắt đầu.",
@@ -1498,8 +1426,6 @@
     "listenSlow": "Nghe chậm 0.5x"
   },
   "leaderboard": {
-    "emptyTitle": "Chưa có người học để xếp hạng",
-    "emptyDescription": "Kết quả công khai của hạng mục này sẽ xuất hiện ở đây.",
     "title": "Xếp hạng",
     "description": "Top 50 người học. Điểm được cập nhật tối đa mỗi 5 phút.",
     "tabs": "Chọn bảng xếp hạng",
@@ -1633,27 +1559,6 @@
     "hskBand": "Từ vựng HSK {level}"
   },
   "dictionaryHome": {
-    "weekdays": ["T2","T3","T4","T5","T6","T7","CN"],
-    "hskLabel": "HSK {level}",
-    "savedEmpty": "Các từ bạn lưu từ từ điển sẽ xuất hiện ở đây.",
-    "heroTitle": "Góc học tiếng Trung của bạn",
-    "heroDescription": "Tra từ, tiếp tục bài học hoặc luyện đề thi thử.",
-    "examEmpty": "Bảng xếp hạng này chưa có kết quả.",
-    "communityEmpty": "Chưa có bài viết. Mở một từ để tham gia thảo luận.",
-    "discovery": {
-      "eyebrow": "Tra cứu",
-      "title": "Từ điển tiếng Trung",
-      "intro": "Tra bằng chữ Hán, pinyin hoặc nghĩa để tìm đúng từ.",
-      "suggested": "Gợi ý tra cứu",
-      "suggestedDescription": "Thử một từ thông dụng để bắt đầu.",
-      "recent": "Tra cứu gần đây",
-      "recentDescription": "Xem lại những từ bạn đã tra trên thiết bị này.",
-      "recentEmpty": "Các từ bạn tra sẽ xuất hiện ở đây.",
-      "hsk": "Khám phá theo cấp HSK",
-      "hskDescription": "Duyệt từ vựng theo cấp độ bạn đang học.",
-      "emptyBrowse": "Không tìm thấy từ trong danh mục này",
-      "loading": "Đang tải từ điển"
-    },
     "wordOfDayTitle": "Từ mới mỗi ngày",
     "wordOfDayUnavailable": "Chưa tải được từ mới hôm nay.",
     "recentSavedWordsTitle": "Từ đã lưu gần đây",
@@ -1719,13 +1624,6 @@
       "BCT": "BCT",
       "YCT": "YCT"
     }
-  },
-  "wordDetail": {
-    "languageVi": "Tiếng Việt",
-    "languageEn": "Tiếng Anh",
-    "contributionsEmpty": "Chưa có đóng góp được duyệt.",
-    "surnameGloss": "họ {name}",
-    "shangGloss": "nhà nước nhỏ thời Thương"
   },
   "dictionaryWordUx": {
     "back": "Quay lại từ điển",

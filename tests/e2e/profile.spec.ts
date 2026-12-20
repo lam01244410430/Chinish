@@ -34,12 +34,4 @@ test("long profile email wraps within the card on mobile", async ({ page }) => {
     clientWidth: element.clientWidth,
   }));
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
-
-  await page.getByRole("main").getByRole("button", { name: "Ngôn ngữ giao diện" }).click();
-  const options = page.getByRole("menuitemradio");
-  await expect(options).toHaveCount(3);
-  for (const option of await options.all()) {
-    const bounds = await option.boundingBox();
-    expect(bounds?.height).toBeGreaterThanOrEqual(44);
-  }
 });

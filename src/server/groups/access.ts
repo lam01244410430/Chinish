@@ -51,7 +51,7 @@ async function groupCards(groups: GroupCardData[], weekStart: Date, now = new Da
   if (!groups.length) return [];
 
   const groupIds = groups.map((group) => group.id);
-  const [memberCounts, goals, onlineCounts, creditRows] = await Promise.all([
+  const [memberCounts, goals, onlineCounts] = await Promise.all([
     db.groupMember.groupBy({
       by: ["groupId"],
       where: { groupId: { in: groupIds }, leftAt: null },
@@ -78,28 +78,16 @@ async function groupCards(groups: GroupCardData[], weekStart: Date, now = new Da
         AND connection.valid_until > ${now}
       GROUP BY connection.group_id
     `,
-    db.groupCredit.groupBy({
-      by: ["groupId", "kind"],
-      where: { groupId: { in: groupIds }, weekStart },
-      _count: { _all: true },
-      _sum: { seconds: true },
-    }),
   ]);
   const memberCountByGroup = new Map(memberCounts.map((row) => [row.groupId, row._count._all]));
   const goalByGroup = new Map(
     goals.map((goal) => [goal.group_id, { unit: goal.unit, target: goal.target }]),
   );
   const onlineCountByGroup = new Map(onlineCounts.map((row) => [row.group_id, row.count]));
-  const creditByGroupKind = new Map(creditRows.map((row) => [`${row.groupId}:${row.kind}`, row]));
 
   return groups.map((group) => {
-    const goal = goalByGroup.get(group.id) ?? null;
-    const credit = goal ? creditByGroupKind.get(`${group.id}:${goal.unit}`) : null;
-    const progress = goal?.unit === "MINUTES"
-      ? Math.floor((credit?._sum.seconds ?? 0) / 60)
-      : credit?._count._all ?? 0;
-    const card = toGroupCard(group, memberCountByGroup.get(group.id) ?? 0, goal);
-    return { ...card, onlineCount: onlineCountByGroup.get(group.id) ?? 0, progress };
+    const card = toGroupCard(group, memberCountByGroup.get(group.id) ?? 0, goalByGroup.get(group.id) ?? null);
+    return { ...card, onlineCount: onlineCountByGroup.get(group.id) ?? 0 };
   });
 }
 

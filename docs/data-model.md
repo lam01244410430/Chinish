@@ -121,9 +121,9 @@ User-owned rows cascade on user delete.
 
 ## Học nhóm (giai đoạn 2A)
 
-`study_group` lưu phòng, chủ phòng, quyền riêng tư, sức chứa và trạng thái; nhóm tạo mới mặc định tối đa 8 người. `owner_id` là chuỗi không có FK để việc xóa tài khoản không xóa phòng. `group_member` lưu thành viên và lịch sử rời phòng; partial unique index `group_member_one_active_room` bảo đảm mỗi tài khoản chỉ ở một phòng hoạt động. `group_block`, `group_invite`, `group_goal`, `group_credit`, `group_event`, `group_connection` và `group_join_attempt` lưu chặn thành viên, mã mời dạng HMAC, mục tiêu theo tuần, điểm đóng góp theo tuần, sự kiện, kết nối và lượt thử mã.
+`study_group` lưu phòng, chủ phòng, quyền riêng tư, sức chứa và trạng thái; `owner_id` là chuỗi không có FK để việc xóa tài khoản không xóa phòng. `group_member` lưu thành viên và lịch sử rời phòng; partial unique index `group_member_one_active_room` bảo đảm mỗi tài khoản chỉ ở một phòng hoạt động. `group_block`, `group_invite`, `group_goal`, `group_event`, `group_connection` và `group_join_attempt` lưu chặn thành viên, mã mời dạng HMAC, mục tiêu theo tuần, sự kiện, kết nối và lượt thử mã.
 
-Credit `MINUTES` chỉ được ghi từ heartbeat 30 giây trong lúc người học đang hiển thị tab và tương tác chủ động trên màn lesson/review/exam; `sourceKey` dạng `heartbeat:<clientId>:<seq>:<surface>` chống ghi trùng. Credit `LESSONS` và `WORDS` vẫn được ghi khi hoàn thành bài học hoặc ôn từ đúng. Xóa phòng sẽ xóa các hàng thuộc phòng theo cascade, không ảnh hưởng dữ liệu học tập cá nhân. Khi chủ phòng rời đi, quyền chủ phòng chuyển cho thành viên đang hoạt động và trực tuyến sớm nhất; nếu không có ai trực tuyến thì chọn thành viên tham gia sớm nhất, hoặc xóa phòng nếu không còn thành viên nào.
+Xóa phòng sẽ xóa các hàng thuộc phòng theo cascade, không ảnh hưởng dữ liệu học tập cá nhân. Khi chủ phòng rời đi, quyền chủ phòng chuyển cho thành viên đang hoạt động và trực tuyến sớm nhất; nếu không có ai trực tuyến thì chọn thành viên tham gia sớm nhất, hoặc xóa phòng nếu không còn thành viên nào.
 
 ## Online và vòng đời phòng (2C)
 

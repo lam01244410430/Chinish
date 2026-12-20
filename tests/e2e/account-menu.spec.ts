@@ -46,18 +46,6 @@ async function expectAdminBadgeAboveAvatar(trigger: Locator) {
   expect(badgeBox!.y + badgeBox!.height).toBeLessThanOrEqual(frameBox!.y + 2);
 }
 
-test("login announces invalid credentials without losing the requested destination", async ({ page, baseURL }) => {
-  await page.context().addCookies([{ name: "locale", value: "vi", url: baseURL! }]);
-  const destination = "/login?next=%2Fprofile";
-  await page.goto(destination);
-  await page.getByLabel("Email", { exact: true }).fill(`missing-${stamp}@example.test`);
-  await page.getByLabel("Mật khẩu", { exact: true }).fill("invalid-password");
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(/Email|Mật khẩu/i);
-  await expect(page).toHaveURL(destination);
-  await expect(page.getByRole("main").getByRole("link")).toHaveAttribute("href", "/signup?next=%2Fprofile");
-});
-
 test("administrator sees the badge above the avatar and reaches the account menu by hover and keyboard", async ({ page, baseURL }) => {
   await signIn(page, baseURL!, accounts[0]);
   const trigger = page.getByRole("button", { name: "Account menu for Mei Lin (admin)" });

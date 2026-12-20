@@ -255,8 +255,7 @@ test("lesson intro and listening replay expose direct normal and slow actions wi
     const index = Number(await quiz.getAttribute("data-index"));
     const key = keys[index]!;
     if (key.type === "listening") {
-      const prompt = quiz.getByTestId("exercise-prompt");
-      await expect(prompt).toBeVisible();
+      const prompt = quiz.locator(".card.mb-5");
       await expect(prompt).not.toContainText(/\p{Script=Han}/u);
       const group = quiz.getByRole("group", { name: "Nghe lại" });
       await group.getByRole("button", { name: "Nghe chậm 0.5x" }).click();

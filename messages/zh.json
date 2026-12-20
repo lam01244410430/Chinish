@@ -804,8 +804,7 @@
     "signup": "注册",
     "profile": "账户",
     "exam": "模拟考试",
-    "leaderboard": "排行榜",
-    "groups": "小组"
+    "leaderboard": "排行榜"
   },
   "accountMenu": {
     "open": "{name}的账户菜单",
@@ -933,8 +932,6 @@
     "motionError": "设置保存失败，请重试。",
     "scrollHint": "向下滚动继续",
     "chapterProgress": "章节进度",
-    "levelProgress": "级别进度",
-    "emptyDescription": "这个级别暂时没有课程。",
     "jumpToChapter": "跳转到单元",
     "jumpToChapterNumber": "前往第 {n} 章",
     "chapterDot": "{n}",
@@ -1122,7 +1119,6 @@
     "chapterOption": "第 {n}/{total} 章"
   },
   "lesson": {
-    "progress": "进度",
     "homeResumeStale": "本次作答已无法继续。",
     "homeResumeSubmit": "提交作答",
     "introTitle": "生词",
@@ -1182,17 +1178,6 @@
     "finishing": "正在获取服务器评分结果…"
   },
   "review": {
-    "label": "记忆卡片",
-    "intro": "一张一张复习学过的词语。",
-    "emptyTitle": "到期卡片已全部复习",
-    "emptyDescription": "目前没有到期的卡片。你可以在词典里查找更多词语，或继续学习一节课。",
-    "progress": "本次复习进度",
-    "sessionStats": "第 {current} 张，共 {total} 张 · 已复习 {reviewed} 张",
-    "showHint": "按空格键或回车键查看答案。",
-    "ratePrompt": "你对这个词记得有多牢？",
-    "frontLabel": "回想词义",
-    "hskLevel": "HSK {level}",
-    "advancedLevel": "7–9",
     "title": "复习",
     "show": "显示答案",
     "again": "忘了",
@@ -1207,12 +1192,6 @@
     "more": "继续复习"
   },
   "dash": {
-    "description": "查看每日目标、待复习卡片和各级 HSK 的学习进度。",
-    "xpGoal": "{current} / {target} 经验值",
-    "level": "HSK {level} 级",
-    "levelCount": "{done}/{total} · {percent}%",
-    "emptyTitle": "暂无 HSK 级别",
-    "emptyDescription": "有可用级别后，课程进度会显示在这里。",
     "title": "你的进度",
     "streak": "连续天数",
     "longest": "最长：{n} 天",
@@ -1229,20 +1208,6 @@
     "materials": "资料"
   },
   "groups": {
-    "description": "一起学习，设定每周目标，查看小组进度。",
-    "lobbyDescription": "找个房间，与其他学习者一起学习。",
-    "inviteDescription": "输入别人分享给你的六位邀请码。",
-    "createDescription": "选择谁可以加入，并设定共同的学习目标。",
-    "emptyTitle": "暂无公开房间",
-    "emptyDescription": "你可以创建房间一起学习，或使用邀请码加入私人房间。",
-    "cancel": "取消",
-    "roomControls": "房间设置",
-    "inviteEmpty": "创建邀请码，邀请其他人加入这个房间。",
-    "leaveDescription": "你将离开房间并返回学习小组页面。",
-    "deleteDescription": "该房间将永久删除，所有成员都将失去访问权限。",
-    "revokeDescription": "其他人将无法再使用当前邀请码加入。",
-    "transferDescription": "此成员将成为房主并负责管理房间。",
-    "removeDescription": "此成员将被移出房间。",
     "pageTitle": "学习小组",
     "lobby": "公开房间",
     "inviteTitle": "使用邀请码加入",
@@ -1304,8 +1269,7 @@
       "too_many_requests": "尝试次数过多，请稍后再试。",
       "bad_request": "提交的信息无效。"
     },
-    "goToCurrentGroup": "前往当前房间",
-    "trackingNote": "只有在课程、复习或考试中主动学习的时间才会计入分钟数。"
+    "goToCurrentGroup": "前往当前房间"
   },
   "materials": {
     "title": "资料",
@@ -1360,8 +1324,6 @@
     "colorLightBlue": "浅蓝色"
   },
   "auth": {
-    "loginDescription": "登录后继续上次的学习。",
-    "signupDescription": "创建账户，开始记录你的中文学习进度。",
     "email": "邮箱",
     "password": "密码",
     "name": "昵称（可选）",
@@ -1375,7 +1337,6 @@
     "error": "出错了，请重试。"
   },
   "profile": {
-    "description": "管理你的账户、界面语言和排行榜隐私设置。",
     "title": "账户",
     "language": "界面语言",
     "signOut": "退出登录",
@@ -1396,39 +1357,6 @@
     "more": "查看详情"
   },
   "exam": {
-    "catalogTitle": "模拟考试",
-    "catalogIntro": "选择考试类型和级别，进行限时练习。",
-    "examType": "考试类型",
-    "hsk": "HSK",
-    "hskk": "HSKK",
-    "tocfl": "TOCFL",
-    "bct": "BCT",
-    "yct": "YCT",
-    "levelFilter": "按级别筛选",
-    "allLevels": "所有级别",
-    "levelTitle": "HSK {level}",
-    "paperPages": "试卷页面",
-    "noPapers": "暂无试卷",
-    "noSeriesPapers": "目录中暂时没有 {series} 练习试卷。",
-    "noOfficialPapers": "没有符合此级别和标准的官方试卷。",
-    "unavailable": "暂不可用",
-    "noAttempts": "暂无考试记录",
-    "noAttemptsDetail": "开始答卷后，可以在这里找到考试记录。",
-    "resume": "继续答题",
-    "viewResult": "查看结果",
-    "questions": "{n} 题",
-    "minutes": "{n} 分钟",
-    "sectionMeta": "{questions} / {minutes}",
-    "historyTime": "{time} UTC",
-    "timer": "剩余时间",
-    "questionProgress": "第 {current} 题，共 {total} 题",
-    "examHeading": "HSK {level} 模拟考试",
-    "trueAnswer": "对 ✓",
-    "falseAnswer": "错 ✗",
-    "trueMark": "对",
-    "falseMark": "错",
-    "fontControl": "A±",
-    "orderPlaceholder": "ABC",
     "title": "HSK 模拟考试",
     "standard": "HSK 标准",
     "intro": "练习卷由词表自动生成，各部分的题数和时间与 HSK 试卷相同。这不是官方试卷：题目只考词汇，没有图片、对话和短文。HSK 2.0 练习卷使用同级的 HSK 3.0 词表。点击“开始”后立即计时。",
@@ -1496,8 +1424,6 @@
     "listenSlow": "慢速听 (0.5x)"
   },
   "leaderboard": {
-    "emptyTitle": "暂无上榜学习者",
-    "emptyDescription": "该类别的公开排名将显示在这里。",
     "title": "排行榜",
     "description": "前50名学习者。分数最多每5分钟更新一次。",
     "tabs": "选择排行榜",
@@ -1631,27 +1557,6 @@
     "hskBand": "HSK {level} 词汇"
   },
   "dictionaryHome": {
-    "weekdays": ["一","二","三","四","五","六","日"],
-    "hskLabel": "HSK {level}",
-    "savedEmpty": "你从词典收藏的词会显示在这里。",
-    "heroTitle": "你的中文学习空间",
-    "heroDescription": "查词、继续课程，或练习模拟试题。",
-    "examEmpty": "此排行榜暂无成绩。",
-    "communityEmpty": "暂无社区帖子。打开词条即可参与讨论。",
-    "discovery": {
-      "eyebrow": "查词",
-      "title": "中文词典",
-      "intro": "输入汉字、拼音或译义，找到你想查的词。",
-      "suggested": "推荐查询",
-      "suggestedDescription": "试着查一个常用词。",
-      "recent": "最近查询",
-      "recentDescription": "查看你在此设备上查过的词。",
-      "recentEmpty": "查过的词会显示在这里。",
-      "hsk": "按 HSK 等级浏览",
-      "hskDescription": "浏览当前学习等级的词汇。",
-      "emptyBrowse": "此类别没有找到词条",
-      "loading": "正在加载词典"
-    },
     "wordOfDayTitle": "每日一词",
     "wordOfDayUnavailable": "暂时无法加载今日词语。",
     "recentSavedWordsTitle": "最近收藏的词语",
@@ -1717,13 +1622,6 @@
       "BCT": "BCT",
       "YCT": "YCT"
     }
-  },
-  "wordDetail": {
-    "languageVi": "越南语",
-    "languageEn": "英语",
-    "contributionsEmpty": "暂无已通过审核的贡献。",
-    "surnameGloss": "姓氏{name}",
-    "shangGloss": "商代小国"
   },
   "dictionaryWordUx": {
     "back": "返回词典",

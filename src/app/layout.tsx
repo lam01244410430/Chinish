@@ -5,7 +5,6 @@ import { getLocale } from "next-intl/server";
 import { GroupPresence } from "@/components/group-presence";
 import { Header } from "@/components/header";
 import { SiteFooter } from "@/components/site-footer";
-import { StudyTimeTracker } from "@/components/study-time-tracker";
 import { currentUserId } from "@/server/auth";
 import { db } from "@/server/db";
 import "./fonts/chinish-han-ext.css";
@@ -37,7 +36,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <NextIntlClientProvider>
           <Header />
           {userId && <GroupPresence groupId={membership?.groupId ?? null} />}
-          {userId && <StudyTimeTracker />}
           <main className="site-main mx-auto w-full flex-1 px-4 py-6">{children}</main>
           <SiteFooter />
         </NextIntlClientProvider>

@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 
 /** Official paper: published pages and recording beside our answer sheet, key shown after handing in. */
 test("official paper from start to result", async ({ page }) => {
-  await page.setViewportSize({ width: 667, height: 375 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 

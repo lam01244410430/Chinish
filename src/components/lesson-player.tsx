@@ -1,18 +1,11 @@
 "use client";
 
-import { ArrowRight, Check, CircleAlert, Flame, ListChecks, Star, Trophy, Volume2, X, Zap } from "lucide-react";
+import { Check, Flame, Volume2, X } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickMeaning } from "@/i18n/locales";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
 import { api, ClientApiError } from "@/lib/api";
-import { cn } from "@/lib/cn";
 import { sfx } from "@/lib/sfx";
 import { requestLesson } from "@/lib/lesson-stream";
 import { glyphHighlight, playSpeech, SLOW_SPEECH_RATE, voicesReady, type PlaybackHandle, type PlaybackState } from "@/lib/speech";
@@ -30,7 +23,7 @@ type Started = { attemptId: string; level: number; words: LessonWord[]; exercise
 type Feedback = LessonAnswerFeedback;
 type Result = { score: number; correct: number; total: number; passed: boolean; xpEarned: number; nextLessonId: string | null };
 
-const PAIR_COLORS = ["bg-ds-info-soft border-ds-info", "bg-brand-soft border-brand-dark", "bg-ds-warning-soft border-ds-warning", "bg-ds-success-soft border-ds-success"];
+const PAIR_COLORS = ["bg-sky-100 border-sky-400", "bg-violet-100 border-violet-400", "bg-amber-100 border-amber-400", "bg-teal-100 border-teal-400"];
 
 function matchesAnswer(left: Answer, right: Answer): boolean {
   if (typeof left === "string" || typeof right === "string") return left === right;
@@ -415,82 +408,81 @@ export function LessonPlayer({ lessonId, userId, motionOff = false, restore }: {
   }
 
   if (attemptClosed && restore) return (
-    <div className="mx-auto max-w-xl" role="alert" data-testid="lesson-resume-stale">
-      <EmptyState title={t("homeResumeStale")} icon={<CircleAlert aria-hidden />}
-        action={<Button asChild variant="outline"><Link href="/learn">{t("backToPath")}</Link></Button>} />
+    <div className="flex flex-col items-center gap-4 py-24 text-center" role="alert" data-testid="lesson-resume-stale">
+      <p className="font-bold">{t("homeResumeStale")}</p>
+      <Link href="/learn" className="btn btn-ghost">{t("backToPath")}</Link>
     </div>
   );
 
-  const saveStatus = attemptClosed ? <Card className="mb-4 w-full border-ds-warning bg-ds-warning-soft p-4 text-sm text-ds-warning" role="alert">
+  const saveStatus = attemptClosed ? <div className="mb-4 rounded-xl border border-line bg-white p-3 text-sm" role="alert">
     <p>{t("attemptClosed")}</p>
-    <Button className="mt-2" onClick={() => {
+    <button type="button" className="btn btn-primary mt-2" onClick={() => {
       try {
         const snapshot = JSON.parse(localStorage.getItem(storageKey) ?? "null");
         if (snapshot?.data?.attemptId === data?.attemptId) localStorage.removeItem(storageKey);
       } catch { /* A stale draft must not block recovery when storage is unavailable. */ }
       void load();
-    }}>{t("startNewAttempt")}</Button>
-  </Card> : (saveError || requestError || (phase === "result" && saving)) && !resultSaved ? <Card className="mb-4 w-full p-4 text-sm" role="status">
+    }}>{t("startNewAttempt")}</button>
+  </div> : (saveError || requestError || (phase === "result" && saving)) && !resultSaved ? <div className="mb-4 rounded-xl border border-line bg-white p-3 text-sm" role="status">
     <p>{saveError || requestError ? t("saveFailed") : t("saving")}</p>
-    {(saveError || requestError) && <Button variant="outline" onClick={retrySave} disabled={saving} className="mt-2">{tc("retry")}</Button>}
-  </Card> : null;
+    {(saveError || requestError) && <button type="button" onClick={retrySave} disabled={saving} className="btn btn-ghost mt-2">{tc("retry")}</button>}
+  </div> : null;
 
   if (error) {
     return (
-      <div className="mx-auto max-w-xl" role="alert">
-        <EmptyState title={t("loadError")} icon={<CircleAlert aria-hidden />} action={<div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => load(true)}>{tc("retry")}</Button>
-          <Button asChild variant="outline"><Link href="/learn">{t("backToPath")}</Link></Button>
-        </div>} />
+      <div className="flex flex-col items-center gap-4 py-24 text-center" role="alert">
+        <p className="font-bold">{t("loadError")}</p>
+        <div className="flex gap-3">
+          <button type="button" className="btn btn-primary" onClick={() => load(true)}>{tc("retry")}</button>
+          <Link href="/learn" className="btn btn-ghost">{t("backToPath")}</Link>
+        </div>
       </div>
     );
   }
   if (!data) {
-    return <LessonSkeleton label={tc("loading")} />;
+    return (
+      <div className="flex flex-col items-center gap-3 py-24 text-muted" role="status">
+        <span className="h-8 w-8 animate-spin rounded-full border-4 border-line border-t-brand" aria-hidden />
+        {tc("loading")}
+      </div>
+    );
   }
 
   const worldBackdrop = <LearnWorldBackdrop level={data.level} animated={!motionOff} />;
 
-  if (phase === "result" && !result) return <div className="lesson-game mx-auto max-w-xl" data-testid="lesson-finishing">{worldBackdrop}{saveStatus}<LessonSkeleton label={t("finishing")} /></div>;
+  if (phase === "result" && !result) return <div className="lesson-game mx-auto max-w-md py-12 text-center" data-testid="lesson-finishing">{worldBackdrop}{saveStatus}<p>{t("finishing")}</p></div>;
 
   if (phase === "result" && result) {
     const pct = Math.round(result.score * 100);
     const starCount = result.score >= 1 ? 3 : result.score >= 0.9 ? 2 : result.score >= 0.8 ? 1 : 0;
     return (
-      <div className="lesson-game mx-auto max-w-xl text-center" data-testid="lesson-result" data-passed={result.passed}>
+      <div className="lesson-game mx-auto flex max-w-md flex-col items-center gap-5 py-8 text-center" data-testid="lesson-result" data-passed={result.passed}>
         {worldBackdrop}
         {saveStatus}
-        {result.passed && !motionOff && <Confetti />}
-        <Card className="grid justify-items-center gap-4 p-5 sm:p-8">
-          <div className={cn("grid size-24 place-content-center justify-items-center gap-1 rounded-full text-ds-display font-extrabold", result.passed ? "bg-ds-success-soft text-ds-success" : "bg-ds-warning-soft text-ds-warning")}>
-            <Trophy size={21} aria-hidden />{pct}%
-          </div>
-          <div className="flex gap-2 text-ds-warning" aria-label={`${starCount}/3`} role="img">
-            {[0, 1, 2].map((i) => <Star key={i} size={24} fill={i < starCount ? "currentColor" : "none"} aria-hidden />)}
-          </div>
-          <h1 className="text-ds-display font-extrabold">{result.passed ? t("passed") : t("failed")}</h1>
-          {!result.passed && <p className="text-ds-muted">{t("failedDesc")}</p>}
-          <div className={`grid w-full gap-2 ${bestCombo === null ? "grid-cols-2" : "grid-cols-3"}`}>
-            {[
-              { label: t("score"), value: `${result.correct}/${result.total}`, Icon: ListChecks },
-              { label: t("xp"), value: `+${result.xpEarned}`, Icon: Zap },
-              ...(bestCombo === null ? [] : [{ label: t("bestCombo"), value: String(bestCombo), Icon: Flame }]),
-            ].map(({ label, value, Icon }) => (
-              <div key={label} className="grid min-w-0 justify-items-center gap-1 rounded-ds-control bg-ds-paper p-2">
-                <Icon size={18} className="text-ds-warning" aria-hidden />
-                <p className="text-xl font-extrabold">{value}</p>
-                <p className="wrap-anywhere text-ds-caption text-ds-muted">{label}</p>
-              </div>
-            ))}
-          </div>
-          {missed > 0 && <Badge variant="muted">{t("addedToReview", { n: missed })}</Badge>}
-          <div className="flex w-full flex-col gap-3">
-            {resultSaved && result.passed && result.nextLessonId && <Button asChild size="lg"><a href={`/learn/lesson/${result.nextLessonId}`}>{t("nextLesson")}<ArrowRight size={18} aria-hidden /></a></Button>}
-            {restore ? resultSaved && <Button asChild variant="outline"><a href={`/learn/lesson/${lessonId}`}>{t("retry")}</a></Button>
-              : <Button variant={result.passed ? "outline" : "primary"} onClick={() => load()} disabled={!resultSaved}>{t("retry")}</Button>}
-            <Button asChild variant="ghost"><a href="/learn">{t("backToPath")}</a></Button>
-          </div>
-        </Card>
+        {result.passed && <Confetti />}
+        <div className={`animate-pop flex h-28 w-28 items-center justify-center rounded-full text-4xl font-extrabold text-white ${result.passed ? "bg-jade" : "bg-slate-400"}`}>{pct}%</div>
+        <p className="text-3xl" aria-label={`${starCount}/3`} role="img">{"★".repeat(starCount).padEnd(3, "☆")}</p>
+        <h1 className="text-2xl font-extrabold">{result.passed ? t("passed") : t("failed")}</h1>
+        {!result.passed && <p className="text-muted">{t("failedDesc")}</p>}
+        <div className={`grid w-full gap-3 ${bestCombo === null ? "grid-cols-2" : "grid-cols-3"}`}>
+          {[
+            [t("score"), `${result.correct}/${result.total}`],
+            [t("xp"), `+${result.xpEarned}`],
+            ...(bestCombo === null ? [] : [[t("bestCombo"), String(bestCombo)]]),
+          ].map(([label, value]) => (
+            <div key={label} className="card animate-rise p-3">
+              <p className="text-xl font-extrabold">{value}</p>
+              <p className="text-xs text-muted">{label}</p>
+            </div>
+          ))}
+        </div>
+        {missed > 0 && <p className="text-sm text-muted">{t("addedToReview", { n: missed })}</p>}
+        <div className="flex w-full flex-col gap-3">
+          {resultSaved && result.passed && result.nextLessonId && <a href={`/learn/lesson/${result.nextLessonId}`} className="btn btn-jade py-3 text-base">{t("nextLesson")}</a>}
+          {restore ? resultSaved && <a href={`/learn/lesson/${lessonId}`} className="btn btn-ghost py-3 text-base">{t("retry")}</a>
+            : <button type="button" className={`btn py-3 text-base ${result.passed ? "btn-ghost" : "btn-primary"}`} onClick={() => load()} disabled={!resultSaved}>{t("retry")}</button>}
+          <a href="/learn" className="btn btn-ghost py-3 text-base">{t("backToPath")}</a>
+        </div>
       </div>
     );
   }
@@ -500,16 +492,17 @@ export function LessonPlayer({ lessonId, userId, motionOff = false, restore }: {
   const progressPct = phase === "intro" ? 0 : Math.round((done / total) * 100);
 
   const top = (
-    <Card className="relative z-[60] mb-4 flex items-center gap-3 p-2 sm:p-3">
-      <Button asChild size="icon" variant="ghost"><Link href="/learn" aria-label={t("quit")}><X size={22} aria-hidden /></Link></Button>
-      <div className="min-w-0 flex-1">
-        <p className="mb-1 flex justify-between gap-2 text-ds-caption font-bold text-ds-muted"><span>{t("progress")}</span><span>{progressPct}%</span></p>
-        <Progress value={progressPct} aria-label={t("progress")} />
+    <div className="relative z-[60] mb-6 flex items-center gap-3 rounded-xl bg-paper">
+      <Link href="/learn" aria-label={t("quit")} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-muted hover:text-ink"><X size={24} /></Link>
+      <div className="h-3 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-jade transition-all duration-300" style={{ width: `${progressPct}%` }} />
       </div>
       {combo >= 2 && (
-        <Badge variant="warning" key={combo} title={t("combo", { n: combo })}><Flame size={16} aria-hidden />{combo}</Badge>
+        <span className="animate-pop flex items-center gap-1 text-sm font-extrabold text-orange-500" key={combo} title={t("combo", { n: combo })}>
+          <Flame size={18} />{combo}
+        </span>
       )}
-    </Card>
+    </div>
   );
 
   if (phase === "intro" && introWord) {
@@ -521,28 +514,28 @@ export function LessonPlayer({ lessonId, userId, motionOff = false, restore }: {
         {top}
         {saveStatus}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-ds-title font-extrabold">{t("introTitle")} <Badge variant="muted">{introAt + 1}/{data.words.length}</Badge></h1>
-          <Button variant="outline" onClick={() => setPhase("quiz")}>{t("skip")}</Button>
+          <h1 className="text-xl font-extrabold">{t("introTitle")} <span className="text-sm font-semibold text-muted">{introAt + 1}/{data.words.length}</span></h1>
+          <button type="button" className="min-h-11 text-sm font-semibold text-brand" onClick={() => setPhase("quiz")}>{t("skip")}</button>
         </div>
-        <Card key={introWord.id} className="flex flex-col items-center gap-3 p-5 text-center sm:p-6">
+        <div key={introWord.id} className="card animate-rise flex flex-col items-center gap-3 p-6 text-center">
           <p className="hanzi wrap-anywhere text-6xl font-medium" lang="zh-Hans">
             {glyphHighlight(introWord.simplified, introPlayback).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-semibold text-brand-dark">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xl font-semibold text-brand">
             <span className="wrap-anywhere min-w-0">{introWord.pinyin}</span>
             <SpeakButton text={introWord.simplified} label={t("play")} allowSlow onPlaybackState={setIntroPlayback}
               onPlaybackResult={(ok) => { manuallyPlayed.current.add(`intro:${introWord.id}`); setHasVoice(ok); }} />
           </div>
-          {!hasVoice && <p className="text-sm text-ds-muted">{t("listenFallback")} {introWord.pinyin}</p>}
+          {!hasVoice && <p className="text-sm text-muted">{t("listenFallback")} {introWord.pinyin}</p>}
           <p className="text-lg">{pickMeaning(locale, introWord.meaningEn, introWord.meaningVi)}</p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
             {chars.map((c, i) => <HanziStroke key={`${c}${i}`} char={c} size={120} autoAnimate={i === 0} />)}
           </div>
-          <p className="text-center text-sm text-ds-muted">{t("introSub")}</p>
-        </Card>
-        <Button className="mt-4 w-full" size="lg" onClick={() => (last ? setPhase("quiz") : setIntroAt(introAt + 1))}>
+        </div>
+        <p className="mt-3 text-center text-sm text-muted">{t("introSub")}</p>
+        <button type="button" className="btn btn-jade mt-4 w-full py-3 text-base" onClick={() => (last ? setPhase("quiz") : setIntroAt(introAt + 1))}>
           {last ? t("continue") : t("next")}
-        </Button>
+        </button>
       </div>
     );
   }
@@ -550,12 +543,12 @@ export function LessonPlayer({ lessonId, userId, motionOff = false, restore }: {
   if (!current) {
     if (phase === "quiz" && data.exercises.every((exercise) => Object.hasOwn(ledger.current, exercise.index))) return (
       <div className="py-12 text-center">
-        <Button data-testid="lesson-resume-submit" onClick={() => finish(data.attemptId)}>
+        <button type="button" className="btn btn-primary" data-testid="lesson-resume-submit" onClick={() => finish(data.attemptId)}>
           {t("homeResumeSubmit")}
-        </Button>
+        </button>
       </div>
     );
-    return <LessonSkeleton label={tc("loading")} />;
+    return <div className="py-24 text-center text-muted" role="status">{tc("loading")}</div>;
   }
 
   const canCheck = current.type === "matching" ? Object.keys(pairs).length === current.left.length
@@ -568,104 +561,85 @@ export function LessonPlayer({ lessonId, userId, motionOff = false, restore }: {
       {worldBackdrop}
       {top}
       {saveStatus}
-      <Card className="grid min-w-0 gap-4 p-4 sm:gap-5 sm:p-6">
-        <div className="grid gap-2">
-          {(retrying || (current.type !== "matching" && current.review)) && <div className="flex flex-wrap gap-2">
-            {retrying && <Badge variant="warning">{t("retryRound")}</Badge>}
-            {current.type !== "matching" && current.review && <Badge variant="muted" className="bg-ds-info-soft text-ds-info">{t("reviewTag")}</Badge>}
-          </div>}
-          <h1 id="lesson-question" className="text-ds-title font-extrabold sm:text-2xl">{t(`q_${current.type}`)}</h1>
-        </div>
+      <div className="mb-1 flex items-center gap-2">
+        {retrying && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{t("retryRound")}</span>}
+        {current.type !== "matching" && current.review && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">{t("reviewTag")}</span>}
+      </div>
+      <h1 className="mb-5 text-xl font-extrabold">{t(`q_${current.type}`)}</h1>
 
-        {current.type === "arrange_chars" ? (
-          <ArrangeChars ex={current} arrange={arrange} locked={Boolean(feedback) || busy || requestError} labelText={labelText}
-            onAdd={(id) => { sfx("tap"); setArrange((items) => items.includes(id) ? items : [...items, id]); }}
-            onRemove={(index) => { sfx("tap"); setArrange((items) => items.filter((_, i) => i !== index)); }}
-          />
-        ) : current.type === "matching" ? (
-          <Matching ex={current} pairs={pairs} activeLeft={activeLeft} locked={Boolean(feedback) || busy || requestError} labelText={labelText}
-            onLeft={(id) => { sfx("tap"); setActiveLeft(id); }}
-            onRight={(id) => {
-              if (!activeLeft) return;
-              sfx("tap");
-              const nextPairs = Object.fromEntries(Object.entries(pairs).filter(([l, r]) => l !== activeLeft && r !== id));
-              setPairs({ ...nextPairs, [activeLeft]: id });
-              setActiveLeft(null);
-            }}
-          />
-        ) : (
-          <div key={`${current.index}-${retrying}`} className="grid min-w-0 gap-4">
-            <Card data-testid="exercise-prompt" className="flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 bg-ds-paper p-4 text-center shadow-none sm:min-h-32 sm:p-5">
-              {current.prompt.audioText ? (
-                <>
-                  <div className="flex flex-wrap items-center justify-center gap-3" data-playing={questionPlayback.status === "playing" ? "true" : undefined}>
-                    <SpeakButton text={current.prompt.audioText!} size={36} large label={t("play")} allowSlow onPlaybackState={setQuestionPlayback}
-                      onPlaybackResult={(ok) => { manuallyPlayed.current.add(`question:${current.index}`); setHasVoice(ok); }} />
-                  </div>
-                  {!hasVoice && <p className="wrap-anywhere text-sm text-ds-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand-dark">{current.prompt.pinyin}</span></p>}
-                </>
-              ) : (
-                <>
-                  {current.prompt.hanzi && <p className={`hanzi wrap-anywhere max-w-full font-medium ${current.type === "translate_vi" ? "text-2xl sm:text-3xl" : "text-5xl sm:text-6xl"}`} lang="zh-Hans">{current.prompt.hanzi}</p>}
-                  {current.prompt.translation && <p className="wrap-anywhere max-w-full text-xl font-semibold sm:text-2xl">{labelText(current.prompt.translation)}</p>}
-                  {current.prompt.pinyin && <p className={`wrap-anywhere ${current.prompt.hanzi ? "text-lg text-brand-dark" : "text-4xl font-semibold text-brand-dark"}`}>{current.prompt.pinyin}</p>}
-                </>
-              )}
-            </Card>
-            <div className={`grid min-w-0 gap-2.5 ${current.type === "translate_vi" || current.type === "translate_zh" ? "" : "sm:grid-cols-2"}`} role="radiogroup" aria-labelledby="lesson-question">
-              {current.options.map((o, i) => {
-                const isChoice = choice === o.id;
-                const state = !feedback ? (isChoice ? "border-brand-dark bg-brand-soft hover:bg-brand-soft" : "hover:border-brand-dark")
-                  : o.id === correctId ? "border-ds-success bg-ds-success-soft opacity-100" : isChoice ? "border-ds-destructive bg-ds-destructive-soft opacity-100" : "";
-                return (
-                  <Button key={o.id} variant="outline" role="radio" aria-checked={isChoice} disabled={Boolean(feedback) || busy || requestError} data-option={o.id}
-                    onClick={() => { sfx("tap"); setChoice(o.id); }}
-                    className={cn("h-auto min-h-12 min-w-0 justify-start gap-3 whitespace-normal border-2 px-3 py-2.5 text-start", state)}>
-                    <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-ds-paper text-ds-caption text-ds-muted">{i + 1}</span>
-                    <span className={`wrap-anywhere min-w-0 ${o.label.zh && current.type !== "hanzi_to_pinyin" ? "hanzi text-2xl" : "text-base"}`}>{labelText(o.label)}</span>
-                    {isChoice && <Check size={18} className="ms-auto text-brand-dark" aria-hidden />}
-                  </Button>
-                );
-              })}
-            </div>
+      {current.type === "arrange_chars" ? (
+        <ArrangeChars ex={current} arrange={arrange} locked={Boolean(feedback) || busy || requestError} labelText={labelText}
+          onAdd={(id) => { sfx("tap"); setArrange((items) => items.includes(id) ? items : [...items, id]); }}
+          onRemove={(index) => { sfx("tap"); setArrange((items) => items.filter((_, i) => i !== index)); }}
+        />
+      ) : current.type === "matching" ? (
+        <Matching ex={current} pairs={pairs} activeLeft={activeLeft} locked={Boolean(feedback) || busy || requestError} labelText={labelText}
+          onLeft={(id) => { sfx("tap"); setActiveLeft(id); }}
+          onRight={(id) => {
+            if (!activeLeft) return;
+            sfx("tap");
+            const nextPairs = Object.fromEntries(Object.entries(pairs).filter(([l, r]) => l !== activeLeft && r !== id));
+            setPairs({ ...nextPairs, [activeLeft]: id });
+            setActiveLeft(null);
+          }}
+        />
+      ) : (
+        <div key={`${current.index}-${retrying}`} className="animate-rise">
+          <div className="card mb-5 flex min-h-36 flex-col items-center justify-center gap-2 p-6 text-center">
+            {current.prompt.audioText ? (
+              <>
+                <div className="flex flex-wrap items-center justify-center gap-3" data-playing={questionPlayback.status === "playing" ? "true" : undefined}>
+                  <SpeakButton text={current.prompt.audioText!} size={36} large label={t("play")} allowSlow onPlaybackState={setQuestionPlayback}
+                    onPlaybackResult={(ok) => { manuallyPlayed.current.add(`question:${current.index}`); setHasVoice(ok); }} />
+                </div>
+                {!hasVoice && <p className="wrap-anywhere text-sm text-muted">{t("listenFallback")} <span className="text-lg font-semibold text-brand">{current.prompt.pinyin}</span></p>}
+              </>
+            ) : (
+              <>
+                {current.prompt.hanzi && <p className={`hanzi wrap-anywhere font-medium ${current.type === "translate_vi" ? "text-3xl" : "text-6xl"}`} lang="zh-Hans">{current.prompt.hanzi}</p>}
+                {current.prompt.translation && <p className="wrap-anywhere text-2xl font-semibold">{labelText(current.prompt.translation)}</p>}
+                {current.prompt.pinyin && <p className={`wrap-anywhere ${current.prompt.hanzi ? "text-lg text-brand" : "text-4xl font-semibold text-brand"}`}>{current.prompt.pinyin}</p>}
+              </>
+            )}
           </div>
-        )}
-      </Card>
+          <div className={`grid gap-3 ${current.type === "translate_vi" || current.type === "translate_zh" ? "" : "sm:grid-cols-2"}`} role="radiogroup">
+            {current.options.map((o, i) => {
+              const isChoice = choice === o.id;
+              const state = !feedback ? (isChoice ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-brand")
+                : o.id === correctId ? "border-jade bg-jade-soft" : isChoice ? "animate-shake border-brand bg-brand-soft" : "border-line bg-white opacity-60";
+              return (
+                <button key={o.id} type="button" role="radio" aria-checked={isChoice} disabled={Boolean(feedback) || busy || requestError} data-option={o.id}
+                  onClick={() => { sfx("tap"); setChoice(o.id); }}
+                  className={`flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-3 text-left font-semibold transition ${state}`}>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line text-xs text-muted">{i + 1}</span>
+                  <span className={`wrap-anywhere min-w-0 ${o.label.zh && current.type !== "hanzi_to_pinyin" ? "hanzi text-2xl" : "text-base"}`}>{labelText(o.label)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {feedback ? (
-        <LessonFeedback correct={feedback.correct} busy={busy} onContinue={next} motionOff={motionOff}>
-            <div className={cn("mb-4 flex items-center gap-3 rounded-ds-control p-3", feedback.correct ? "bg-ds-success-soft text-ds-success" : "bg-ds-destructive-soft text-ds-destructive")} role="status">
-              <span className={cn("grid size-10 shrink-0 place-items-center rounded-full text-ds-on-brand", feedback.correct ? "bg-ds-success" : "bg-ds-destructive")}>{feedback.correct ? <Check size={22} strokeWidth={3} /> : <X size={22} strokeWidth={3} />}</span>
+        <LessonFeedback correct={feedback.correct} busy={busy} onContinue={next}>
+            <div className="animate-rise flex items-center gap-3" role="status">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white ${feedback.correct ? "bg-jade" : "bg-brand"}`}>{feedback.correct ? <Check size={22} strokeWidth={3} /> : <X size={22} strokeWidth={3} />}</span>
               <div>
-                <p className="font-extrabold">{feedback.correct ? (combo >= 3 ? t("combo", { n: combo }) : t("correct")) : t("wrong")}</p>
+                <p className={`font-extrabold ${feedback.correct ? "text-jade-dark" : "text-brand-dark"}`}>{feedback.correct ? (combo >= 3 ? t("combo", { n: combo }) : t("correct")) : t("wrong")}</p>
                 {!feedback.correct && correctLabel && <p className="text-sm">{t("answerIs")} <span className="font-semibold">{labelText(correctLabel.label)}</span></p>}
-                {retrying && <p className="text-xs text-ds-muted">{t("retryNote")}</p>}
+                {retrying && <p className="text-xs text-muted">{t("retryNote")}</p>}
               </div>
             </div>
           <LessonExplanation exercise={current} feedback={feedback} answer={current.type === "matching" ? pairs
             : current.type === "arrange_chars" ? arrange.map((id) => current.tokens.find((token) => token.id === id)?.text ?? "").join("") : (choice ?? "")} />
         </LessonFeedback>
       ) : (
-        <div className="lesson-check-bar fixed inset-x-0 bottom-0 z-10 border-t border-ds-line bg-ds-surface px-4 py-4">
+        <div className="lesson-check-bar fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 py-4">
           <div className="mx-auto flex max-w-xl justify-end">
-            <Button size="lg" disabled={!canCheck || requestError} loading={busy} onClick={check} className="w-full sm:w-auto" data-testid="check">{t("check")}</Button>
+            <button type="button" disabled={!canCheck || busy || requestError} onClick={check} className="btn btn-jade min-h-11 px-8 py-3 text-base" data-testid="check">{t("check")}</button>
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function LessonSkeleton({ label }: { label: string }) {
-  return (
-    <div className="mx-auto grid max-w-xl gap-4" role="status" aria-label={label}>
-      <Card className="p-4"><Skeleton className="h-8 w-full" /></Card>
-      <Card className="grid gap-3 p-4 sm:p-6">
-        <p className="text-sm font-semibold text-ds-muted">{label}</p>
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-ds-target w-full" />
-        <Skeleton className="h-ds-target w-full" />
-      </Card>
     </div>
   );
 }
@@ -679,31 +653,31 @@ function ArrangeChars({ ex, arrange, locked, labelText, onAdd, onRemove }: {
   const selectedIds = new Set(arrange);
   const unused = ex.tokens.filter((token) => !selectedIds.has(token.id));
   return (
-    <div key={ex.index}>
-      <Card className="mb-4 flex min-h-28 flex-col items-center justify-center gap-2 bg-ds-paper p-4 text-center shadow-none">
+    <div key={ex.index} className="animate-rise">
+      <div className="card mb-5 flex min-h-36 flex-col items-center justify-center gap-2 p-6 text-center">
         <p className="wrap-anywhere text-3xl font-semibold">{labelText(ex.prompt.meaning)}</p>
-        <p className="wrap-anywhere text-lg text-brand-dark">{ex.prompt.pinyin}</p>
-      </Card>
+        <p className="wrap-anywhere text-lg text-brand">{ex.prompt.pinyin}</p>
+      </div>
       <div className="mb-4">
-        <p className="mb-2 text-sm font-semibold text-ds-muted">{t("arrangeAnswer")}</p>
-        <div className="flex min-h-18 flex-wrap items-center gap-2 rounded-ds-control border border-dashed border-ds-control bg-ds-paper p-2.5" data-testid="arrange-answer">
-          {!selected.length && <span className="text-sm text-ds-muted">{t("arrangeEmpty")}</span>}
+        <p className="mb-2 text-sm font-semibold text-muted">{t("arrangeAnswer")}</p>
+        <div className="flex min-h-16 flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-line bg-white/70 p-3" data-testid="arrange-answer">
+          {!selected.length && <span className="text-sm text-muted">{t("arrangeEmpty")}</span>}
           {selected.map((token, index) => (
-            <Button variant="outline" key={`${token!.id}-${index}`} type="button" disabled={locked} onClick={() => onRemove(index)}
-              className="hanzi min-h-12 min-w-12 border-brand-dark bg-brand-soft px-2 text-2xl text-brand-dark hover:bg-ds-surface">
+            <button key={`${token!.id}-${index}`} type="button" disabled={locked} onClick={() => onRemove(index)}
+              className="hanzi min-h-12 min-w-12 rounded-xl border-2 border-brand bg-brand-soft px-3 text-2xl font-semibold transition hover:bg-brand-soft/70">
               {token!.text}
-            </Button>
+            </button>
           ))}
         </div>
       </div>
       <div>
-        <p className="mb-2 text-sm font-semibold text-ds-muted">{t("arrangeBank")}</p>
+        <p className="mb-2 text-sm font-semibold text-muted">{t("arrangeBank")}</p>
         <div className="flex flex-wrap gap-2" data-testid="arrange-bank">
           {unused.map((token) => (
-            <Button variant="outline" key={token.id} type="button" disabled={locked} onClick={() => onAdd(token.id)}
-              className="hanzi min-h-12 min-w-12 px-2 text-2xl hover:border-brand-dark">
+            <button key={token.id} type="button" disabled={locked} onClick={() => onAdd(token.id)}
+              className="hanzi min-h-12 min-w-12 rounded-xl border-2 border-line bg-white px-3 text-2xl font-semibold transition hover:border-brand">
               {token.text}
-            </Button>
+            </button>
           ))}
         </div>
       </div>
@@ -721,23 +695,23 @@ function Matching({ ex, pairs, activeLeft, locked, labelText, onLeft, onRight }:
     const l = lefts.find((k) => pairs[k] === id);
     return l ? colorOfLeft(l) : null;
   };
-  const cell = "wrap-anywhere h-auto min-h-14 min-w-0 w-full flex-1 whitespace-normal border-2 px-2 py-2 text-center hover:border-brand-dark";
+  const cell = "min-h-14 w-full rounded-xl border-2 px-3 py-3 font-semibold transition";
   return (
-    <div className="grid grid-cols-2 gap-2.5">
-      <div className="flex min-w-0 flex-col gap-2.5">
+    <div className="animate-rise grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-3">
         {ex.left.map((o) => (
-          <Button variant={activeLeft === o.id ? "primary" : "outline"} key={o.id} type="button" disabled={locked} data-left={o.id} aria-pressed={activeLeft === o.id} onClick={() => onLeft(o.id)}
-            className={cn(cell, "hanzi text-2xl", activeLeft !== o.id && colorOfLeft(o.id))}>
+          <button key={o.id} type="button" disabled={locked} data-left={o.id} aria-pressed={activeLeft === o.id} onClick={() => onLeft(o.id)}
+            className={`${cell} hanzi text-2xl ${activeLeft === o.id ? "border-brand bg-brand-soft" : (colorOfLeft(o.id) ?? "border-line bg-white hover:border-brand")}`}>
             {labelText(o.label)}
-          </Button>
+          </button>
         ))}
       </div>
-      <div className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         {ex.right.map((o) => (
-          <Button variant="outline" key={o.id} type="button" disabled={locked} data-right={o.id} onClick={() => onRight(o.id)}
-            className={cn(cell, colorOfRight(o.id))}>
+          <button key={o.id} type="button" disabled={locked} data-right={o.id} onClick={() => onRight(o.id)}
+            className={`${cell} text-sm ${colorOfRight(o.id) ?? "border-line bg-white hover:border-brand"}`}>
             {labelText(o.label)}
-          </Button>
+          </button>
         ))}
       </div>
     </div>

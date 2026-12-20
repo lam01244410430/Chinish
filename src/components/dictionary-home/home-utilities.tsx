@@ -11,9 +11,6 @@ import type { HomeContinueLearning } from "@/server/path";
 import { ChinishIcon } from "../chinish-icons";
 import { SaveButton } from "../save-button";
 import { SpeakButton } from "../speak-button";
-import { BookOpen, ClipboardList, GraduationCap } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 
 // Recents and detailed history share the local store. Save state comes
 // from a bounded batch status call, with pending and retry states per row.
@@ -75,20 +72,21 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
 
   return (
     <>
-      <Card className={styles.banner} role="region" aria-labelledby="home-banner-title" data-testid="home-banner">
+      <section className={styles.banner} aria-labelledby="home-banner-title" data-testid="home-banner">
         <div className={styles.bannerCopy}>
           <h2 id="home-banner-title" className={styles.bannerTitle}>{t("bannerTitle")}</h2>
           <p className={styles.bannerBody}>{t("bannerBody")}</p>
-          <Button asChild><Link href="/learn">{t("bannerCta")}</Link></Button>
+          <Link className={styles.bannerCta} href="/learn">{t("bannerCta")}</Link>
         </div>
-        <GraduationCap className="size-14 shrink-0 text-brand-dark" aria-hidden />
-      </Card>
+        <span className={styles.bannerHan} aria-hidden>学 汉 词</span>
+      </section>
 
-      <Card className={`${styles.utilities} p-5`} role="region" aria-labelledby="home-utilities-title" data-testid="home-utilities">
-        <CardTitle id="home-utilities-title">{t("utilitiesTitle")}</CardTitle>
+      <section className={styles.utilities} aria-labelledby="home-utilities-title" data-testid="home-utilities">
+        <h2 id="home-utilities-title" className={styles.cardTitle}>{t("utilitiesTitle")}</h2>
         <div className={styles.utilityGrid} data-testid="home-utility-grid">
           <Link href={learnHref} className={styles.learnCard} prefetch={resume?.state === "resume" ? false : undefined}
             data-testid="home-learn-card" data-home-state={resume?.state}>
+            <span className={styles.learnHan} aria-hidden><span>学</span><span>词</span></span>
             <span className={styles.learnPlay} data-testid="home-learn-play" aria-hidden>
               <ChinishIcon name="player-play" />
             </span>
@@ -101,7 +99,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
           </Link>
           <div className={styles.utilityStack} data-testid="home-utility-stack">
             <Link href="/review" className={styles.utilityCard}>
-              <span className={styles.utilityMark} aria-hidden><BookOpen className="size-5" /></span>
+              <span className={styles.utilityMark} aria-hidden>汉</span>
               <span className={styles.utilityCopy}>
                 <span className={styles.utilityTitle}>{nav("review")}</span>
                 <span className={styles.utilityDesc}>
@@ -111,7 +109,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
               </span>
             </Link>
             <Link href="/exam" className={styles.utilityCard}>
-              <span className={styles.utilityMark} aria-hidden><ClipboardList className="size-5" /></span>
+              <span className={styles.utilityMark} aria-hidden>试</span>
               <span className={styles.utilityCopy}>
                 <span className={styles.utilityTitle}>{nav("exam")}</span>
                 <span className={styles.utilityDesc}>
@@ -122,10 +120,10 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
             </Link>
           </div>
         </div>
-      </Card>
+      </section>
 
       {history.length > 0 && (
-      <Card className={`${styles.history} p-5`} role="region" aria-labelledby="home-history-title" data-testid="home-history-panel">
+      <section className={`${styles.history} card p-4`} aria-labelledby="home-history-title" data-testid="home-history-panel">
         <h2 id="home-history-title" className={styles.utilityTitle}>{t("lookupHistory")}</h2>
           <ul className={styles.historyList}>
             {history.map((item) => (
@@ -158,7 +156,7 @@ export function HomeUtilities({ signedIn, locale, resume }: { signedIn: boolean;
             ))}
           </ul>
         {saveError ? <span className={styles.utilityDesc}>{t("historySaveUnavailable")}</span> : null}
-      </Card>
+      </section>
       )}
     </>
   );

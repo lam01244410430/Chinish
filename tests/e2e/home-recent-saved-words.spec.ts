@@ -15,32 +15,6 @@ async function signup(page: Page) {
   return db.user.findUniqueOrThrow({ where: { email } });
 }
 
-test("review presents the empty state, keyboard shortcuts, and session progress", async ({ page }) => {
-  const user = await signup(page);
-  try {
-    await page.goto("/review");
-    await expect(page.getByTestId("review-empty")).toBeVisible();
-    for (const simplified of ["学习", "今天"]) {
-      const word = await db.word.findFirstOrThrow({ where: { simplified } });
-      expect(await page.request.post("/api/review/cards", { data: { wordId: word.id } })).toBeOK();
-    }
-    await page.reload();
-    const progress = page.getByRole("progressbar", { name: "Tiến độ phiên ôn" });
-    await expect(progress).toHaveAttribute("aria-valuenow", "0");
-    await expect(progress).toHaveAttribute("aria-valuemax", "2");
-    await page.keyboard.press("Space");
-    await expect(page.getByTestId("review-answer").getByRole("button", { name: "Nghe" })).toBeVisible();
-    await page.keyboard.press("3");
-    await expect(progress).toHaveAttribute("aria-valuenow", "1");
-    await expect(page.getByTestId("review-left")).toContainText("1");
-    await page.keyboard.press("Enter");
-    await page.locator('[data-rating="4"]').click();
-    await expect(page.getByTestId("review-done")).toBeVisible();
-  } finally {
-    await db.user.delete({ where: { id: user.id } });
-  }
-});
-
 test("source: explicit saves are idempotent and keep status and review membership", async ({ page }) => {
   const word = await db.word.findFirstOrThrow({ where: { simplified: "学习" } });
   const user = await signup(page);

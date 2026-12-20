@@ -78,10 +78,8 @@ test("terrain stages and worlds preserve their baked colours", async ({ page }) 
     ["HSK 5", 5, "Quảng trường", "Trùm chương", 22, 107, "Trung tâm chuyên nghiệp"],
     ["HSK 7-9", 7, "Bãi xương", "Trùm cuối — Địa ngục", 113, 564, "Tháp bậc thầy"],
   ] as const) {
-    const levelLink = page.getByRole("link", { name: label, exact: true });
-    await levelLink.click();
+    await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/learn\\?level=${level}$`));
-    await expect(levelLink).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: scenarioTitle, exact: true })).toBeVisible();
     await expect(page.getByText("Hoàn thành cấp trước để mở bài đầu tiên của cấp này.", { exact: true })).toBeVisible();
     await expect(page.locator(".learn-chapter-picker")).toBeVisible();

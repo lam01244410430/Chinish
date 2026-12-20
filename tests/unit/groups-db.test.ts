@@ -152,10 +152,6 @@ describe("study group transactions", () => {
       unit: "MINUTES",
       target: 30,
     });
-    await db.groupCredit.create({
-      data: { groupId: room.group.id, userId: ownerId, weekStart: currentWeek, kind: "MINUTES", sourceKey: "lobby-minute-progress", seconds: 150 },
-    });
-    expect((await listLobby()).items.find((item) => item.id === room.group.id)?.progress).toBe(2);
 
     await db.groupGoal.create({
       data: { groupId: room.group.id, weekStart: weekWPlusOne, unit: "LESSONS", target: 6 },
@@ -169,7 +165,6 @@ describe("study group transactions", () => {
       unit: "LESSONS",
       target: 6,
     });
-    expect((await listLobby()).items.find((item) => item.id === room.group.id)?.progress).toBe(0);
   });
 
   it("enforces one active room per account and makes same-room joins idempotent", async () => {

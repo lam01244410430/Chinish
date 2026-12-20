@@ -49,40 +49,6 @@ async function login(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Xếp hạng" })).toBeVisible();
 }
 
-for (const mobile of [false, true]) {
-  test(`leaderboard commits 12 consecutive tab transitions on ${mobile ? "mobile" : "desktop"}`, async ({ browser, baseURL }) => {
-    const context = await browser.newContext({
-      baseURL,
-      locale: "vi-VN",
-      viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
-      isMobile: mobile,
-      hasTouch: mobile,
-    });
-    try {
-      const page = await context.newPage();
-      await login(page, "demo@chinish.app");
-      const tabs = page.getByRole("navigation", { name: vi.leaderboard.tabs });
-      const documentRequests: string[] = [];
-      page.on("request", (request) => {
-        if (request.isNavigationRequest() && request.resourceType() === "document") documentRequests.push(request.url());
-      });
-      for (let i = 0; i < 4; i++) {
-        for (const metric of ["today", "streak", "total"] as const) {
-          const link = tabs.getByRole("link", { name: vi.leaderboard[metric], exact: true });
-          if (mobile) await link.tap();
-          else await link.click();
-          await expect(page).toHaveURL((url) => url.pathname === "/leaderboard" && url.searchParams.get("tab") === metric);
-          await expect(link).toHaveAttribute("aria-current", "page");
-          await expect(page.getByTestId("leaderboard-table").locator("caption")).toHaveText(vi.leaderboard.top50.replace("{metric}", vi.leaderboard[metric]));
-        }
-      }
-      expect(documentRequests).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  });
-}
-
 test("local demo: three tabs, highlighted self, warm-cache privacy and mobile", async ({ page, browser }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
