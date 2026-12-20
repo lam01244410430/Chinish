@@ -107,18 +107,13 @@ key and passwords securely; replacing the key prevents existing sideloaded
 installs from updating. Increment `versionCode` in `mobile/android/app/build.gradle`
 for each new release.
 
-The key that signed 2.1.0 and earlier (application id `app.chinish`) was lost, so
-from 2.2.0 the app uses application id `app.chinish.android` with a new key. It
-installs next to 2.1.0 instead of replacing it, so learners do not have to uninstall
-2.1.0 and its review cards stay on the device. The two apps cannot read each
-other's data: re-save the words in the new app before uninstalling 2.1.0. Keep the
-new key, because changing the key or the application id again creates another
-separate app.
+The app's application id is `app.chinish.android`. Keep the signing key and the
+application id: an APK with another key or id installs as a separate app and
+cannot read the existing review cards.
 
-Version 1.0.0 (`versionCode 17`) is the first official release; the version
-name restarted there after the 2.x pre-releases. Only `versionCode` decides
-whether an APK updates an installed app, so it keeps increasing: 1.0.0 installs
-over 2.6.1 and keeps the review cards.
+Version 1.0.0 is the first official release, with `versionCode 17`. Android only
+installs an update over the existing app when its `versionCode` is higher, so the
+code never goes down.
 
 Run the same Gradle command to get `app/build/outputs/apk/release/app-release.apk`.
 To check and install it:
