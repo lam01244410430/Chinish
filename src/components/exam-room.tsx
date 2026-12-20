@@ -221,7 +221,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
 
       {saveFailed && <p role="alert" className="bg-ds-destructive-soft px-4 py-2 text-center text-sm text-ds-destructive">{t("saveFailed")}</p>}
 
-      <div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 p-3 md:grid-cols-[minmax(0,1fr)_18rem] md:grid-rows-1 sm:p-5">
+      <div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 p-3 sm:p-5 landscape:min-[600px]:max-md:grid-cols-[minmax(0,1fr)_15rem] landscape:min-[600px]:max-md:grid-rows-1 md:grid-cols-[minmax(0,1fr)_18rem] md:grid-rows-1">
         <section aria-labelledby="exam-task" className="min-h-0 min-w-0">
           <Card className={cn("flex h-full flex-col gap-4 overflow-y-auto p-4 sm:gap-5 sm:p-6", FONT_SIZES[font])}>
           <div className="flex items-center justify-between gap-2">
@@ -291,7 +291,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
         <aside className="min-h-0 min-w-0">
           <Card className="flex h-full flex-col gap-2.5 p-3 md:gap-4 md:p-4">
           <ExamSheetProgress answered={answered} total={sec.items.length} />
-          <div className="grid max-h-26 grid-cols-6 content-start gap-1 overflow-y-auto p-0.5 md:max-h-none md:grid-cols-5">
+          <div className="grid max-h-26 min-h-0 grid-cols-6 content-start gap-1 overflow-y-auto p-0.5 landscape:min-[600px]:max-md:max-h-none landscape:min-[600px]:max-md:grid-cols-5 md:max-h-none md:grid-cols-5">
             {sec.items.map((i, idx) => {
               const done = Boolean((answers[i.number] ?? "").trim());
               return (

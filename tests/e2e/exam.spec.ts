@@ -11,6 +11,7 @@ test.afterAll(async () => {
 
 /** Mock exam: start a paper, answer, close sections, see the result. Needs a seeded database. */
 test("mock exam from start to result", async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
