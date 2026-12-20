@@ -25,9 +25,12 @@ export async function recordStudyHeartbeat(userId: string, input: z.input<typeof
   const data = studyHeartbeatSchema.parse(input);
   try {
     return await db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
+      // Lock in the same order as the rest of the groups domain (group before user)
+      // to avoid deadlocking with presence heartbeats, which lock the group and then
+      // reference the user row through group_connection inserts.
       const groupId = await lockCreditGroup(tx, userId, now);
       if (!groupId) return { counted: false as const, reason: "no_group" as const };
+      await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
 
       const keyPrefix = `heartbeat:${data.clientId}:`;
       const weekStart = utcWeekStart(now);
