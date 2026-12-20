@@ -1,8 +1,10 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
+export const cardStyles = "rounded-ds-panel border border-ds-line bg-ds-surface text-ink shadow-ds-panel";
+
 export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("rounded-ds-panel border border-ds-line bg-ds-surface text-ink shadow-ds-panel", className)} {...props} />;
+  return <div className={cn(cardStyles, className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: ComponentProps<"div">) {

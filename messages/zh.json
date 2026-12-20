@@ -1628,6 +1628,27 @@
     "hskBand": "HSK {level} 词汇"
   },
   "dictionaryHome": {
+    "weekdays": ["一","二","三","四","五","六","日"],
+    "hskLabel": "HSK {level}",
+    "savedEmpty": "你从词典收藏的词会显示在这里。",
+    "heroTitle": "你的中文学习空间",
+    "heroDescription": "查词、继续课程，或练习模拟试题。",
+    "examEmpty": "此排行榜暂无成绩。",
+    "communityEmpty": "暂无社区帖子。打开词条即可参与讨论。",
+    "discovery": {
+      "eyebrow": "查词",
+      "title": "中文词典",
+      "intro": "输入汉字、拼音或译义，找到你想查的词。",
+      "suggested": "推荐查询",
+      "suggestedDescription": "试着查一个常用词。",
+      "recent": "最近查询",
+      "recentDescription": "查看你在此设备上查过的词。",
+      "recentEmpty": "查过的词会显示在这里。",
+      "hsk": "按 HSK 等级浏览",
+      "hskDescription": "浏览当前学习等级的词汇。",
+      "emptyBrowse": "此类别没有找到词条",
+      "loading": "正在加载词典"
+    },
     "wordOfDayTitle": "每日一词",
     "wordOfDayUnavailable": "暂时无法加载今日词语。",
     "recentSavedWordsTitle": "最近收藏的词语",
@@ -1693,6 +1714,13 @@
       "BCT": "BCT",
       "YCT": "YCT"
     }
+  },
+  "wordDetail": {
+    "languageVi": "越南语",
+    "languageEn": "英语",
+    "contributionsEmpty": "暂无已通过审核的贡献。",
+    "surnameGloss": "姓氏{name}",
+    "shangGloss": "商代小国"
   },
   "dictionaryWordUx": {
     "back": "返回词典",
