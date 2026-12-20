@@ -6,13 +6,13 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dictionaryHskBands, suggestedLookups } from "@/lib/dictionary-discovery";
-import { isHanLookupLabel, useDictionaryHistory } from "@/lib/dictionary-history";
+import { isHanLookupLabel, useStoredDictionaryLookups } from "@/lib/dictionary-history";
 import { wordHref } from "@/lib/word-url";
 
 export function DictionaryDiscovery() {
   const t = useTranslations("dictionaryHome.discovery");
   const search = useTranslations("dictionarySearch");
-  const { items } = useDictionaryHistory();
+  const items = useStoredDictionaryLookups();
   const recent = items.filter(({ hanzi }) => isHanLookupLabel(hanzi)).slice(0, 4);
   return (
     <div className="grid min-w-0 gap-4 md:grid-cols-2" data-testid="dictionary-discovery">
@@ -39,8 +39,8 @@ export function DictionaryDiscovery() {
         {recent.length > 0 && (
           <CardContent className="flex flex-wrap gap-2">
             {recent.map(({ wordId, hanzi }) => (
-              <Button key={wordId} asChild variant="secondary">
-                <Link href={wordHref(hanzi)} lang="zh-Hans" className="font-hanzi text-ds-body wrap-anywhere">{hanzi}</Link>
+              <Button key={wordId ?? hanzi} asChild variant="secondary">
+                <Link href={wordId ? `/dictionary/${wordId}` : wordHref(hanzi)} lang="zh-Hans" className="font-hanzi text-ds-body wrap-anywhere">{hanzi}</Link>
               </Button>
             ))}
           </CardContent>

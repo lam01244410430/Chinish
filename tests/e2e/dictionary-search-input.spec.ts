@@ -19,6 +19,28 @@ test("dictionary discovery links to suggested words, recent lookups, and HSK bro
 const historyKey = "chinish.web.dictionary.history.v1";
 const browse = "/dictionary?mode=results&level=1";
 
+test("dictionary discovery reopens exact recent entries and supports history without IDs", async ({ page }) => {
+  await page.goto("/dictionary");
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify([{ hanzi: "学习", pinyin: "xué xí", lookedUpAt: new Date().toISOString() }]));
+  }, historyKey);
+  await page.goto(`/dictionary/${encodeURIComponent("好")}?p=hao4&t=${encodeURIComponent("好")}`);
+  await expect(page.getByTestId("pinyin")).toHaveText("[hào]");
+  await expect.poll(() => page.evaluate((key) =>
+    JSON.parse(localStorage.getItem(key) ?? "[]").find((item: { hanzi: string }) => item.hanzi === "好")?.wordId, historyKey
+  )).toMatch(/^[a-f0-9]{16}$/);
+
+  await page.goto("/dictionary");
+  const recents = page.getByTestId("dictionary-recent-lookups");
+  const legacy = recents.getByRole("link", { name: "学习", exact: true });
+  await expect(legacy).toHaveAttribute("href", `/dictionary/${encodeURIComponent("学习")}`);
+  await recents.getByRole("link", { name: "好", exact: true }).click();
+  await expect(page.getByTestId("pinyin")).toHaveText("[hào]");
+  await page.goto("/dictionary");
+  await legacy.click();
+  await expect(page.locator("main h1")).toHaveText("学习");
+});
+
 test("capture failures preserve typing and clear aborts stale search", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperties(window, {
