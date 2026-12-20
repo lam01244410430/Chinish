@@ -37,7 +37,12 @@ export async function recordStudyHeartbeat(userId: string, input: z.input<typeof
         select: { sourceKey: true, createdAt: true },
       });
       if (latest && data.seq <= heartbeatSeq(latest.sourceKey)) return { counted: false as const, reason: "duplicate" as const };
-      if (latest && now.getTime() - latest.createdAt.getTime() < 20_000) return { counted: false as const, reason: "too_fast" as const };
+      const latestAnyClient = await tx.groupCredit.findFirst({
+        where: { groupId, userId, kind: "MINUTES", weekStart, sourceKey: { startsWith: "heartbeat:" } },
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      });
+      if (latestAnyClient && now.getTime() - latestAnyClient.createdAt.getTime() < 20_000) return { counted: false as const, reason: "too_fast" as const };
 
       await tx.groupCredit.create({
         data: {
