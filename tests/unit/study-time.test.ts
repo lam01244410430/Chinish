@@ -60,3 +60,14 @@ it("writes idempotent 30-second minute credits into the active group ledger", as
   expect(await db.groupCredit.count({ where: { groupId, userId, kind: "MINUTES" } })).toBe(2);
   expect(await getWeeklyProgress(groupId, utcWeekStart(now))).toMatchObject({ total: 1 });
 });
+
+it("does not double count overlapping windows from the same member", async () => {
+  const userId = await user();
+  const groupId = await group(userId);
+
+  await expect(recordStudyHeartbeat(userId, { clientId: "window-one", seq: 1, surface: "lesson" }, now)).resolves.toEqual({ counted: true, seconds: 30 });
+  await expect(recordStudyHeartbeat(userId, { clientId: "window-two", seq: 1, surface: "review" }, new Date(now.getTime() + 15_000))).resolves.toEqual({ counted: false, reason: "too_fast" });
+  await expect(recordStudyHeartbeat(userId, { clientId: "window-two", seq: 1, surface: "review" }, new Date(now.getTime() + 21_000))).resolves.toEqual({ counted: true, seconds: 30 });
+
+  expect(await db.groupCredit.count({ where: { groupId, userId, kind: "MINUTES" } })).toBe(2);
+});
