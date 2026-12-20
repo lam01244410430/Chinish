@@ -1,9 +1,15 @@
+"use client";
+
+import { useLinkStatus } from "next/link";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function LearnSkeleton({ label }: { label: string }) {
+export function LearnPendingSkeleton({ label }: { label: string }) {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+
   return (
-    <div role="status" aria-label={label} className="mx-auto grid max-w-4xl gap-4">
+    <div data-learn-pending role="status" aria-label={label} className="pointer-events-none absolute inset-x-0 top-full mx-auto mt-3 grid max-w-4xl gap-4">
       <Card className="grid gap-4 p-4">
         <Skeleton className="h-8 w-40" />
         <div className="flex flex-wrap gap-2">

@@ -521,6 +521,7 @@ body:has(main > .learn-map) main.site-main {
   width: min(1180px, calc(100% - 32px));
   margin-inline: auto;
 }
+.learn-map-shell:has([data-learn-pending]) { z-index: 10; }
 .learn-world-tabs a[data-upcoming]:not([aria-current]) { color: var(--color-ds-muted); }
 .learn-scenario {
   --scenario-accent: var(--color-ds-success);
