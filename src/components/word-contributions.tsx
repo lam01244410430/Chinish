@@ -9,6 +9,10 @@ import { api, ClientApiError } from "@/lib/api";
 import type { OwnContributionStatus, PublicContribution } from "@/server/contributions";
 import { SectionHeading, WordDetailSectionCollapseContext } from "./word-detail";
 import { TonePinyin } from "./tone-pinyin";
+import { Button } from "./ui/button";
+import { cardStyles } from "./ui/card";
+import { Input, fieldStyles } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 
 type Kind = "COMMENT" | "MEANING" | "EXAMPLE" | "HANVIET";
 type ThreadPage = { items: PublicContribution[]; cursor: string | null; open: boolean; loading: boolean };
@@ -35,13 +39,14 @@ function ContributionItem({ item, wordId, wordHref, signedIn, isReply = false, r
   onLoadMoreReplies: (item: PublicContribution) => void;
 }) {
   const t = useTranslations("contributions");
+  const detail = useTranslations("wordDetail");
   const locale = useLocale();
   const loginHref = `/login?next=${encodeURIComponent(`${wordHref ?? "/dictionary"}#contributions`)}`;
   const actionClass = (pressed: boolean) => `inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${pressed ? "border-brand bg-brand-soft text-brand-dark" : "border-line text-muted"}`;
   return (
-    <li className="min-w-0 rounded-xl bg-paper p-4">
+    <li className="min-w-0 rounded-ds-control border border-ds-line bg-ds-paper p-4">
       <div className="wrap-anywhere max-w-[75ch] whitespace-pre-wrap">{item.body}</div>
-      {item.language && <p className="mt-1 text-sm text-muted">{item.language === "vi" ? "Tiếng Việt" : "English"}</p>}
+      {item.language && <p className="mt-1 text-sm text-ds-muted">{detail(item.language === "vi" ? "languageVi" : "languageEn")}</p>}
       {item.pinyin && <p className="mt-1 text-sm"><TonePinyin text={item.pinyin} /></p>}
       {item.translationVi && <p className="mt-1 text-sm" lang="vi">{item.translationVi}</p>}
       {item.translationEn && <p className="mt-1 text-sm text-muted" lang="en">{item.translationEn}</p>}
@@ -95,6 +100,7 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
     else setLocalCollapsed((current) => !current);
   };
   const t = useTranslations("contributions");
+  const detail = useTranslations("wordDetail");
   const locale = useLocale();
   const router = useRouter();
   const [items, setItems] = useState(initialItems);
@@ -314,10 +320,11 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
     status === "PENDING" ? parentId ? t("status_pending_reply") : t("status_pending") : status === "APPROVED" ? t("status_approved") : status === "REJECTED" ? t("status_rejected") : t("status_hidden");
 
   return (
-    <section id="contributions" tabIndex={-1} className="card space-y-3 p-4 sm:p-6" aria-label={t("title")}>
+    <section id="contributions" tabIndex={-1} className={`card ${cardStyles} space-y-3 p-4 sm:p-5`} aria-label={t("title")}>
       <SectionHeading id="contributions" label={t("title")} count={total} expanded={!collapsed} onToggle={onToggleCollapse} />
-      <div id="contributions-content" hidden={collapsed} className="ml-1 border-l-2 border-line pl-4">
-      <p className="text-sm text-muted">{t("communityNote")}</p>
+      <div id="contributions-content" hidden={collapsed} className="space-y-3">
+      <p className="text-sm text-ds-muted">{t("communityNote")}</p>
+      {items.length === 0 && <p className="rounded-ds-control bg-ds-paper p-4 text-sm text-ds-muted">{detail("contributionsEmpty")}</p>}
 
       {ownStatuses.length > 0 && (
         <div>
@@ -359,7 +366,7 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
                   <p className="wrap-anywhere text-sm font-semibold">{t("replyingTo")}: {item.body}</p>
                   <div>
                     <label htmlFor={`reply-body-${item.id}`} className="mb-1 block text-sm font-bold">{t("bodyComment")}</label>
-                    <textarea
+                    <Textarea
                       ref={replyInputRef}
                       id={`reply-body-${item.id}`}
                       value={replyDraft.body}
@@ -373,11 +380,10 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
                       required
                       maxLength={1000}
                       rows={3}
-                      className="input w-full text-base!"
                     />
                   </div>
                   {replyError && <p role="alert" className="text-sm font-semibold text-brand-dark">{replyError}</p>}
-                  <button type="submit" className="btn btn-primary min-h-11">{t("submit")}</button>
+                  <Button type="submit">{t("submit")}</Button>
                 </form>
               ) : undefined}
             />
@@ -388,7 +394,7 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
       {replySent && <p role="status" className="text-sm font-semibold text-jade-dark">{t("sentForReview")}</p>}
 
       {!signedIn && (
-        <Link href={`/login?next=${encodeURIComponent(`${wordHref ?? "/dictionary"}#contributions`)}`} className="btn btn-primary min-h-11 self-start">{t("loginToContribute")}</Link>
+        <Button asChild><Link href={`/login?next=${encodeURIComponent(`${wordHref ?? "/dictionary"}#contributions`)}`}>{t("loginToContribute")}</Link></Button>
       )}
 
       {signedIn && (
@@ -409,40 +415,40 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
               </fieldset>
               <div>
                 <label htmlFor="contribution-body" className="mb-1 block text-sm font-bold">{t(kind === "EXAMPLE" ? "bodyExample" : kind === "MEANING" ? "bodyMeaning" : kind === "HANVIET" ? "bodyHanviet" : "bodyComment")}</label>
-                <textarea id="contribution-body" value={body} onChange={(e) => setBody(e.target.value)} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={(e) => { composingRef.current = false; setBody(e.currentTarget.value); }} required maxLength={1000} rows={3} className="input w-full text-base!" />
+                <Textarea id="contribution-body" value={body} onChange={(e) => setBody(e.target.value)} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={(e) => { composingRef.current = false; setBody(e.currentTarget.value); }} required maxLength={1000} rows={3} />
               </div>
               {kind === "MEANING" && (
                 <div>
                   <label htmlFor="contribution-language" className="mb-1 block text-sm font-bold">{t("language")}</label>
-                  <select id="contribution-language" value={language} onChange={(e) => setLanguage(e.target.value as "vi" | "en")} className="input min-h-11 text-base!">
-                    <option value="vi">Tiếng Việt</option>
-                    <option value="en">English</option>
+                  <select id="contribution-language" value={language} onChange={(e) => setLanguage(e.target.value as "vi" | "en")} className={fieldStyles}>
+                    <option value="vi">{detail("languageVi")}</option>
+                    <option value="en">{detail("languageEn")}</option>
                   </select>
                 </div>
               )}
               {kind !== "COMMENT" && (
                 <div>
                   <label htmlFor="contribution-source" className="mb-1 block text-sm font-bold">{t("sourceNote")}</label>
-                  <input id="contribution-source" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} required={kind !== "HANVIET"} maxLength={300} className="input w-full min-h-11 text-base!" />
+                  <Input id="contribution-source" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} required={kind !== "HANVIET"} maxLength={300} />
                   <p className="mt-1 text-xs text-muted">{t("sourceNoteHelp")}</p>
                 </div>
               )}
               {kind === "EXAMPLE" && <>
                 <div>
                   <label htmlFor="contribution-pinyin" className="mb-1 block text-sm font-bold">{t("pinyin")}</label>
-                  <input id="contribution-pinyin" value={pinyin} onChange={(e) => setPinyin(e.target.value)} maxLength={250} className="input w-full min-h-11 text-base!" />
+                  <Input id="contribution-pinyin" value={pinyin} onChange={(e) => setPinyin(e.target.value)} maxLength={250} />
                 </div>
                 <div>
                   <label htmlFor="contribution-translation-vi" className="mb-1 block text-sm font-bold">{t("translationVi")}</label>
-                  <input id="contribution-translation-vi" value={translationVi} onChange={(e) => setTranslationVi(e.target.value)} maxLength={1000} className="input w-full min-h-11 text-base!" />
+                  <Input id="contribution-translation-vi" value={translationVi} onChange={(e) => setTranslationVi(e.target.value)} maxLength={1000} />
                 </div>
                 <div>
                   <label htmlFor="contribution-translation-en" className="mb-1 block text-sm font-bold">{t("translationEn")}</label>
-                  <input id="contribution-translation-en" value={translationEn} onChange={(e) => setTranslationEn(e.target.value)} maxLength={1000} className="input w-full min-h-11 text-base!" />
+                  <Input id="contribution-translation-en" value={translationEn} onChange={(e) => setTranslationEn(e.target.value)} maxLength={1000} />
                 </div>
               </>}
               {error && <p role="alert" className="text-sm font-semibold text-brand-dark">{error}</p>}
-              <button type="submit" className="btn btn-primary min-h-11" disabled={submitting}>{submitting ? t("sending") : t("submit")}</button>
+              <Button type="submit" loading={submitting}>{submitting ? t("sending") : t("submit")}</Button>
             </form>
           )}
           {sent && <p role="status" className="mt-3 text-sm font-semibold text-jade-dark">{t("sentForReview")}</p>}

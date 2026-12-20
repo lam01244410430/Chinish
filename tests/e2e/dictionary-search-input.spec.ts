@@ -1,7 +1,64 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+test("dictionary discovery links to suggested words, recent lookups, and HSK browsing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dictionary");
+  const discovery = page.getByTestId("dictionary-discovery");
+  await expect(discovery.getByText("Các từ bạn tra sẽ xuất hiện ở đây.")).toBeVisible();
+  await discovery.getByRole("link", { name: "学习", exact: true }).click();
+  await expect(page.locator("main h1")).toHaveText("学习");
+  await page.goto("/dictionary");
+  const recents = discovery.getByTestId("dictionary-recent-lookups");
+  await expect(recents.getByRole("link", { name: "学习", exact: true })).toBeVisible();
+  await discovery.getByRole("link", { name: "Từ vựng HSK 1", exact: true }).click();
+  await expect(page.getByTestId("hsk-band")).toHaveText("Từ vựng HSK 1");
+  await expect(page.getByTestId("search-results")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 const historyKey = "chinish.web.dictionary.history.v1";
 const browse = "/dictionary?mode=results&level=1";
+
+test("dictionary discovery reopens exact recent entries and supports history without IDs", async ({ page }) => {
+  await page.goto("/dictionary");
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify([{ hanzi: "学习", pinyin: "xué xí", lookedUpAt: new Date().toISOString() }]));
+  }, historyKey);
+  await page.goto(`/dictionary/${encodeURIComponent("好")}?p=hao4&t=${encodeURIComponent("好")}`);
+  await expect(page.getByTestId("pinyin")).toHaveText("[hào]");
+  await expect.poll(() => page.evaluate((key) =>
+    JSON.parse(localStorage.getItem(key) ?? "[]").find((item: { hanzi: string }) => item.hanzi === "好")?.wordId, historyKey
+  )).toMatch(/^[a-f0-9]{16}$/);
+
+  await page.goto("/dictionary");
+  const recents = page.getByTestId("dictionary-recent-lookups");
+  const legacy = recents.getByRole("link", { name: "学习", exact: true });
+  await expect(legacy).toHaveAttribute("href", `/dictionary/${encodeURIComponent("学习")}`);
+  await recents.getByRole("link", { name: "好", exact: true }).click();
+  await expect(page.getByTestId("pinyin")).toHaveText("[hào]");
+  await page.goto("/dictionary");
+  await legacy.click();
+  await expect(page.locator("main h1")).toHaveText("学习");
+});
+
+test("dictionary discovery includes mixed-script recent lookups but not Latin-only labels", async ({ page }) => {
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, JSON.stringify([{ hanzi: "hello", pinyin: "", lookedUpAt: new Date().toISOString() }]));
+    }
+  }, historyKey);
+  await page.goto(`/dictionary/${encodeURIComponent("T恤")}`);
+  await expect(page.locator("main h1")).toHaveText("T恤");
+  await expect.poll(() => page.evaluate((key) =>
+    JSON.parse(localStorage.getItem(key) ?? "[]").some((item: { hanzi: string }) => item.hanzi === "T恤"), historyKey
+  )).toBe(true);
+
+  await page.goto("/dictionary");
+  const recents = page.getByTestId("dictionary-recent-lookups");
+  await expect(recents.getByRole("link", { name: "hello", exact: true })).toHaveCount(0);
+  await recents.getByRole("link", { name: "T恤", exact: true }).click();
+  await expect(page.locator("main h1")).toHaveText("T恤");
+});
 
 test("capture failures preserve typing and clear aborts stale search", async ({ page }) => {
   await page.addInitScript(() => {
@@ -17,7 +74,7 @@ test("capture failures preserve typing and clear aborts stale search", async ({ 
   await input.fill("你好");
   await expect(page.getByRole("listbox", { name: "Gợi ý" }).getByRole("option")).toContainText("你好");
   await page.getByRole("button", { name: "Nói" }).click();
-  await expect(page.getByRole("status")).toContainText("không hỗ trợ nhận dạng giọng nói");
+  await expect(page.getByRole("search").getByRole("status")).toContainText("không hỗ trợ nhận dạng giọng nói");
   await expect(input).toHaveValue("你好");
   await clear.click();
   await expect(input).toBeFocused();
@@ -50,12 +107,13 @@ test("speech keeps drafts through denial, uses Mandarin, and inserts final trans
   });
   await page.goto(browse);
   const input = page.getByRole("combobox", { name: "Tra từ" });
+  const status = page.getByRole("search").getByRole("status");
   await input.fill("你好");
   const mic = page.getByRole("button", { name: "Nói" });
   await mic.click();
-  await expect(page.getByRole("status")).toContainText("Chưa cấp quyền");
+  await expect(status).toContainText("Chưa cấp quyền");
   await mic.click();
-  await expect(page.getByRole("status")).toContainText("Đang nghe");
+  await expect(status).toContainText("Đang nghe");
   await expect(input).toHaveValue("你好");
   await expect(input).toHaveValue("学习");
   expect(await page.evaluate((key) => localStorage.getItem(key), historyKey)).toBeNull();
@@ -258,22 +316,26 @@ for (const { width, height } of [
         const { x, y, height: inputHeight } = (await input.boundingBox())!;
 
         if (home) {
-          const canvas = (await page.locator("[data-home-landing]").boundingBox())!;
-          expect(Math.abs(formBox.width - canvas.width * (width >= 1200 ? 0.533 : 1))).toBeLessThanOrEqual(2);
-          await expect(pill).toHaveCSS("background-color", "rgb(255, 255, 255)");
-          await expect(pill).toHaveCSS("border-top-width", "1px");
-          await expect(pill).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+          const hero = (await page.getByTestId("home-search-hero").boundingBox())!;
+          const inset = width >= 640 ? 33 : 21;
+          expect(Math.abs(formBox.x - hero.x - inset)).toBeLessThanOrEqual(2);
+          expect(Math.abs(formBox.width - Math.min(672, hero.width - 2 * inset))).toBeLessThanOrEqual(2);
+          await expect(pill).toHaveCSS("background-color", "rgb(255, 253, 249)");
           await expect(pill).not.toHaveCSS("box-shadow", "none");
         } else {
           await expect(form).toHaveAttribute("data-search-surface", "word-detail");
           const canvas = (await page.locator("[data-word-detail]").boundingBox())!;
-          expect(Math.abs(formBox.width - canvas.width * (width >= 1200 ? 0.533 : 1))).toBeLessThanOrEqual(2);
-          await expectThinFrame(pill);
+          expect(Math.abs(formBox.width - canvas.width * (width >= 1200 ? 0.7 : 1))).toBeLessThanOrEqual(2);
+          expect(Math.abs(formBox.x + formBox.width / 2 - (canvas.x + canvas.width / 2))).toBeLessThanOrEqual(2);
         }
+        await expectThinFrame(pill);
         const expectedHeight = home
-          ? (width < 1200 ? 44 : Math.min(64, Math.max(52, width * 0.03333)))
+          ? (width < 1200 ? 48 : Math.min(64, Math.max(52, width * 0.03333)))
           : (width >= 1280 ? Math.min(60, Math.max(48, width * 0.03125)) : 56);
         expect(Math.abs(pillBox.height - expectedHeight)).toBeLessThanOrEqual(2);
+        expect(inputHeight).toBeGreaterThanOrEqual(44);
+        const submitBox = (await submit.boundingBox())!;
+        expect(Math.min(submitBox.width, submitBox.height)).toBeGreaterThanOrEqual(44);
 
         async function expectTypingState(value: string) {
           await expect(input).toBeFocused();
@@ -300,6 +362,8 @@ for (const { width, height } of [
         await expect(pill).toHaveAttribute("data-has-query", "");
         await input.fill("你好");
         await expectTypingState("你好");
+        const clearBox = (await clear.boundingBox())!;
+        expect(Math.min(clearBox.width, clearBox.height)).toBeGreaterThanOrEqual(44);
 
         if (width === 390) {
           await clear.tap();

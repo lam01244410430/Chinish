@@ -122,8 +122,19 @@ test("search, word detail, lesson and review", async ({ page }) => {
   await expect(nodes.nth(1).getByTestId("learn-panda")).toHaveCount(1);
   await expect(page.getByTestId("learn-panda")).toHaveCount(1);
   await expect(nodes.first().getByRole("img", { name: "3/3" })).toBeVisible();
-  // The completed stop has a jade ring.
-  await expect(nodes.first().getByRole("link")).toHaveCSS("border-top-color", "rgb(18, 163, 127)");
+  // The completed stop uses the success token.
+  const completedNode = nodes.first().getByRole("link");
+  const successColor = await completedNode.evaluate((node) =>
+    getComputedStyle(node).getPropertyValue("--color-ds-success").trim()
+  );
+  await expect(completedNode).toHaveCSS("border-top-color", await page.evaluate((value) => {
+    const swatch = document.createElement("span");
+    swatch.style.color = value;
+    document.body.append(swatch);
+    const color = getComputedStyle(swatch).color;
+    swatch.remove();
+    return color;
+  }, successColor));
 
   // The completed stop can be replayed.
   await nodes.first().getByRole("link").click();

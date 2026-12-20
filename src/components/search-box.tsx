@@ -12,6 +12,8 @@ import { ChinishIcon } from "./chinish-icons";
 import { DictionarySearchInputs } from "./dictionary-search-inputs";
 import { HskBadge } from "./hsk-badge";
 import { TonePinyin } from "./tone-pinyin";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 import styles from "./dictionary-search.module.css";
 
 const CLIENT_CACHE_MAX = 32;
@@ -150,10 +152,10 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
   }
 
   const searchIcon = variant
-    ? <button type="submit" className={styles.control} aria-label={t("button")} title={t("button")}>
+    ? <Button type="submit" variant="ghost" size="icon" className={styles.control} aria-label={t("button")} title={t("button")}>
         <ChinishIcon name="search" />
-      </button>
-    : <ChinishIcon name="search" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" size={large ? 22 : 18} />;
+      </Button>
+    : <ChinishIcon name="search" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ds-muted" size={large ? 22 : 18} />;
 
   return (
     <form action="/dictionary" role="search" className={variant ? styles[variant] : "mx-auto flex w-full max-w-3xl gap-2"}
@@ -188,7 +190,7 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
             router.back();
           }}><ChinishIcon name="chevron-left" /></Link>}
         {searchIcon}
-        <input ref={input} name="q" type="search" role="combobox" value={query} autoFocus={autoFocus}
+        <Input ref={input} name="q" type="search" role="combobox" value={query} autoFocus={autoFocus}
           autoComplete="off" maxLength={100} placeholder={placeholder} aria-label={placeholder}
           aria-controls={options.length ? id : undefined} aria-expanded={options.length > 0} aria-autocomplete="list"
           aria-activedescendant={options[active] ? `${id}-${active}` : undefined}
@@ -227,14 +229,14 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
           onKeyUp={() => {
             if (imeConfirmRef.current) window.setTimeout(() => { imeConfirmRef.current = false; }, 0);
           }}
-          className={variant ? styles.query : `input min-w-0 text-base pl-11! ${large ? "h-14 py-0! text-lg! shadow-sm" : "h-11 py-0!"}`} />
-        {variant && query && <button type="button" className={styles.control} aria-label={ux("clear")} title={ux("clear")}
+          className={variant ? `${styles.query} rounded-none border-0 bg-transparent p-0` : `min-w-0 pl-11 ${large ? "h-14 text-lg" : "h-11"}`} />
+        {variant && query && <Button variant="ghost" size="icon" className={styles.control} aria-label={ux("clear")} title={ux("clear")}
           onClick={() => {
             closeSuggestions();
             stopCapture.current?.();
             setQuery("");
             input.current?.focus();
-          }}><ChinishIcon name="x" /></button>}
+          }}><ChinishIcon name="x" /></Button>}
         {variant && <DictionarySearchInputs key={route}
           stopRef={stopCapture} onInsert={(text) => {
             if (composingRef.current) return;
@@ -248,11 +250,11 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
             changeQuery(query + text, false);
           }} />}
         {options.length > 0 && <ul id={id} role="listbox" aria-label={suggestion ? t("suggestions") : ux("recents")}
-          className={`absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-lg ${variant ? styles.options : ""}`}>
+          className={`absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-ds-control border border-ds-line bg-ds-surface shadow-ds-float ${variant ? styles.options : ""}`}>
           {options.map((option, index) => (
             <li key={"wordId" in option ? option.wordId : option.id} id={`${id}-${index}`} role="option"
               aria-selected={active === index} onPointerDown={(event) => event.preventDefault()} onClick={() => select(option)}
-              className={`cursor-pointer px-4 py-3 text-left hover:bg-paper ${active === index ? "bg-brand-soft" : ""}`}>
+              className={`min-h-ds-target cursor-pointer px-4 py-3 text-left hover:bg-ds-paper ${active === index ? "bg-brand-soft" : ""}`}>
               {"wordId" in option ? <span className="hanzi">{option.hanzi}</span> : <>
                 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="hanzi text-xl font-semibold">{option.simplified}</span>
@@ -266,10 +268,9 @@ export function SearchBox({ defaultValue = "", large = false, autoFocus = false,
           ))}
         </ul>}
       </div>
-      {!variant && <button type="submit"
-        className={`btn btn-primary min-h-0! shrink-0 py-0! shadow-none! active:translate-y-0! ${large ? "h-14 px-6 text-base" : "h-11"}`}>
+      {!variant && <Button type="submit" size={large ? "lg" : "md"} className={large ? "h-14" : undefined}>
         {t("button")}
-      </button>}
+      </Button>}
     </form>
   );
 }

@@ -1,16 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { WordSummary } from "@/server/types";
 
-export type DictionaryHistoryItem = { wordId: string; hanzi: string; pinyin: string; lookedUpAt: string };
+type StoredLookup = { wordId?: string; hanzi: string; pinyin: string; lookedUpAt: string };
+export type DictionaryHistoryItem = StoredLookup & { wordId: string };
 export type DictionaryLookup = Pick<WordSummary, "id" | "simplified" | "pinyin">;
 
 const STORAGE_KEY = "chinish.web.dictionary.history.v1";
 const NATIVE_SELECTION_KEY = "chinish.web.dictionary.pendingLookup.v1";
 const VISIT_KEY = "chinishDictionaryLookup";
 const LIMIT = 24;
-const EMPTY: readonly DictionaryHistoryItem[] = [];
+const EMPTY: readonly StoredLookup[] = [];
 const STREAK_DAYS_KEY = "chinish.web.dictionary.streak-days.v1";
 const STREAK_DAYS_LIMIT = 400;
 const DAY_STRING = /^\d{4}-\d{2}-\d{2}$/;
@@ -38,20 +39,22 @@ function validDate(value: string) {
   return Number.isFinite(+date) && date.toISOString() === value;
 }
 
-function readHistory(raw: string | null): readonly DictionaryHistoryItem[] {
+function readHistory(raw: string | null): readonly StoredLookup[] {
   if (!raw) return EMPTY;
   try {
     const data: unknown = JSON.parse(raw);
     if (!Array.isArray(data)) return EMPTY;
-    const result: DictionaryHistoryItem[] = [];
+    const result: StoredLookup[] = [];
     const seen = new Set<string>();
     for (const item of data) {
       if (result.length === LIMIT) break;
-      if (!item || typeof item.wordId !== "string" || !WORD_ID.test(item.wordId) || seen.has(item.wordId)
+      if (!item || (item.wordId !== undefined && (typeof item.wordId !== "string" || !WORD_ID.test(item.wordId)))
         || typeof item.hanzi !== "string" || !item.hanzi.trim() || INVALID_UNICODE.test(item.hanzi)
         || typeof item.pinyin !== "string" || INVALID_UNICODE.test(item.pinyin)
         || typeof item.lookedUpAt !== "string" || !validDate(item.lookedUpAt)) continue;
-      seen.add(item.wordId);
+      const key = item.wordId ?? `legacy:${item.hanzi}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       result.push({ wordId: item.wordId, hanzi: item.hanzi, pinyin: item.pinyin, lookedUpAt: item.lookedUpAt });
     }
     return result;
@@ -93,7 +96,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-function persist(next: readonly DictionaryHistoryItem[]) {
+function persist(next: readonly StoredLookup[]) {
   items = next;
   if (!memoryOnly) {
     try {
@@ -175,8 +178,14 @@ function recordStreakDay(at: Date) {
   persistStreakDays(normalizeStreakDays([...current, day]));
 }
 
+export function useStoredDictionaryLookups() {
+  return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
+}
+
 export function useDictionaryHistory() {
-  return { items: useSyncExternalStore(subscribe, snapshot, () => EMPTY), remove };
+  const lookups = useStoredDictionaryLookups();
+  const items = useMemo(() => lookups.filter((item): item is DictionaryHistoryItem => item.wordId !== undefined), [lookups]);
+  return { items, remove };
 }
 
 function consumeNativeSelection(wordId: string, now: number) {
@@ -235,7 +244,7 @@ export type DictionaryStreak = {
   week: { date: string; lit: boolean; isToday: boolean }[];
 };
 
-function historyDays(historyItems: readonly DictionaryHistoryItem[], today: number): Set<number> {
+function historyDays(historyItems: readonly StoredLookup[], today: number): Set<number> {
   return new Set(historyItems.flatMap(({ lookedUpAt }) => {
     if (!validDate(lookedUpAt)) return [];
     const day = utcDay(new Date(lookedUpAt));
@@ -275,7 +284,7 @@ function computeStreak(days: Set<number>, now: Date): DictionaryStreak {
 }
 
 export function deriveDictionaryStreak(
-  historyItems: readonly DictionaryHistoryItem[],
+  historyItems: readonly StoredLookup[],
   now = new Date(),
   streakDayKeys?: readonly string[],
 ): DictionaryStreak {

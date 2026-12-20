@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Button } from "./ui/button";
 
 export type GoalUnit = "MINUTES" | "LESSONS" | "WORDS";
 export type InlineError = { code: string; currentGroupId?: string } | null;
@@ -64,12 +66,12 @@ export function ErrorAlert({ error }: { error: InlineError }) {
     }
   })();
   return (
-    <div className="mt-3 rounded-xl border border-line bg-paper px-3 py-2 text-sm text-muted" role="alert">
-      <p>{message}</p>
+    <div className="mt-3 rounded-ds-control bg-ds-destructive-soft p-3 text-sm text-ds-destructive" role="alert">
+      <p className="flex items-start gap-2 font-semibold"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />{message}</p>
       {error.code === "already_in_room" && error.currentGroupId && (
-        <Link className="mt-1 inline-flex min-h-11 items-center font-semibold underline" href={`/groups/${encodeURIComponent(error.currentGroupId)}`}>
-          {t("goToCurrentGroup")}
-        </Link>
+        <Button asChild variant="link" size="sm" className="mt-1 px-0">
+          <Link href={`/groups/${encodeURIComponent(error.currentGroupId)}`}>{t("goToCurrentGroup")}</Link>
+        </Button>
       )}
     </div>
   );

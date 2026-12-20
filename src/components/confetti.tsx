@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-const COLORS = ["#d9363e", "#12a37f", "#f5b301", "#3b82f6", "#a855f7"];
+const COLORS = ["var(--color-brand)", "var(--color-ds-success)", "var(--color-ds-warning)", "var(--color-ds-info)", "var(--color-ds-destructive)"];
 
 export function Confetti({ count = 60 }: { count?: number }) {
   const pieces = useMemo(
@@ -14,7 +14,7 @@ export function Confetti({ count = 60 }: { count?: number }) {
       {pieces.map((p, i) => (
         <span
           key={i}
-          className="animate-fall absolute -top-4 block rounded-sm"
+          className="absolute -top-4 block rounded-sm motion-safe:animate-fall"
           style={{ left: `${p.left}%`, width: p.size, height: p.size * 1.6, background: p.color, animationDelay: `${p.delay}s` }}
         />
       ))}

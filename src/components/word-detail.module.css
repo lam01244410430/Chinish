@@ -3,8 +3,8 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "nav" "main" "side" "extras";
   gap: 16px;
-  --detail-surface: #f1f2f4;
-  --detail-shadow: 0 2px 10px rgb(17 24 39 / 8%);
+  --detail-surface: var(--color-ds-paper);
+  --detail-shadow: var(--shadow-ds-panel);
 }
 
 .stack {
@@ -16,23 +16,21 @@
 
 .grid :global(.word-detail-extras) { grid-area: extras; }
 
-.grid .card,
-.grid :global(#contributions),
 .sidebar {
-  border: 0;
-  border-radius: 16px;
-  background: white;
+  border: 1px solid var(--color-ds-line);
+  border-radius: var(--radius-ds-panel);
+  background: var(--color-ds-surface);
   box-shadow: var(--detail-shadow);
 }
 
 .headword {
-  padding-block: 20px;
+  padding: clamp(16px, 2vw, 28px);
   container-type: inline-size;
 }
 
 .title {
-  color: var(--color-brand);
-  font-size: 40px;
+  color: var(--color-ink);
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
   font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -45,8 +43,8 @@
 .gloss {
   min-width: 0;
   color: var(--color-ink);
-  font-size: clamp(1.1875rem, calc(1.1875rem + (100vw - 1440px) / 96), 1.5rem);
-  font-weight: 400;
+  font-size: 1.125rem;
+  font-weight: 600;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -59,8 +57,8 @@
   gap: 8px;
   margin-top: 4px;
   margin-left: 0.35em;
-  border-left: 2px solid var(--color-line);
-  padding-left: 16px;
+  border-left: 2px solid var(--color-ds-line);
+  padding-left: clamp(8px, 2vw, 16px);
 }
 
 .hsk {
@@ -117,7 +115,8 @@
 
 .pill {
   display: inline-flex;
-  min-height: 36px;
+  min-height: var(--spacing-ds-target);
+  min-width: var(--spacing-ds-target);
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -162,6 +161,36 @@
   overflow-wrap: anywhere;
 }
 
+.mobileNav:global(.word-detail-nav) {
+  margin: 0;
+  padding: 0;
+  pointer-events: auto;
+  scroll-padding-inline: 4px;
+  border-radius: var(--radius-ds-control);
+  background: var(--color-ds-surface);
+}
+
+.grid :global(.example-block) {
+  grid-template-columns: var(--spacing-ds-target) minmax(0, 1fr);
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--color-ds-line);
+  border-radius: var(--radius-ds-control);
+  background: var(--color-ds-paper);
+}
+
+.grid :global(.example-block > :is(.example-pinyin, .example-translation)) {
+  grid-column: 2;
+}
+
+.grid :global(a.hanzi-tree-glyph) {
+  display: inline-grid;
+  min-height: var(--spacing-ds-target);
+  min-width: var(--spacing-ds-target);
+  place-items: center;
+  border-radius: var(--radius-ds-control);
+}
+
 .sidebar a:first-of-type {
   color: var(--color-ink);
   font-size: 19px;
@@ -182,7 +211,7 @@
   min-width: 0;
   border-radius: 12px;
   padding: 12px;
-  background-color: #f7f8f9;
+  background-color: var(--color-ds-paper);
 }
 
 .compoundReading {
@@ -211,7 +240,7 @@
   height: 180px;
   place-items: center;
   border-radius: 16px;
-  background: #f1f2f4;
+  background: var(--color-ds-paper);
 }
 
 .strokePreview ~ div .pill {
@@ -219,14 +248,16 @@
 }
 
 .practice {
-  background: var(--color-brand);
-  color: white;
+  background: var(--color-brand-dark);
+  color: var(--color-ds-on-brand);
 }
 
 @starting-style {
-  .grid [id$="-content"]:not([hidden]) {
-    opacity: 0;
-    transform: translateY(4px);
+  @media (prefers-reduced-motion: no-preference) {
+    .grid [id$="-content"]:not([hidden]) {
+      opacity: 0;
+      transform: translateY(4px);
+    }
   }
 }
 
@@ -246,7 +277,7 @@
   .gloss { font-size: 1.125rem; }
 
   .actions {
-    --action-size: 40px;
+    --action-size: var(--spacing-ds-target);
     --action-icon: 20px;
     gap: 8px;
   }
@@ -296,15 +327,15 @@
   margin: 0;
   padding: 10px 18px;
   border-radius: 999px;
-  background: #1f2937;
-  color: #fff;
+  background: var(--color-ink);
+  color: var(--color-ds-on-brand);
   font-size: 14px;
   line-height: 1.35;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
+  box-shadow: var(--shadow-ds-float);
   pointer-events: none;
   animation: toast-in-out 1.8s ease both;
 }
-.toastError { background: #b91c1c; }
+.toastError { background: var(--color-ds-destructive); }
 @keyframes toast-in-out {
   0% { opacity: 0; transform: translate(-50%, 10px); }
   12% { opacity: 1; transform: translate(-50%, 0); }
@@ -321,7 +352,7 @@
   margin-top: 8px;
   border-left: 4px solid var(--color-brand);
   border-radius: 8px;
-  background: #fff1f2;
+  background: var(--color-brand-soft);
   padding: 10px 14px;
   color: var(--color-ink);
   font-size: 1.0625rem;

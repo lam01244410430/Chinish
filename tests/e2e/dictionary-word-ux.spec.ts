@@ -31,10 +31,10 @@ for (const width of [1920, 1440, 390]) {
     const row = meaning.locator("[data-meaning-gloss]");
     for (const text of ["số phận; định mệnh"]) {
       const gloss = row.getByText(text, { exact: true });
-      await expect(gloss).toHaveCSS("font-size", { 1920: "24px", 1440: "19px", 390: "18px" }[width]!);
-      await expect(gloss).toHaveCSS("font-weight", "400");
+      await expect(gloss).toHaveCSS("font-size", "18px");
+      await expect(gloss).toHaveCSS("font-weight", "600");
     }
-    await expect(meaning.locator("h2")).toHaveCSS("font-weight", "700");
+    await expect(meaning.getByRole("heading", { level: 2 }).getByRole("button")).toHaveCSS("font-weight", "700");
     await expect(page.locator("#vocabulary h1")).toHaveCSS("font-weight", "700");
     await expect(meaning).not.toContainText("LT:");
     await expect(meaning.locator('p[lang="zh-Hans"]')).toHaveCount(0);
@@ -70,9 +70,7 @@ for (const width of [1920, 1440, 390]) {
       expect(Math.abs(box.width - canvas)).toBeLessThanOrEqual(2);
       expect(Math.abs(box.x - (layout.clientWidth - canvas) / 2)).toBeLessThanOrEqual(2);
     }
-    // Round 2: the detail search is 53.3% of canvas (like home), centered —
-    // no longer full canvas width.
-    const expectedSearch = width === 390 ? canvas : canvas * 0.533;
+    const expectedSearch = width === 390 ? canvas : canvas * 0.7;
     expect(Math.abs(layout.search.width - expectedSearch)).toBeLessThanOrEqual(2);
     expect(Math.abs((layout.search.x + layout.search.width / 2) - (layout.clientWidth / 2))).toBeLessThanOrEqual(2);
     expect(Math.abs(layout.shell.width - (width === 390 ? layout.clientWidth : canvas))).toBeLessThanOrEqual(2);
@@ -228,7 +226,7 @@ test("阮 surname shows two compact sourced glosses and keeps the homograph sepa
 });
 
 test("headword icon actions have localized names and fixed geometry", async ({ page }) => {
-  for (const [width, height, size, glyph, gap] of [[1920, 1080, 48, 24, 10], [390, 844, 40, 20, 8]] as const) {
+  for (const [width, height, size, glyph, gap] of [[1920, 1080, 48, 24, 10], [390, 844, 44, 20, 8]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`/dictionary/${qinqieId}`);
     const header = page.locator("#vocabulary");

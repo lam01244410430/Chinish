@@ -1,7 +1,7 @@
-import type { CSSProperties } from "react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { BrowseWordType } from "@/lib/word-types";
-import GooeyNav from "@/components/reactbits/gooey-nav";
+import { Button } from "@/components/ui/button";
 
 export async function DictionaryWordTypeTabs({ availableTypes, selected, query = "" }: {
   availableTypes: readonly BrowseWordType[];
@@ -24,9 +24,13 @@ export async function DictionaryWordTypeTabs({ availableTypes, selected, query =
   return (
     <div className="w-full min-w-0 max-w-full overflow-x-auto overflow-y-clip sm:flex sm:justify-center"
       data-testid="word-type-navigation-scroll" tabIndex={0} aria-label={label}>
-      <GooeyNav ariaLabel={label} items={items} activeIndex={activeIndex} theme="light" size="sm"
-        hoverEffect={false} noWrap className="max-w-full"
-        style={{ "--gn-ink": "var(--color-ink)", "--gn-muted": "var(--color-muted)" } as CSSProperties} />
+      <nav aria-label={label} className="inline-flex max-w-full gap-1 whitespace-nowrap p-1">
+        {items.map(({ label, href }, index) => (
+          <Button key={href} asChild variant={index === activeIndex ? "secondary" : "ghost"} size="sm">
+            <Link href={href} aria-current={index === activeIndex ? "true" : undefined}>{label}</Link>
+          </Button>
+        ))}
+      </nav>
     </div>
   );
 }

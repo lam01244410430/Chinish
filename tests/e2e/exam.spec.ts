@@ -11,6 +11,7 @@ test.afterAll(async () => {
 
 /** Mock exam: start a paper, answer, close sections, see the result. Needs a seeded database. */
 test("mock exam from start to result", async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
@@ -33,6 +34,14 @@ test("mock exam from start to result", async ({ page }) => {
   await expect(page.getByRole("button", { name: "1 Đã trả lời" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "1 Đã trả lời" })).toBeVisible();
+
+  await page.locator("aside").getByRole("button", { name: "15", exact: true }).click();
+  const choice = page.getByTestId("exam-opt-A");
+  await expect(choice).toHaveCSS("font-size", "16px");
+  await page.getByRole("button", { name: "Cỡ chữ" }).click();
+  await expect(choice).toHaveCSS("font-size", "18px");
+  await page.getByRole("button", { name: "Cỡ chữ" }).click();
+  await expect(choice).toHaveCSS("font-size", "20px");
 
   await page.getByTestId("exam-close-section").click();
   await expect(page.getByText("Còn 19 câu chưa trả lời.")).toBeVisible();
@@ -144,4 +153,20 @@ test("exam lists filter by HSK standard and use neutral start buttons", async ({
   await page.getByRole("link", { name: "2.0", exact: true }).click();
   await expect(page).toHaveURL(/\/exam\?standard=2\.0$/);
   await expectStandard("2.0");
+
+  await page.getByRole("combobox", { name: "Lọc theo cấp độ" }).click();
+  await page.getByRole("option", { name: "HSK 4", exact: true }).click();
+  await expect(page).toHaveURL(/\/exam\?standard=2\.0&level=4$/);
+  const generated = page.getByTestId("generated-papers");
+  await expect(generated.locator('button[data-testid^="exam-start-"]')).toHaveCount(1);
+  await expect(generated.getByTestId("exam-start-2.0-4")).toBeVisible();
+  await expect(page.getByTestId("official-papers").getByRole("heading", { level: 3 }).first()).toHaveText("HSK 4 · 2.0");
+
+  for (const series of ["HSKK", "TOCFL", "BCT", "YCT"]) {
+    await page.getByRole("navigation", { name: "Kỳ thi" }).getByRole("link", { name: series, exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Chưa có đề thi" })).toBeVisible();
+    await expect(generated).toHaveCount(0);
+  }
+  await page.getByRole("navigation", { name: "Kỳ thi" }).getByRole("link", { name: "HSK", exact: true }).click();
+  await expect(generated.getByTestId("exam-start-2.0-4")).toBeVisible();
 });

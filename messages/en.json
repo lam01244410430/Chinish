@@ -804,7 +804,8 @@
     "signup": "Sign up",
     "profile": "Account",
     "exam": "Mock exam",
-    "leaderboard": "Leaderboard"
+    "leaderboard": "Leaderboard",
+    "groups": "Groups"
   },
   "accountMenu": {
     "open": "Account menu for {name}",
@@ -933,6 +934,8 @@
     "scrollHint": "Scroll to continue",
     "jumpToChapter": "Jump to unit",
     "chapterProgress": "Chapter progress",
+    "levelProgress": "Level progress",
+    "emptyDescription": "There are no lessons in this level yet.",
     "jumpToChapterNumber": "Go to Chapter {n}",
     "chapterDot": "C{n}",
     "mapOrientationLabel": "Map layout",
@@ -1119,6 +1122,7 @@
     "chapterOption": "Chapter {n}/{total}"
   },
   "lesson": {
+    "progress": "Progress",
     "homeResumeStale": "This attempt is no longer open.",
     "homeResumeSubmit": "Submit lesson",
     "introTitle": "New words",
@@ -1180,6 +1184,17 @@
     "finishing": "Receiving your result from the server…"
   },
   "review": {
+    "label": "Flashcards",
+    "intro": "Bring familiar words back to mind, one card at a time.",
+    "emptyTitle": "You're caught up",
+    "emptyDescription": "No cards are due right now. Find more words in the dictionary or keep learning with a lesson.",
+    "progress": "Session progress",
+    "sessionStats": "Card {current} of {total} · {reviewed} reviewed",
+    "showHint": "Press Space or Enter to reveal the answer.",
+    "ratePrompt": "How well did you remember this word?",
+    "frontLabel": "Recall the meaning",
+    "hskLevel": "HSK {level}",
+    "advancedLevel": "7–9",
     "title": "Review",
     "show": "Show answer",
     "again": "Again",
@@ -1194,6 +1209,12 @@
     "more": "Keep reviewing"
   },
   "dash": {
+    "description": "See your daily goal, review queue, and progress through the HSK levels.",
+    "xpGoal": "{current} / {target} XP",
+    "level": "HSK {level}",
+    "levelCount": "{done}/{total} · {percent}%",
+    "emptyTitle": "No HSK levels yet",
+    "emptyDescription": "Your lesson progress will appear here when levels are available.",
     "title": "Your progress",
     "streak": "Day streak",
     "longest": "Longest: {n} days",
@@ -1210,6 +1231,20 @@
     "materials": "Materials"
   },
   "groups": {
+    "description": "Study together, set a weekly goal, and see how your group is doing.",
+    "lobbyDescription": "Find a room to study with other learners.",
+    "inviteDescription": "Enter the six-character code shared with you.",
+    "createDescription": "Choose who can join and what you’ll work toward together.",
+    "emptyTitle": "No public rooms yet",
+    "emptyDescription": "Create a room to study together, or join a private room with an invite code.",
+    "cancel": "Cancel",
+    "roomControls": "Room settings",
+    "inviteEmpty": "Create a code to invite someone to this room.",
+    "leaveDescription": "You’ll leave the room and return to the groups page.",
+    "deleteDescription": "This permanently deletes the room for everyone.",
+    "revokeDescription": "People will no longer be able to join with the current code.",
+    "transferDescription": "This member will become the owner and manage the room.",
+    "removeDescription": "This member will be removed from the room.",
     "pageTitle": "Study groups",
     "lobby": "Public rooms",
     "inviteTitle": "Join with an invite code",
@@ -1271,7 +1306,8 @@
       "too_many_requests": "Too many attempts. Try again later.",
       "bad_request": "The submitted information is invalid."
     },
-    "goToCurrentGroup": "Go to your current room"
+    "goToCurrentGroup": "Go to your current room",
+    "trackingNote": "Minutes count only while you are actively interacting in lessons, review, or exams."
   },
   "materials": {
     "title": "Materials",
@@ -1326,6 +1362,8 @@
     "colorLightBlue": "Light blue"
   },
   "auth": {
+    "loginDescription": "Sign in to pick up where you left off.",
+    "signupDescription": "Create an account to start tracking your Chinese learning progress.",
     "email": "Email",
     "password": "Password",
     "name": "Display name (optional)",
@@ -1339,6 +1377,7 @@
     "error": "Something went wrong, try again."
   },
   "profile": {
+    "description": "Manage your account, language, and leaderboard privacy.",
     "title": "Account",
     "language": "Interface language",
     "signOut": "Sign out",
@@ -1359,6 +1398,39 @@
     "more": "Details"
   },
   "exam": {
+    "catalogTitle": "Mock exams",
+    "catalogIntro": "Choose an exam and level to practise under timed conditions.",
+    "examType": "Exam type",
+    "hsk": "HSK",
+    "hskk": "HSKK",
+    "tocfl": "TOCFL",
+    "bct": "BCT",
+    "yct": "YCT",
+    "levelFilter": "Filter by level",
+    "allLevels": "All levels",
+    "levelTitle": "HSK {level}",
+    "paperPages": "Exam paper pages",
+    "noPapers": "No papers available",
+    "noSeriesPapers": "There are no {series} practice papers in the catalog.",
+    "noOfficialPapers": "No official papers match this level and standard.",
+    "unavailable": "Unavailable",
+    "noAttempts": "No attempts yet",
+    "noAttemptsDetail": "Once you start a paper, you can find it here.",
+    "resume": "Resume",
+    "viewResult": "View result",
+    "questions": "{n, plural, one {# question} other {# questions}}",
+    "minutes": "{n} min",
+    "sectionMeta": "{questions} / {minutes}",
+    "historyTime": "{time} UTC",
+    "timer": "Time left",
+    "questionProgress": "Question {current} of {total}",
+    "examHeading": "HSK {level} mock exam",
+    "trueAnswer": "对 ✓",
+    "falseAnswer": "错 ✗",
+    "trueMark": "对",
+    "falseMark": "错",
+    "fontControl": "A±",
+    "orderPlaceholder": "ABC",
     "title": "HSK mock exam",
     "standard": "HSK standard",
     "intro": "Practice papers generated from the word list, with the question count and time of each section of the HSK paper. These are not official papers: questions test vocabulary only, with no pictures, dialogues or passages. HSK 2.0 papers use the HSK 3.0 word list of the same level. The clock starts when you press Start.",
@@ -1426,6 +1498,8 @@
     "listenSlow": "Listen slowly (0.5x)"
   },
   "leaderboard": {
+    "emptyTitle": "No learners to rank yet",
+    "emptyDescription": "Public results for this category will appear here.",
     "title": "Leaderboard",
     "description": "Top 50 learners. Scores refresh at most every 5 minutes.",
     "tabs": "Choose leaderboard",
@@ -1559,6 +1633,27 @@
     "hskBand": "HSK {level} vocabulary"
   },
   "dictionaryHome": {
+    "weekdays": ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
+    "hskLabel": "HSK {level}",
+    "savedEmpty": "Words you save from the dictionary will appear here.",
+    "heroTitle": "Your Chinese study desk",
+    "heroDescription": "Look up a word, pick up a lesson, or practice for an exam.",
+    "examEmpty": "No results on this leaderboard yet.",
+    "communityEmpty": "No community posts yet. Open a word to join the discussion.",
+    "discovery": {
+      "eyebrow": "Dictionary",
+      "title": "Chinese dictionary",
+      "intro": "Look up Chinese characters, pinyin, or a translation to find the right word.",
+      "suggested": "Suggested lookups",
+      "suggestedDescription": "Try a common word to get started.",
+      "recent": "Recent lookups",
+      "recentDescription": "Return to words you looked up on this device.",
+      "recentEmpty": "Words you look up will appear here.",
+      "hsk": "Explore by HSK level",
+      "hskDescription": "Browse vocabulary at the level you’re studying.",
+      "emptyBrowse": "No words found in this category",
+      "loading": "Loading dictionary"
+    },
     "wordOfDayTitle": "Word of the day",
     "wordOfDayUnavailable": "Today’s word couldn’t be loaded.",
     "recentSavedWordsTitle": "Recently saved words",
@@ -1624,6 +1719,13 @@
       "BCT": "BCT",
       "YCT": "YCT"
     }
+  },
+  "wordDetail": {
+    "languageVi": "Vietnamese",
+    "languageEn": "English",
+    "contributionsEmpty": "No approved contributions yet.",
+    "surnameGloss": "surname {name}",
+    "shangGloss": "small state of the Shang period"
   },
   "dictionaryWordUx": {
     "back": "Back to the dictionary",

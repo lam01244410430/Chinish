@@ -43,7 +43,7 @@ export function LocaleSwitch({ label }: { label: string }) {
               <DropdownMenu.RadioItem
                 key={l}
                 value={l}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink outline-none select-none data-[highlighted]:bg-paper"
+                className="flex min-h-ds-target cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink outline-none select-none data-[highlighted]:bg-paper"
               >
                 <span className="grid w-4 shrink-0 place-items-center">
                   <DropdownMenu.ItemIndicator>
