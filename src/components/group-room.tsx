@@ -92,6 +92,13 @@ export function GroupRoom({ room, viewerId, progress }: {
     if (isOwner) setInviteCode(sessionStorage.getItem(`chinish:invite:${room.id}`));
   }, [isOwner, room.id]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
   async function perform(
     url: string,
     method: string,

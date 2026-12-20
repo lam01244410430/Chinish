@@ -804,7 +804,8 @@
     "signup": "Đăng ký",
     "profile": "Tài khoản",
     "exam": "Thi thử",
-    "leaderboard": "Xếp hạng"
+    "leaderboard": "Xếp hạng",
+    "groups": "Nhóm"
   },
   "accountMenu": {
     "open": "Menu tài khoản của {name}",
@@ -1271,7 +1272,8 @@
       "too_many_requests": "Bạn thử quá nhiều lần. Hãy thử lại sau.",
       "bad_request": "Thông tin gửi lên không hợp lệ."
     },
-    "goToCurrentGroup": "Đến phòng hiện tại"
+    "goToCurrentGroup": "Đến phòng hiện tại",
+    "trackingNote": "Chỉ tính phút khi bạn đang tương tác trong bài học, ôn tập hoặc thi thử."
   },
   "materials": {
     "title": "Tài liệu",

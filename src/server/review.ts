@@ -128,7 +128,7 @@ export async function rateCard(
   try {
     await db.$transaction(async (tx) => {
       const groupId = await lockCreditGroup(tx, userId, now);
-      const log = await tx.reviewLog.create({
+      await tx.reviewLog.create({
         data: {
           cardId: card.id,
           userId,
@@ -144,20 +144,12 @@ export async function rateCard(
           sessionId,
           ...(requestId ? { nextDue: next.due, nextState: next.state } : {}),
         },
-        select: { id: true },
       });
       await tx.reviewCard.update({ where: { id: card.id }, data: next });
       await recordActivity(tx, userId, 0, now);
-      if (!groupId) return;
-      const previous = await tx.reviewLog.findFirst({
-        where: { userId, sessionId: sessionId ?? null, reviewedAt: { lte: now }, id: { not: log.id } },
-        orderBy: { reviewedAt: "desc" },
-        select: { reviewedAt: true },
-      });
-      const seconds = previous ? Math.min(60, Math.floor((now.getTime() - previous.reviewedAt.getTime()) / 1000)) : 15;
+      if (!groupId || rating < 2) return;
       await recordGroupCredits(tx, groupId, userId, now, [
-        { kind: "MINUTES", sourceKey: log.id, seconds },
-        ...(rating >= 2 ? [{ kind: "WORDS" as const, sourceKey: card.wordId }] : []),
+        { kind: "WORDS" as const, sourceKey: card.wordId },
       ]);
     });
   } catch (error) {

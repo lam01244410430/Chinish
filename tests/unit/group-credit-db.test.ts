@@ -86,11 +86,11 @@ it("credits just one lesson across 10 mixed JSON/NDJSON submissions from two tab
   }));
   for (const response of responses) expect(response.data ?? response).toMatchObject({ passed: true, xpEarned: 10 });
   expect(await creditRows(userId, "LESSONS")).toMatchObject([{ groupId, sourceKey: lessonId }]);
-  expect((await creditRows(userId, "MINUTES")).map(({ sourceKey }) => sourceKey)).toEqual(tabs.map(({ id }) => id).sort());
+  expect(await creditRows(userId, "MINUTES")).toEqual([]);
   expect(await db.userProgress.findUnique({ where: { userId } })).toMatchObject({ xp: 20 });
 });
 
-it("caps a two-hour lesson at 900 seconds and credits only correct words from passed lessons", async () => {
+it("credits only correct words from passed lessons", async () => {
   const userId = await user();
   const groupId = await group(userId, "WORDS");
   const [correct, missed, failed] = await words();
@@ -98,10 +98,7 @@ it("caps a two-hour lesson at 900 seconds and credits only correct words from pa
   const incomplete = await attempt(userId, [failed, missed], new Date(now.getTime() - 1_000), 1);
   expect(await submitLesson(userId, lessonId, idle.id, now)).toMatchObject({ passed: true, xpEarned: 40 });
   expect(await submitLesson(userId, lessonId, incomplete.id, now)).toMatchObject({ passed: false, xpEarned: 10 });
-  expect(await creditRows(userId, "MINUTES")).toEqual(expect.arrayContaining([
-    expect.objectContaining({ sourceKey: idle.id, seconds: 900 }),
-    expect.objectContaining({ sourceKey: incomplete.id, seconds: 30 }),
-  ]));
+  expect(await creditRows(userId, "MINUTES")).toEqual([]);
   expect(await creditRows(userId, "WORDS")).toMatchObject([{ groupId, sourceKey: correct }]);
   const reviewCard = await card(userId, correct);
   const missedCard = await db.reviewCard.findUniqueOrThrow({ where: { userId_wordId: { userId, wordId: missed } } });
@@ -123,13 +120,11 @@ it("floors the sum, selects the effective goal and ranks only active members wit
     { userId: peer, groupId, joinedAt: monday, alias: "P" },
     { userId: departed, groupId, joinedAt: monday, leftAt: now },
   ] });
-  const [wordId] = await words();
-  for (const seconds of [40, 30]) {
-    const row = await attempt(owner, [wordId], new Date(now.getTime() - seconds * 1000));
-    await submitLesson(owner, lessonId, row.id, now);
-  }
-  const row = await attempt(peer, [wordId], new Date(now.getTime() - 60_000));
-  await submitLesson(peer, lessonId, row.id, now);
+  await db.groupCredit.createMany({ data: [
+    { groupId, userId: owner, weekStart: monday, kind: "MINUTES", sourceKey: "owner-minute-1", seconds: 40 },
+    { groupId, userId: owner, weekStart: monday, kind: "MINUTES", sourceKey: "owner-minute-2", seconds: 30 },
+    { groupId, userId: peer, weekStart: monday, kind: "MINUTES", sourceKey: "peer-minute-1", seconds: 60 },
+  ] });
   await db.groupGoal.create({ data: { groupId, weekStart: nextMonday, unit: "WORDS", target: 100 } });
 
   const members = [
@@ -145,7 +140,7 @@ it("floors the sum, selects the effective goal and ranks only active members wit
   expect(await getWeeklyProgress(groupId, nextMonday)).toMatchObject({ goal: { unit: "WORDS" }, total: 0 });
 });
 
-it("caps review gaps at 60 seconds, resets on a fresh queue and replays a UUID without changing FSRS or XP", async () => {
+it("replays a UUID without changing FSRS, XP or minute credits", async () => {
   const userId = await user();
   await group(userId, "MINUTES");
   await db.userProgress.create({ data: { userId, xp: 123 } });
@@ -168,10 +163,10 @@ it("caps review gaps at 60 seconds, resets on a fresh queue and replays a UUID w
   expect(await db.reviewCard.findUnique({ where: { id: first!.id } })).toMatchObject(expected);
 
   await rateCard(userId, second!.id, 1, new Date(firstLog.reviewedAt.getTime() + 7_200_000), { sessionId: firstLog.sessionId! });
-  expect((await creditRows(userId, "MINUTES")).map(({ seconds }) => seconds).sort((a, b) => a - b)).toEqual([15, 60]);
+  expect(await creditRows(userId, "MINUTES")).toEqual([]);
   const later = new Date(firstLog.reviewedAt.getTime() + 7_240_000);
   await rateCard(userId, first!.id, 4, later, { sessionId: randomUUID() });
-  expect((await creditRows(userId, "MINUTES")).map(({ seconds }) => seconds).sort((a, b) => a - b)).toEqual([15, 15, 60]);
+  expect(await creditRows(userId, "MINUTES")).toEqual([]);
   expect(await (await request(first!.id, { rating: 2, requestId })).json()).toEqual(original);
   expect(await db.reviewLog.count({ where: { userId } })).toBe(3);
   expect(await db.userProgress.findUnique({ where: { userId } })).toMatchObject({ xp: 123 });

@@ -804,7 +804,8 @@
     "signup": "Sign up",
     "profile": "Account",
     "exam": "Mock exam",
-    "leaderboard": "Leaderboard"
+    "leaderboard": "Leaderboard",
+    "groups": "Groups"
   },
   "accountMenu": {
     "open": "Account menu for {name}",
@@ -1271,7 +1272,8 @@
       "too_many_requests": "Too many attempts. Try again later.",
       "bad_request": "The submitted information is invalid."
     },
-    "goToCurrentGroup": "Go to your current room"
+    "goToCurrentGroup": "Go to your current room",
+    "trackingNote": "Minutes count only while you are actively interacting in lessons, review, or exams."
   },
   "materials": {
     "title": "Materials",

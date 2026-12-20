@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, Zap } from "lucide-react";
+import { BookOpen, ClipboardList, Flame, GraduationCap, Repeat, Trophy, Users, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -27,6 +27,7 @@ export async function Header() {
     { href: "/learn", label: t("nav.learn"), icon: GraduationCap },
     { href: "/review", label: t("nav.review"), icon: Repeat, badge: progress?.reviewsDue },
     { href: "/exam", label: t("nav.exam"), icon: ClipboardList },
+    { href: "/groups", label: t("nav.groups"), icon: Users },
     { href: "/leaderboard", label: t("nav.leaderboard"), icon: Trophy },
   ];
   return (
@@ -39,7 +40,7 @@ export async function Header() {
         <nav className="order-last flex w-full items-center justify-between gap-0.5 sm:order-none sm:w-auto sm:flex-1 sm:justify-start sm:gap-1" aria-label={t("nav.main")}>
           {links.map(({ href, label, icon: Icon, badge }) => (
             <Button key={href} asChild variant="ghost" size="sm" className="justify-start gap-1.5 px-1.5 sm:px-2.5">
-              <Link href={href}>
+              <Link href={href} prefetch={href === "/groups" ? false : undefined}>
                 <Icon size={18} aria-hidden />
                 <span className="hidden lg:inline">{label}</span>
                 <span className="sr-only lg:hidden">{label}</span>
