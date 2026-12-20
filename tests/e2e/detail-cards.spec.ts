@@ -1114,6 +1114,25 @@ test("compounds and related cards show Hán-Việt, and collapsed content reopen
   await capture(page, "word-detail-lower-360x780.png");
 });
 
+test("word card and character speakers and inline radical links have 44px touch targets", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dictionary/${encodeURIComponent("学习")}`);
+
+  const groups = [
+    page.locator("#compounds, #related").getByRole("button", { name: "Nghe", exact: true }),
+    page.locator("#characters").getByRole("button", { name: "Nghe", exact: true }),
+    page.getByTestId("hanzi-tree-radicals").getByRole("link"),
+  ];
+  for (const group of groups) {
+    await expect(group.first()).toBeVisible();
+    for (const target of await group.all()) {
+      const box = await target.boundingBox();
+      expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await expectNoHorizontalOverflow(page);
+});
+
 test("clicking a section link flashes its target card", async ({ page }) => {
   const learning = await db.word.findFirstOrThrow({ where: { simplified: "学习" }, select: { id: true } });
   await page.goto(`/dictionary/${learning.id}`);

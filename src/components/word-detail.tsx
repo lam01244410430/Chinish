@@ -266,7 +266,7 @@ function CompoundReading({ pinyin }: { pinyin: string }) {
 
   return (
     <div className="mb-1 text-sm">
-      <span ref={line} className={styles.compoundReading} lang="zh-Latn"><TonePinyin text={reading} /></span>
+      <span ref={line} className={`${styles.compoundReading} mr-ds-target`} lang="zh-Latn"><TonePinyin text={reading} /></span>
       {overflow && (
         <>
           <button type="button" className="py-1 font-semibold underline" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
@@ -305,8 +305,8 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
       <Link href={wordHref(word.simplified, word.pinyinNumbered, word.traditional)} prefetch={false} className={query
         ? "flex min-w-0 flex-col gap-1 hover:underline"
         : "flex h-full min-h-28 flex-col gap-1 rounded-xl border border-line bg-white p-3 transition hover:bg-paper"}>
-        {!query && <span className="block pr-8 text-xs font-medium text-muted">{word.pinyin}</span>}
-        <span className={`hanzi wrap-anywhere block text-xl font-medium text-ink ${query ? "pr-9" : ""}`} lang="zh-Hans">{highlightedParts}</span>
+        {!query && <span className="block pr-ds-target text-xs font-medium text-muted">{word.pinyin}</span>}
+        <span className="hanzi wrap-anywhere block pr-ds-target text-xl font-medium text-ink" lang="zh-Hans">{highlightedParts}</span>
         {word.hanViet && <span data-testid="word-card-hanviet" className="wrap-anywhere block text-[10px] font-semibold text-muted">{word.hanViet.toLocaleUpperCase("vi")}</span>}
         {gloss && (
           <span className={query ? "wrap-anywhere block text-sm text-muted" : "dictionary-row-gloss mt-auto block text-xs text-muted"}>{gloss}</span>
@@ -318,7 +318,7 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
           text={word.simplified}
           size={14}
           compact
-          className="!h-7 !min-h-7 !w-7 !min-w-7"
+          className="size-ds-target! min-h-ds-target! min-w-ds-target!"
           onPlaybackState={onPlaybackState}
           onPlaybackResult={(ok) => { if (ok) setUnavailableMessage(""); }}
           onUnavailable={setUnavailableMessage}
@@ -1221,7 +1221,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 {selectedCharacter.entry
                   ? <Button asChild variant="link" size="icon"><Link className="hanzi" href={wordHref(selectedCharacter.entry.simplified, selectedCharacter.entry.pinyinNumbered, selectedCharacter.entry.traditional)}>{selectedCharacter.char}</Link></Button>
                   : <span className="hanzi">{selectedCharacter.char}</span>}
-                <SpeakButton text={selectedCharacter.char} size={14} compact variant="pill" />
+                <SpeakButton text={selectedCharacter.char} size={14} compact variant="pill"
+                  className="size-ds-target! min-h-ds-target! min-w-ds-target!" />
               </div>
             </div>
           )}
@@ -1233,7 +1234,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 {radicals.map((radical, index) => (
                   <span key={`${radical.char}-${index}`} className="whitespace-nowrap">
                     {radical.hanViet && `${radical.hanViet.toLocaleUpperCase("vi")} `}
-                    <Link href={`/dictionary?q=${encodeURIComponent(radical.char)}`} className="hanzi underline decoration-line underline-offset-2" lang="zh-Hans">{radical.char}</Link>
+                    <Link href={`/dictionary?q=${encodeURIComponent(radical.char)}`}
+                      className="hanzi inline-grid min-h-ds-target min-w-ds-target place-items-center underline decoration-line underline-offset-2"
+                      lang="zh-Hans">{radical.char}</Link>
                     {index < radicals.length - 1 ? ", " : ""}
                   </span>
                 ))}
