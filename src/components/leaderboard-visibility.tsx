@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { setLeaderboardVisibility } from "@/app/profile/actions";
+import { Checkbox } from "./ui/checkbox";
 
 export function LeaderboardVisibility({ initialVisible }: { initialVisible: boolean }) {
   const t = useTranslations("profile");
@@ -11,11 +12,10 @@ export function LeaderboardVisibility({ initialVisible }: { initialVisible: bool
   const [pending, startTransition] = useTransition();
 
   return (
-    <div className="space-y-2 border-t border-line pt-4">
-      <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold">
-        <input
-          type="checkbox"
-          className="mt-0.5 h-5 w-5 shrink-0 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+    <div className="space-y-1">
+      <label className="flex min-h-ds-target cursor-pointer items-center gap-3 rounded-ds-control text-sm font-semibold">
+        <Checkbox
+          aria-describedby="leaderboard-privacy-hint"
           checked={visible}
           disabled={pending}
           onChange={(event) => {
@@ -35,9 +35,9 @@ export function LeaderboardVisibility({ initialVisible }: { initialVisible: bool
         />
         {t("showOnLeaderboard")}
       </label>
-      <p className="text-sm text-muted">{t("leaderboardPrivacy")}</p>
-      {pending && <p role="status" className="text-sm text-muted">{t("savingPrivacy")}</p>}
-      {error && <p role="alert" className="text-sm text-brand">{t("privacyError")}</p>}
+      <p id="leaderboard-privacy-hint" className="text-sm text-ds-muted">{t("leaderboardPrivacy")}</p>
+      {pending && <p role="status" className="text-sm text-ds-muted">{t("savingPrivacy")}</p>}
+      {error && <p role="alert" className="rounded-ds-control bg-ds-destructive-soft p-3 text-sm text-ds-destructive">{t("privacyError")}</p>}
     </div>
   );
 }

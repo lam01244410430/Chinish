@@ -121,8 +121,9 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await memberPage.goto(`/groups/${groupId}`);
 
     await page.reload();
-    await expect(page.getByText("2/8 thành viên", { exact: true })).toBeVisible();
-    await expect(page.getByText(member.name, { exact: true })).toBeVisible();
+    const roomMain = page.getByRole("main");
+    await expect(roomMain.getByText("2/8 thành viên", { exact: true })).toBeVisible();
+    await expect(roomMain.getByText(member.name, { exact: true })).toBeVisible();
     const ownerMemberRow = page.locator("ol > li").filter({ hasText: member.name });
     await expect(ownerMemberRow.getByRole("button", { name: "Chuyển chủ", exact: true })).toBeVisible();
     await expect(ownerMemberRow.getByRole("button", { name: "Mời ra", exact: true })).toBeVisible();
@@ -137,6 +138,12 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     const leave = memberPage.getByRole("button", { name: "Rời phòng", exact: true });
     await leave.click();
     const confirmLeave = memberPage.getByRole("button", { name: "Xác nhận rời phòng", exact: true });
+    const leaveDialog = memberPage.getByRole("dialog");
+    await expect(leaveDialog.getByRole("button", { name: "Hủy", exact: true })).toBeFocused();
+    await leaveDialog.getByRole("button", { name: "Hủy", exact: true }).click();
+    await expect(leaveDialog).toBeHidden();
+    await expect(memberPage).toHaveURL(new RegExp(`/groups/${groupId}$`));
+    await memberPage.getByRole("button", { name: "Rời phòng", exact: true }).click();
     await expect(confirmLeave).toBeVisible();
     await confirmLeave.click();
     await expect(memberPage).toHaveURL((url) => url.pathname === "/groups");

@@ -10,6 +10,15 @@ export const Select = Primitive.Root;
 export const SelectValue = Primitive.Value;
 export const SelectGroup = Primitive.Group;
 
+export function NativeSelect({ className, ...props }: ComponentProps<"select">) {
+  return (
+    <div className="relative">
+      <select className={cn(fieldStyles, "appearance-none pe-7", className)} {...props} />
+      <ChevronDown className="pointer-events-none absolute end-2 top-1/2 size-4 -translate-y-1/2 text-ds-muted" aria-hidden />
+    </div>
+  );
+}
+
 export function SelectTrigger({ className, children, ...props }: ComponentProps<typeof Primitive.Trigger>) {
   return (
     <Primitive.Trigger className={cn(fieldStyles, "flex items-center justify-between gap-2 text-start data-[placeholder]:text-ds-muted [&>span:first-child]:truncate", className)} {...props}>

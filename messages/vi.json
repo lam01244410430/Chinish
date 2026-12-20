@@ -1195,6 +1195,12 @@
     "more": "Ôn tiếp"
   },
   "dash": {
+    "description": "Xem mục tiêu hôm nay, thẻ cần ôn và tiến độ theo cấp độ HSK.",
+    "xpGoal": "{current} / {target} XP",
+    "level": "HSK {level}",
+    "levelCount": "{done}/{total} · {percent}%",
+    "emptyTitle": "Chưa có cấp độ HSK",
+    "emptyDescription": "Tiến độ bài học sẽ xuất hiện ở đây khi có cấp độ.",
     "title": "Tiến độ của bạn",
     "streak": "Chuỗi ngày",
     "longest": "Dài nhất: {n} ngày",
@@ -1211,6 +1217,20 @@
     "materials": "Tài liệu"
   },
   "groups": {
+    "description": "Học cùng nhau, đặt mục tiêu tuần và theo dõi tiến độ của nhóm.",
+    "lobbyDescription": "Tìm phòng để học cùng những người học khác.",
+    "inviteDescription": "Nhập mã gồm sáu ký tự mà bạn nhận được.",
+    "createDescription": "Chọn người có thể tham gia và đặt mục tiêu chung.",
+    "emptyTitle": "Chưa có phòng công khai",
+    "emptyDescription": "Tạo phòng để học cùng nhau hoặc dùng mã mời để vào phòng riêng tư.",
+    "cancel": "Hủy",
+    "roomControls": "Cài đặt phòng",
+    "inviteEmpty": "Tạo mã để mời người khác vào phòng này.",
+    "leaveDescription": "Bạn sẽ rời phòng và quay về trang nhóm học.",
+    "deleteDescription": "Thao tác này sẽ xóa vĩnh viễn phòng của tất cả thành viên.",
+    "revokeDescription": "Không ai có thể dùng mã hiện tại để vào phòng nữa.",
+    "transferDescription": "Thành viên này sẽ trở thành chủ phòng và quản lý phòng.",
+    "removeDescription": "Thành viên này sẽ bị xóa khỏi phòng.",
     "pageTitle": "Học nhóm",
     "lobby": "Phòng công khai",
     "inviteTitle": "Nhập mã mời",
@@ -1328,6 +1348,8 @@
     "colorLightBlue": "Xanh da trời"
   },
   "auth": {
+    "loginDescription": "Đăng nhập để tiếp tục học từ nơi bạn đã dừng.",
+    "signupDescription": "Tạo tài khoản để bắt đầu theo dõi tiến độ học tiếng Trung.",
     "email": "Email",
     "password": "Mật khẩu",
     "name": "Tên hiển thị (không bắt buộc)",
@@ -1341,6 +1363,7 @@
     "error": "Có lỗi xảy ra, thử lại."
   },
   "profile": {
+    "description": "Quản lý tài khoản, ngôn ngữ và quyền riêng tư trên bảng xếp hạng.",
     "title": "Tài khoản",
     "language": "Ngôn ngữ giao diện",
     "signOut": "Đăng xuất",
@@ -1428,6 +1451,8 @@
     "listenSlow": "Nghe chậm 0.5x"
   },
   "leaderboard": {
+    "emptyTitle": "Chưa có người học để xếp hạng",
+    "emptyDescription": "Kết quả công khai của hạng mục này sẽ xuất hiện ở đây.",
     "title": "Xếp hạng",
     "description": "Top 50 người học. Điểm được cập nhật tối đa mỗi 5 phút.",
     "tabs": "Chọn bảng xếp hạng",

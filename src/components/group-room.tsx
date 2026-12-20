@@ -1,9 +1,18 @@
 "use client";
 
+import { Clipboard, KeyRound, Settings2, Target, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { announceGroupChange, currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
+import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { Input } from "./ui/input";
+import { Progress } from "./ui/progress";
+import { Separator } from "./ui/separator";
 
 type Member = {
   userId: string;
@@ -34,38 +43,35 @@ type WeeklyProgress = {
 function ConfirmAction({
   label,
   confirmLabel,
+  description,
   onConfirm,
-  className = "btn btn-ghost",
+  destructive = false,
   disabled = false,
 }: {
   label: string;
   confirmLabel: string;
+  description: string;
   onConfirm: () => void;
-  className?: string;
+  destructive?: boolean;
   disabled?: boolean;
 }) {
-  const [confirming, setConfirming] = useState(false);
-  useEffect(() => {
-    if (!confirming) return;
-    const timeout = window.setTimeout(() => setConfirming(false), 4_000);
-    return () => window.clearTimeout(timeout);
-  }, [confirming]);
+  const t = useTranslations("groups");
   return (
-    <button
-      type="button"
-      className={`${className} min-h-11`}
-      disabled={disabled}
-      onClick={() => {
-        if (!confirming) {
-          setConfirming(true);
-          return;
-        }
-        setConfirming(false);
-        onConfirm();
-      }}
-    >
-      {confirming ? confirmLabel : label}
-    </button>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className={destructive ? "text-ds-destructive" : undefined} disabled={disabled}>{label}</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild><Button variant="outline">{t("cancel")}</Button></DialogClose>
+          <DialogClose asChild><Button variant={destructive ? "destructive" : "primary"} disabled={disabled} onClick={onConfirm}>{confirmLabel}</Button></DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -205,22 +211,25 @@ export function GroupRoom({ room, viewerId, progress }: {
     const disabledLabel = room.locked ? t("locked") : room.memberCount >= room.capacity ? t("full") : null;
     return (
       <div className="mx-auto w-full max-w-3xl">
-        <h1 className="mb-4 break-words text-2xl font-extrabold">{room.name}</h1>
-        <section className="card min-w-0 p-4 sm:p-6">
-          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <span className="inline-flex rounded-full bg-paper px-3 py-1 text-xs font-bold">
-                {t("public")}
-              </span>
-              <p className="mt-3 text-sm text-muted">{t("roomMembers", { members: room.memberCount, capacity: room.capacity })}</p>
-              {room.goal && <p className="mt-1 text-sm text-muted">{room.goal.target} {goalUnitLabel(room.goal.unit)}</p>}
+        <Card className="min-w-0">
+          <CardHeader className="border-b border-ds-line bg-ds-paper">
+            <UsersRound className="mb-1 size-6 text-brand-dark" aria-hidden />
+            <h1 className="wrap-anywhere text-ds-display font-extrabold tracking-tight">{room.name}</h1>
+          </CardHeader>
+          <CardContent className="pt-5 sm:pt-6">
+            <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <Badge variant="outline">{t("public")}</Badge>
+                <p className="mt-3 text-sm text-ds-muted">{t("roomMembers", { members: room.memberCount, capacity: room.capacity })}</p>
+                {room.goal && <p className="mt-1 text-sm text-ds-muted">{room.goal.target} {goalUnitLabel(room.goal.unit)}</p>}
+              </div>
+              <Button className="sm:min-w-28" disabled={Boolean(disabledLabel)} loading={busy} onClick={() => void joinRoom()}>
+                {disabledLabel ?? t("join")}
+              </Button>
             </div>
-            <button type="button" className="btn btn-primary min-h-11 sm:min-w-28" disabled={Boolean(disabledLabel) || busy} onClick={() => void joinRoom()}>
-              {disabledLabel ?? t("join")}
-            </button>
-          </div>
-          <ErrorAlert error={error} />
-        </section>
+            <ErrorAlert error={error} />
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -228,163 +237,170 @@ export function GroupRoom({ room, viewerId, progress }: {
   const activeMembers = goal
     ? progress.members.map((member) => ({ ...member, groupMember: members.find((current) => current.userId === member.userId) }))
     : members.map((member) => ({ ...member, value: 0, groupMember: member }));
-  const progressPct = goal ? Math.min(100, Math.round(progress.total / goal.target * 100)) : 0;
-
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <Card className="min-w-0 bg-ds-paper lg:col-span-2">
+        <CardHeader className="flex items-start gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-ds-control bg-brand-soft text-brand-dark">
+            <UsersRound className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h1 className="wrap-anywhere text-ds-display font-extrabold tracking-tight">{room.name}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ds-muted">
+              <Badge variant="outline">{room.visibility === "PUBLIC" ? t("public") : t("private")}</Badge>
+              <Badge variant="success">{t("onlineCount", { count: room.onlineCount ?? 0 })}</Badge>
+              <span>{t("roomMembers", { members: room.memberCount, capacity: room.capacity })}</span>
+            </div>
+          </div>
+        </CardHeader>
+      </Card>
       <div className="min-w-0 space-y-5">
-        <section className="card min-w-0 p-4 sm:p-5">
-          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <h1 className="break-words text-2xl font-extrabold">{room.name}</h1>
-            <span className="inline-flex w-fit shrink-0 rounded-full bg-paper px-3 py-1 text-xs font-bold">
-              {room.visibility === "PUBLIC" ? t("public") : t("private")}
-            </span>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
-            <span>{t("roomMembers", { members: room.memberCount, capacity: room.capacity })}</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-jade" aria-hidden />
-              {t("onlineCount", { count: room.onlineCount ?? 0 })}
-            </span>
-          </div>
-        </section>
-
         {goal && (
-          <section className="card min-w-0 p-4 sm:p-5">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
-              <h2>{t("weeklyGoal")}</h2>
-              <span className="text-muted">{progress.total}/{goal.target} {goalUnitLabel(goal.unit)}</span>
-            </div>
-            <div
-              className="h-3 overflow-hidden rounded-full bg-paper"
-              role="progressbar"
-              aria-valuenow={Math.min(progress.total, goal.target)}
-              aria-valuemin={0}
-              aria-valuemax={goal.target}
-              aria-label={t("weeklyGoal")}
-            >
-              <div className="h-full rounded-full bg-jade transition-all" style={{ width: `${progressPct}%` }} />
-            </div>
-          </section>
+          <Card>
+            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2"><Target className="size-5 text-brand-dark" aria-hidden />{t("weeklyGoal")}</CardTitle>
+              <Badge variant="brand" className="tabular-nums">{progress.total}/{goal.target} {goalUnitLabel(goal.unit)}</Badge>
+            </CardHeader>
+            <CardContent><Progress value={progress.total} max={goal.target} aria-label={t("weeklyGoal")} /></CardContent>
+          </Card>
         )}
 
-        <section className="card min-w-0 p-4 sm:p-5">
-          <h2 className="mb-3 text-lg font-bold">{t("members")}</h2>
-          <ol className="space-y-2">
-            {activeMembers.map((member, index) => {
-              const groupMember = member.groupMember;
-              const displayName = member.alias?.trim() || member.name?.trim() || t("memberFallback");
-              const rank = goal ? progress.ranks[member.userId] ?? index + 1 : index + 1;
-              return (
-                <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-paper p-3">
-                  <span className="w-7 shrink-0 text-center text-sm font-bold text-muted">{rank}</span>
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${groupMember?.online ? "bg-jade" : "bg-muted/40"}`} aria-label={groupMember?.online ? t("onlineStatus") : t("offlineStatus")} />
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                    <span className="min-w-0 break-words font-semibold">{displayName}</span>
-                    {groupMember?.role === "OWNER" && <span className="shrink-0 rounded-full bg-paper px-2 py-1 text-xs font-bold text-muted">{t("ownerBadge")}</span>}
-                    {member.userId === viewerId && <span className="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold text-muted">{t("you")}</span>}
-                  </div>
-                  {goal && <span className="ml-auto shrink-0 text-sm font-bold">{member.value} {goalUnitLabel(goal.unit)}</span>}
-                  {isOwner && member.userId !== viewerId && (
-                    <div className="flex basis-full flex-wrap gap-2 pl-16 sm:basis-auto sm:pl-0">
-                      <ConfirmAction
-                        label={t("transferOwner")}
-                        confirmLabel={t("confirmTransferOwner")}
-                        className="btn btn-ghost px-3 text-sm"
-                        disabled={busy}
-                        onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/owner`, "POST", { userId: member.userId })}
-                      />
-                      <ConfirmAction
-                        label={t("removeMember")}
-                        confirmLabel={t("confirmRemoveMember")}
-                        className="btn btn-ghost text-brand px-3 text-sm"
-                        disabled={busy}
-                        onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/members/${encodeURIComponent(member.userId)}/remove`, "POST", {}).then((removed) => {
-                          if (removed) announceGroupChange();
-                        })}
-                      />
+        <Card>
+          <CardHeader><CardTitle>{t("members")}</CardTitle></CardHeader>
+          <CardContent>
+            <ol className="divide-y divide-ds-line">
+              {activeMembers.map((member, index) => {
+                const groupMember = member.groupMember;
+                const displayName = member.alias?.trim() || member.name?.trim() || t("memberFallback");
+                const rank = goal ? progress.ranks[member.userId] ?? index + 1 : index + 1;
+                return (
+                  <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+                    <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-ds-muted">{rank}</span>
+                    <Avatar aria-hidden><AvatarFallback>{Array.from(displayName)[0]}</AvatarFallback></Avatar>
+                    <div className="min-w-0 flex-1">
+                      <p className="wrap-anywhere font-semibold">{displayName}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <Badge variant={groupMember?.online ? "success" : "muted"} aria-label={groupMember?.online ? t("onlineStatus") : t("offlineStatus")}>{groupMember?.online ? t("onlineStatus") : t("offlineStatus")}</Badge>
+                        {groupMember?.role === "OWNER" && <Badge variant="outline">{t("ownerBadge")}</Badge>}
+                        {member.userId === viewerId && <Badge variant="brand">{t("you")}</Badge>}
+                      </div>
                     </div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+                    {goal && <span className="ml-auto shrink-0 text-sm font-bold">{member.value} {goalUnitLabel(goal.unit)}</span>}
+                    {isOwner && member.userId !== viewerId && (
+                      <div className="flex basis-full flex-wrap gap-2">
+                        <ConfirmAction
+                          label={t("transferOwner")}
+                          confirmLabel={t("confirmTransferOwner")}
+                          description={t("transferDescription")}
+                          disabled={busy}
+                          onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/owner`, "POST", { userId: member.userId })}
+                        />
+                        <ConfirmAction
+                          label={t("removeMember")}
+                          confirmLabel={t("confirmRemoveMember")}
+                          description={t("removeDescription")}
+                          destructive
+                          disabled={busy}
+                          onConfirm={() => void perform(`/api/groups/${encodeURIComponent(room.id)}/members/${encodeURIComponent(member.userId)}/remove`, "POST", {}).then((removed) => {
+                            if (removed) announceGroupChange();
+                          })}
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </CardContent>
+        </Card>
         <ErrorAlert error={error} />
       </div>
 
-      <aside className="min-w-0">
-        <section className="card min-w-0 space-y-3 p-4 sm:p-5">
-          {isOwner && (
-            <>
-              <h2 className="text-lg font-bold">{t("inviteCode")}</h2>
+      <aside className="grid min-w-0 content-start gap-4">
+        {isOwner && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-brand-dark" aria-hidden />{t("inviteCode")}</CardTitle>
+              {!inviteCode && <CardDescription>{t("inviteEmpty")}</CardDescription>}
+            </CardHeader>
+            <CardContent className="grid gap-2">
               {inviteCode && (
-                <input
+                <Input
                   ref={inviteInput}
                   aria-label={t("inviteCode")}
-                  className="input min-h-14 border-transparent bg-paper text-center font-mono text-xl font-bold tracking-[0.25em] sm:text-2xl"
+                  className="min-h-14 bg-ds-paper text-center font-mono text-xl font-bold tracking-[0.25em]"
                   value={inviteCode}
                   readOnly
                   onFocus={(event) => event.currentTarget.select()}
                 />
               )}
-              <div className={inviteCode ? "grid grid-cols-2 gap-2" : "grid"}>
+              <div className="flex flex-wrap gap-2 [&>*]:flex-1">
                 {inviteCode && (
-                  <button type="button" className="btn btn-ghost min-h-11 w-full" onClick={() => void copyInvite()}>
+                  <Button variant="secondary" size="sm" onClick={() => void copyInvite()}>
+                    <Clipboard className="size-4" aria-hidden />
                     {copied ? t("copied") : t("copy")}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className={`btn ${inviteCode ? "btn-ghost" : "btn-primary"} min-h-11 w-full`}
+                <Button
+                  variant={inviteCode ? "outline" : "primary"}
+                  size="sm"
                   disabled={busy}
                   onClick={() => void createInvite()}
                 >
                   {t("newInvite")}
-                </button>
+                </Button>
               </div>
               <ConfirmAction
                 label={t("revokeInvite")}
                 confirmLabel={t("confirmRevokeInvite")}
-                className="btn btn-ghost w-full"
+                description={t("revokeDescription")}
+                destructive
                 disabled={busy}
                 onConfirm={() => void revokeInvite()}
               />
-              <div className="border-t border-line pt-3">
-                <button
-                  type="button"
-                  className="btn btn-ghost min-h-11 w-full"
-                  disabled={busy}
-                  onClick={() => void perform(`/api/groups/${encodeURIComponent(room.id)}`, "PATCH", { locked: !room.locked })}
-                >
-                  {room.locked ? t("unlock") : t("lock")}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost mt-2 min-h-11 w-full"
-                  disabled={busy}
-                  onClick={() => void perform(`/api/groups/${encodeURIComponent(room.id)}`, "PATCH", { visibility: room.visibility === "PUBLIC" ? "PRIVATE" : "PUBLIC" })}
-                >
-                  {room.visibility === "PUBLIC" ? t("makePrivate") : t("makePublic")}
-                </button>
-                <ConfirmAction
-                  label={t("delete")}
-                  confirmLabel={t("confirmDelete")}
-                  className="btn btn-primary mt-2 w-full"
-                  disabled={busy}
-                  onConfirm={() => void deleteRoom()}
-                />
-              </div>
-            </>
-          )}
-          <ConfirmAction
-            label={t("leave")}
-            confirmLabel={t("confirmLeave")}
-            className={`btn w-full ${isOwner ? "btn-ghost text-brand" : "btn-primary"}`}
-            disabled={busy}
-            onConfirm={() => void leaveRoom()}
-          />
-        </section>
+            </CardContent>
+          </Card>
+        )}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Settings2 className="size-5 text-brand-dark" aria-hidden />{t("roomControls")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {isOwner && <>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void perform(`/api/groups/${encodeURIComponent(room.id)}`, "PATCH", { locked: !room.locked })}
+              >
+                {room.locked ? t("unlock") : t("lock")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void perform(`/api/groups/${encodeURIComponent(room.id)}`, "PATCH", { visibility: room.visibility === "PUBLIC" ? "PRIVATE" : "PUBLIC" })}
+              >
+                {room.visibility === "PUBLIC" ? t("makePrivate") : t("makePublic")}
+              </Button>
+              <Separator className="my-1" />
+              <ConfirmAction
+                label={t("delete")}
+                confirmLabel={t("confirmDelete")}
+                description={t("deleteDescription")}
+                destructive
+                disabled={busy}
+                onConfirm={() => void deleteRoom()}
+              />
+            </>}
+            <ConfirmAction
+              label={t("leave")}
+              confirmLabel={t("confirmLeave")}
+              description={t("leaveDescription")}
+              destructive
+              disabled={busy}
+              onConfirm={() => void leaveRoom()}
+            />
+          </CardContent>
+        </Card>
       </aside>
     </div>
   );

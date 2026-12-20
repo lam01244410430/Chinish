@@ -1195,6 +1195,12 @@
     "more": "Keep reviewing"
   },
   "dash": {
+    "description": "See your daily goal, review queue, and progress through the HSK levels.",
+    "xpGoal": "{current} / {target} XP",
+    "level": "HSK {level}",
+    "levelCount": "{done}/{total} · {percent}%",
+    "emptyTitle": "No HSK levels yet",
+    "emptyDescription": "Your lesson progress will appear here when levels are available.",
     "title": "Your progress",
     "streak": "Day streak",
     "longest": "Longest: {n} days",
@@ -1211,6 +1217,20 @@
     "materials": "Materials"
   },
   "groups": {
+    "description": "Study together, set a weekly goal, and see how your group is doing.",
+    "lobbyDescription": "Find a room to study with other learners.",
+    "inviteDescription": "Enter the six-character code shared with you.",
+    "createDescription": "Choose who can join and what you’ll work toward together.",
+    "emptyTitle": "No public rooms yet",
+    "emptyDescription": "Create a room to study together, or join a private room with an invite code.",
+    "cancel": "Cancel",
+    "roomControls": "Room settings",
+    "inviteEmpty": "Create a code to invite someone to this room.",
+    "leaveDescription": "You’ll leave the room and return to the groups page.",
+    "deleteDescription": "This permanently deletes the room for everyone.",
+    "revokeDescription": "People will no longer be able to join with the current code.",
+    "transferDescription": "This member will become the owner and manage the room.",
+    "removeDescription": "This member will be removed from the room.",
     "pageTitle": "Study groups",
     "lobby": "Public rooms",
     "inviteTitle": "Join with an invite code",
@@ -1328,6 +1348,8 @@
     "colorLightBlue": "Light blue"
   },
   "auth": {
+    "loginDescription": "Sign in to pick up where you left off.",
+    "signupDescription": "Create an account to start tracking your Chinese learning progress.",
     "email": "Email",
     "password": "Password",
     "name": "Display name (optional)",
@@ -1341,6 +1363,7 @@
     "error": "Something went wrong, try again."
   },
   "profile": {
+    "description": "Manage your account, language, and leaderboard privacy.",
     "title": "Account",
     "language": "Interface language",
     "signOut": "Sign out",
@@ -1428,6 +1451,8 @@
     "listenSlow": "Listen slowly (0.5x)"
   },
   "leaderboard": {
+    "emptyTitle": "No learners to rank yet",
+    "emptyDescription": "Public results for this category will appear here.",
     "title": "Leaderboard",
     "description": "Top 50 learners. Scores refresh at most every 5 minutes.",
     "tabs": "Choose leaderboard",

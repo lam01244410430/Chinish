@@ -28,6 +28,7 @@ Ví dụ dưới đây giả định `t` đến từ `useTranslations` hoặc `g
 | `card` | `<Card><CardHeader><CardTitle>{t("title")}</CardTitle><CardDescription>{t("intro")}</CardDescription></CardHeader><CardContent>{content}</CardContent><CardFooter>{actions}</CardFooter></Card>` |
 | `input`, `textarea` | `<label>{t("email")}<Input type="email" name="email" required /></label>`; `<label>{t("notes")}<Textarea name="notes" /></label>`. Dùng `aria-invalid` và `aria-describedby` cho thông báo lỗi. |
 | `select` | `<Select name="level"><SelectTrigger aria-label={t("level")}><SelectValue placeholder={t("choose")} /></SelectTrigger><SelectContent><SelectItem value="1">{t("beginner")}</SelectItem></SelectContent></Select>` |
+| `select` (trình chọn gốc) | `<label>{t("level")}<NativeSelect name="level"><option value="1">{t("beginner")}</option></NativeSelect></label>`. |
 | `dialog` | `<Dialog><DialogTrigger asChild><Button>{t("open")}</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("help")}</DialogDescription></DialogHeader></DialogContent></Dialog>`. Thêm `DialogFooter` và `DialogClose` cho thao tác đóng/xác nhận. |
 | `sheet` | `<Sheet><SheetTrigger asChild><Button>{t("settings")}</Button></SheetTrigger><SheetContent side="bottom"><SheetHeader><SheetTitle>{t("settings")}</SheetTitle><SheetDescription>{t("help")}</SheetDescription></SheetHeader></SheetContent></Sheet>`. Hỗ trợ `right`, `left`, `bottom`, `top`. |
 | `tabs` | `<Tabs defaultValue="all"><TabsList aria-label={t("views")}><TabsTrigger value="all">{t("all")}</TabsTrigger></TabsList><TabsContent value="all">{content}</TabsContent></Tabs>` |
@@ -39,6 +40,7 @@ Ví dụ dưới đây giả định `t` đến từ `useTranslations` hoặc `g
 | `empty-state` | `<EmptyState title={t("empty")} description={t("why")} icon={icon} action={<Button onClick={add}>{t("add")}</Button>} />` |
 | `avatar` | `<Avatar><AvatarImage src={user.image} alt={t("avatar")} /><AvatarFallback role="img" aria-label={t("avatar")}>{initials}</AvatarFallback></Avatar>` |
 | `separator`, `switch` | `<Separator />` (mặc định chỉ trang trí); `<label>{t("notifications")}<Switch checked={enabled} onCheckedChange={setEnabled} /></label>`. |
+| `checkbox` | `<label><Checkbox checked={visible} onChange={onChange} />{t("showOnLeaderboard")}</label>`. |
 
 ## Quy tắc sử dụng
 

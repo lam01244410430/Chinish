@@ -1193,6 +1193,12 @@
     "more": "继续复习"
   },
   "dash": {
+    "description": "查看每日目标、待复习卡片和各级 HSK 的学习进度。",
+    "xpGoal": "{current} / {target} 经验值",
+    "level": "HSK {level} 级",
+    "levelCount": "{done}/{total} · {percent}%",
+    "emptyTitle": "暂无 HSK 级别",
+    "emptyDescription": "有可用级别后，课程进度会显示在这里。",
     "title": "你的进度",
     "streak": "连续天数",
     "longest": "最长：{n} 天",
@@ -1209,6 +1215,20 @@
     "materials": "资料"
   },
   "groups": {
+    "description": "一起学习，设定每周目标，查看小组进度。",
+    "lobbyDescription": "找个房间，与其他学习者一起学习。",
+    "inviteDescription": "输入别人分享给你的六位邀请码。",
+    "createDescription": "选择谁可以加入，并设定共同的学习目标。",
+    "emptyTitle": "暂无公开房间",
+    "emptyDescription": "你可以创建房间一起学习，或使用邀请码加入私人房间。",
+    "cancel": "取消",
+    "roomControls": "房间设置",
+    "inviteEmpty": "创建邀请码，邀请其他人加入这个房间。",
+    "leaveDescription": "你将离开房间并返回学习小组页面。",
+    "deleteDescription": "该房间将永久删除，所有成员都将失去访问权限。",
+    "revokeDescription": "其他人将无法再使用当前邀请码加入。",
+    "transferDescription": "此成员将成为房主并负责管理房间。",
+    "removeDescription": "此成员将被移出房间。",
     "pageTitle": "学习小组",
     "lobby": "公开房间",
     "inviteTitle": "使用邀请码加入",
@@ -1326,6 +1346,8 @@
     "colorLightBlue": "浅蓝色"
   },
   "auth": {
+    "loginDescription": "登录后继续上次的学习。",
+    "signupDescription": "创建账户，开始记录你的中文学习进度。",
     "email": "邮箱",
     "password": "密码",
     "name": "昵称（可选）",
@@ -1339,6 +1361,7 @@
     "error": "出错了，请重试。"
   },
   "profile": {
+    "description": "管理你的账户、界面语言和排行榜隐私设置。",
     "title": "账户",
     "language": "界面语言",
     "signOut": "退出登录",
@@ -1426,6 +1449,8 @@
     "listenSlow": "慢速听 (0.5x)"
   },
   "leaderboard": {
+    "emptyTitle": "暂无上榜学习者",
+    "emptyDescription": "该类别的公开排名将显示在这里。",
     "title": "排行榜",
     "description": "前50名学习者。分数最多每5分钟更新一次。",
     "tabs": "选择排行榜",
