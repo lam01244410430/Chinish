@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, Network } from "lucide-react";
-import { MotionConfig, motion, useReducedMotion } from "motion/react";
+import { ChevronDown, Network, Triangle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { createContext, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import type { WordDetail as Detail, WordSenseDetail, WordSummary } from "@/server/types";
 import { assignExamplesToMeanings, dictionaryGloss, dictionaryMeaningLanguage, filterLegacyMeanings, highlightWordInExample, normalizeDisplayPinyin, wordCharacters } from "@/lib/dictionary";
@@ -21,9 +20,7 @@ import { SpeakButton } from "./speak-button";
 import { TonePinyin } from "./tone-pinyin";
 import { HanziStroke } from "./hanzi-stroke";
 import { WordRow } from "./word-row";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
-import { cardStyles } from "./ui/card";
+import GooeyNav from "./reactbits/gooey-nav";
 import { TOCItems } from "./fumadocs/toc-block";
 import { ScrollProgress } from "./magicui/scroll-progress";
 
@@ -33,6 +30,17 @@ type SectionCollapseContextValue = {
 };
 
 export const WordDetailSectionCollapseContext = createContext<SectionCollapseContextValue | null>(null);
+
+function useGooeyNavColors() {
+  const [colors, setColors] = useState<{ brand?: string; white?: string }>({});
+  useEffect(() => {
+    const styles = getComputedStyle(document.documentElement);
+    const brand = styles.getPropertyValue("--color-brand").trim();
+    const white = styles.getPropertyValue("--color-white").trim();
+    setColors({ brand: brand || undefined, white: white || undefined });
+  }, []);
+  return colors;
+}
 
 type ExampleDTO = Detail["examples"][number];
 type WordTocLink = WordTocEntry & { href: string };
@@ -48,7 +56,7 @@ function matchesInOrder(actual: readonly string[], expected: readonly string[]) 
   return actual.length === expected.length && actual.every((value, index) => value === expected[index]);
 }
 
-const detailCard = `card ${cardStyles} min-w-0 space-y-3 p-4 sm:p-5`;
+const detailCard = `card ${styles.card} min-w-0 space-y-2 p-4 sm:p-5`;
 
 type PosSenseGroup = WordSenseGroup & { pos: string };
 
@@ -77,14 +85,14 @@ function ExampleBlock({ example, word, locale }: { example: ExampleDTO; word: De
         text={example.textZh}
         size={16}
         variant="pill"
-        className="size-ds-target! min-h-ds-target! min-w-ds-target! rounded-ds-control! bg-ds-surface! text-brand-dark! hover:bg-brand-soft!"
+        className="!h-8 !min-h-8 !w-8 !min-w-8 !rounded-none !bg-transparent !text-ink hover:!bg-transparent hover:!text-ink"
         onPlaybackState={setPlaybackState}
       />
       <p className="example-sentence hanzi wrap-anywhere min-w-0 max-w-[75ch] text-base font-medium text-ink" lang={example.textLanguage ?? "zh-Hans"}>
         {highlightedParts}
       </p>
-      {example.pinyin && <p className="example-pinyin wrap-anywhere text-sm text-ds-muted" lang="zh-Latn">{example.pinyin}</p>}
-      {translation && <p className="example-translation wrap-anywhere max-w-[75ch] text-sm text-ink" lang={translationLanguage ?? undefined}>{translation}</p>}
+      {example.pinyin && <p className="example-pinyin wrap-anywhere text-base text-[#475467]" lang="zh-Latn">{example.pinyin}</p>}
+      {translation && <p className="example-translation wrap-anywhere max-w-[75ch] text-base font-normal text-ink" lang={translationLanguage ?? undefined}>{translation}</p>}
     </div>
   );
 }
@@ -145,12 +153,12 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
 }) {
   const showCount = !(hideSingleCount && count <= 1);
   const t = useTranslations("word");
-  const reduceMotion = useReducedMotion();
   return (
-    <div className="flex min-w-0 items-center justify-between gap-2 border-b border-ds-line pb-2">
-      <h2 aria-labelledby={showCount ? `${id}-label ${id}-count` : `${id}-label`} className="min-w-0 flex-1">
-        <Button variant="ghost"
-          className="relative w-full min-w-0 justify-start gap-2 px-2 text-left text-ds-title font-bold"
+    <div className="flex min-w-0 items-center justify-between gap-3">
+      <h2 aria-labelledby={showCount ? `${id}-label ${id}-count` : `${id}-label`} className="min-w-0 text-lg font-bold">
+        <button
+          type="button"
+          className="relative flex min-h-11 min-w-0 items-center gap-2 text-left"
           aria-expanded={expanded}
           aria-controls={`${id}-content`}
           aria-label={expanded ? t("collapseSection") : t("expandSection")}
@@ -158,12 +166,10 @@ export function SectionHeading({ id, label, count, expanded, onToggle, action, a
           onClick={onToggle}
         >
           {anchorIds.map((anchorId) => <span key={anchorId} id={anchorId} aria-hidden="true" className="absolute left-0 top-0 h-0 w-0 overflow-hidden" />)}
-          <motion.span className="inline-flex shrink-0 text-brand-dark" initial={false} animate={{ rotate: expanded ? 0 : -90 }} transition={{ duration: reduceMotion ? 0 : 0.16 }}>
-            <ChevronDown size={16} aria-hidden />
-          </motion.span>
-          <span id={`${id}-label`} className="min-w-0 wrap-anywhere">{label}</span>
-          {showCount && <Badge id={`${id}-count`} variant="muted">{count}</Badge>}
-        </Button>
+          <Triangle size={12} fill="currentColor" className={`shrink-0 text-brand transition-transform duration-200 ease-out ${expanded ? "rotate-180" : "-rotate-90"}`} />
+          <span id={`${id}-label`} className="min-w-0">{label}</span>
+          {showCount && <span id={`${id}-count`} className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>}
+        </button>
       </h2>
       <div className="flex shrink-0 items-center gap-2">
         {action}
@@ -198,15 +204,16 @@ function MeaningLines({ examples, word, locale, glossRow, glossLanguage, descrip
   // "Xem thêm" pill below the examples, left-aligned like the unlock
   // pill in Lam's reference; becomes "Thu gọn" when expanded.
   const examplesToggle = restExamples.length > 0 ? (
-    <Button variant="secondary" size="sm"
+    <button
+      type="button"
       data-testid="examples-toggle"
-      className="self-start"
+      className="inline-flex min-h-9 shrink-0 items-center self-start rounded-full bg-paper px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-line/60"
       aria-expanded={expanded}
       aria-controls={restId}
       onClick={() => setExpanded(!expanded)}
     >
       {expanded ? t("collapseExamples") : t("expandExamples")}
-    </Button>
+    </button>
   ) : null;
   const children = (
     <>
@@ -266,7 +273,7 @@ function CompoundReading({ pinyin }: { pinyin: string }) {
 
   return (
     <div className="mb-1 text-sm">
-      <span ref={line} className={`${styles.compoundReading} mr-ds-target`} lang="zh-Latn"><TonePinyin text={reading} /></span>
+      <span ref={line} className={styles.compoundReading} lang="zh-Latn"><TonePinyin text={reading} /></span>
       {overflow && (
         <>
           <button type="button" className="py-1 font-semibold underline" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
@@ -305,8 +312,8 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
       <Link href={wordHref(word.simplified, word.pinyinNumbered, word.traditional)} prefetch={false} className={query
         ? "flex min-w-0 flex-col gap-1 hover:underline"
         : "flex h-full min-h-28 flex-col gap-1 rounded-xl border border-line bg-white p-3 transition hover:bg-paper"}>
-        {!query && <span className="block pr-ds-target text-xs font-medium text-muted">{word.pinyin}</span>}
-        <span className="hanzi wrap-anywhere block pr-ds-target text-xl font-medium text-ink" lang="zh-Hans">{highlightedParts}</span>
+        {!query && <span className="block pr-8 text-xs font-medium text-muted">{word.pinyin}</span>}
+        <span className={`hanzi wrap-anywhere block text-xl font-medium text-ink ${query ? "pr-9" : ""}`} lang="zh-Hans">{highlightedParts}</span>
         {word.hanViet && <span data-testid="word-card-hanviet" className="wrap-anywhere block text-[10px] font-semibold text-muted">{word.hanViet.toLocaleUpperCase("vi")}</span>}
         {gloss && (
           <span className={query ? "wrap-anywhere block text-sm text-muted" : "dictionary-row-gloss mt-auto block text-xs text-muted"}>{gloss}</span>
@@ -318,7 +325,7 @@ function WordMiniCard({ word, locale, query, playbackState, onPlaybackState }: {
           text={word.simplified}
           size={14}
           compact
-          className="size-ds-target! min-h-ds-target! min-w-ds-target!"
+          className="!h-7 !min-h-7 !w-7 !min-w-7"
           onPlaybackState={onPlaybackState}
           onPlaybackResult={(ok) => { if (ok) setUnavailableMessage(""); }}
           onUnavailable={setUnavailableMessage}
@@ -338,8 +345,11 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   const t = useTranslations("word");
   const tDictionary = useTranslations("dictionary");
   const ux = useTranslations("dictionaryWordUx");
-  const detail = useTranslations("wordDetail");
   const locale = useLocale();
+  const navColors = useGooeyNavColors();
+  const gooeyColorProps = navColors.brand && navColors.white
+    ? { color: navColors.brand, activeTextColor: navColors.white }
+    : {};
   const posLabel = (pos: string) => {
     const key = `pos.${posTranslationKey(pos)}`;
     return tDictionary.has(key) ? tDictionary(key) : pos;
@@ -657,8 +667,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     const description = compactSurname && index === 1 ? gloss ?? undefined : undefined;
     const displayGloss = compactSurname
       ? index === 0 && surnameReading
-        ? detail("surnameGloss", { name: surnameReading.charAt(0).toLocaleUpperCase("vi") + surnameReading.slice(1) })
-        : detail("shangGloss")
+        ? `họ ${surnameReading.charAt(0).toLocaleUpperCase("vi")}${surnameReading.slice(1)}`
+        : "nhà nước nhỏ thời Thương"
       : gloss;
     return (
       <li key={key} id={wordLevelGroup || (compactSurname && index === 0) ? "examples" : undefined}>
@@ -974,6 +984,17 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
     expandThenScroll(section.targetId, scroll);
   };
 
+  const handleNavClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!link) return;
+    event.preventDefault();
+    const href = link.getAttribute("href");
+    if (!href) return;
+    const index = sectionsRef.current.findIndex((section) => section.href === href);
+    if (index === activeNavIndex) navigateToSection(index);
+  };
+
   const contributionSection = (
     <WordDetailSectionCollapseContext.Provider value={{ isCollapsed, toggleSection }}>
       {contributions && <span id="report-error" className="sr-only" />}
@@ -989,7 +1010,6 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
   }, [activeSectionId]);
 
   return (
-    <MotionConfig reducedMotion="user">
     <div className={`word-detail-grid ${styles.grid}`} ref={wordDetailGridRef}>
       <div className="word-detail-nav-sticky" ref={stickyNavRef}>
         <div className={`word-detail-nav-sidebar relative ${styles.sidebar}`}>
@@ -1002,18 +1022,17 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
             className="min-w-0 flex-1"
           />
         </div>
-        <div className={`word-detail-nav ${styles.mobileNav}`} ref={navScrollRef}>
-          <nav aria-label={t("jumpTo")} className="flex w-max min-w-full gap-1 p-1">
-            {sections.map(({ key, label, href }, index) => (
-              <Button asChild key={key} variant={index === activeNavIndex ? "secondary" : "ghost"} size="sm">
-                <a href={href} aria-current={index === activeNavIndex ? "true" : undefined} className="whitespace-nowrap" onClick={(event) => {
-                  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  navigateToSection(index);
-                }}>{label}</a>
-              </Button>
-            ))}
-          </nav>
+        <div className="word-detail-nav" ref={navScrollRef} onClickCapture={handleNavClickCapture}>
+          <GooeyNav
+            ariaLabel={t("jumpTo")}
+            items={sections.map(({ label, href }) => ({ label, href }))}
+            activeIndex={activeNavIndex}
+            onChange={(index) => navigateToSection(index)}
+            theme="light"
+            {...gooeyColorProps}
+            size="sm"
+            className="word-detail-nav-gooey"
+          />
         </div>
       </div>
       <div className={`word-detail-main word-detail-sections ${styles.stack}`}>
@@ -1037,12 +1056,12 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 onPlaybackState={setHeaderPlayback}
                 onPlaybackResult={(ok) => { if (!ok) showActionStatus(t("noVoice"), true); }}
               />
-              <Button variant="secondary" size="icon" aria-label={ux("copy")} title={ux("copy")} onClick={() => void copyText(word.simplified)}>
+              <button type="button" aria-label={ux("copy")} title={ux("copy")} onClick={() => void copyText(word.simplified)}>
                 <ChinishIcon name="copy" size={24} />
-              </Button>
-              <Button variant="secondary" size="icon" aria-label={ux("share")} title={ux("share")} onClick={() => void shareWord()}>
+              </button>
+              <button type="button" aria-label={ux("share")} title={ux("share")} onClick={() => void shareWord()}>
                 <ChinishIcon name="share" size={24} />
-              </Button>
+              </button>
               <SaveButton
                 wordId={word.id}
                 wordHref={canonicalHref}
@@ -1190,13 +1209,16 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         <SectionHeading id="characters" label={t("characters")} count={chars.length} expanded={!isCollapsed("characters")} onToggle={() => toggleSection("characters")} />
         <div id="characters-content" hidden={isCollapsed("characters")}>
           {chars.length > 1 && (
-            <nav aria-label={t("characters")} className="flex flex-wrap gap-1 rounded-ds-control bg-ds-paper p-1">
-              {chars.map(({ char }, index) => (
-                <Button key={`${char}-${index}`} size="icon" variant={selectedCharacterIndex === index ? "primary" : "ghost"}
-                  className="font-hanzi text-lg" lang="zh-Hans" aria-current={selectedCharacterIndex === index ? "true" : undefined}
-                  onClick={() => setCharacterSelection({ wordId: word.id, index })}>{char}</Button>
-              ))}
-            </nav>
+            <GooeyNav
+              ariaLabel={t("characters")}
+              items={chars.map(({ char }) => ({ label: char }))}
+              activeIndex={selectedCharacterIndex}
+              onChange={(index) => setCharacterSelection({ wordId: word.id, index })}
+              theme="light"
+              {...gooeyColorProps}
+              className="w-full overflow-x-clip"
+              size="sm"
+            />
           )}
           {selectedCharacter && (
             <div data-testid="selected-character" className="min-w-0 pt-2">
@@ -1219,10 +1241,9 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               />
               <div className="mt-2 flex items-center gap-2">
                 {selectedCharacter.entry
-                  ? <Button asChild variant="link" size="icon"><Link className="hanzi" href={wordHref(selectedCharacter.entry.simplified, selectedCharacter.entry.pinyinNumbered, selectedCharacter.entry.traditional)}>{selectedCharacter.char}</Link></Button>
+                  ? <Link href={wordHref(selectedCharacter.entry.simplified, selectedCharacter.entry.pinyinNumbered, selectedCharacter.entry.traditional)} className="hanzi inline-flex min-h-9 min-w-9 items-center justify-center font-semibold text-brand-dark underline underline-offset-2">{selectedCharacter.char}</Link>
                   : <span className="hanzi">{selectedCharacter.char}</span>}
-                <SpeakButton text={selectedCharacter.char} size={14} compact variant="pill"
-                  className="size-ds-target! min-h-ds-target! min-w-ds-target!" />
+                <SpeakButton text={selectedCharacter.char} size={14} compact variant="pill" />
               </div>
             </div>
           )}
@@ -1234,14 +1255,14 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
                 {radicals.map((radical, index) => (
                   <span key={`${radical.char}-${index}`} className="whitespace-nowrap">
                     {radical.hanViet && `${radical.hanViet.toLocaleUpperCase("vi")} `}
-                    <Link href={`/dictionary?q=${encodeURIComponent(radical.char)}`}
-                      className="hanzi inline-grid min-h-ds-target min-w-ds-target place-items-center underline decoration-line underline-offset-2"
-                      lang="zh-Hans">{radical.char}</Link>
+                    <Link href={`/dictionary?q=${encodeURIComponent(radical.char)}`} className="hanzi underline decoration-line underline-offset-2" lang="zh-Hans">{radical.char}</Link>
                     {index < radicals.length - 1 ? ", " : ""}
                   </span>
                 ))}
               </p>}
-              <Button variant="ghost" size="icon" className="gap-0"
+              <button
+                type="button"
+                className="btn btn-ghost h-9 min-h-9 w-9 shrink-0 !gap-0 !rounded-full !p-0"
                 aria-expanded={treeExpanded}
                 aria-controls="hanzi-tree-panel"
                 aria-label={treeExpanded ? t("hideTree") : t("showTree")}
@@ -1251,7 +1272,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
               >
                 <Network size={16} />
                 <ChevronDown size={12} className={`transition-transform ${treeExpanded ? "rotate-180" : ""}`} />
-              </Button>
+              </button>
             </div>
             <div
               id="hanzi-tree-panel"
@@ -1358,6 +1379,5 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
         {contributionSection}
       </div>
     </div>
-    </MotionConfig>
   );
 }

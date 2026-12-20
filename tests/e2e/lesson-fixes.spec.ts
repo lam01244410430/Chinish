@@ -116,43 +116,9 @@ test("dictionary and complete local demo lesson: audio, modal, explanations, tim
     const index = Number(await quiz.getAttribute("data-index"));
     const key = keys[index]!;
     if (key.type === "arrange_chars") await expect(page.getByTestId("arrange-bank").getByRole("button")).toHaveCount([...key.correct].length);
-    if (key.type === "translate_zh") await expect(quiz.getByTestId("exercise-prompt")).not.toBeEmpty();
-    await expect(quiz.getByRole("progressbar", { name: "Tiến độ" })).toBeVisible();
+    if (key.type === "translate_zh") await expect(quiz.locator(".card").first()).not.toBeEmpty();
     const wrong = index === 0 && !seen.has(index);
     seen.add(index);
-    if (key.type === "matching") {
-      const [first, second, third] = Object.keys(key.pairs);
-      const firstLeft = quiz.locator(`[data-left="${first}"]`);
-      const secondLeft = quiz.locator(`[data-left="${second}"]`);
-      const thirdLeft = quiz.locator(`[data-left="${third}"]`);
-      await firstLeft.click();
-      await quiz.locator(`[data-right="${key.pairs[first!]}"]`).click();
-      await secondLeft.click();
-      await quiz.locator(`[data-right="${key.pairs[second!]}"]`).click();
-      await page.mouse.move(0, 0);
-      await expect(secondLeft).toHaveAttribute("aria-pressed", "false");
-      const fills = await quiz.evaluate((el) => {
-        const style = getComputedStyle(el);
-        const swatch = document.createElement("span").style;
-        swatch.backgroundColor = style.getPropertyValue("--color-brand-soft");
-        const matched = swatch.backgroundColor;
-        swatch.backgroundColor = style.getPropertyValue("--color-brand-dark");
-        return { matched, active: swatch.backgroundColor };
-      });
-      await expect(secondLeft).toHaveCSS("background-color", fills.matched);
-
-      await thirdLeft.click();
-      await page.mouse.move(0, 0);
-      await expect(thirdLeft).toHaveAttribute("aria-pressed", "true");
-      await expect(thirdLeft).toHaveCSS("background-color", fills.active);
-      await expect(secondLeft).toHaveCSS("background-color", fills.matched);
-
-      await secondLeft.click();
-      await page.mouse.move(0, 0);
-      await expect(thirdLeft).toHaveAttribute("aria-pressed", "false");
-      await expect(secondLeft).toHaveAttribute("aria-pressed", "true");
-      await expect(secondLeft).toHaveCSS("background-color", fills.active);
-    }
     await answerLessonQuestion(page, key, wrong);
     const before = await page.evaluate(() => performance.now());
     await page.getByTestId("check").evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });

@@ -6,8 +6,8 @@ import { useDictionaryStreak } from "@/lib/dictionary-history";
 import styles from "@/app/dictionary-home.module.css";
 import { ChinishIcon } from "../chinish-icons";
 import { StreakFlame } from "./streak-flame";
-import { Card, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+
+const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 // Right column "Chuỗi tra từ": live streak from the local day-keys store
 // (useDictionaryStreak), week row Monday–Sunday, and the next-milestone
@@ -15,7 +15,6 @@ import { Progress } from "@/components/ui/progress";
 // empty-state message; no server snapshot, no sample streak.
 export function HomeStreak() {
   const t = useTranslations("dictionaryHome");
-  const weekdays = t.raw("weekdays") as string[];
   const streak = useDictionaryStreak();
   const { count, litToday, hasHistory, nextMilestone, remainingDays, milestoneJustReached, week } = streak;
   // Week complete (Mon–Sun all lit): the Sunday cell gets the stronger
@@ -35,8 +34,8 @@ export function HomeStreak() {
   }
 
   return (
-    <Card className={`${styles.streak} p-5`} role="region" aria-labelledby="home-streak-title" data-testid="home-streak">
-      <CardTitle id="home-streak-title">{t("streakTitle")}</CardTitle>
+    <section className={`${styles.streak} card p-4`} aria-labelledby="home-streak-title" data-testid="home-streak">
+      <h2 id="home-streak-title" className={styles.cardTitle}>{t("streakTitle")}</h2>
       <div className={styles.streakTop}>
         {message && <p className={styles.streakMessage} role="status">{message}</p>}
         <StreakFlame streak={streak} />
@@ -51,24 +50,26 @@ export function HomeStreak() {
             <span
               key={`${day.date}-${day.lit ? "lit" : "unlit"}`}
               className={`${styles.weekDayFlame} ${day.lit ? styles.weekDayFlameLit : styles.weekDayFlameUnlit}`}
-              title={t(day.lit ? "streakDayLit" : "streakDayUnlit", { day: weekdays[i] ?? "" })}
-              aria-label={t(day.lit ? "streakDayLit" : "streakDayUnlit", { day: weekdays[i] ?? "" })}
+              title={t(day.lit ? "streakDayLit" : "streakDayUnlit", { day: WEEKDAY_LABELS[i] ?? "" })}
+              aria-label={t(day.lit ? "streakDayLit" : "streakDayUnlit", { day: WEEKDAY_LABELS[i] ?? "" })}
             >
               <ChinishIcon name={day.lit ? "flame-filled" : "flame"} size={24} aria-hidden />
             </span>
-            {weekdays[i]}
+            {WEEKDAY_LABELS[i]}
           </li>
         ))}
       </ol>
       {hasHistory && nextMilestone !== null ? (
         <div className={styles.milestone}>
           <p className={styles.milestoneLabel}>{t("streakNextMilestone", { count: nextMilestone })}</p>
-          <Progress className="mt-2" value={count} max={nextMilestone} aria-label={t("streakNextMilestone", { count: nextMilestone })} />
+          <div className={styles.progressTrack} role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={nextMilestone}>
+            <div className={styles.progressFill} style={{ width: `${Math.min(100, (count / nextMilestone) * 100)}%` }} />
+          </div>
           <p className={styles.progressText}>{t("streakProgress", { count, target: nextMilestone, remaining: remainingDays })}</p>
         </div>
       ) : hasHistory ? (
         <p className={styles.progressText}>{t("streakComplete")}</p>
       ) : null}
-    </Card>
+    </section>
   );
 }

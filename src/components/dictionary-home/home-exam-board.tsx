@@ -6,15 +6,13 @@ import { useState } from "react";
 import { chinishAssets, type ChinishAvatar } from "@/components/chinish-icons";
 import type { HomeExamBoardResult } from "@/server/dictionary-home";
 import styles from "@/app/dictionary-home.module.css";
-import { Trophy } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 
 // Right column "Bảng xếp hạng thi thử". HSK reads real submitted attempts
 // (see getHomeExamBoard for the cohort/ranking policy); HSKK/TOCFL/BCT/YCT
 // have no attempt data in V1 and show no rows and no empty-state note.
 // Scores are genuine correct/total fractions — never invented points.
 const EXAMS = ["HSK", "HSKK", "TOCFL", "BCT", "YCT"] as const;
+const MEDAL_COLORS = ["#ca8a04", "#9ca3af", "#b45309"];
 // The 12 offline Devin avatars (ChinishAvatar); the hash picks one
 // deterministically per user id — no real identity is bound to a mockup name.
 const AVATARS: ChinishAvatar[] = ["ink", "bamboo", "lantern", "moon", "peach", "cloud", "scholar", "lotus", "tea", "plum", "ocean", "spark"];
@@ -30,19 +28,19 @@ export function HomeExamBoard({ initial }: { initial: HomeExamBoardResult }) {
   const [exam, setExam] = useState<(typeof EXAMS)[number]>("HSK");
 
   return (
-    <Card className={`${styles.examBoard} p-5`} role="region" aria-labelledby="home-exam-title" data-testid="home-exam-board">
-      <CardTitle id="home-exam-title" className="flex items-center gap-2"><Trophy className="size-5 shrink-0 text-brand-dark" aria-hidden />{t("examTitle")}</CardTitle>
+    <section className={`${styles.examBoard} card p-4`} aria-labelledby="home-exam-title" data-testid="home-exam-board">
+      <h2 id="home-exam-title" className={styles.cardTitle}>{t("examTitle")}</h2>
       <div className={styles.examChips} role="group" aria-label={t("examTitle")}>
         {EXAMS.map((name) => (
-          <Button
+          <button
             key={name}
-            size="sm"
-            variant={exam === name ? "secondary" : "ghost"}
+            type="button"
+            className={styles.examChip}
             aria-pressed={exam === name}
             onClick={() => setExam(name)}
           >
-            {t(`exams.${name}`)}
-          </Button>
+            {name}
+          </button>
         ))}
       </div>
       <div key={exam} className={styles.swap}>
@@ -52,7 +50,8 @@ export function HomeExamBoard({ initial }: { initial: HomeExamBoardResult }) {
               {initial.rows.map((row) => (
                 <li key={row.userId} className={`${styles.examRow} ${row.rank === 1 ? styles.examRowRank1 : ""}`}>
                   <span
-                    className={`${styles.medal} ${row.rank === 1 ? "bg-ds-warning-soft text-ds-warning" : "bg-ds-paper text-ds-muted"}`}
+                    className={styles.medal}
+                    style={{ backgroundColor: MEDAL_COLORS[row.rank - 1] ?? "#9ca3af" }}
                     aria-label={t("examRank", { rank: row.rank })}
                   >
                     {row.rank}
@@ -68,7 +67,7 @@ export function HomeExamBoard({ initial }: { initial: HomeExamBoardResult }) {
                   <span className={styles.examName}>
                     <span className={styles.examNameText}>{row.name}</span>
                     <span className={styles.examDetail}>
-                      {t("hskLabel", { level: row.level >= 7 ? "7-9" : row.level })}
+                      HSK {row.level >= 7 ? "7-9" : row.level}
                     </span>
                   </span>
                   <span className={`${styles.examScore} ${row.rank === 1 ? styles.examScoreRank1 : ""}`}>
@@ -77,15 +76,15 @@ export function HomeExamBoard({ initial }: { initial: HomeExamBoardResult }) {
                 </li>
               ))}
             </ol>
-          ) : (
-            <p className={styles.sectionNote}>{t(initial.state === "empty" ? "examEmpty" : "examUnavailable")}</p>
+          ) : initial.state === "empty" ? null : (
+            <p className={styles.sectionNote}>{t("examUnavailable")}</p>
           )
-        ) : <p className={styles.sectionNote}>{t("examEmpty")}</p>}
+        ) : null}
       </div>
       <div className={styles.examLinks}>
-        <Button asChild size="sm" variant="secondary"><Link href="/exam">{t("examLink")}</Link></Button>
-        <Button asChild size="sm" variant="ghost"><Link href="/leaderboard">{t("leaderboardLink")}</Link></Button>
+        <Link href="/exam" className={styles.examLink}>{t("examLink")}</Link>
+        <Link href="/leaderboard" className={styles.examLink}>{t("leaderboardLink")}</Link>
       </div>
-    </Card>
+    </section>
   );
 }

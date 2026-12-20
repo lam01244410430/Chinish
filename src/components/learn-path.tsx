@@ -1,13 +1,8 @@
-import { ArrowRight, Check, Lock, MapPinned, Play, Star } from "lucide-react";
+import { Check, Lock, Play, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Progress } from "@/components/ui/progress";
 import { getLearnScenario, LEARN_SCENARIO_ACTS } from "@/lib/learn-scenarios";
 import { getLearnWorld } from "@/lib/learn-worlds";
 import type { getPath } from "@/server/path";
@@ -134,22 +129,18 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
             })}
           </ol>
           {next && (
-            <Button asChild className="learn-scenario-next h-full whitespace-normal text-start">
-              <Link href={`/learn/lesson/${next.lesson.id}`} prefetch={false}>
-                <span className="grid gap-0.5">
-                  <span className="text-ds-caption">{t("scenarioNext")}</span>
-                  <strong>{t("scenarioNextLesson", { unit: next.chapter.index, lesson: next.lesson.index })}</strong>
-                </span>
-                <ArrowRight size={16} aria-hidden />
-              </Link>
-            </Button>
+            <Link className="learn-scenario-next" href={`/learn/lesson/${next.lesson.id}`} prefetch={false}>
+              <span>{t("scenarioNext")}</span>
+              <strong>{t("scenarioNextLesson", { unit: next.chapter.index, lesson: next.lesson.index })}</strong>
+            </Link>
           )}
         </div>
         {hasPath && (
-          <Progress className="mt-3" value={doneCount} max={allLessons.length} aria-label={t("levelProgress")} />
+          <div className="learn-scenario-progress" aria-hidden>
+            <span style={{ width: `${level.progressPct}%` }} />
+          </div>
         )}
       </section>
-      {!hasPath && <EmptyState className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-xl" icon={<MapPinned aria-hidden />} title={t("scenarioPlanned")} description={t("emptyDescription")} />}
       <div className="learn-chapter-track" data-testid="learn-chapter-track">
       {chapters.map((chapter) => {
         const index = chapter.index;
@@ -164,13 +155,10 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
         return (
           <section key={chapter.id} className="learn-chapter" data-chapter={index} aria-label={title} tabIndex={-1}>
             <div className="learn-chapter-inner">
-              <Card className="learn-chapter-banner grid gap-2 px-3 py-2.5 data-[current=true]:border-brand-dark sm:px-4" data-testid="chapter-banner" data-current={isCurrent || undefined}>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-ds-title font-bold">{title}</h2>
-                  <Badge variant={isCurrent ? "brand" : "muted"}>{t("done", { done, total: lessonCount })}</Badge>
-                </div>
-                <Progress className="h-1.5" value={done} max={lessonCount} aria-label={t("chapterProgress")} />
-              </Card>
+              <div className="learn-chapter-banner" data-testid="chapter-banner" data-current={isCurrent || undefined}>
+                <h2>{title}</h2>
+                <span>{t("done", { done, total: chapter.lessons.length })}</span>
+              </div>
               <div className="learn-chapter-path" data-paper={!terrain || undefined} data-tone={scenario.tone} data-world-particle={visualWorld.particle} style={{
                 "--lesson-count": lessonCount,
                 "--desktop-row-height": `${desktopRowHeight}px`,
@@ -217,15 +205,15 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
                       : null;
                     const place = !locked && marker && world ? t(`places.${world}_${row + 1}`) : null;
                     const stars = starsFor(lesson.bestScore);
-                    const StatusIcon = completed ? Check : locked ? Lock : current ? Play : Star;
+                    const Badge = completed ? Check : locked ? Lock : current ? Play : Star;
                     const body = (
                       <>
                         {marker
                           ? <Image unoptimized src={`/learn/markers/marker-${marker}.png`} alt="" width={44} height={44} />
-                          : <StatusIcon size={22} aria-hidden />}
+                          : <Badge size={22} aria-hidden />}
                         <span className="learn-node-number" aria-hidden>{lesson.index}</span>
                         <span className="learn-node-badge" aria-hidden>
-                          <StatusIcon size={15} strokeWidth={locked ? 2.6 : 3} fill={!locked && !completed ? "currentColor" : "none"} />
+                          <Badge size={15} strokeWidth={locked ? 2.6 : 3} fill={!locked && !completed ? "currentColor" : "none"} />
                         </span>
                       </>
                     );
@@ -282,11 +270,11 @@ export async function LearnPath({ level, firstUnlockedId, practiceWord }: {
       })}
       </div>
       {hasPath && (
-        <Card className="learn-legend mt-3 flex w-fit flex-wrap gap-2 p-2">
-          <Badge variant="success"><Check size={14} aria-hidden />{t("legendDone")}</Badge>
-          <Badge variant="brand"><Play size={14} aria-hidden />{t("legendCurrent")}</Badge>
-          <Badge variant="muted"><Lock size={14} aria-hidden />{t("locked")}</Badge>
-        </Card>
+        <div className="learn-legend">
+          <span data-status="completed">{t("legendDone")}</span>
+          <span data-status="unlocked">{t("legendCurrent")}</span>
+          <span data-status="locked">{t("locked")}</span>
+        </div>
       )}
       <footer className="learn-footer">{footer("footerAttribution")}</footer>
     </>

@@ -16,10 +16,10 @@
   padding-inline: var(--pill-gutter);
   /* Thin frame line around the search pill, always visible; the page
    * background shows directly behind it (no band behind the frame). */
-  border: 1px solid var(--color-ds-control);
+  border: 1px solid #ccd2db;
   border-radius: 999px;
-  background: var(--color-ds-surface);
-  box-shadow: var(--shadow-ds-panel);
+  background: white;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
 }
 
 .home .pill {
@@ -30,7 +30,7 @@
 [data-search-surface="word-detail"] .pill { --leading-controls: 2; }
 
 @media (min-width: 1200px) {
-  .detail { width: 70%; }
+  .home, .detail { width: 53.3%; }
   .home .pill { min-height: clamp(52px, 3.333vw, 64px); }
 }
 
@@ -46,7 +46,7 @@
 .query {
   flex: 1 1 0;
   min-width: 0;
-  min-height: var(--spacing-ds-target);
+  min-height: 42px;
   padding-inline: 4px;
   color: var(--color-ink);
   text-align: left;
@@ -118,10 +118,10 @@
   width: min(100%, 320px);
   margin-top: 8px;
   padding: 12px;
-  border: 1px solid var(--color-ds-line);
-  border-radius: var(--radius-ds-panel);
-  background: var(--color-ds-surface);
-  box-shadow: var(--shadow-ds-float);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
   font-size: 0.875rem;
 }
 
@@ -140,10 +140,10 @@
   height: clamp(340px, 55vh, 520px);
   margin-top: 8px;
   padding: 12px;
-  border: 1px solid var(--color-ds-line);
-  border-radius: var(--radius-ds-panel);
-  background: var(--color-ds-surface);
-  box-shadow: var(--shadow-ds-float);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
   font-size: 0.875rem;
 }
 
@@ -208,21 +208,21 @@
   padding: 6px 10px;
   border: 1px solid var(--color-line);
   border-radius: 12px;
-  background: var(--color-ds-surface);
+  background: white;
   color: var(--color-ink);
   font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
 }
 
-.inkBest { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-ds-on-brand); }
+.inkBest { border-color: var(--color-brand); background: var(--color-brand); color: white; }
 
 @media (max-width: 639px) {
   .home .pill {
-    --control-size: var(--spacing-ds-target);
-    min-height: 48px;
+    --control-size: 40px;
+    min-height: 44px;
   }
-  .home .query { min-height: var(--spacing-ds-target); font-size: 1rem; }
+  .home .query { min-height: 40px; font-size: 1rem; }
   .pill { --pill-gutter: 4px; }
 }
 

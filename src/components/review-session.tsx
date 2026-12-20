@@ -1,22 +1,15 @@
 "use client";
 
-import { ArrowRight, BookOpen, Check, CircleAlert, Layers, RotateCw } from "lucide-react";
+import { PartyPopper } from "lucide-react";
+import { wordHref } from "@/lib/word-url";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Kbd } from "@/components/ui/kbd";
-import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/cn";
 import { glyphHighlight, type PlaybackState } from "@/lib/speech";
 import { sfx } from "@/lib/sfx";
-import { wordHref } from "@/lib/word-url";
+import { HskBadge } from "./hsk-badge";
 import flipStyles from "./review-flip.module.css";
 import { SpeakButton } from "./speak-button";
 
@@ -24,10 +17,10 @@ type Card = { id: string; word: { id: string; simplified: string; traditional: s
 type Queue = { dueCount: number; totalCards: number; cards: Card[] };
 
 const RATINGS = [
-  { rating: 1, key: "again", variant: "outline", tone: "text-ds-destructive hover:bg-ds-destructive-soft" },
-  { rating: 2, key: "hard", variant: "outline", tone: "text-ds-warning hover:bg-ds-warning-soft" },
-  { rating: 3, key: "good", variant: "primary", tone: "border-ds-success bg-ds-success hover:bg-ds-success/90 active:bg-ds-success/80" },
-  { rating: 4, key: "easy", variant: "outline", tone: "text-ds-info hover:bg-ds-info-soft" },
+  { rating: 1, key: "again", cls: "bg-brand text-white shadow-[0_3px_0_var(--color-brand-dark)]" },
+  { rating: 2, key: "hard", cls: "bg-amber-500 text-white shadow-[0_3px_0_#b45309]" },
+  { rating: 3, key: "good", cls: "bg-jade text-white shadow-[0_3px_0_var(--color-jade-dark)]" },
+  { rating: 4, key: "easy", cls: "bg-sky-500 text-white shadow-[0_3px_0_#0369a1]" },
 ] as const;
 
 export function ReviewSession() {
@@ -90,107 +83,90 @@ export function ReviewSession() {
     return () => window.removeEventListener("keydown", onKey);
   }, [card, shown, rate]);
 
-  return (
-    <div className="mx-auto grid max-w-2xl gap-5 sm:gap-6">
-      <header className="grid justify-items-start gap-2">
-        <Badge><Layers className="size-3.5" aria-hidden />{t("label")}</Badge>
-        <h1 className="text-ds-display font-extrabold tracking-tight">{t("title")}</h1>
-        <p className="text-sm text-ds-muted">{t("intro")}</p>
-      </header>
-      {error ? (
-        <EmptyState role="alert" title={tc("error")} icon={<CircleAlert />} action={<Button onClick={load}>{tc("retry")}</Button>} />
-      ) : !queue ? (
-        <div className="grid gap-4" role="status" aria-label={tc("loading")}>
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
-      ) : !card ? (
-        <EmptyState
-          data-testid={doneCount > 0 ? "review-done" : "review-empty"}
-          title={t(doneCount > 0 ? "done" : "emptyTitle")}
-          description={doneCount > 0 ? t("doneDesc", { n: doneCount }) : t("emptyDescription")}
-          icon={doneCount > 0 ? <Check /> : <BookOpen />}
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              {doneCount > 0 && queue.dueCount > queue.cards.length && <Button onClick={load}>{t("more")}</Button>}
-              <Button asChild variant={doneCount > 0 && queue.dueCount > queue.cards.length ? "outline" : "primary"}><Link href="/learn">{t("goLearn")}</Link></Button>
-              <Button asChild variant="ghost"><Link href="/dictionary">{t("goDict")}</Link></Button>
-            </div>
-          }
-        />
-      ) : (
-        <>
-          <Card className="grid gap-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="font-semibold">{t("progress")}</span>
-              <Badge variant="muted" data-testid="review-left">{t("due", { n: queue.dueCount - at })}</Badge>
-            </div>
-            <Progress value={at} max={queue.cards.length} aria-label={t("progress")} />
-            <p className="text-ds-caption text-ds-muted" aria-live="polite">{t("sessionStats", { current: at + 1, total: queue.cards.length, reviewed: doneCount })}</p>
-          </Card>
-          <Flashcard key={card.id} word={card.word} shown={shown} locale={locale} playbackState={playbackState} onPlaybackState={setPlaybackState} />
-          {shown ? (
-            <div className="grid gap-2" role="group" aria-label={t("ratePrompt")}>
-              <p className="text-center text-sm font-semibold text-ds-muted">{t("ratePrompt")}</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {RATINGS.map(({ rating, key, variant, tone }) => (
-                  <Button key={key} variant={variant} disabled={busy} onClick={() => rate(rating)} data-rating={rating}
-                    aria-keyshortcuts={String(rating)} className={cn("min-w-0 justify-between px-3 sm:flex-col sm:gap-1 sm:py-2", tone)}>
-                    {t(key)} <Kbd aria-hidden>{rating}</Kbd>
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="grid gap-2">
-              <Button size="lg" onClick={() => setShown(true)} aria-keyshortcuts="Space Enter" data-testid="review-show">
-                <RotateCw className="size-4" aria-hidden />{t("show")}
-              </Button>
-              <p className="text-center text-ds-caption text-ds-muted">{t("showHint")}</p>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
+  if (error) {
+    return (
+      <div className="flex flex-col items-center gap-4 py-24 text-center" role="alert">
+        <p className="font-bold">{tc("error")}</p>
+        <button type="button" className="btn btn-primary" onClick={load}>{tc("retry")}</button>
+      </div>
+    );
+  }
+  if (!queue) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-24 text-muted" role="status">
+        <span className="h-8 w-8 animate-spin rounded-full border-4 border-line border-t-brand" aria-hidden />
+        {tc("loading")}
+      </div>
+    );
+  }
 
-function Flashcard({ word, shown, locale, playbackState, onPlaybackState }: {
-  word: Card["word"]; shown: boolean; locale: string; playbackState: PlaybackState; onPlaybackState: (state: PlaybackState) => void;
-}) {
-  const t = useTranslations("review");
-  const tc = useTranslations("common");
-  const primary = locale === "vi" ? (word.meaningVi.length ? word.meaningVi : word.meaningEn) : word.meaningEn.length ? word.meaningEn : word.meaningVi;
+  if (!card) {
+    const finished = doneCount > 0;
+    const more = queue.dueCount - queue.cards.length;
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-16 text-center" data-testid={finished ? "review-done" : "review-empty"}>
+        {finished && (
+          <>
+            <PartyPopper size={48} className="text-gold" aria-hidden />
+            <h1 className="text-2xl font-extrabold">{t("done")}</h1>
+            <p className="text-muted">{t("doneDesc", { n: doneCount })}</p>
+          </>
+        )}
+        <div className="flex flex-wrap justify-center gap-3">
+          {finished && more > 0 && <button type="button" className="btn btn-jade" onClick={load}>{t("more")}</button>}
+          <Link href="/learn" className="btn btn-primary">{t("goLearn")}</Link>
+          <Link href="/dictionary" className="btn btn-ghost">{t("goDict")}</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const w = card.word;
+  const primary = locale === "vi" ? (w.meaningVi.length ? w.meaningVi : w.meaningEn) : w.meaningEn.length ? w.meaningEn : w.meaningVi;
+  const left = queue.dueCount - at;
   return (
-    <Card className="relative overflow-hidden border-brand/20 bg-ds-paper text-center" data-testid="review-card">
-      <div className="absolute inset-x-0 top-0 h-1 bg-brand" aria-hidden />
-      <div className={flipStyles.scene}>
-        <div className={flipStyles.inner} data-flipped={shown ? "true" : undefined}>
-          <div className={flipStyles.face} aria-hidden={shown || undefined} inert={shown ? true : undefined}>
-            <div className="grid min-h-64 content-center justify-items-center gap-4 p-5 sm:min-h-72">
-              {word.hskLevel != null && <Badge variant="outline">{t("hskLevel", { level: word.hskLevel >= 7 ? t("advancedLevel") : word.hskLevel })}</Badge>}
-              <p className="wrap-anywhere font-hanzi text-5xl leading-tight font-medium sm:text-7xl" lang="zh-Hans">{word.simplified}</p>
-              <p className="text-ds-caption font-semibold tracking-wider text-ds-muted uppercase">{t("frontLabel")}</p>
-            </div>
-          </div>
-          <div className={cn(flipStyles.face, flipStyles.back)} aria-hidden={!shown || undefined} inert={!shown ? true : undefined}>
-            <div className="grid min-h-64 content-center justify-items-center gap-1 p-5 sm:min-h-72" data-testid="review-answer">
-              <p className="wrap-anywhere font-hanzi text-3xl font-semibold" lang="zh-Hans">
-                {glyphHighlight(word.simplified, playbackState).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
-              </p>
-              <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-ds-title font-semibold text-brand-dark">
-                <span className="wrap-anywhere min-w-0">{word.pinyin}</span>
-                <SpeakButton text={word.simplified} onPlaybackState={onPlaybackState} variant="design-system" />
+    <div className="mx-auto flex max-w-xl flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-extrabold">{t("title")}</h1>
+        <span className="text-sm font-semibold text-muted" data-testid="review-left">{t("due", { n: left })}</span>
+      </div>
+      <div key={card.id} className="card animate-rise min-h-72 p-8 text-center" data-testid="review-card">
+        <div className={flipStyles.scene}>
+          <div className={flipStyles.inner} data-flipped={shown ? "true" : undefined}>
+            <div className={flipStyles.face} aria-hidden={shown || undefined} inert={shown ? true : undefined}>
+              <div className="flex min-h-56 flex-col items-center justify-center gap-4">
+                <HskBadge level={w.hskLevel} />
+                <p className="hanzi text-7xl font-medium" lang="zh-Hans">
+                  {glyphHighlight(w.simplified, playbackState).map((glyph, i) => <span key={i} className="speech-glyph" data-active={glyph.active ? "true" : undefined}>{glyph.text}</span>)}
+                </p>
               </div>
-              <ul className="wrap-anywhere min-w-0 space-y-1 text-sm">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
-              <Button asChild variant="link">
-                <Link href={wordHref(word.simplified, word.pinyinNumbered, word.traditional)}>{tc("more")} <ArrowRight className="size-4" aria-hidden /></Link>
-              </Button>
+            </div>
+            <div className={`${flipStyles.face} ${flipStyles.back}`} aria-hidden={!shown || undefined} inert={!shown ? true : undefined}>
+              <div className="flex min-h-56 flex-col items-center justify-center gap-2" data-testid="review-answer">
+                <p className="flex flex-wrap items-center justify-center gap-2 text-2xl font-semibold text-brand">
+                  <span className="wrap-anywhere min-w-0">{w.pinyin}</span>
+                  <SpeakButton text={w.simplified} onPlaybackState={setPlaybackState} />
+                </p>
+                <ul className="space-y-1">{primary.slice(0, 4).map((m, i) => <li key={i}>{m}</li>)}</ul>
+                <Link href={wordHref(w.simplified, w.pinyinNumbered, w.traditional)} className="text-sm font-semibold text-brand">{tc("more")}</Link>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </Card>
+      {shown ? (
+        <div className="grid grid-cols-4 gap-2">
+          {RATINGS.map(({ rating, key, cls }) => (
+            <button key={key} type="button" disabled={busy} onClick={() => rate(rating)} data-rating={rating}
+              className={`btn flex-col gap-0 px-1 py-3 active:translate-y-[2px] active:shadow-none ${cls}`}>
+              {t(key)}
+              <span className="text-[10px] font-normal opacity-80">{rating}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button type="button" className="btn btn-primary min-h-11 py-3.5 text-base" onClick={() => setShown(true)} data-testid="review-show">{t("show")}</button>
+      )}
+    </div>
   );
 }
