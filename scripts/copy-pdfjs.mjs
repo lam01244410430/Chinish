@@ -10,6 +10,16 @@ await cp(
   path.join(destination, "pdf.worker.min.mjs"),
   { force: true },
 );
+await cp(
+  path.join(source, "legacy/build/pdf.min.mjs"),
+  path.join(destination, "pdf.min.mjs"),
+  { force: true },
+);
+await cp(
+  path.join(source, "legacy/web/pdf_viewer.mjs"),
+  path.join(destination, "pdf_viewer.mjs"),
+  { force: true },
+);
 
 for (const directory of ["cmaps", "standard_fonts", "wasm"]) {
   const from = path.join(source, directory);
