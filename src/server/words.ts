@@ -2,6 +2,7 @@ import { db } from "./db";
 import { notFound } from "./errors";
 import { toSummary } from "./search";
 import type { WordClassifier, WordDetail, WordSummary } from "./types";
+import { unstable_cache } from "next/cache";
 import { hanVietReading } from "@/lib/hanviet";
 import { dictionaryDisplayMeanings, normalizeDisplayPinyin, parseClassifierAnnotation } from "@/lib/dictionary";
 import { normalizeWordPos } from "@/lib/pos";
@@ -11,7 +12,29 @@ import { hanziRadical, hanziWordTree } from "./hanzi-tree";
 import { chooseWordCandidate, primaryWordCandidate } from "@/lib/word-segment";
 import { orientDistinction } from "@/lib/word-distinctions";
 
+export const DICTIONARY_CACHE_TAG = "dictionary";
+const CACHE_REVISION = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
+
 type RelatedRow = Parameters<typeof toSummary>[0];
+type CompoundRow = {
+  id: string;
+  simplified: string;
+  traditional: string;
+  pinyinMarks: string;
+  pinyinNumbered: string;
+  meaningEn: string[];
+  meaningVi: string[];
+  hskLevel: number | null;
+  hanviet: string | null;
+};
+type WordPublic = {
+  word: WordDetail;
+  characters: WordSummary[];
+  related: WordSummary[];
+  compounds: WordSummary[];
+  alternates: WordSummary[];
+  sameSpelling: WordSummary[];
+};
 
 /** Same shape as toSummary, for a full Prisma Word model instead of a raw row. */
 function toSummaryFromWord(w: {
@@ -39,17 +62,18 @@ function toSummaryFromWord(w: {
  * same-spelling words; invalid or ambiguous values resolve to null (404).
  * Without them the primary entry of the spelling wins (HSK level first).
  */
-export async function resolveWordSegment(segment: string, reading?: string, traditional?: string): Promise<{ id: string; simplified: string; traditional: string; pinyinNumbered: string; primary: boolean } | null> {
+const resolveWordSegmentCached = unstable_cache(async (segment: string, reading?: string, traditional?: string): Promise<{ id: string; simplified: string; traditional: string; pinyinNumbered: string; primary: boolean } | null> => {
   const select = { id: true, simplified: true, traditional: true, pinyinNumbered: true, hskLevel: true } as const;
   const orderBy = [{ hskLevel: { sort: "asc", nulls: "last" } }, { id: "asc" }] as const;
-  const byId = await db.word.findUnique({ where: { id: segment }, select });
+  const rows = await db.word.findMany({
+    where: { OR: [{ id: segment }, { simplified: segment }, { traditional: segment }] },
+    select,
+    orderBy: [...orderBy],
+  });
+  const byId = rows.find((row) => row.id === segment);
   const candidates = byId
     ? [byId]
-    : await db.word.findMany({
-        where: { OR: [{ simplified: segment }, { traditional: segment }] },
-        select,
-        orderBy: [...orderBy],
-      });
+    : rows;
   const chosen = chooseWordCandidate(candidates, segment, reading, traditional, byId?.id);
   if (!chosen) return null;
   // Primary is computed over every entry sharing the chosen simplified
@@ -58,6 +82,10 @@ export async function resolveWordSegment(segment: string, reading?: string, trad
   const group = await db.word.findMany({ where: { simplified: chosen.simplified }, select, orderBy: [...orderBy] });
   const primary = primaryWordCandidate(group, chosen);
   return { id: chosen.id, simplified: chosen.simplified, traditional: chosen.traditional, pinyinNumbered: chosen.pinyinNumbered, primary: chosen.id === primary.id };
+}, ["word-segment-v1", CACHE_REVISION], { revalidate: 3600, tags: [DICTIONARY_CACHE_TAG] });
+
+export async function resolveWordSegment(segment: string, reading?: string, traditional?: string): Promise<{ id: string; simplified: string; traditional: string; pinyinNumbered: string; primary: boolean } | null> {
+  return resolveWordSegmentCached(segment, reading, traditional);
 }
 
 /**
@@ -90,45 +118,46 @@ async function charHanVietReading(w: { simplified: string; traditional: string; 
   return result.join(" ");
 }
 
-export async function getWord(id: string, userId: string | null): Promise<{ word: WordDetail; characters: WordSummary[]; related: WordSummary[]; compounds: WordSummary[]; alternates: WordSummary[]; sameSpelling: WordSummary[]; saved: boolean }> {
-  const w = await db.word.findUnique({
-    where: { id },
-    include: {
-      senses: { orderBy: [{ ordinal: "asc" }, { id: "asc" }] },
-      distinctionsAsA: {
-        include: { wordB: true },
-        orderBy: [{ ordinal: "asc" }, { id: "asc" }],
-      },
-      distinctionsAsB: {
-        include: { wordA: true },
-        orderBy: [{ ordinal: "asc" }, { id: "asc" }],
-      },
-      outgoingRelations: {
-        include: { relatedWord: true },
-        orderBy: [
-          { relatedWord: { hskLevel: { sort: "asc", nulls: "last" } } },
-          { relatedWord: { simplified: "asc" } },
-          { relatedWordId: "asc" },
-        ],
-      },
-    },
-  });
+async function getWordPublic(id: string): Promise<WordPublic> {
+  const [w, senses, distinctionsAsA, distinctionsAsB, outgoingRelations, examples] = await Promise.all([
+    db.word.findUnique({ where: { id } }),
+    db.wordSense.findMany({ where: { wordId: id }, orderBy: [{ ordinal: "asc" }, { id: "asc" }] }),
+    db.wordDistinction.findMany({
+      where: { wordAId: id },
+      include: { wordB: true },
+      orderBy: [{ ordinal: "asc" }, { id: "asc" }],
+    }),
+    db.wordDistinction.findMany({
+      where: { wordBId: id },
+      include: { wordA: true },
+      orderBy: [{ ordinal: "asc" }, { id: "asc" }],
+    }),
+    db.wordRelation.findMany({
+      where: { wordId: id },
+      include: { relatedWord: true },
+      orderBy: [
+        { relatedWord: { hskLevel: { sort: "asc", nulls: "last" } } },
+        { relatedWord: { simplified: "asc" } },
+        { relatedWordId: "asc" },
+      ],
+    }),
+    db.$queryRaw<Omit<WordDetail["examples"][number], "textLanguage">[]>`
+      SELECT e.id, e.text_zh AS "textZh", e.pinyin, e.translation_en AS "translationEn",
+             e.translation_vi AS "translationVi", e.source, e.sense_id AS "senseId", e.source_ref AS "sourceRef"
+      FROM word AS w JOIN example AS e ON e.word_id = w.id
+      WHERE w.id = ${id}
+      ORDER BY e.id ASC`,
+  ]);
   if (!w) throw notFound("Word");
 
-  const examples = await db.$queryRaw<Omit<WordDetail["examples"][number], "textLanguage">[]>`
-    SELECT e.id, e.text_zh AS "textZh", e.pinyin, e.translation_en AS "translationEn",
-           e.translation_vi AS "translationVi", e.source, e.sense_id AS "senseId", e.source_ref AS "sourceRef"
-    FROM word AS w JOIN example AS e ON e.word_id = w.id
-    WHERE w.id = ${id}
-    ORDER BY e.id ASC`;
   const classifiers = new Map<string, WordClassifier>();
-  if ([...w.pos, ...w.senses.flatMap((sense) => sense.pos ? [sense.pos] : [])].some((pos) => normalizeWordPos(pos) === "noun")) {
+  if ([...w.pos, ...senses.flatMap((sense) => sense.pos ? [sense.pos] : [])].some((pos) => normalizeWordPos(pos) === "noun")) {
     for (const language of ["vi", "en"] as const) {
       const vi = language === "vi";
       const legacy = vi ? w.meaningVi : w.meaningEn;
       const annotations = [
         ...legacy.map((text) => ({ text, language, source: w.source, sourceRef: null })),
-        ...w.senses.flatMap((sense) => {
+        ...senses.flatMap((sense) => {
           const text = vi ? sense.meaningVi : sense.meaningEn;
           return text ? [{ text, language, source: sense.source, sourceRef: sense.sourceRef }] : [];
         }),
@@ -146,41 +175,58 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     }
   }
   const explicitClassifiers = [...classifiers.values()];
-  if (explicitClassifiers.length) {
-    const candidates = await db.word.findMany({
-      where: { OR: explicitClassifiers.map(({ traditional, simplified }) => ({ traditional, simplified })) },
-      select: { id: true, traditional: true, simplified: true, pinyinNumbered: true, pinyinMarks: true },
-      orderBy: { id: "asc" },
-    });
-    for (const entry of explicitClassifiers) {
-      const match = candidates.find((candidate) => candidate.simplified === entry.simplified
-        && candidate.traditional === entry.traditional
-        && normalizeDisplayPinyin(candidate.pinyinNumbered) === entry.pinyinNumbered);
-      if (match) {
-        entry.wordId = match.id;
-        entry.pinyin = normalizeDisplayPinyin(match.pinyinMarks);
-      }
-    }
-  }
-
   const simplifiedPositions = [...w.simplified].filter(hasHan);
   const traditionalPositions = [...w.traditional].filter(hasHan);
   const chars = [...new Set(simplifiedPositions)];
-  const related = chars.length
-    ? await db.$queryRaw<RelatedRow[]>`
-        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
-        FROM word
-        WHERE id <> ${id} AND simplified <> ${w.simplified} AND simplified LIKE ANY (${chars.map((c) => `%${c}%`)})
-        ORDER BY hsk_level NULLS LAST, char_length(simplified), id
-        LIMIT 12`
-    : [];
-  const compoundRows = await db.word.findMany({
-    where: {
-      id: { not: id },
-      simplified: { contains: w.simplified, not: w.simplified },
-    },
-    orderBy: [{ hskLevel: { sort: "asc", nulls: "last" } }, { simplified: "asc" }],
-  });
+  const traditionalChars = [...new Set(traditionalPositions)];
+  const compoundPattern = `%${w.simplified}%`;
+
+  const [classifierCandidates, related, compoundRows, alternateRows, charRows, generatedHanViet] = await Promise.all([
+    explicitClassifiers.length
+      ? db.word.findMany({
+          where: { OR: explicitClassifiers.map(({ traditional, simplified }) => ({ traditional, simplified })) },
+          select: { id: true, traditional: true, simplified: true, pinyinNumbered: true, pinyinMarks: true },
+          orderBy: { id: "asc" },
+        })
+      : Promise.resolve([]),
+    chars.length
+      ? db.$queryRaw<RelatedRow[]>`
+          SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
+          FROM word
+          WHERE id <> ${id} AND simplified <> ${w.simplified} AND simplified LIKE ANY (${chars.map((c) => `%${c}%`)})
+          ORDER BY hsk_level NULLS LAST, char_length(simplified), id
+          LIMIT 12`
+      : Promise.resolve([] as RelatedRow[]),
+    db.$queryRaw<CompoundRow[]>`
+      SELECT id, simplified, traditional, pinyin_marks AS "pinyinMarks", pinyin_numbered AS "pinyinNumbered",
+             meaning_en AS "meaningEn", meaning_vi AS "meaningVi", hsk_level AS "hskLevel", hanviet
+      FROM word
+      WHERE id <> ${id} AND simplified LIKE ${compoundPattern} AND simplified <> ${w.simplified}
+      ORDER BY hsk_level NULLS LAST, char_length(simplified), simplified COLLATE "C", id
+      LIMIT 24`,
+    db.$queryRaw<RelatedRow[]>`
+      SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
+      FROM word
+      WHERE id <> ${id} AND (simplified = ${w.simplified} OR traditional = ${w.traditional})
+      ORDER BY hsk_level NULLS LAST, id`,
+    simplifiedPositions.length > 1 || traditionalPositions.length > 1
+      ? db.$queryRaw<(RelatedRow & { ord: number })[]>`
+          SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
+          FROM word WHERE simplified = ANY (${chars}) OR traditional = ANY (${traditionalChars})
+          ORDER BY hsk_level NULLS LAST, id`
+      : Promise.resolve([] as (RelatedRow & { ord: number })[]),
+    w.hanviet === null ? charHanVietReading(w) : Promise.resolve(null),
+  ]);
+  for (const entry of explicitClassifiers) {
+    const match = classifierCandidates.find((candidate) => candidate.simplified === entry.simplified
+      && candidate.traditional === entry.traditional
+      && normalizeDisplayPinyin(candidate.pinyinNumbered) === entry.pinyinNumbered);
+    if (match) {
+      entry.wordId = match.id;
+      entry.pinyin = normalizeDisplayPinyin(match.pinyinMarks);
+    }
+  }
+
   // Other entries with the same spelling (polyphonic readings such as
   // 好 hǎo/hào). Related words exclude same-spelling entries, so without
   // this an exact-match lookup gives the learner no route to the alternate
@@ -190,25 +236,12 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   // it must stay reachable, because same-reading entries can be distinct
   // words (后 'empress' vs 後 'after', both hòu), and the row gloss tells
   // them apart.
-  const alternateRows = await db.$queryRaw<RelatedRow[]>`
-    SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
-    FROM word
-    WHERE id <> ${id} AND (simplified = ${w.simplified} OR traditional = ${w.traditional})
-    ORDER BY hsk_level NULLS LAST, id`;
   const reading = w.pinyinMarks.trim().toLowerCase().replace(/\s+/g, " ");
   const isSameReading = (r: RelatedRow) =>
     r.pinyin_marks.trim().toLowerCase().replace(/\s+/g, " ") === reading;
   const alternates = alternateRows.filter((r) => !isSameReading(r));
   const sameSpelling = alternateRows.filter(isSameReading);
 
-  // One dictionary entry per character of a multi-character word.
-  const traditionalChars = [...new Set(traditionalPositions)];
-  const charRows = simplifiedPositions.length > 1 || traditionalPositions.length > 1
-    ? await db.$queryRaw<(RelatedRow & { ord: number })[]>`
-        SELECT id, simplified, traditional, pinyin_marks, pinyin_numbered, meaning_en, meaning_vi, hsk_level, hanviet
-        FROM word WHERE simplified = ANY (${chars}) OR traditional = ANY (${traditionalChars})
-        ORDER BY hsk_level NULLS LAST, id`
-    : [];
   // Prefer the entry read the way the character is read in this word (觉 in 觉得 is jué, not jiào).
   const syllables = w.pinyinMarks.trim().toLowerCase().split(/\s+/);
   const selected = (["simplified", "traditional"] as const).flatMap((script) => {
@@ -221,7 +254,6 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     });
   });
   const characters = [...new Map(selected.map((entry) => [entry.id, entry])).values()];
-  const saved = userId ? (await db.reviewCard.count({ where: { userId, wordId: id } })) > 0 : false;
   const relatedIds = new Set(related.map((row) => row.id));
   const compounds = compoundRows
     .filter((row) => !relatedIds.has(row.id))
@@ -239,7 +271,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     return radical ? [[char, radical]] : [];
   }));
   const tree = hanziWordTree(w.simplified);
-  const toRelation = (r: (typeof w.outgoingRelations)[number]) => ({
+  const toRelation = (r: (typeof outgoingRelations)[number]) => ({
     word: toSummaryFromWord(r.relatedWord),
     source: r.source,
     sourceRef: r.sourceRef,
@@ -247,8 +279,8 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
   // Stored pairs are canonical (smaller id first); orient each row so the
   // word being viewed and its note come first. Internal source stays out.
   const distinctions = [
-    ...w.distinctionsAsA.map((row) => ({ row, other: row.wordB })),
-    ...w.distinctionsAsB.map((row) => ({ row, other: row.wordA })),
+    ...distinctionsAsA.map((row) => ({ row, other: row.wordB })),
+    ...distinctionsAsB.map((row) => ({ row, other: row.wordA })),
   ]
     .sort((x, y) => x.row.ordinal - y.row.ordinal || (x.row.id < y.row.id ? -1 : 1))
     .map(({ row, other }) => {
@@ -271,7 +303,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       traditional: w.traditional,
       pinyin: w.pinyinMarks,
       pinyinNumbered: w.pinyinNumbered,
-      hanViet: w.hanviet ?? (await charHanVietReading(w)) ?? hanVietReading(w.traditional, w.pinyinNumbered),
+      hanViet: w.hanviet ?? generatedHanViet ?? hanVietReading(w.traditional, w.pinyinNumbered),
       radicals,
       characterRadicals,
       classifiers: explicitClassifiers,
@@ -281,7 +313,7 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
       meaningEn: w.meaningEn,
       meaningVi: w.meaningVi,
       hskLevel: w.hskLevel,
-      senses: w.senses.map((s) => ({
+      senses: senses.map((s) => ({
         id: s.id,
         ordinal: s.ordinal,
         pos: s.pos,
@@ -292,8 +324,8 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
         source: s.source,
         sourceRef: s.sourceRef,
       })),
-      synonyms: w.outgoingRelations.filter((r) => r.kind === "SYNONYM").map(toRelation),
-      antonyms: w.outgoingRelations.filter((r) => r.kind === "ANTONYM").map(toRelation),
+      synonyms: outgoingRelations.filter((r) => r.kind === "SYNONYM").map(toRelation),
+      antonyms: outgoingRelations.filter((r) => r.kind === "ANTONYM").map(toRelation),
       distinctions,
       examples: sortTatoebaExamples(examples.map((example) => ({ ...example, textLanguage: "zh-Hans" as const }))),
     },
@@ -302,6 +334,20 @@ export async function getWord(id: string, userId: string | null): Promise<{ word
     compounds,
     alternates: alternates.map(toSummary),
     sameSpelling: sameSpelling.map(toSummary),
-    saved,
   };
+}
+
+const getWordPublicCached = unstable_cache(getWordPublic, ["word-detail-v1", CACHE_REVISION], {
+  revalidate: 3600,
+  tags: [DICTIONARY_CACHE_TAG],
+});
+
+export async function getWord(id: string, userId: string | null): Promise<WordPublic & { saved: boolean }> {
+  const [word, saved] = await Promise.all([
+    getWordPublicCached(id),
+    userId
+      ? db.reviewCard.count({ where: { userId, wordId: id } }).then((count) => count > 0)
+      : Promise.resolve(false),
+  ]);
+  return { ...word, saved };
 }

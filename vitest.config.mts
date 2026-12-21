@@ -8,5 +8,10 @@ export default defineConfig({
       "server-only": path.resolve(import.meta.dirname, "node_modules/next/dist/compiled/server-only/empty.js"),
     },
   },
-  test: { include: ["tests/unit/**/*.test.ts"], setupFiles: ["dotenv/config"], fileParallelism: false, testTimeout: 30000 },
+  test: {
+    include: ["tests/unit/**/*.test.ts"],
+    setupFiles: ["dotenv/config", "./tests/unit/next-cache.setup.ts"],
+    fileParallelism: false,
+    testTimeout: 30000,
+  },
 });
