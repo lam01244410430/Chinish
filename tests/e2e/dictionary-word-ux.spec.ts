@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
 
@@ -330,25 +332,57 @@ test("save and unsave use the review API and report outcomes in a fading toast",
   }
 });
 
-test("exemplar display guards preserve literal glosses if the source rows change", async ({ page }) => {
-  for (const id of [qinqieId, ruanId]) {
-    const { meaningVi } = await db.word.findUniqueOrThrow({ where: { id }, select: { meaningVi: true } });
-    const changed = id === qinqieId ? meaningVi.slice(0, -1) : meaningVi.slice(1);
-    try {
-      await db.word.update({ where: { id }, data: { meaningVi: changed } });
-      await page.goto(`/dictionary/${id}`);
-      const rows = page.locator(".word-meanings-card [data-meaning-gloss]");
-      await expect(rows).toHaveText(changed.length > 1 ? changed.map((gloss, index) => `${index + 1}. ${gloss}`) : changed);
-      if (id === qinqieId) {
-        await expect(page.locator("#pos-adjective [data-example-id]")).toHaveCount(0);
-        await expect(page.locator("section#examples [data-example-id]")).toHaveCount(3);
-        await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
-      } else {
-        await expect(page.locator("#pos-noun")).toHaveCount(0);
-        await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
+test("exemplar display guards preserve literal glosses after dictionary writes", async ({ page, baseURL }) => {
+  const email = `word-ux-admin-${randomUUID()}@example.test`;
+  const password = "local-word-ux-e2e";
+  const admin = await db.user.create({
+    data: { email, passwordHash: await bcrypt.hash(password, 10), name: "Word Detail Editor", role: "ADMIN" },
+  });
+  const saveMeanings = async (id: string, meanings: string[]) => {
+    await page.goto(`/admin/dictionary/${id}`);
+    await expect(page).toHaveURL(`/admin/dictionary/${id}`);
+    const form = page.locator("[data-slot='card']").filter({
+      has: page.getByRole("heading", { name: "Word details", exact: true }),
+    });
+    await form.getByLabel("Vietnamese meanings (one per line)").fill(meanings.join("\n"));
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(form.getByRole("status")).toHaveText("Changes saved.");
+  };
+
+  try {
+    await page.context().addCookies([{ name: "locale", value: "en", url: baseURL! }]);
+    await page.goto(`/admin/dictionary/${qinqieId}`);
+    await expect(page).toHaveURL(/\/login\?next=/);
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page).toHaveURL("/admin");
+
+    for (const id of [qinqieId, ruanId]) {
+      const { meaningVi } = await db.word.findUniqueOrThrow({ where: { id }, select: { meaningVi: true } });
+      const changed = id === qinqieId ? meaningVi.slice(0, -1) : meaningVi.slice(1);
+      try {
+        await saveMeanings(id, changed);
+
+        await page.context().addCookies([{ name: "locale", value: "vi", url: baseURL! }]);
+        await page.goto(`/dictionary/${id}`);
+        const rows = page.locator(".word-meanings-card [data-meaning-gloss]");
+        await expect(rows).toHaveText(changed.length > 1 ? changed.map((gloss, index) => `${index + 1}. ${gloss}`) : changed);
+        if (id === qinqieId) {
+          await expect(page.locator("#pos-adjective [data-example-id]")).toHaveCount(0);
+          await expect(page.locator("section#examples [data-example-id]")).toHaveCount(3);
+          await expect(page.locator("[data-example-toggle], [data-example-more]")).toHaveCount(0);
+        } else {
+          await expect(page.locator("#pos-noun")).toHaveCount(0);
+          await expect(page.getByText("Chưa có ví dụ", { exact: true })).toHaveCount(0);
+        }
+      } finally {
+        await page.context().addCookies([{ name: "locale", value: "en", url: baseURL! }]);
+        await saveMeanings(id, meaningVi);
       }
-    } finally {
-      await db.word.update({ where: { id }, data: { meaningVi } });
     }
+  } finally {
+    await db.adminAuditLog.deleteMany({ where: { actorId: admin.id } });
+    await db.user.delete({ where: { id: admin.id } });
   }
 });
