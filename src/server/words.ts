@@ -13,6 +13,7 @@ import { chooseWordCandidate, primaryWordCandidate } from "@/lib/word-segment";
 import { orientDistinction } from "@/lib/word-distinctions";
 
 export const DICTIONARY_CACHE_TAG = "dictionary";
+const CACHE_REVISION = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
 
 type RelatedRow = Parameters<typeof toSummary>[0];
 type CompoundRow = {
@@ -81,7 +82,7 @@ const resolveWordSegmentCached = unstable_cache(async (segment: string, reading?
   const group = await db.word.findMany({ where: { simplified: chosen.simplified }, select, orderBy: [...orderBy] });
   const primary = primaryWordCandidate(group, chosen);
   return { id: chosen.id, simplified: chosen.simplified, traditional: chosen.traditional, pinyinNumbered: chosen.pinyinNumbered, primary: chosen.id === primary.id };
-}, ["word-segment-v1"], { revalidate: 3600, tags: [DICTIONARY_CACHE_TAG] });
+}, ["word-segment-v1", CACHE_REVISION], { revalidate: 3600, tags: [DICTIONARY_CACHE_TAG] });
 
 export async function resolveWordSegment(segment: string, reading?: string, traditional?: string): Promise<{ id: string; simplified: string; traditional: string; pinyinNumbered: string; primary: boolean } | null> {
   return resolveWordSegmentCached(segment, reading, traditional);
@@ -336,7 +337,7 @@ async function getWordPublic(id: string): Promise<WordPublic> {
   };
 }
 
-const getWordPublicCached = unstable_cache(getWordPublic, ["word-detail-v1"], {
+const getWordPublicCached = unstable_cache(getWordPublic, ["word-detail-v1", CACHE_REVISION], {
   revalidate: 3600,
   tags: [DICTIONARY_CACHE_TAG],
 });
