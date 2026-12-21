@@ -27,17 +27,40 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { motion, useScroll } from "motion/react";
+import { useEffect, useRef } from "react";
 
 export function ScrollProgress({ className = "" }: { className?: string }) {
-  const { scrollYProgress } = useScroll();
+  const progressRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const progress = Math.min(1, Math.max(0, window.scrollY / max));
+        if (progressRef.current) progressRef.current.style.transform = `scaleY(${progress})`;
+      });
+    };
+
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update, { passive: true });
+    update();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
 
   return (
     <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 start-0 w-0.5 rounded-full bg-line ${className}`}>
-      <motion.div
+      <div
         data-testid="word-detail-scroll-progress"
         className="h-full w-full origin-top rounded-full bg-linear-to-b from-brand to-brand-dark"
-        style={{ scaleY: scrollYProgress }}
+        ref={progressRef}
+        style={{ transform: "scaleY(0)" }}
       />
     </div>
   );
