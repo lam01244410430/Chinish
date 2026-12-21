@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError } from "@/server/errors";
 import { mutateAdminDictionary, type DictionaryResult } from "@/server/admin-dictionary-write";
 import { clearExactWordCache } from "@/server/search";
+import { DICTIONARY_CACHE_TAG } from "@/server/words";
 
 export async function saveDictionary(wordId: string | null, _previous: DictionaryResult, fields: FormData): Promise<DictionaryResult> {
   let result: DictionaryResult;
@@ -14,6 +15,7 @@ export async function saveDictionary(wordId: string | null, _previous: Dictionar
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return { status: "denied" };
     throw error;
   }
+  if (result.status === "saved") revalidateTag(DICTIONARY_CACHE_TAG);
   if (result.status !== "saved" || !result.wordId) return result;
 
   const operation = fields.get("operation");
