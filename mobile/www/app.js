@@ -471,7 +471,8 @@
 
   let toastTimer;
   function showToast(text, error = false) {
-    document.querySelector(".save-toast")?.remove();
+    const previous = document.querySelector(".save-toast");
+    if (previous) previous.remove();
     const toast = el("p", text, "save-toast" + (error ? " save-toast-error" : ""));
     toast.setAttribute("role", "status");
     toast.setAttribute("aria-live", "polite");
@@ -538,8 +539,16 @@
     const section = (title, count) => {
       const part = el("section");
       if (title) {
-        const heading = el("h3", title);
-        if (count > 1) heading.append(el("span", String(count), "count"));
+        // Hanzii-style heading: ▼ title (count), tap to fold the section.
+        const heading = el("h3");
+        const fold = button(null, () => {
+          const open = part.classList.toggle("folded");
+          fold.setAttribute("aria-expanded", String(!open));
+        }, "fold");
+        fold.setAttribute("aria-expanded", "true");
+        fold.append(el("span", title));
+        if (count) fold.append(el("span", String(count), "count"));
+        heading.append(fold);
         part.append(heading);
         part.tabIndex = -1;
         jumps.append(button(title, () => {
@@ -550,31 +559,43 @@
       card.append(part);
       return part;
     };
+    // Header like Hanzii: word and traditional form with listen/save on the
+    // right, reading with copy/share below, then the level row.
     const hero = section();
-    const top = el("div", null, "hero");
-    top.append(han("h2", w.simplified, "big"));
-    if (w.level) top.append(el("span", "HSK " + (w.level === "7" ? "7-9" : w.level), "badge"));
-    const reading = el("p", null, "pinyin lead");
-    reading.append(el("span", "[" + w.pinyin + "]"));
-    if (w.hanviet) reading.append(el("span", " [" + w.hanviet.toLocaleUpperCase("vi") + "]", "hanviet"));
-    hero.append(top, reading);
-    if (w.traditional !== w.simplified) {
-      top.append(han("span", "【" + w.traditional + "】", "traditional"));
-    }
+    hero.classList.add("word-head");
     const [speak, warning] = play(w.simplified);
     decorateButton(speak, "play", m.play);
     const status = el("p", null, "muted");
     status.setAttribute("role", "status");
     const keep = saveControl({ id, simplified: w.simplified, pinyin: w.pinyin, vi: w.vi, en: w.en }, saved, status);
     const summary = [w.simplified, w.pinyin, meanings(w)].filter(Boolean).join(" — ");
-    const actions = el("div", null, "actions");
-    actions.append(speak, iconButton("copy", m.copy, async () => {
+    const tools = (...nodes) => {
+      const box = el("div", null, "head-tools");
+      box.append(...nodes);
+      return box;
+    };
+    const title = el("div", null, "head-title");
+    title.append(han("h2", w.simplified, "headword"));
+    if (w.traditional !== w.simplified) title.append(han("span", "【" + w.traditional + "】", "traditional"));
+    const top = el("div", null, "head-row");
+    top.append(title, tools(speak, keep));
+    const reading = el("p", null, "reading");
+    reading.append(el("span", "[" + w.pinyin + "]", "pinyin"));
+    if (w.hanviet) reading.append(el("span", " [" + w.hanviet.toLocaleUpperCase("vi") + "]", "hanviet"));
+    const second = el("div", null, "head-row");
+    second.append(reading, tools(iconButton("copy", m.copy, async () => {
       try {
         await data("copy", { text: summary });
         showToast(m.copied);
       } catch {}
-    }), iconButton("share", m.share, () => data("share", { text: summary }).catch(() => {})), keep);
-    hero.append(actions, warning);
+    }), iconButton("share", m.share, () => data("share", { text: summary }).catch(() => {}))));
+    hero.append(top, second);
+    const actions = el("p", null, "level-row");
+    if (w.level) {
+      actions.append(el("span", m.level + ":", "muted"), el("span", "HSK " + (w.level === "7" ? "7-9" : w.level), "badge"));
+      hero.append(actions);
+    }
+    hero.append(warning);
     const shortcuts = el("section");
     shortcuts.append(jumps);
     card.append(shortcuts);
@@ -589,12 +610,19 @@
       }
       return part;
     };
+    const marked = (node, text) => {
+      String(text).split(w.simplified).forEach((part, i, parts) => {
+        if (part) node.append(document.createTextNode(part));
+        if (i < parts.length - 1) node.append(el("span", w.simplified, "headword-mark"));
+      });
+      return node;
+    };
     const exampleLines = (example, lined) => {
       const row = el("div", null, lined ? "sense-example" : "example");
       const [speak, warning] = play(example.zh);
       decorateButton(speak, "play", m.play);
       const head = el("div", null, "example-head");
-      head.append(speak, han("p", example.zh));
+      head.append(speak, marked(han("p"), example.zh));
       row.append(head, warning);
       if (example.pinyin) row.append(el("p", example.pinyin, "pinyin"));
       const translation = locale === "en" ? example.en || example.vi : example.vi || example.en;
@@ -653,14 +681,9 @@
           if (sense.definitionZh || sense.grammarPattern || examples.length) {
             const children = el("div", null, "meaning-children");
             if (sense.grammarPattern) {
-              const bar = el("p", null, "grammar-structure");
-              sense.grammarPattern.split(w.simplified).forEach((part, i, parts) => {
-                if (part) bar.append(document.createTextNode(part));
-                if (i < parts.length - 1) bar.append(el("span", w.simplified, "grammar-headword"));
-              });
-              item.append(bar);
+              item.append(marked(el("p", null, "grammar-structure"), sense.grammarPattern));
             }
-            if (sense.definitionZh) children.append(han("p", sense.definitionZh));
+            if (sense.definitionZh) children.append(han("p", sense.definitionZh, "definition"));
             appendExamples(children, examples, true);
             item.append(children);
           }
@@ -676,7 +699,7 @@
         const tags = el("p", null, "tags");
         w.pos.forEach((pos) => tags.append(el("span", posLabel(pos), "badge")));
         if (vi) vi.insertBefore(tags, vi.children[1]);
-        else hero.insertBefore(tags, actions);
+        else hero.insertBefore(tags, warning);
       }
       if (locale !== "en") legacySenses(m.english, w.en);
     }
