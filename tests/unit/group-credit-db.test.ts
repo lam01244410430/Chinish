@@ -120,7 +120,7 @@ it("credits only correct words from passed lessons", async () => {
   expect(await getWeeklyProgress(groupId, monday)).toMatchObject({ total: 2 });
 });
 
-it("floors the sum, selects the effective goal and ranks only active members without returning emails", async () => {
+it("floors the sum, selects the effective goal and keeps departed members with credits on the board", async () => {
   const owner = await user("Owner");
   const zero = await user("Zero");
   const peer = await user("Peer");
@@ -135,19 +135,26 @@ it("floors the sum, selects the effective goal and ranks only active members wit
     { groupId, userId: owner, weekStart: monday, kind: "MINUTES", sourceKey: "owner-minute-1", seconds: 40 },
     { groupId, userId: owner, weekStart: monday, kind: "MINUTES", sourceKey: "owner-minute-2", seconds: 30 },
     { groupId, userId: peer, weekStart: monday, kind: "MINUTES", sourceKey: "peer-minute-1", seconds: 60 },
+    { groupId, userId: departed, weekStart: monday, kind: "MINUTES", sourceKey: "departed-minute-1", seconds: 90 },
   ] });
   await db.groupGoal.create({ data: { groupId, weekStart: nextMonday, unit: "WORDS", target: 100 } });
 
   const members = [
-    { userId: owner, alias: null, name: "Owner", value: 1 },
-    { userId: peer, alias: "P", name: "Peer", value: 1 },
+    { userId: owner, alias: null, name: "Owner", value: 1, departed: false },
+    { userId: departed, alias: null, name: "Departed", value: 1, departed: true },
+    { userId: peer, alias: "P", name: "Peer", value: 1, departed: false },
   ].sort((a, b) => a.userId < b.userId ? -1 : 1);
-  expect(await getWeeklyProgress(groupId, monday)).toEqual({
+  const progress = await getWeeklyProgress(groupId, monday);
+  expect(progress).toEqual({
     goal: { unit: "MINUTES", target: 10 },
-    total: 2,
-    members: [...members, { userId: zero, alias: null, name: "Zero", value: 0 }],
-    ranks: { [owner]: 1, [peer]: 1, [zero]: 3 },
+    total: 3,
+    members: [...members, { userId: zero, alias: null, name: "Zero", value: 0, departed: false }],
+    ranks: { [owner]: 1, [departed]: 1, [peer]: 1, [zero]: 4 },
   });
+  // A departed member with no credit this week does not clutter the board.
+  const quiet = await user("Quiet");
+  await db.groupMember.create({ data: { userId: quiet, groupId, joinedAt: monday, leftAt: now } });
+  expect((await getWeeklyProgress(groupId, monday)).members).toEqual(progress.members);
   expect(await getWeeklyProgress(groupId, nextMonday)).toMatchObject({ goal: { unit: "WORDS" }, total: 0 });
 });
 
@@ -204,7 +211,10 @@ it("attributes events to the active group from its join time and cascades group 
   expect((await creditRows(userId, "LESSONS")).map(({ groupId }) => groupId).sort()).toEqual([groupA, groupB].sort());
   const progress = await getWeeklyProgress(groupA, utcWeekStart(eventA));
   expect(progress.total).toBe(1);
-  expect(progress.ranks).not.toHaveProperty(userId);
+  // Minutes earned while in the group stay visible with the departed flag so
+  // the weekly total matches what the member list shows.
+  expect(progress.ranks).toHaveProperty(userId);
+  expect(progress.members.find((member) => member.userId === userId)).toMatchObject({ departed: true, value: 1 });
   await db.studyGroup.delete({ where: { id: groupA } });
   expect(await db.groupCredit.count({ where: { groupId: groupA } })).toBe(0);
 });

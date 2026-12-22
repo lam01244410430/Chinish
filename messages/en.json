@@ -1122,6 +1122,7 @@
     "members": "Members",
     "memberFallback": "Member",
     "ownerBadge": "Owner",
+    "departedBadge": "Left",
     "onlineStatus": "Online",
     "offlineStatus": "Offline",
     "you": "You",

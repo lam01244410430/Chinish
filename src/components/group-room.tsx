@@ -27,7 +27,7 @@ type Room = {
 type WeeklyProgress = {
   goal: { unit: GoalUnit; target: number } | null;
   total: number;
-  members: Array<{ userId: string; alias: string | null; name: string | null; value: number }>;
+  members: Array<{ userId: string; alias: string | null; name: string | null; value: number; departed?: boolean }>;
   ranks: Record<string, number>;
 };
 
@@ -227,7 +227,7 @@ export function GroupRoom({ room, viewerId, progress }: {
 
   const activeMembers = goal
     ? progress.members.map((member) => ({ ...member, groupMember: members.find((current) => current.userId === member.userId) }))
-    : members.map((member) => ({ ...member, value: 0, groupMember: member }));
+    : members.map((member) => ({ ...member, value: 0, departed: false, groupMember: member }));
   const progressPct = goal ? Math.min(100, Math.round(progress.total / goal.target * 100)) : 0;
 
   return (
@@ -276,16 +276,17 @@ export function GroupRoom({ room, viewerId, progress }: {
               const displayName = member.alias?.trim() || member.name?.trim() || t("memberFallback");
               const rank = goal ? progress.ranks[member.userId] ?? index + 1 : index + 1;
               return (
-                <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-paper p-3">
+                <li key={member.userId} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-paper p-3${member.departed ? " opacity-60" : ""}`}>
                   <span className="w-7 shrink-0 text-center text-sm font-bold text-muted">{rank}</span>
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${groupMember?.online ? "bg-jade" : "bg-muted/40"}`} aria-label={groupMember?.online ? t("onlineStatus") : t("offlineStatus")} />
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <span className="min-w-0 break-words font-semibold">{displayName}</span>
                     {groupMember?.role === "OWNER" && <span className="shrink-0 rounded-full bg-paper px-2 py-1 text-xs font-bold text-muted">{t("ownerBadge")}</span>}
+                    {member.departed && <span className="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold text-muted">{t("departedBadge")}</span>}
                     {member.userId === viewerId && <span className="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold text-muted">{t("you")}</span>}
                   </div>
                   {goal && <span className="ml-auto shrink-0 text-sm font-bold">{member.value} {goalUnitLabel(goal.unit)}</span>}
-                  {isOwner && member.userId !== viewerId && (
+                  {isOwner && member.userId !== viewerId && !member.departed && (
                     <div className="flex basis-full flex-wrap gap-2 pl-16 sm:basis-auto sm:pl-0">
                       <ConfirmAction
                         label={t("transferOwner")}
