@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ThumbsDown, ThumbsUp, UserRound, Reply } from "lucide-react";
-import { useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ClientApiError } from "@/lib/api";
 import type { OwnContributionStatus, PublicContribution } from "@/server/contributions";
 import { SectionHeading, WordDetailSectionCollapseContext } from "./word-detail";
@@ -134,6 +134,22 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
     setTotal(initialTotal);
     setThreads({});
   }
+
+  // The word detail TOC has a "report error" entry that scrolls to this section; users expect
+  // the contribution form itself, so opening it follows both TOC clicks and #report-error deep links.
+  useEffect(() => {
+    if (!signedIn) return;
+    const openForm = () => {
+      setFormOpen(true);
+      window.requestAnimationFrame(() => document.getElementById("contribution-body")?.focus({ preventScroll: true }));
+    };
+    if (window.location.hash === "#report-error") openForm();
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href="#report-error"]')) openForm();
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [signedIn]);
 
   const loadOlder = async () => {
     if (!cursor || loadingMore) return;

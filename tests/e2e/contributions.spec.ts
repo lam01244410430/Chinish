@@ -60,6 +60,22 @@ test.afterAll(async () => {
   await db.user.deleteMany({ where: { id: { in: fixtureAuthorIds } } });
 });
 
+test("clicking the report-error nav entry opens the contribution form", async ({ page }) => {
+  await signIn(page, mobileEmail);
+  await page.goto(`/dictionary/${wordId}`);
+  const toggle = page.getByRole("button", { name: "Thêm đóng góp" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await page.locator('a[href="#report-error"]').first().click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#contribution-body")).toBeVisible();
+});
+
+test("a #report-error deep link opens the contribution form on load", async ({ page }) => {
+  await signIn(page, mobileEmail);
+  await page.goto(`/dictionary/${wordId}#report-error`);
+  await expect(page.locator("#contribution-body")).toBeVisible();
+});
+
 test("contribution composer blocks sending during IME composition", async ({ page }) => {
   await signIn(page, mobileEmail);
   await page.goto(`/dictionary/${wordId}`);

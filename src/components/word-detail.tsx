@@ -981,7 +981,8 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       if (window.location.hash !== section.href) window.history.pushState(null, "", section.href);
       if (reducedMotion) window.requestAnimationFrame(resume);
     };
-    expandThenScroll(section.targetId, scroll);
+    // report-error is an anchor inside the contributions section, whose collapse key is "contributions".
+    expandThenScroll(section.targetId === "report-error" ? "contributions" : section.targetId, scroll);
   };
 
   const handleNavClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
