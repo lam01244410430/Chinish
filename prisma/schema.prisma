@@ -707,6 +707,18 @@ model GroupJoinAttempt {
   @@map("group_join_attempt")
 }
 
+model AuthAttempt {
+  id          String   @id @default(cuid())
+  scope       String
+  emailDigest String?  @map("email_digest")
+  ipDigest    String?  @map("ip_digest")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([scope, emailDigest, createdAt])
+  @@index([scope, ipDigest, createdAt])
+  @@map("auth_attempt")
+}
+
 model Material {
   id        String   @id @default(cuid())
   ownerId   String   @map("owner_id")
