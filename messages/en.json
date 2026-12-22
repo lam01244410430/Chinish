@@ -116,7 +116,10 @@
         "hanzi_to_pinyin": "Hanzi to pinyin",
         "pinyin_to_hanzi": "Pinyin to Hanzi",
         "listening": "Listening",
-        "matching": "Matching"
+        "matching": "Matching",
+        "arrange_chars": "Arrange characters",
+        "translate_vi": "Translate to Vietnamese",
+        "translate_zh": "Translate to Chinese"
       },
       "state": {
         "0": "New",

@@ -88,7 +88,9 @@ test.beforeAll(async () => {
           kind: "COMMENT",
           status: "APPROVED",
           body: `Bài hỏi đáp ${stamp} số ${i + 1}: 命运 và 运命 khác nhau thế nào ạ?`,
-          createdAt: new Date(now.getTime() - i * hour),
+          // Future-dated so parallel specs seeding their own approved comments
+          // at real time can never push these three cards out of the latest-3 panel.
+          createdAt: new Date(now.getTime() + (3 - i) * hour),
           reviewedAt: now,
           reviewerId: adminId,
         },

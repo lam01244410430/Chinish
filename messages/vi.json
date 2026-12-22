@@ -116,7 +116,10 @@
         "hanzi_to_pinyin": "Chữ Hán sang pinyin",
         "pinyin_to_hanzi": "Pinyin sang chữ Hán",
         "listening": "Nghe",
-        "matching": "Nối cặp"
+        "matching": "Nối cặp",
+        "arrange_chars": "Sắp xếp chữ",
+        "translate_vi": "Dịch sang tiếng Việt",
+        "translate_zh": "Dịch sang tiếng Trung"
       },
       "state": {
         "0": "Mới",
