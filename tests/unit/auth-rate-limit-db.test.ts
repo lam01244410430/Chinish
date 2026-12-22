@@ -24,6 +24,15 @@ describe("auth rate limiting", () => {
     expect(authIpDigest(null)).toBeNull();
   });
 
+  it("never rate limits loopback or private-network clients", () => {
+    for (const ip of ["127.0.0.1", "::1", "::ffff:127.0.0.1", "10.0.0.8", "192.168.1.20", "172.16.0.5", "172.31.255.255"]) {
+      expect(authIpDigest(ip)).toBeNull();
+    }
+    expect(authIpDigest("172.15.0.1")).not.toBeNull();
+    expect(authIpDigest("172.32.0.1")).not.toBeNull();
+    expect(authIpDigest("203.0.113.99")).not.toBeNull();
+  });
+
   it("allows logins until the email failure limit, then blocks", async () => {
     expect(await loginAttemptAllowed(emailHmac, null)).toBe(true);
     for (let index = 0; index < 10; index += 1) await recordFailedLogin(emailHmac, null);

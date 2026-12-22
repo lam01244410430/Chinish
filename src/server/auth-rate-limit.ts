@@ -17,9 +17,24 @@ export function emailDigest(email: string): string {
   return createHmac("sha256", authSecret()).update(`email:${email}`).digest("hex");
 }
 
+/** Loopback and RFC1918 clients cannot be distinguished per-user (direct/private-network traffic), so rate limiting them is meaningless. */
+function isPrivateOrLoopback(ip: string): boolean {
+  let normalized = ip.toLowerCase();
+  if (normalized.startsWith("::ffff:")) normalized = normalized.slice("::ffff:".length);
+  if (normalized === "::1" || normalized.startsWith("127.")) return true;
+  if (normalized.startsWith("10.") || normalized.startsWith("192.168.")) return true;
+  const match = normalized.match(/^172\.(\d+)\./);
+  if (match) {
+    const second = Number(match[1]);
+    return second >= 16 && second <= 31;
+  }
+  return false;
+}
+
 export function authIpDigest(forwardedFor: string | null): string | null {
   const ip = forwardedFor?.split(",", 1)[0]?.trim();
-  return ip ? createHmac("sha256", authSecret()).update(`ip:${ip}`).digest("hex") : null;
+  if (!ip || isPrivateOrLoopback(ip)) return null;
+  return createHmac("sha256", authSecret()).update(`ip:${ip}`).digest("hex");
 }
 
 async function countRecent(scope: string, field: "emailDigest" | "ipDigest", digest: string, windowMs: number, now: Date): Promise<number> {
