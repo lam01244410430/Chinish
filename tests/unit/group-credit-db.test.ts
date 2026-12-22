@@ -155,6 +155,14 @@ it("floors the sum, selects the effective goal and keeps departed members with c
   const quiet = await user("Quiet");
   await db.groupMember.create({ data: { userId: quiet, groupId, joinedAt: monday, leftAt: now } });
   expect((await getWeeklyProgress(groupId, monday)).members).toEqual(progress.members);
+
+  // Rejoining creates a second membership row; the board still shows the user once
+  // and treats the newest active row as not departed.
+  await db.groupMember.create({ data: { userId: departed, groupId, joinedAt: new Date(now.getTime() + 1_000) } });
+  const rejoinedProgress = await getWeeklyProgress(groupId, monday);
+  const rejoinedRows = rejoinedProgress.members.filter((member) => member.userId === departed);
+  expect(rejoinedRows).toHaveLength(1);
+  expect(rejoinedRows[0]).toMatchObject({ value: 1, departed: false });
   expect(await getWeeklyProgress(groupId, nextMonday)).toMatchObject({ goal: { unit: "WORDS" }, total: 0 });
 });
 
