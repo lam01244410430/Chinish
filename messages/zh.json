@@ -1122,6 +1122,7 @@
     "members": "成员",
     "memberFallback": "成员",
     "ownerBadge": "房主",
+    "departedBadge": "已退出",
     "onlineStatus": "在线",
     "offlineStatus": "离线",
     "you": "你",
