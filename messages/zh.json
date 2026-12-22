@@ -1055,7 +1055,9 @@
     "explainWrong": "你的答案与上方正确答案不一致。请对照汉字、拼音和释义。",
     "saving": "正在保存答题记录…",
     "saveFailed": "未能保存答题记录。答案仍保留，请重试。",
-    "finishing": "正在获取服务器评分结果…"
+    "finishing": "正在获取服务器评分结果…",
+    "attemptClosed": "本次作答已在其他标签页提交。请开始新的作答以继续。",
+    "startNewAttempt": "开始新的作答"
   },
   "review": {
     "title": "复习",
