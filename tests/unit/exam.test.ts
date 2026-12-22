@@ -100,6 +100,24 @@ describe("exam attempt", () => {
     await expect(saveAnswers(userId, attemptId, { "22": "A" }, at(5))).rejects.toThrow("already submitted");
   });
 
+  it("seals future sections while running and reveals them when they open", async () => {
+    const { attemptId } = await startExam(userId, "3.0", 1, 7, at(0));
+    const running = await getExam(userId, attemptId, at(1));
+    if (running.status !== "running") throw new Error("expected running");
+    const [listening, reading] = running.paper.sections;
+    // The open section is fully visible; its question count and metadata stay intact for every section.
+    expect(listening!.items[0]).toHaveProperty("type");
+    expect(running.paper.sections.map((s) => s.items.length)).toEqual([20, 20]);
+    // Future sections expose nothing but the question numbers.
+    for (const item of reading!.items) expect(Object.keys(item).sort()).toEqual(["number", "type"]);
+    expect(JSON.stringify(reading)).not.toContain("字");
+    // Once the section opens, its content is there.
+    const opened = await nextSection(userId, attemptId, 0, at(2));
+    if (opened.status !== "running") throw new Error("expected running");
+    expect(opened.paper.sections[1]!.items[0]).toHaveProperty("number");
+    expect(Object.keys(opened.paper.sections[1]!.items[0]!).length).toBeGreaterThan(2);
+  });
+
   it("submits by itself when the time is over", async () => {
     const { attemptId } = await startExam(userId, "2.0", 1, 7, at(0));
     expect(await getExam(userId, attemptId, at(16))).toMatchObject({ status: "running", sectionIndex: 1, secondsLeft: 16 * 60 });

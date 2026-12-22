@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { badRequest, notFound } from "./errors";
-import { gradeExam, generateExam, type ExamKeys, type ExamPaper, type ExamWord, type SectionResult } from "./exam-gen";
+import { gradeExam, generateExam, type ExamKeys, type ExamPaper, type ExamQuestion, type ExamWord, type SectionResult } from "./exam-gen";
 import { examClock, examSpec, GRACE_SECONDS } from "./exam-spec";
 import { seededRng } from "./exercises";
 import { officialExam, referenceAnswers } from "./official";
@@ -82,7 +82,18 @@ function view(a: Attempt, now: Date) {
     return { ...base, status: "submitted" as const, submittedAt: a.submittedAt, result: a.result as unknown as SectionResult[], keys: a.keys as ExamKeys, refs };
   }
   const clock = examClock(paper.sections, a.sectionIndex, a.sectionStart, now);
-  return { ...base, status: "running" as const, sectionIndex: a.sectionIndex, secondsLeft: clock.secondsLeft };
+  // A section that has not opened yet stays sealed: only the question numbers are sent,
+  // so opening devtools cannot reveal future questions before their time. Official papers
+  // are exempt — the whole printed paper is on screen by design.
+  const visible = paper.official
+    ? paper
+    : {
+        ...paper,
+        sections: paper.sections.map((s, i) =>
+          i <= a.sectionIndex ? s : { ...s, items: s.items.map((q): ExamQuestion => ({ number: q.number, type: q.type })) },
+        ),
+      };
+  return { ...base, paper: visible, status: "running" as const, sectionIndex: a.sectionIndex, secondsLeft: clock.secondsLeft };
 }
 export type ExamView = ReturnType<typeof view>;
 
