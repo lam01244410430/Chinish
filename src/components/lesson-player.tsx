@@ -477,6 +477,7 @@ export function LessonPlayer({ lessonId, userId, motionOff = false, restore }: {
           ))}
         </div>
         {missed > 0 && <p className="text-sm text-muted">{t("addedToReview", { n: missed })}</p>}
+        {result.xpEarned === 0 && result.correct > 0 && <p className="text-sm text-muted">{t("xpMasteryNote")}</p>}
         <div className="flex w-full flex-col gap-3">
           {resultSaved && result.passed && result.nextLessonId && <a href={`/learn/lesson/${result.nextLessonId}`} className="btn btn-jade py-3 text-base">{t("nextLesson")}</a>}
           {restore ? resultSaved && <a href={`/learn/lesson/${lessonId}`} className="btn btn-ghost py-3 text-base">{t("retry")}</a>

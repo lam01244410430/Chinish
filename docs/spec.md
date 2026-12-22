@@ -69,7 +69,7 @@ Related words on the detail page: other words sharing at least one character, HS
 - Unlock rule: a fresh user has only HSK 1 / Unit 1 / Lesson 1 unlocked. A lesson unlocks when the
   previous lesson in path order has a best score ≥ 80%. HSK 2 Lesson 1 follows the last HSK 1 lesson.
 - A unit is complete when all its lessons are passed. A level's progress % = passed lessons / total lessons.
-- Passed lessons can be replayed; XP is awarded on every attempt.
+- Passed and failed lessons can be replayed; a repeat awards only the XP improvement over the best correct count already reached, so replaying cannot farm XP.
 - HSK 3–9: no lessons exist; the path shows locked "coming soon" cards.
 
 ## 5. Lesson and exercises
@@ -87,7 +87,7 @@ attempt has at most 14 scored questions. Distractors come from the same HSK leve
 | `matching` | 4 Hanzi and 4 meanings | Pair all four; correct only if all pairs are right |
 
 Each lesson uses at least 3 different types. Feedback is shown after each answer.
-Score = correct / total. Pass = score ≥ 0.80. XP = 10 × correct answers.
+Score = correct / total. Pass = score ≥ 0.80. XP = 10 × max(0, correct − previous best correct count).
 Words answered wrong are added to the user's review queue.
 
 ## 6. Review (SRS)

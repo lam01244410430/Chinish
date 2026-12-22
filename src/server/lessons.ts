@@ -136,6 +136,14 @@ export async function getHomeLessonAttempt(userId: string, lessonId: string, att
 
 const attemptClosed = () => new ApiError(409, "attempt_closed", "Attempt is already submitted");
 
+// XP measures mastery, not grinding: a repeat attempt earns only what it adds
+// on top of the best correct count so far, so replaying an easy lesson cannot
+// farm the weekly leaderboard.
+function repeatSafeXp(correct: number, total: number, bestScoreBefore: number | null) {
+  const previousBestCorrect = bestScoreBefore === null ? 0 : Math.round(bestScoreBefore * total);
+  return Math.max(0, correct - previousBestCorrect) * XP_PER_CORRECT;
+}
+
 export async function prepareLessonAnswer(userId: string, lessonId: string, attemptId: string, exerciseIndex: number, answer: Answer) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
   if (attempt.completedAt) throw attemptClosed();
@@ -194,11 +202,14 @@ export async function prepareLessonSubmission(userId: string, lessonId: string, 
   const correct = keys.filter((_k, i) => answers[i]?.correct).length;
   const score = keys.length ? correct / keys.length : 0;
   const passed = score >= PASS_SCORE;
-  const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
+  const [lesson, progress] = await Promise.all([
+    db.lesson.findUniqueOrThrow({ where: { id: lessonId } }),
+    db.lessonProgress.findUnique({ where: { userId_lessonId: { userId, lessonId } } }),
+  ]);
   const next = await db.lesson.findFirst({ where: { published: true, pathOrder: { gt: lesson.pathOrder } }, orderBy: { pathOrder: "asc" } });
   const result = attempt.completedAt
     ? { score: Number(attempt.score), correct: attempt.correct, total: attempt.total, passed: attempt.passed, xpEarned: attempt.xpEarned, nextLessonId: attempt.passed && next ? next.id : null }
-    : { score, correct, total: keys.length, passed, xpEarned: correct * XP_PER_CORRECT, nextLessonId: passed && next ? next.id : null };
+    : { score, correct, total: keys.length, passed, xpEarned: repeatSafeXp(correct, keys.length, progress ? Number(progress.bestScore) : null), nextLessonId: passed && next ? next.id : null };
   return { result, persist: async () => {
     if (!attempt.completedAt) {
       // Valid first answers win, including any saved concurrently by another request.
@@ -229,28 +240,42 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
   const correct = keys.filter((_k, i) => answers[i]?.correct).length;
   const score = keys.length ? correct / keys.length : 0;
   const passed = score >= PASS_SCORE;
-  const xpEarned = correct * XP_PER_CORRECT;
 
   if (attempt.completedAt) {
     return { score: Number(attempt.score), correct: attempt.correct, total: attempt.total, passed: attempt.passed, xpEarned: attempt.xpEarned, nextLessonId: null, nextLessonUnlocked: false };
   }
 
   const failedWordIds = [...new Set(keys.flatMap((k, i) => (answers[i]?.correct ? [] : k.wordIds)))];
-  const before = await db.lessonProgress.findUnique({ where: { userId_lessonId: { userId, lessonId } } });
-  const wasPassed = before ? Number(before.bestScore) >= PASS_SCORE : false;
-  const best = Math.max(score, before ? Number(before.bestScore) : 0);
+  let xpEarned = 0;
+  let wasPassed = false;
+  let claimedHere = false;
 
   await db.$transaction(async (tx) => {
     const groupId = await lockCreditGroup(tx, userId, now);
     const claimed = await tx.lessonAttempt.updateMany({
       where: { id: attempt.id, completedAt: null },
-      data: { correct, score, passed, xpEarned, completedAt: now },
+      data: { correct, score, passed, completedAt: now },
     });
     if (claimed.count === 0) return;
-    await tx.lessonProgress.upsert({
+    claimedHere = true;
+    // Lock the progress row before reading the best score: concurrent submissions
+    // of different attempts of the same lesson serialize here, so two racing
+    // attempts cannot both earn XP for the same correct answers.
+    // Prisma's upsert is not atomic under concurrency, so the row is created
+    // with a real INSERT .. ON CONFLICT before being locked.
+    await tx.$executeRaw`
+      INSERT INTO lesson_progress (user_id, lesson_id, status) VALUES (${userId}, ${lessonId}, 'unlocked')
+      ON CONFLICT (user_id, lesson_id) DO NOTHING`;
+    const locked = await tx.$queryRaw<{ best_score: string | number }[]>`
+      SELECT best_score FROM lesson_progress WHERE user_id = ${userId} AND lesson_id = ${lessonId} FOR UPDATE`;
+    const bestBefore = Number(locked[0]?.best_score ?? 0);
+    wasPassed = bestBefore >= PASS_SCORE;
+    const best = Math.max(score, bestBefore);
+    xpEarned = repeatSafeXp(correct, keys.length, bestBefore);
+    await tx.lessonAttempt.update({ where: { id: attempt.id }, data: { xpEarned } });
+    await tx.lessonProgress.update({
       where: { userId_lessonId: { userId, lessonId } },
-      create: { userId, lessonId, status: passed ? "completed" : "unlocked", bestScore: best, attempts: 1, completedAt: passed ? now : null },
-      update: {
+      data: {
         status: best >= PASS_SCORE ? "completed" : "unlocked",
         bestScore: best,
         attempts: { increment: 1 },
@@ -272,6 +297,12 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
       for (const { id } of words) await addCard(tx, userId, id, "lesson_fail", now);
     }
   });
+
+  if (!claimedHere) {
+    // A concurrent submission won the claim; report its stored result.
+    const stored = await loadAttempt(userId, lessonId, attemptId);
+    return { score: Number(stored.score), correct: stored.correct, total: stored.total, passed: stored.passed, xpEarned: stored.xpEarned, nextLessonId: null, nextLessonUnlocked: false };
+  }
 
   const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
   const next = await db.lesson.findFirst({ where: { published: true, pathOrder: { gt: lesson.pathOrder } }, orderBy: { pathOrder: "asc" } });

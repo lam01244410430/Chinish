@@ -42,6 +42,39 @@ it("re-grades a retained answer ledger on the server before saving any answers",
   } finally { await db.user.delete({ where: { id: user.id } }); }
 });
 
+it("awards repeat attempts only the XP they add over the best score so far", async () => {
+  const user = await createUser({ email: `lesson-repeat-${Date.now()}@example.com`, password: "password123" });
+  const lessonId = "hsk1-u1-l1";
+  try {
+    const xpOf = () => db.userProgress.findUniqueOrThrow({ where: { userId: user.id } }).then((p) => p.xp);
+    const run = async (wrongIndexes: number[]) => {
+      const { attemptId } = await startLesson(user.id, lessonId, 42);
+      const attempt = await db.lessonAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+      const keys = (attempt.exercises as unknown as { keys: ExerciseKey[] }).keys;
+      const answers = Object.fromEntries(keys.map((key, i) => [i, wrongIndexes.includes(i) ? "wrong" : key.type === "matching" ? key.pairs : key.correct]));
+      return (await prepareLessonSubmission(user.id, lessonId, attemptId, answers));
+    };
+
+    // First attempt 9/10: full XP for every correct answer.
+    const first = await run([0]);
+    expect(first.result).toMatchObject({ correct: 9, xpEarned: 90 });
+    await first.persist();
+    expect(await xpOf()).toBe(90);
+
+    // Repeat with 10/10: only the one added correct answer earns XP.
+    const second = await run([]);
+    expect(second.result).toMatchObject({ correct: 10, xpEarned: 10 });
+    await second.persist();
+    expect(await xpOf()).toBe(100);
+
+    // Another perfect repeat adds nothing, so replaying cannot farm XP.
+    const third = await run([]);
+    expect(third.result).toMatchObject({ correct: 10, xpEarned: 0 });
+    await third.persist();
+    expect(await xpOf()).toBe(100);
+  } finally { await db.user.delete({ where: { id: user.id } }); }
+});
+
 it("identifies closed attempts on resume and rejects answers with a recoverable code", async () => {
   const user = await createUser({ email: `lesson-closed-${Date.now()}@example.com`, password: "password123" });
   const lessonId = "hsk1-u1-l1";

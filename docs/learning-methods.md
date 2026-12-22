@@ -22,7 +22,7 @@ How each rule in the lesson player follows from research on vocabulary learning.
 2. Questions follow in mixed order. The first answer to each question is final for scoring.
 3. Wrong questions come back after the last question until each is answered correctly.
 4. Score = first-try correct answers / questions. 80% or more passes and unlocks the next lesson.
-5. XP = 10 per first-try correct answer.
+5. XP = 10 per first-try correct answer that improves on the best correct count already reached for that lesson.
 6. Every word missed on the first try gets a review card due now.
 
 ## Limits

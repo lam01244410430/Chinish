@@ -84,10 +84,20 @@ it("credits just one lesson across 10 mixed JSON/NDJSON submissions from two tab
     expect(response.status).toBe(200);
     return ndjson ? (await response.text()).trim().split("\n").map((line) => JSON.parse(line)).at(-1) : await response.json();
   }));
-  for (const response of responses) expect(response.data ?? response).toMatchObject({ passed: true, xpEarned: 10 });
+  // Responses 0,1,4,5,8,9 belong to the first attempt, 2,3,6,7 to the second.
+  const xpOfAttempt = (indexes: number[]) => [...new Set(indexes.map((i) => (responses[i]!.data ?? responses[i]!).xpEarned as number))];
+  const firstAttemptXp = xpOfAttempt([0, 1, 4, 5, 8, 9]);
+  const secondAttemptXp = xpOfAttempt([2, 3, 6, 7]);
+  // Every submission of the same attempt reports the same stored XP, passed or not.
+  expect(firstAttemptXp).toHaveLength(1);
+  expect(secondAttemptXp).toHaveLength(1);
+  for (const response of responses) expect((response.data ?? response).passed).toBe(true);
+  // Both attempts are perfect, but only the one whose submission committed first
+  // earns XP; the repeat adds nothing over the existing best score.
+  expect([...firstAttemptXp, ...secondAttemptXp].sort()).toEqual([0, 10]);
   expect(await creditRows(userId, "LESSONS")).toMatchObject([{ groupId, sourceKey: lessonId }]);
   expect(await creditRows(userId, "MINUTES")).toEqual([]);
-  expect(await db.userProgress.findUnique({ where: { userId } })).toMatchObject({ xp: 20 });
+  expect(await db.userProgress.findUnique({ where: { userId } })).toMatchObject({ xp: 10 });
 });
 
 it("credits only correct words from passed lessons", async () => {
@@ -97,7 +107,8 @@ it("credits only correct words from passed lessons", async () => {
   const idle = await attempt(userId, [correct, correct, correct, correct, missed], new Date(now.getTime() - 7_200_000), 4);
   const incomplete = await attempt(userId, [failed, missed], new Date(now.getTime() - 1_000), 1);
   expect(await submitLesson(userId, lessonId, idle.id, now)).toMatchObject({ passed: true, xpEarned: 40 });
-  expect(await submitLesson(userId, lessonId, incomplete.id, now)).toMatchObject({ passed: false, xpEarned: 10 });
+  // No XP: 1/2 correct adds nothing over the 4/5 best of the earlier attempt.
+  expect(await submitLesson(userId, lessonId, incomplete.id, now)).toMatchObject({ passed: false, xpEarned: 0 });
   expect(await creditRows(userId, "MINUTES")).toEqual([]);
   expect(await creditRows(userId, "WORDS")).toMatchObject([{ groupId, sourceKey: correct }]);
   const reviewCard = await card(userId, correct);

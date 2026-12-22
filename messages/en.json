@@ -1035,6 +1035,7 @@
     "nextLesson": "Next lesson",
     "backToPath": "Back to path",
     "addedToReview": "{n} missed words were added to Review.",
+    "xpMasteryNote": "XP counts only new mastery — replaying a lesson you already aced earns no extra XP.",
     "quit": "Quit",
     "reviewTag": "Review",
     "attemptClosed": "This attempt was already submitted in another tab. Start a new attempt to continue.",
