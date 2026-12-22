@@ -41,9 +41,9 @@ export async function getWeeklyProgress(groupId: string, weekStart: Date) {
     const goal = await getEffectiveGroupGoal(groupId, weekStart, tx);
     const [members, credits] = await Promise.all([
       tx.groupMember.findMany({
-        where: { groupId, leftAt: null },
+        where: { groupId },
         orderBy: { userId: "asc" },
-        select: { userId: true, alias: true, user: { select: { name: true } } },
+        select: { userId: true, alias: true, leftAt: true, user: { select: { name: true } } },
       }),
       goal ? tx.groupCredit.groupBy({
         by: ["userId"],
@@ -56,9 +56,16 @@ export async function getWeeklyProgress(groupId: string, weekStart: Date) {
     const display = (value: number) => minutes ? Math.floor(value / 60) : value;
     const values = new Map(credits.map((credit) => [credit.userId, minutes ? credit._sum.seconds ?? 0 : credit._count._all]));
     const total = display([...values.values()].reduce((sum, value) => sum + value, 0));
-    const ranked = members.map(({ userId, alias, user }) => ({
-      userId, alias, name: user.name, value: display(values.get(userId) ?? 0),
-    })).sort((a, b) => b.value - a.value);
+    // Departed members keep the minutes they earned while in the group: the
+    // weekly total already includes them, so they stay on the board (dimmed in
+    // the UI) instead of making the total look wrong. Departed members without
+    // any credit this week are omitted.
+    const ranked = members
+      .map(({ userId, alias, leftAt, user }) => ({
+        userId, alias, name: user.name, value: display(values.get(userId) ?? 0), departed: leftAt !== null,
+      }))
+      .filter((member) => !member.departed || member.value > 0)
+      .sort((a, b) => b.value - a.value);
     let rank = 0;
     const ranks = Object.fromEntries(ranked.map(({ userId, value }, index) => {
       if (ranked[index - 1]?.value !== value) rank = index + 1;
