@@ -116,7 +116,10 @@
         "hanzi_to_pinyin": "汉字转拼音",
         "pinyin_to_hanzi": "拼音转汉字",
         "listening": "听力",
-        "matching": "连线配对"
+        "matching": "连线配对",
+        "arrange_chars": "排列汉字",
+        "translate_vi": "翻译成越南语",
+        "translate_zh": "翻译成中文"
       },
       "state": {
         "0": "新卡",
