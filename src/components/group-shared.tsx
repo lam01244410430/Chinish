@@ -59,6 +59,7 @@ export function ErrorAlert({ error }: { error: InlineError }) {
       case "locked": return t("errors.locked");
       case "blocked": return t("errors.blocked");
       case "too_many_requests": return t("errors.too_many_requests");
+      case "group_changed": return t("errors.group_changed");
       case "bad_request": return t("errors.bad_request");
       default: return common("error");
     }

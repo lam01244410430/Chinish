@@ -279,6 +279,19 @@ describe("study group transactions", () => {
     expect((await makeGroup(soloOwner)).group.ownerId).toBe(soloOwner);
   });
 
+  it("rejects a stale expected member count without leaving or deleting the room", async () => {
+    const ownerId = await makeUser("expected-count-owner");
+    const room = await makeGroup(ownerId);
+
+    await expectError(leaveGroup(ownerId, room.group.id, { expectedMemberCount: 2 }), 409, "group_changed");
+    expect(await db.studyGroup.findUnique({ where: { id: room.group.id } })).not.toBeNull();
+    expect(await db.groupMember.findFirst({ where: { groupId: room.group.id, userId: ownerId, leftAt: null } })).not.toBeNull();
+
+    const result = await leaveGroup(ownerId, room.group.id, { expectedMemberCount: 1 });
+    expect(result.deleted).toBe(true);
+    expect(await db.studyGroup.findUnique({ where: { id: room.group.id } })).toBeNull();
+  });
+
   it("prefers active members over suspended online successors", async () => {
     const ownerId = await makeUser("status-owner");
     const suspendedId = await makeUser("suspended-successor");

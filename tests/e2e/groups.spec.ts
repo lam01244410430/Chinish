@@ -134,12 +134,34 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await expectMobileTargets(page);
     await screenshot(page, testInfo.outputPath("owner-390x844.png"), true);
 
+    const ownerLeave = page.getByRole("button", { name: "Rời phòng", exact: true });
+    await ownerLeave.click();
+    const ownerLeaveDialog = page.getByRole("dialog", { name: "Rời phòng này?" });
+    await expect(ownerLeaveDialog.getByText("Sau khi bạn rời đi, quyền chủ phòng sẽ chuyển cho một thành viên còn lại. Dữ liệu học cá nhân của bạn không bị xoá.")).toBeVisible();
+    await ownerLeaveDialog.getByRole("button", { name: "Hủy", exact: true }).click();
+    await expect(ownerLeaveDialog).toBeHidden();
+
     const leave = memberPage.getByRole("button", { name: "Rời phòng", exact: true });
     await leave.click();
-    const confirmLeave = memberPage.getByRole("button", { name: "Xác nhận rời phòng", exact: true });
+    const leaveDialog = memberPage.getByRole("dialog", { name: "Rời phòng này?" });
+    await expect(leaveDialog).toBeVisible();
+    await expect(leaveDialog.getByText("Bạn sẽ rời phòng ngay. Dữ liệu học cá nhân của bạn không bị xoá.")).toBeVisible();
+    const cancelLeave = leaveDialog.getByRole("button", { name: "Hủy", exact: true });
+    await expect(cancelLeave).toBeFocused();
+    await cancelLeave.click();
+    await expect(leaveDialog).toBeHidden();
+    await expect(memberPage).toHaveURL(new RegExp(`/groups/${groupId}$`));
+
+    await leave.click();
+    const confirmLeave = leaveDialog.getByRole("button", { name: "Xác nhận rời phòng", exact: true });
     await expect(confirmLeave).toBeVisible();
     await confirmLeave.click();
     await expect(memberPage).toHaveURL((url) => url.pathname === "/groups");
+
+    await ownerLeave.click();
+    await expect(ownerLeaveDialog.getByText("Bạn là thành viên cuối cùng. Phòng và dữ liệu riêng của phòng sẽ bị xoá; dữ liệu học cá nhân của bạn không bị xoá.")).toBeVisible();
+    await ownerLeaveDialog.getByRole("button", { name: "Hủy", exact: true }).click();
+    await expect(ownerLeaveDialog).toBeHidden();
 
     const deleteRoom = page.getByRole("button", { name: "Xóa phòng", exact: true });
     await deleteRoom.click();
