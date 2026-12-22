@@ -136,6 +136,14 @@ export async function getHomeLessonAttempt(userId: string, lessonId: string, att
 
 const attemptClosed = () => new ApiError(409, "attempt_closed", "Attempt is already submitted");
 
+// XP measures mastery, not grinding: a repeat attempt earns only what it adds
+// on top of the best correct count so far, so replaying an easy lesson cannot
+// farm the weekly leaderboard.
+function repeatSafeXp(correct: number, total: number, progress: { bestScore: unknown } | null) {
+  const previousBestCorrect = progress ? Math.round(Number(progress.bestScore) * total) : 0;
+  return Math.max(0, correct - previousBestCorrect) * XP_PER_CORRECT;
+}
+
 export async function prepareLessonAnswer(userId: string, lessonId: string, attemptId: string, exerciseIndex: number, answer: Answer) {
   const attempt = await loadAttempt(userId, lessonId, attemptId);
   if (attempt.completedAt) throw attemptClosed();
@@ -194,11 +202,14 @@ export async function prepareLessonSubmission(userId: string, lessonId: string, 
   const correct = keys.filter((_k, i) => answers[i]?.correct).length;
   const score = keys.length ? correct / keys.length : 0;
   const passed = score >= PASS_SCORE;
-  const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
+  const [lesson, progress] = await Promise.all([
+    db.lesson.findUniqueOrThrow({ where: { id: lessonId } }),
+    db.lessonProgress.findUnique({ where: { userId_lessonId: { userId, lessonId } } }),
+  ]);
   const next = await db.lesson.findFirst({ where: { published: true, pathOrder: { gt: lesson.pathOrder } }, orderBy: { pathOrder: "asc" } });
   const result = attempt.completedAt
     ? { score: Number(attempt.score), correct: attempt.correct, total: attempt.total, passed: attempt.passed, xpEarned: attempt.xpEarned, nextLessonId: attempt.passed && next ? next.id : null }
-    : { score, correct, total: keys.length, passed, xpEarned: correct * XP_PER_CORRECT, nextLessonId: passed && next ? next.id : null };
+    : { score, correct, total: keys.length, passed, xpEarned: repeatSafeXp(correct, keys.length, progress), nextLessonId: passed && next ? next.id : null };
   return { result, persist: async () => {
     if (!attempt.completedAt) {
       // Valid first answers win, including any saved concurrently by another request.
@@ -229,7 +240,6 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
   const correct = keys.filter((_k, i) => answers[i]?.correct).length;
   const score = keys.length ? correct / keys.length : 0;
   const passed = score >= PASS_SCORE;
-  const xpEarned = correct * XP_PER_CORRECT;
 
   if (attempt.completedAt) {
     return { score: Number(attempt.score), correct: attempt.correct, total: attempt.total, passed: attempt.passed, xpEarned: attempt.xpEarned, nextLessonId: null, nextLessonUnlocked: false };
@@ -239,6 +249,7 @@ export async function submitLesson(userId: string, lessonId: string, attemptId: 
   const before = await db.lessonProgress.findUnique({ where: { userId_lessonId: { userId, lessonId } } });
   const wasPassed = before ? Number(before.bestScore) >= PASS_SCORE : false;
   const best = Math.max(score, before ? Number(before.bestScore) : 0);
+  const xpEarned = repeatSafeXp(correct, keys.length, before);
 
   await db.$transaction(async (tx) => {
     const groupId = await lockCreditGroup(tx, userId, now);
