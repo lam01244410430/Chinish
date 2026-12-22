@@ -14,8 +14,20 @@ function randomHanChar(start: number, length: number) {
   return value;
 }
 
-const rootChar = randomHanChar(0xf900, 0x200);
-const traditionalChar = randomHanChar(0x3400, 0x1000);
+// Random Han characters occasionally collide with real dictionary entries, which makes
+// resolution assertions flaky; both characters must be verified absent before use.
+let rootChar = "";
+let traditionalChar = "";
+
+async function pickUnusedHanChar(start: number, length: number, exclude?: string): Promise<string> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const value = randomHanChar(start, length);
+    if (value === exclude) continue;
+    const clash = await db.word.count({ where: { OR: [{ simplified: value }, { traditional: value }] } });
+    if (clash === 0) return value;
+  }
+  throw new Error("Unable to find a Han character unused by the imported dictionary");
+}
 
 function wordData(index: number, simplified: string, traditional = simplified, hskLevel: number | null = 1) {
   const id = `${prefix}${index.toString().padStart(3, "0")}`;
@@ -38,11 +50,13 @@ function wordData(index: number, simplified: string, traditional = simplified, h
   };
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   const url = new URL(process.env.DATABASE_URL!);
   if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
     throw new Error("Word database tests require a local test database");
   }
+  rootChar = await pickUnusedHanChar(0xf900, 0x200);
+  traditionalChar = await pickUnusedHanChar(0x3400, 0x1000, rootChar);
 });
 
 afterAll(async () => {
