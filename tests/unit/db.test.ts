@@ -689,16 +689,18 @@ describe("path and lessons", () => {
     expect(await statusOf(second)).toBe("locked");
     expect((await getQueue(userId)).dueCount).toBeGreaterThanOrEqual(3);
   });
-  it("unlocks the next lesson at 80% and awards 10 XP per correct answer once", async () => {
+  it("unlocks the next lesson at 80% and awards XP only for new mastery", async () => {
+    // The previous attempt already scored 7/10 on this lesson, so reaching
+    // 8/10 adds exactly one correct answer of mastery: 10 XP, not 80.
     const { attemptId, result } = await play(first, 2);
-    expect(result).toMatchObject({ score: 0.8, passed: true, xpEarned: 80, nextLessonId: second, nextLessonUnlocked: true });
+    expect(result).toMatchObject({ score: 0.8, passed: true, xpEarned: 10, nextLessonId: second, nextLessonUnlocked: true });
     expect(await statusOf(first)).toBe("completed");
     expect(await statusOf(second)).toBe("unlocked");
     await submitLesson(userId, first, attemptId);
     const p = await getProgress(userId);
-    expect(p.xp).toBe(150);
+    expect(p.xp).toBe(80);
     expect(p.streak).toBe(1);
-    expect(p.xpToday).toBe(150);
+    expect(p.xpToday).toBe(80);
     expect(p.levels[0]).toMatchObject({ level: 1, progressPct: 2, lessonsDone: 1, lessonsTotal: 50 });
   });
 });
