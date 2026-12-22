@@ -1035,6 +1035,7 @@
     "nextLesson": "Bài tiếp theo",
     "backToPath": "Về lộ trình",
     "addedToReview": "{n} từ sai đã vào mục Ôn tập.",
+    "xpMasteryNote": "XP chỉ tính cho phần vượt thành tích trước — làm lại bài đã thuộc không cộng thêm XP.",
     "quit": "Thoát",
     "reviewTag": "Ôn lại",
     "attemptClosed": "Bài làm này đã được nộp ở tab khác. Hãy bắt đầu bài làm mới để tiếp tục.",

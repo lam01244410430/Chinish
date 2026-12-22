@@ -1035,6 +1035,7 @@
     "nextLesson": "下一课",
     "backToPath": "返回路径",
     "addedToReview": "{n} 个错词已加入复习。",
+    "xpMasteryNote": "XP 只计入超越以往成绩的部分——重复已掌握的课程不再获得 XP。",
     "quit": "退出",
     "reviewTag": "复习",
     "loadError": "无法打开课程。",
