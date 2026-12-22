@@ -24,7 +24,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { useMaterialAnnotations, type AnnotationTool } from "@/components/material-annotations";
 import { MAX_FILE_BYTES } from "@/lib/materials";
 import { getFile, saveFile, sha256Hex } from "@/lib/material-store";
-import { loadMaterialPdf } from "@/lib/material-pdf";
+import { importPdfJs, importPdfViewer, loadMaterialPdf } from "@/lib/material-pdf";
 
 type Props = {
   id: string;
@@ -45,7 +45,7 @@ type OutlineEntry = {
 type ErrorKey = "tooLarge" | "notPdf" | "encrypted" | "damaged" | "storageFull" | "mismatch" | "tooManyPages" | "badRequest" | "error";
 type PdfLoadingTask = Awaited<ReturnType<typeof loadMaterialPdf>>["loadingTask"];
 type PdfDocument = Awaited<PdfLoadingTask["promise"]>;
-type PdfViewerModule = typeof import("pdfjs-dist/legacy/web/pdf_viewer.mjs");
+type PdfViewerModule = Awaited<ReturnType<typeof importPdfViewer>>;
 type PdfViewerInstance = InstanceType<PdfViewerModule["PDFViewer"]>;
 type PdfLinkServiceInstance = InstanceType<PdfViewerModule["PDFLinkService"]>;
 type PdfFindControllerInstance = InstanceType<PdfViewerModule["PDFFindController"]>;
@@ -172,8 +172,8 @@ export function MaterialsReader({ id, sha256, title, fileName, pageCount, lastPa
       }
       if (!containerRef.current || !viewerElementRef.current) return;
 
-      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      const viewerModule = await import("pdfjs-dist/legacy/web/pdf_viewer.mjs");
+      const pdfjs = await importPdfJs();
+      const viewerModule = await importPdfViewer();
       if (cancelled) return;
       pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
       const bus = new viewerModule.EventBus();

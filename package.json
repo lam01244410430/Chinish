@@ -4,7 +4,9 @@
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "scripts": {
+    "predev": "node scripts/copy-pdfjs.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-pdfjs.mjs",
     "build": "prisma generate && next build",
     "vercel-build": "sh scripts/vercel-build.sh",
     "start": "next start",
@@ -44,7 +46,6 @@
     "hanzi-writer": "^3.7.3",
     "hanzi-writer-data": "^2.0.1",
     "lucide-react": "^1.87.0",
-    "motion": "14.14.0",
     "next": "15.5.29",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "^4.16.3",

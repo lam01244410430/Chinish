@@ -43,7 +43,7 @@ export default async function WordPage({ params, searchParams }: { params: Promi
   if (Object.keys(query).some((key) => key !== "p" && key !== "t")) redirect(canonical);
   const userId = await currentUserId();
   const locale = await getLocale();
-  const [data, allowedBrowseTypes, messages, search] = await Promise.all([
+  const [data, allowedBrowseTypes, messages, search, approved, ownStatuses] = await Promise.all([
     getWord(wordId, userId).catch((e) => {
       if (e instanceof ApiError && e.status === 404) notFound();
       throw e;
@@ -51,9 +51,9 @@ export default async function WordPage({ params, searchParams }: { params: Promi
     getAllowedBrowseTypes(),
     getMessages(),
     getTranslations("search"),
+    listApprovedContributions(wordId, locale, { viewerId: userId }),
+    userId ? listOwnContributionStatuses(wordId, userId) : Promise.resolve([]),
   ]);
-  const approved = await listApprovedContributions(wordId, locale, { viewerId: userId });
-  const ownStatuses = userId ? await listOwnContributionStatuses(wordId, userId) : [];
   return (
     <div data-dictionary-wide data-word-detail className={`flex w-full flex-col gap-4 ${styles.page}`}>
       <div className="flex w-full min-w-0 flex-col gap-4">
