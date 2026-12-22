@@ -43,7 +43,7 @@ export async function getWeeklyProgress(groupId: string, weekStart: Date) {
       tx.groupMember.findMany({
         where: { groupId },
         orderBy: { userId: "asc" },
-        select: { userId: true, alias: true, leftAt: true, user: { select: { name: true } } },
+        select: { userId: true, alias: true, joinedAt: true, leftAt: true, user: { select: { name: true } } },
       }),
       goal ? tx.groupCredit.groupBy({
         by: ["userId"],
@@ -59,8 +59,15 @@ export async function getWeeklyProgress(groupId: string, weekStart: Date) {
     // Departed members keep the minutes they earned while in the group: the
     // weekly total already includes them, so they stay on the board (dimmed in
     // the UI) instead of making the total look wrong. Departed members without
-    // any credit this week are omitted.
-    const ranked = members
+    // any credit this week are omitted. Membership history can contain several
+    // rows for one user after a rejoin; show that user once, using their newest
+    // membership row so a rejoined member is not also marked departed.
+    const latestMemberships = new Map<string, (typeof members)[number]>();
+    for (const member of members) {
+      const current = latestMemberships.get(member.userId);
+      if (!current || member.joinedAt > current.joinedAt) latestMemberships.set(member.userId, member);
+    }
+    const ranked = [...latestMemberships.values()]
       .map(({ userId, alias, leftAt, user }) => ({
         userId, alias, name: user.name, value: display(values.get(userId) ?? 0), departed: leftAt !== null,
       }))

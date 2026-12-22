@@ -28,6 +28,10 @@ export const updateGroupInputSchema = z.object({
   nextGoal: goalSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0);
 
+export const leaveGroupInputSchema = z.object({
+  expectedMemberCount: z.number().int().min(1).max(100).optional(),
+}).strict();
+
 export type CreateGroupInput = z.infer<typeof createGroupInputSchema>;
 export type UpdateGroupInput = z.infer<typeof updateGroupInputSchema>;
 
@@ -297,12 +301,22 @@ export async function joinPublic(userId: string, groupId: string): Promise<Retur
   }
 }
 
-export async function leaveGroup(userId: string, groupId: string): Promise<{ left: true; deleted: boolean }> {
+export async function leaveGroup(
+  userId: string,
+  groupId: string,
+  options: { expectedMemberCount?: number } = {},
+): Promise<{ left: true; deleted: boolean }> {
   const result = await db.$transaction(async (tx) => {
     if (!(await lockGroup(tx, groupId))) throw notFound("Group");
     const group = await requireGroup(tx, groupId);
     const member = await tx.groupMember.findFirst({ where: { groupId, userId, leftAt: null } });
     if (!member) throw notFound("Group membership");
+    if (options.expectedMemberCount !== undefined) {
+      const activeMemberCount = await tx.groupMember.count({ where: { groupId, leftAt: null } });
+      if (activeMemberCount !== options.expectedMemberCount) {
+        throw groupConflict("group_changed", "Group membership changed");
+      }
+    }
     const now = new Date();
     await tx.groupMember.update({ where: { id: member.id }, data: { leftAt: now, leftReason: "LEFT" } });
     await tx.groupConnection.updateMany({

@@ -81,7 +81,10 @@ export function GroupRoom({ room, viewerId, progress }: {
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [leaveMemberCount, setLeaveMemberCount] = useState<number | null>(null);
   const inviteInput = useRef<HTMLInputElement>(null);
+  const leaveCancelButton = useRef<HTMLButtonElement>(null);
   const members = room.members ?? [];
   const self = members.find((member) => member.userId === viewerId);
   const isOwner = self?.role === "OWNER";
@@ -98,6 +101,16 @@ export function GroupRoom({ room, viewerId, progress }: {
     }, 30_000);
     return () => window.clearInterval(timer);
   }, [router]);
+
+  useEffect(() => {
+    if (!leaveDialogOpen) return;
+    leaveCancelButton.current?.focus();
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setLeaveDialogOpen(false);
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [leaveDialogOpen]);
 
   async function perform(
     url: string,
@@ -128,6 +141,7 @@ export function GroupRoom({ room, viewerId, progress }: {
       if (!response.ok) {
         const failure = await readFailure(response);
         setError({ code: failure.code ?? "internal", currentGroupId: currentGroupId(failure.details) });
+        if (failure.code === "group_changed") router.refresh();
         return false;
       }
       const result = await response.json().catch(() => null) as Record<string, unknown> | null;
@@ -169,11 +183,34 @@ export function GroupRoom({ room, viewerId, progress }: {
   }
 
   async function leaveRoom() {
-    if (await perform(`/api/groups/${encodeURIComponent(room.id)}/leave`, "POST", undefined, undefined, false)) {
+    if (await perform(
+      `/api/groups/${encodeURIComponent(room.id)}/leave`,
+      "POST",
+      { expectedMemberCount: leaveMemberCount ?? room.memberCount },
+      undefined,
+      false,
+    )) {
       announceGroupChange();
       router.push("/groups");
       router.refresh();
     }
+  }
+
+  async function openLeaveDialog() {
+    await perform(`/api/groups/${encodeURIComponent(room.id)}`, "GET", undefined, (result) => {
+      const memberCount = result?.memberCount;
+      if (typeof memberCount !== "number") {
+        setError({ code: "internal" });
+        return;
+      }
+      setLeaveMemberCount(memberCount);
+      setLeaveDialogOpen(true);
+    }, false);
+  }
+
+  async function confirmLeaveRoom() {
+    setLeaveDialogOpen(false);
+    await leaveRoom();
   }
 
   async function deleteRoom() {
@@ -229,6 +266,12 @@ export function GroupRoom({ room, viewerId, progress }: {
     ? progress.members.map((member) => ({ ...member, groupMember: members.find((current) => current.userId === member.userId) }))
     : members.map((member) => ({ ...member, value: 0, departed: false, groupMember: member }));
   const progressPct = goal ? Math.min(100, Math.round(progress.total / goal.target * 100)) : 0;
+  const confirmedLeaveMemberCount = leaveMemberCount ?? room.memberCount;
+  const leaveDescription = isOwner
+    ? confirmedLeaveMemberCount <= 1
+      ? t("leaveOwnerLastDescription")
+      : t("leaveOwnerTransferDescription")
+    : t("leaveMemberDescription");
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -378,15 +421,53 @@ export function GroupRoom({ room, viewerId, progress }: {
               </div>
             </>
           )}
-          <ConfirmAction
-            label={t("leave")}
-            confirmLabel={t("confirmLeave")}
+          <button
+            type="button"
             className="btn btn-ghost min-h-11 w-full text-brand"
             disabled={busy}
-            onConfirm={() => void leaveRoom()}
-          />
+            aria-haspopup="dialog"
+            onClick={() => void openLeaveDialog()}
+          >
+            {t("leave")}
+          </button>
         </section>
       </aside>
+
+      {leaveDialogOpen && (
+        <div
+          className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-room-title"
+          aria-describedby="leave-room-description"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setLeaveDialogOpen(false);
+          }}
+        >
+          <div className="card flex w-full max-w-sm flex-col gap-4 p-5">
+            <h2 id="leave-room-title" className="text-lg font-bold">{t("leaveTitle")}</h2>
+            <p id="leave-room-description" className="text-sm text-muted">{leaveDescription}</p>
+            <div className="flex justify-end gap-3">
+              <button
+                ref={leaveCancelButton}
+                type="button"
+                className="btn btn-ghost min-h-11"
+                onClick={() => setLeaveDialogOpen(false)}
+              >
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary min-h-11"
+                disabled={busy}
+                onClick={() => void confirmLeaveRoom()}
+              >
+                {t("confirmLeave")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -22,6 +22,7 @@ Nền trên `main` đã có các phần quan trọng và được giữ:
 - `group_invite` chỉ lưu HMAC digest của mã, không lưu mã plaintext sau phản hồi tạo mã.
 - Mỗi user chỉ có một membership active nhờ partial unique index `group_member_one_active_room`.
 - Presence/lifecycle bằng `group_connection`: biết ai đang online, tự chuyển owner khi owner offline quá lâu, xóa phòng trống đến hạn.
+- Xác nhận rời phòng đọc lại số thành viên mới nhất và gửi `expectedMemberCount`; mutation kiểm tra số này trong transaction khóa phòng để cảnh báo chuyển owner/xoá phòng không dùng dữ liệu stale.
 - `group_goal` hỗ trợ mục tiêu theo tuần và cho phép đổi mục tiêu từ tuần sau.
 - `group_credit` là ledger chống trùng theo `(groupId, weekStart, userId, kind, sourceKey)`.
 
