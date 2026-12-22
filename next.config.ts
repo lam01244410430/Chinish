@@ -17,8 +17,6 @@ const config: NextConfig = {
   },
   outputFileTracingIncludes: {
     "/api/strokes/[char]": ["./node_modules/hanzi-writer-data/*.json"],
-    "/api/words/[id]": ["./data/sources/tatoeba/examples.tsv.gz"],
-    "/dictionary/[wordId]": ["./data/sources/tatoeba/examples.tsv.gz"],
   },
 };
 
