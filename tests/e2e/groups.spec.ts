@@ -47,6 +47,19 @@ async function expectMobileTargets(page: Page) {
   expect(shortTargets).toEqual([]);
 }
 
+async function expectDialogCoversHeader(page: Page) {
+  const box = await page.locator("[data-site-header]").boundingBox();
+  if (!box) throw new Error("Site header is not visible");
+  const point = {
+    x: box.x + Math.min(8, box.width / 2),
+    y: box.y + Math.min(8, box.height / 2),
+  };
+  expect(await page.evaluate(({ x, y }) => {
+    const top = document.elementFromPoint(x, y);
+    return Boolean(top?.closest('[role="dialog"]'));
+  }, point)).toBe(true);
+}
+
 async function screenshot(page: Page, path: string, fullPage: boolean) {
   await page.screenshot({
     path,
@@ -138,6 +151,7 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     await ownerLeave.click();
     const ownerLeaveDialog = page.getByRole("dialog", { name: "Rời phòng này?" });
     await expect(ownerLeaveDialog.getByText("Sau khi bạn rời đi, quyền chủ phòng sẽ chuyển cho một thành viên còn lại. Dữ liệu học cá nhân của bạn không bị xoá.")).toBeVisible();
+    await expectDialogCoversHeader(page);
     await ownerLeaveDialog.getByRole("button", { name: "Hủy", exact: true }).click();
     await expect(ownerLeaveDialog).toBeHidden();
 
