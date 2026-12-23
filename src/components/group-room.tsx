@@ -84,6 +84,8 @@ export function GroupRoom({ room, viewerId, progress }: {
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [leaveMemberCount, setLeaveMemberCount] = useState<number | null>(null);
   const inviteInput = useRef<HTMLInputElement>(null);
+  const leaveTriggerButton = useRef<HTMLButtonElement>(null);
+  const leaveDialog = useRef<HTMLDivElement>(null);
   const leaveCancelButton = useRef<HTMLButtonElement>(null);
   const members = room.members ?? [];
   const self = members.find((member) => member.userId === viewerId);
@@ -104,12 +106,36 @@ export function GroupRoom({ room, viewerId, progress }: {
 
   useEffect(() => {
     if (!leaveDialogOpen) return;
+    const trigger = leaveTriggerButton.current;
     leaveCancelButton.current?.focus();
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setLeaveDialogOpen(false);
+    function keepFocusInDialog(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setLeaveDialogOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = leaveDialog.current;
+      if (!dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
+      )).filter((element) => !element.hasAttribute("disabled") && element.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     }
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
+    document.addEventListener("keydown", keepFocusInDialog);
+    return () => {
+      document.removeEventListener("keydown", keepFocusInDialog);
+      trigger?.focus();
+    };
   }, [leaveDialogOpen]);
 
   async function perform(
@@ -425,6 +451,7 @@ export function GroupRoom({ room, viewerId, progress }: {
             type="button"
             className="btn btn-ghost min-h-11 w-full text-brand"
             disabled={busy}
+            ref={leaveTriggerButton}
             aria-haspopup="dialog"
             onClick={() => void openLeaveDialog()}
           >
@@ -436,6 +463,7 @@ export function GroupRoom({ room, viewerId, progress }: {
       {leaveDialogOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          ref={leaveDialog}
           role="dialog"
           aria-modal="true"
           aria-labelledby="leave-room-title"
