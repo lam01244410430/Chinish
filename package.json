@@ -87,6 +87,12 @@
       "sharp",
       "unrs-resolver",
       "@tailwindcss/oxide"
-    ]
+    ],
+    "overrides": {
+      "next>postcss": "8.5.34",
+      "@prisma/config>deepmerge-ts": "8.0.2",
+      "@prisma/config>effect": "3.22.1",
+      "@vercel/cli-config>zod": "4.6.7"
+    }
   }
 }
