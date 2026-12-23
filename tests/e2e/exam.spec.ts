@@ -37,7 +37,8 @@ test("mock exam from start to result", async ({ page }) => {
   const closeSection = page.getByTestId("exam-close-section");
   await closeSection.click();
   await expect(page.getByText("Còn 19 câu chưa trả lời.")).toBeVisible();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Kết thúc phần này? Bạn không thể quay lại sau khi sang phần tiếp theo." });
+  await expect(dialog).toBeVisible();
   const cancel = dialog.getByRole("button", { name: "Huỷ", exact: true });
   const confirm = page.getByTestId("exam-confirm");
   await expect(cancel).toBeFocused();
