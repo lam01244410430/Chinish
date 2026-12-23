@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { announceGroupChange, currentGroupId, ErrorAlert, readFailure, useGoalUnitLabel, type GoalUnit, type InlineError } from "./group-shared";
+import { useDialogFocusTrap } from "./use-dialog-focus-trap";
 
 type Member = {
   userId: string;
@@ -104,39 +105,13 @@ export function GroupRoom({ room, viewerId, progress }: {
     return () => window.clearInterval(timer);
   }, [router]);
 
-  useEffect(() => {
-    if (!leaveDialogOpen) return;
-    const trigger = leaveTriggerButton.current;
-    leaveCancelButton.current?.focus();
-    function keepFocusInDialog(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setLeaveDialogOpen(false);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const dialog = leaveDialog.current;
-      if (!dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
-      )).filter((element) => !element.hasAttribute("disabled") && element.getClientRects().length > 0);
-      if (!focusable.length) return;
-      const first = focusable[0]!;
-      const last = focusable[focusable.length - 1]!;
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || !dialog.contains(active))) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", keepFocusInDialog);
-    return () => {
-      document.removeEventListener("keydown", keepFocusInDialog);
-      trigger?.focus();
-    };
-  }, [leaveDialogOpen]);
+  useDialogFocusTrap({
+    open: leaveDialogOpen,
+    dialogRef: leaveDialog,
+    initialFocusRef: leaveCancelButton,
+    restoreFocusRef: leaveTriggerButton,
+    onClose: () => setLeaveDialogOpen(false),
+  });
 
   async function perform(
     url: string,

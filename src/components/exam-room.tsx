@@ -10,6 +10,7 @@ import { NORMAL_SPEECH_RATE, speak, voicesReady } from "@/lib/speech";
 import type { ExamQuestion } from "@/server/exam-gen";
 import type { ExamView } from "@/server/exams";
 import type { Label } from "@/server/types";
+import { useDialogFocusTrap } from "./use-dialog-focus-trap";
 
 const MAX_PLAYS = 2;
 const FONT_SIZES = ["text-base", "text-lg", "text-xl"];
@@ -33,6 +34,8 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const [plays, setPlays] = useState<Record<number, number>>({});
   const [saveFailed, setSaveFailed] = useState(false);
   const deadline = useRef(0);
+  const confirmDialog = useRef<HTMLDivElement>(null);
+  const confirmCancelButton = useRef<HTMLButtonElement>(null);
   const playCount = useRef<Record<number, number>>({});
   const draft = useRef(false);
   const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
@@ -80,6 +83,13 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
     void refresh();
     void voicesReady().then(setVoice);
   }, [refresh]);
+
+  useDialogFocusTrap({
+    open: confirm !== null,
+    dialogRef: confirmDialog,
+    initialFocusRef: confirmCancelButton,
+    onClose: () => setConfirm(null),
+  });
 
   const running = exam?.status === "running" ? exam : null;
   const sectionIndex = running?.sectionIndex ?? -1;
@@ -332,12 +342,12 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
       </div>
 
       {confirm && (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+        <div ref={confirmDialog} className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
           <div className="card flex max-w-sm flex-col gap-4 p-5">
             <p className="font-semibold">{confirm === "submit" ? t("confirmSubmit") : t("confirmSection")}</p>
             <p className="text-sm text-muted">{t("unanswered", { n: sec.items.length - answered })}</p>
             <div className="flex justify-end gap-3">
-              <button type="button" className="btn btn-ghost" onClick={() => setConfirm(null)}>{t("cancel")}</button>
+              <button ref={confirmCancelButton} type="button" className="btn btn-ghost" onClick={() => setConfirm(null)}>{t("cancel")}</button>
               <button type="button" className="btn btn-primary" onClick={closeSection} data-testid="exam-confirm">{t("confirm")}</button>
             </div>
           </div>

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { ExamQuestion } from "@/server/exam-gen";
 import type { ExamView } from "@/server/exams";
+import { useDialogFocusTrap } from "./use-dialog-focus-trap";
 
 const SECTION_ZH = { listening: "听力", reading: "阅读", writing: "书写" } as const;
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -22,6 +23,8 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   const [confirm, setConfirm] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const deadline = useRef(0);
+  const confirmDialog = useRef<HTMLDivElement>(null);
+  const confirmCancelButton = useRef<HTMLButtonElement>(null);
   const draft = useRef(false);
   const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
 
@@ -53,6 +56,13 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useDialogFocusTrap({
+    open: confirm,
+    dialogRef: confirmDialog,
+    initialFocusRef: confirmCancelButton,
+    onClose: () => setConfirm(false),
+  });
 
   const running = exam?.status === "running" ? exam : null;
   const sectionIndex = running?.sectionIndex ?? -1;
@@ -253,12 +263,12 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
       </div>
 
       {confirm && (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+        <div ref={confirmDialog} className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
           <div className="card flex max-w-sm flex-col gap-4 p-5">
             <p className="font-semibold">{lastSection ? t("confirmSubmit") : t("confirmSection")}</p>
             <p className="text-sm text-muted">{t("unanswered", { n: sec.items.length - answered })}</p>
             <div className="flex justify-end gap-3">
-              <button type="button" className="btn btn-ghost" onClick={() => setConfirm(false)}>{t("cancel")}</button>
+              <button ref={confirmCancelButton} type="button" className="btn btn-ghost" onClick={() => setConfirm(false)}>{t("cancel")}</button>
               <button type="button" className="btn btn-primary" onClick={closeSection} data-testid="exam-confirm">{t("confirm")}</button>
             </div>
           </div>

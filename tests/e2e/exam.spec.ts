@@ -34,9 +34,22 @@ test("mock exam from start to result", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: "1 Đã trả lời" })).toBeVisible();
 
-  await page.getByTestId("exam-close-section").click();
+  const closeSection = page.getByTestId("exam-close-section");
+  await closeSection.click();
   await expect(page.getByText("Còn 19 câu chưa trả lời.")).toBeVisible();
-  await page.getByTestId("exam-confirm").click();
+  const dialog = page.getByRole("dialog");
+  const cancel = dialog.getByRole("button", { name: "Huỷ", exact: true });
+  const confirm = page.getByTestId("exam-confirm");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeHidden();
+  await expect(closeSection).toBeFocused();
+  await closeSection.click();
+  await confirm.click();
 
   // Reading opens at question 21 with its own clock.
   await expect(page.getByTestId("exam-number")).toHaveText("21");
