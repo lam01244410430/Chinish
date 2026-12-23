@@ -282,7 +282,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
           {q.words && <div className="hanzi flex flex-wrap gap-2 text-2xl">{q.words.map((w, i) => <span key={i} className="rounded border border-line px-2 py-1">{w}</span>)}</div>}
 
           {(q.type === "l_tf" || q.type === "r_tf") && (
-            <div className="flex gap-3" role="radiogroup">
+            <div className="flex gap-3" role="radiogroup" aria-label={t("answerForQuestion", { number: q.number })}>
               {tf.map((o) => (
                 <button key={o.id} type="button" role="radio" aria-checked={value === o.id} data-testid={`exam-opt-${o.id}`} onClick={() => choose(q.number, o.id)}
                   className={`hanzi rounded-xl border-2 px-6 py-3 text-xl font-bold ${value === o.id ? "border-[#1f3a5f] bg-[#1f3a5f] text-white" : "border-line bg-white"}`}>{o.label}</button>
@@ -290,7 +290,7 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
             </div>
           )}
           {q.options && (
-            <div className="flex flex-col gap-2" role="radiogroup">
+            <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("answerForQuestion", { number: q.number })}>
               {q.options.map((o) => (
                 <button key={o.id} type="button" role="radio" aria-checked={value === o.id} data-testid={`exam-opt-${o.id}`} onClick={() => choose(q.number, o.id)}
                   className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left ${value === o.id ? "border-[#1f3a5f] bg-[#e3ebf6]" : "border-line bg-white"}`}>

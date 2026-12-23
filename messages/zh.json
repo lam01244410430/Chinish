@@ -1272,6 +1272,7 @@
     "next": "下一题",
     "sheet": "答题卡",
     "answered": "已作答",
+    "answerForQuestion": "第 {number} 题答案",
     "nextSection": "进入下一部分",
     "submit": "交卷",
     "confirmSection": "结束本部分？进入下一部分后不能返回。",

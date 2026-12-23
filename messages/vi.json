@@ -1272,6 +1272,7 @@
     "next": "Câu sau",
     "sheet": "Phiếu trả lời",
     "answered": "Đã trả lời",
+    "answerForQuestion": "Câu trả lời cho câu {number}",
     "nextSection": "Sang phần tiếp theo",
     "submit": "Nộp bài",
     "confirmSection": "Kết thúc phần này? Bạn không thể quay lại sau khi sang phần tiếp theo.",

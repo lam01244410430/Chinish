@@ -21,6 +21,7 @@ test("official paper from start to result", async ({ page }) => {
   await expect(page.getByTestId("exam-room")).toBeVisible();
   await expect(page.getByTestId("official-source")).toHaveCount(0);
   await expect(page.getByTestId("official-audio")).toHaveAttribute("src", "/api/official/hsk3-1/audio.mp3");
+  await expect(page.getByRole("radiogroup", { name: "Câu trả lời cho câu 1", exact: true })).toBeVisible();
   const firstPage = page.getByTestId("official-pages").locator("img").first();
   await expect.poll(() => firstPage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
