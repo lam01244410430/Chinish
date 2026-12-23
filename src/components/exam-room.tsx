@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Flag, Volume2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { pickMeaning } from "@/i18n/locales";
 import { api } from "@/lib/api";
 import { NORMAL_SPEECH_RATE, speak, voicesReady } from "@/lib/speech";
@@ -36,6 +36,8 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
   const deadline = useRef(0);
   const confirmDialog = useRef<HTMLDivElement>(null);
   const confirmCancelButton = useRef<HTMLButtonElement>(null);
+  const confirmTitleId = useId();
+  const confirmDescriptionId = useId();
   const playCount = useRef<Record<number, number>>({});
   const draft = useRef(false);
   const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
@@ -342,10 +344,10 @@ export function ExamRoom({ attemptId, candidate }: { attemptId: string; candidat
       </div>
 
       {confirm && (
-        <div ref={confirmDialog} className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+        <div ref={confirmDialog} className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby={confirmTitleId} aria-describedby={confirmDescriptionId}>
           <div className="card flex max-w-sm flex-col gap-4 p-5">
-            <p className="font-semibold">{confirm === "submit" ? t("confirmSubmit") : t("confirmSection")}</p>
-            <p className="text-sm text-muted">{t("unanswered", { n: sec.items.length - answered })}</p>
+            <h2 id={confirmTitleId} className="font-semibold">{confirm === "submit" ? t("confirmSubmit") : t("confirmSection")}</h2>
+            <p id={confirmDescriptionId} className="text-sm text-muted">{t("unanswered", { n: sec.items.length - answered })}</p>
             <div className="flex justify-end gap-3">
               <button ref={confirmCancelButton} type="button" className="btn btn-ghost" onClick={() => setConfirm(null)}>{t("cancel")}</button>
               <button type="button" className="btn btn-primary" onClick={closeSection} data-testid="exam-confirm">{t("confirm")}</button>

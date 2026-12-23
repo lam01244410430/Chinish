@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { ExamQuestion } from "@/server/exam-gen";
 import type { ExamView } from "@/server/exams";
@@ -25,6 +25,8 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
   const deadline = useRef(0);
   const confirmDialog = useRef<HTMLDivElement>(null);
   const confirmCancelButton = useRef<HTMLButtonElement>(null);
+  const confirmTitleId = useId();
+  const confirmDescriptionId = useId();
   const draft = useRef(false);
   const live = useRef<{ answers: Record<string, string>; items: ExamQuestion[] }>({ answers: {}, items: [] });
 
@@ -263,10 +265,10 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
       </div>
 
       {confirm && (
-        <div ref={confirmDialog} className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+        <div ref={confirmDialog} className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby={confirmTitleId} aria-describedby={confirmDescriptionId}>
           <div className="card flex max-w-sm flex-col gap-4 p-5">
-            <p className="font-semibold">{lastSection ? t("confirmSubmit") : t("confirmSection")}</p>
-            <p className="text-sm text-muted">{t("unanswered", { n: sec.items.length - answered })}</p>
+            <h2 id={confirmTitleId} className="font-semibold">{lastSection ? t("confirmSubmit") : t("confirmSection")}</h2>
+            <p id={confirmDescriptionId} className="text-sm text-muted">{t("unanswered", { n: sec.items.length - answered })}</p>
             <div className="flex justify-end gap-3">
               <button ref={confirmCancelButton} type="button" className="btn btn-ghost" onClick={() => setConfirm(false)}>{t("cancel")}</button>
               <button type="button" className="btn btn-primary" onClick={closeSection} data-testid="exam-confirm">{t("confirm")}</button>
