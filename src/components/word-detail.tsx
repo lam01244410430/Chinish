@@ -631,7 +631,7 @@ export function WordDetail({ word, characters, related, compounds, alternates, s
       ? [{ key: "usage", targetId: "classifiers", label: t("usageNotes") }]
       : []),
     ...(related.length ? [{ key: "related", targetId: "related", label: t("related") }] : []),
-    ...(contributions ? [{ key: "contributions", targetId: "contributions", label: locale === "vi" ? "Góp ý" : t("contributions") }] : []),
+    ...(contributions ? [{ key: "contributions", targetId: "contributions", label: t("contributions") }] : []),
   ];
   const tocEntries = buildWordTocEntries(t("vocabulary"), posEntries, remainingEntries, {
     classifiers: classifiers.length ? ux("classifiers") : undefined,
