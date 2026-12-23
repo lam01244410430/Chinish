@@ -33,9 +33,22 @@ test("official paper from start to result", async ({ page }) => {
   await page.getByTestId("sheet-1-C").click();
   await page.reload();
   await expect(page.getByTestId("sheet-1-C")).toHaveAttribute("aria-checked", "true");
-  await page.getByTestId("exam-close-section").click();
+  const closeSection = page.getByTestId("exam-close-section");
+  await closeSection.click();
   await expect(page.getByText("Còn 19 câu chưa trả lời.")).toBeVisible();
-  await page.getByTestId("exam-confirm").click();
+  const dialog = page.getByRole("dialog");
+  const cancel = dialog.getByRole("button", { name: "Huỷ", exact: true });
+  const confirm = page.getByTestId("exam-confirm");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeHidden();
+  await expect(closeSection).toBeFocused();
+  await closeSection.click();
+  await confirm.click();
 
   // Reading: the recording is gone and the sheet starts at question 21.
   await expect(page.getByTestId("official-audio")).toHaveCount(0);
