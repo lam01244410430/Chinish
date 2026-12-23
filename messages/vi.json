@@ -1390,7 +1390,9 @@
     "status_rejected": "Đã từ chối",
     "status_hidden": "Đã ẩn",
     "kind_hanviet": "Báo lỗi Hán Việt",
-    "bodyHanviet": "Âm Hán Việt đúng / mô tả lỗi"
+    "bodyHanviet": "Âm Hán Việt đúng / mô tả lỗi",
+    "languageVi": "Tiếng Việt",
+    "languageEn": "Tiếng Anh"
   },
   "moderation": {
     "emptyQueue": "Không có đóng góp trong hàng đợi này.",
@@ -1513,7 +1515,8 @@
       "TOCFL": "TOCFL",
       "BCT": "BCT",
       "YCT": "YCT"
-    }
+    },
+    "dayUnit": "ngày"
   },
   "dictionaryWordUx": {
     "back": "Quay lại từ điển",
@@ -1536,5 +1539,9 @@
     "playStrokes": "Xem nét",
     "practiceStrokes": "Luyện viết",
     "reportError": "Báo lỗi"
+  },
+  "metadata": {
+    "title": "Chinish — Học tiếng Trung",
+    "description": "Từ điển Trung–Việt–Anh và lộ trình học HSK."
   }
 }

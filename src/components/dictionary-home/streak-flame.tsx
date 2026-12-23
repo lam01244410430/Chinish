@@ -162,7 +162,7 @@ export function StreakFlame({ streak }: { streak: DictionaryStreak }) {
           </text>
         ) : null}
       </svg>
-      <p className={styles.dayUnit} aria-hidden>ngày</p>
+      <p className={styles.dayUnit} aria-hidden>{t("dayUnit")}</p>
     </div>
   );
 }
