@@ -197,7 +197,7 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
     value: answers[q.number] ?? "",
     lang: "zh",
     autoComplete: "off",
-    "aria-label": String(q.number),
+    "aria-label": t("answerForQuestion", { number: q.number }),
     "data-testid": `sheet-${q.number}`,
     onChange: (e: { target: { value: string } }) => {
       draft.current = true;
@@ -250,8 +250,8 @@ export function OfficialRoom({ attemptId, candidate }: { attemptId: string; cand
             {sec.items.map((q) => (
               <li key={q.number} className="flex items-start gap-2">
                 <span className="w-8 shrink-0 pt-1 text-right text-sm font-bold">{q.number}</span>
-                {q.sheet === "tf" && <div role="radiogroup" className="flex gap-1.5">{bubble(q, "T", "✓")}{bubble(q, "F", "✗")}</div>}
-                {q.sheet === "choice" && <div role="radiogroup" className="flex flex-wrap gap-1.5">{[...(q.letters ?? "ABCD")].map((l) => bubble(q, l, l))}</div>}
+                {q.sheet === "tf" && <div role="radiogroup" aria-label={t("answerForQuestion", { number: q.number })} className="flex gap-1.5">{bubble(q, "T", "✓")}{bubble(q, "F", "✗")}</div>}
+                {q.sheet === "choice" && <div role="radiogroup" aria-label={t("answerForQuestion", { number: q.number })} className="flex flex-wrap gap-1.5">{[...(q.letters ?? "ABCD")].map((l) => bubble(q, l, l))}</div>}
                 {q.sheet === "order" && <input className="input w-24 py-1 uppercase" maxLength={3} placeholder="ABC" {...typed(q, (v) => v.toUpperCase().replace(/[^A-C]/g, ""))} />}
                 {q.sheet === "char" && <input className="input hanzi w-16 py-1 text-lg" maxLength={4} {...typed(q, (v) => v.trim())} />}
                 {q.sheet === "text" && <textarea className="input hanzi min-h-16 flex-1 py-1" maxLength={2000} {...typed(q)} />}

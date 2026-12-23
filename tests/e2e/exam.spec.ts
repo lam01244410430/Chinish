@@ -27,6 +27,7 @@ test("mock exam from start to result", async ({ page }) => {
   await page.getByTestId("exam-start-3.0-1").click();
   await expect(page.getByTestId("exam-room")).toBeVisible();
   await expect(page.getByTestId("exam-timer")).toHaveText(/^1[12]:\d\d$/);
+  await expect(page.getByRole("radiogroup", { name: "Câu trả lời cho câu 1", exact: true })).toBeVisible();
 
   // Listening: answer question 1, then check the answer survives a reload.
   await page.getByTestId("exam-opt-T").click();

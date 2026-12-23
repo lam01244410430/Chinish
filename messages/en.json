@@ -1272,6 +1272,7 @@
     "next": "Next",
     "sheet": "Answer sheet",
     "answered": "Answered",
+    "answerForQuestion": "Answer for question {number}",
     "nextSection": "Next section",
     "submit": "Submit",
     "confirmSection": "End this section? You cannot return to it afterwards.",
