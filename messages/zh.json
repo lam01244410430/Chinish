@@ -1390,7 +1390,9 @@
     "status_rejected": "已拒绝",
     "status_hidden": "已隐藏",
     "kind_hanviet": "报告汉越音错误",
-    "bodyHanviet": "正确的汉越音 / 错误说明"
+    "bodyHanviet": "正确的汉越音 / 错误说明",
+    "languageVi": "越南语",
+    "languageEn": "英语"
   },
   "moderation": {
     "emptyQueue": "此队列没有投稿。",
@@ -1513,7 +1515,8 @@
       "TOCFL": "TOCFL",
       "BCT": "BCT",
       "YCT": "YCT"
-    }
+    },
+    "dayUnit": "天"
   },
   "dictionaryWordUx": {
     "back": "返回词典",
@@ -1536,5 +1539,9 @@
     "playStrokes": "查看笔顺",
     "practiceStrokes": "练习书写",
     "reportError": "报告错误"
+  },
+  "metadata": {
+    "title": "Chinish — 学中文",
+    "description": "中越英词典与 HSK 学习路径。"
   }
 }

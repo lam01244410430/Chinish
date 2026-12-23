@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Noto_Sans_SC } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { GroupPresence } from "@/components/group-presence";
 import { Header } from "@/components/header";
 import { SiteFooter } from "@/components/site-footer";
@@ -19,13 +19,16 @@ const notoSansSC = Noto_Sans_SC({
   variable: "--font-noto-sc",
 });
 
-export const metadata: Metadata = {
-  title: "Chinish — Học tiếng Trung",
-  description: "Từ điển Trung–Việt–Anh và lộ trình học HSK.",
-  icons: {
-    icon: [{ url: "/brand/chinish/launcher.svg", type: "image/svg+xml" }],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("metadata");
+  return {
+    title: t("title"),
+    description: t("description"),
+    icons: {
+      icon: [{ url: "/brand/chinish/launcher.svg", type: "image/svg+xml" }],
+    },
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [locale, userId, messages] = await Promise.all([getLocale(), currentUserId(), getMessages()]);

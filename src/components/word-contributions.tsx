@@ -41,7 +41,7 @@ function ContributionItem({ item, wordId, wordHref, signedIn, isReply = false, r
   return (
     <li className="min-w-0 rounded-xl bg-paper p-4">
       <div className="wrap-anywhere max-w-[75ch] whitespace-pre-wrap">{item.body}</div>
-      {item.language && <p className="mt-1 text-sm text-muted">{item.language === "vi" ? "Tiếng Việt" : "English"}</p>}
+      {item.language && <p className="mt-1 text-sm text-muted">{item.language === "vi" ? t("languageVi") : t("languageEn")}</p>}
       {item.pinyin && <p className="mt-1 text-sm"><TonePinyin text={item.pinyin} /></p>}
       {item.translationVi && <p className="mt-1 text-sm" lang="vi">{item.translationVi}</p>}
       {item.translationEn && <p className="mt-1 text-sm text-muted" lang="en">{item.translationEn}</p>}
@@ -431,8 +431,8 @@ export function WordContributions({ wordId, wordHref, initialItems, initialCurso
                 <div>
                   <label htmlFor="contribution-language" className="mb-1 block text-sm font-bold">{t("language")}</label>
                   <select id="contribution-language" value={language} onChange={(e) => setLanguage(e.target.value as "vi" | "en")} className="input min-h-11 text-base!">
-                    <option value="vi">Tiếng Việt</option>
-                    <option value="en">English</option>
+                    <option value="vi">{t("languageVi")}</option>
+                    <option value="en">{t("languageEn")}</option>
                   </select>
                 </div>
               )}

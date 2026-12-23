@@ -1390,7 +1390,9 @@
     "status_rejected": "Rejected",
     "status_hidden": "Hidden",
     "kind_hanviet": "Report Hán Việt error",
-    "bodyHanviet": "Correct Hán Việt reading / describe the error"
+    "bodyHanviet": "Correct Hán Việt reading / describe the error",
+    "languageVi": "Vietnamese",
+    "languageEn": "English"
   },
   "moderation": {
     "emptyQueue": "No contributions in this queue.",
@@ -1513,7 +1515,8 @@
       "TOCFL": "TOCFL",
       "BCT": "BCT",
       "YCT": "YCT"
-    }
+    },
+    "dayUnit": "days"
   },
   "dictionaryWordUx": {
     "back": "Back to the dictionary",
@@ -1536,5 +1539,9 @@
     "playStrokes": "View strokes",
     "practiceStrokes": "Practice writing",
     "reportError": "Report an error"
+  },
+  "metadata": {
+    "title": "Chinish — Learn Chinese",
+    "description": "Chinese–Vietnamese–English dictionary and HSK learning path."
   }
 }
