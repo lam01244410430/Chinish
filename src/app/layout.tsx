@@ -22,6 +22,9 @@ const notoSansSC = Noto_Sans_SC({
 export const metadata: Metadata = {
   title: "Chinish — Học tiếng Trung",
   description: "Từ điển Trung–Việt–Anh và lộ trình học HSK.",
+  icons: {
+    icon: [{ url: "/brand/chinish/launcher.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
