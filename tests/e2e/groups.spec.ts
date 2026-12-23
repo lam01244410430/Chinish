@@ -152,8 +152,16 @@ test("members create, join, leave and delete a group at desktop and mobile sizes
     const ownerLeaveDialog = page.getByRole("dialog", { name: "Rời phòng này?" });
     await expect(ownerLeaveDialog.getByText("Sau khi bạn rời đi, quyền chủ phòng sẽ chuyển cho một thành viên còn lại. Dữ liệu học cá nhân của bạn không bị xoá.")).toBeVisible();
     await expectDialogCoversHeader(page);
-    await ownerLeaveDialog.getByRole("button", { name: "Hủy", exact: true }).click();
+    const ownerCancelLeave = ownerLeaveDialog.getByRole("button", { name: "Hủy", exact: true });
+    const ownerConfirmLeave = ownerLeaveDialog.getByRole("button", { name: "Xác nhận rời phòng", exact: true });
+    await expect(ownerCancelLeave).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(ownerConfirmLeave).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(ownerCancelLeave).toBeFocused();
+    await ownerCancelLeave.click();
     await expect(ownerLeaveDialog).toBeHidden();
+    await expect(ownerLeave).toBeFocused();
 
     const leave = memberPage.getByRole("button", { name: "Rời phòng", exact: true });
     await leave.click();
